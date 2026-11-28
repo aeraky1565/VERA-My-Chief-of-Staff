@@ -117,7 +117,39 @@ function extractKeyPattern_(flagKey) {
        .replace(/_[a-z]*\d+[a-z\d]*$/, '');           // a trailing id (TASK_0012, oh_5)
   // The first two words name the kind of flag; what follows is the instance, so
   // cd_maturity_decision and cd_maturity_action, or amex_bilt_payment(s)_due, add up.
-  return t.split('_').filter(Boolean).slice(0, 2).join('_');
+  var w = t.split('_').filter(Boolean);
+  // A broad kind (task_neglect, itinerary_empty, …) covers many unrelated things, so it keeps
+  // the next two words: task_neglect_air_filter and task_neglect_ebay_discovery learn apart.
+  for (var b = 0; b < SL_BROAD_HEADS_.length; b++) {
+    var hw = SL_BROAD_HEADS_[b].split('_');
+    if (w.slice(0, hw.length).join('_') !== SL_BROAD_HEADS_[b]) continue;
+    var rest = w.slice(hw.length).filter(function(x) { return SL_FILLER_.indexOf(x) === -1; }).slice(0, 2);
+    return hw.concat(rest).join('_');
+  }
+  return w.slice(0, 2).join('_');
+}
+
+/** Kinds too broad for two words: each task, trip or goal under them learns on its own (Nov 28). */
+var SL_BROAD_HEADS_ = ['task_neglect', 'itinerary_empty', 'packing_not_started', 'goal_stall', 'trip_final'];
+var SL_FILLER_ = ['task', 'goal', 'trip', 'check'];
+/** The rows the Merge made before the split: each mixes many things, and can't be split back. */
+var SL_BROAD_MERGED_ = ['task_neglect', 'itinerary_empty', 'packing_not', 'goal_stall', 'trip_final'];
+
+/** Pure: the sheet row numbers (2-based) of merged broad rows to remove. */
+function slBroadRowsToDrop_(patterns) {
+  var out = [];
+  (patterns || []).forEach(function(p, i) { if (SL_BROAD_MERGED_.indexOf(String(p || '').trim()) !== -1) out.push(i + 2); });
+  return out;
+}
+/** Removes the merged broad rows, bottom up. Each task, trip or goal starts its own history. → rows removed */
+function slDropBroadRows_(sheet) {
+  try {
+    var n = sheet.getLastRow();
+    if (n < 2) return 0;
+    var drop = slBroadRowsToDrop_(sheet.getRange(2, 1, n - 1, 1).getValues().map(function(r) { return r[0]; }));
+    drop.sort(function(a, b) { return b - a; }).forEach(function(r) { sheet.deleteRow(r); });
+    return drop.length;
+  } catch (e) { Logger.log('slDropBroadRows_ (non-fatal): ' + e.message); return 0; }
 }
 
 // ============================================================
@@ -206,6 +238,7 @@ function slRecordFlagsGenerated_(flagKeys) {
 
   try {
     var sheet = ensureSignalLearningTab_();
+    slDropBroadRows_(sheet);   // the broad kinds learn per task, trip or goal now
     var tz    = Session.getScriptTimeZone();
     var dateStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
 
@@ -408,6 +441,7 @@ function slLearned_(rows, today) {
 /** GET signal_learned → what VERA has quieted, what you asked to keep, what you engage with most. */
 function webSignalLearned_() {
   var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  try { veraLocked_(function() { slDropBroadRows_(ensureSignalLearningTab_()); }); } catch (e) {}
   var out = slLearned_(slRows_(), today); out.ok = true;
   // Receipt groups and seasons per item, and the card per store (Learning.js).
   if (typeof rlLearnedLists_ === 'function') { try { var rl = rlLearnedLists_(rlItems_(), rlCards_()); out.receipts = rl.items; out.cards = rl.cards;

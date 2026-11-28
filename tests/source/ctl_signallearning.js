@@ -12,7 +12,11 @@ const ui = (from, to) => b => ({ 'docs/app.js': swap(b['docs/app.js'], from, to)
 const UI = true;
 const CONTROLS = [
   ['keys aren’t normalised first', sl("var t = String(flagKey).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');", "var t = String(flagKey).toLowerCase();")],
-  ['every word kept', sl("return t.split('_').filter(Boolean).slice(0, 2).join('_');", "return t.split('_').filter(Boolean).join('_');")],
+  ['every word kept', sl("  return w.slice(0, 2).join('_');\n}", "  return w.join('_');\n}")],
+  ['broad kinds stay two words', sl("var SL_BROAD_HEADS_ = ['task_neglect', 'itinerary_empty', 'packing_not_started', 'goal_stall', 'trip_final'];", "var SL_BROAD_HEADS_ = [];")],
+  ['filler words kept', sl("var SL_FILLER_ = ['task', 'goal', 'trip', 'check'];", "var SL_FILLER_ = [];")],
+  ['merged broad rows stay', sl("var SL_BROAD_MERGED_ = ['task_neglect', 'itinerary_empty', 'packing_not', 'goal_stall', 'trip_final'];", "var SL_BROAD_MERGED_ = [];")],
+  ['cleanup never runs at night', sl("    slDropBroadRows_(sheet);   // the broad kinds", "    // the broad kinds")],
   ['ignoring teaches nothing', sl("            - SL_DRIFT_ * Math.max(0, since - SL_GRACE_);", "            - 0;")],
   ['no grace', sl("Math.max(0, since - SL_GRACE_)", "Math.max(0, since)")],
   ['Kept is ignored', sl("var state = kept && kept >= today ? 'Kept'", "var state = false ? 'Kept'")],

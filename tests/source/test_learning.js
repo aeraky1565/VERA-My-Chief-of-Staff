@@ -38,7 +38,7 @@ function ctx(today) {
     veraLocked_: fn => fn() };
   vm.createContext(c);
   vm.runInContext([/var VERA_STATE_BUNDLES_ = \{[\s\S]*?\n\};/.exec(SET)[0], ...['veraStateProp_', 'veraStateNames_', 'veraStateGet_', 'veraStateSet_'].map(n => extractFn(SET, n)),
-    extractFn(PAN, 'normalizeItemName_'), extractFn(HP, 'hpSeasonGuess_'), /var SL_MONTHS_ = .*;/.exec(SL)[0], extractFn(SL, 'extractKeyPattern_'), extractFn(read('Notify.js'), 'notifMinutes_'), extractFn(read('Notify.js'), 'checkinAt_'), RL].join('\n'), c);
+    extractFn(PAN, 'normalizeItemName_'), extractFn(HP, 'hpSeasonGuess_'), /var SL_MONTHS_ = .*;/.exec(SL)[0], /var SL_BROAD_HEADS_ = .*;/.exec(SL)[0], /var SL_FILLER_ = .*;/.exec(SL)[0], extractFn(SL, 'extractKeyPattern_'), extractFn(read('Notify.js'), 'notifMinutes_'), extractFn(read('Notify.js'), 'checkinAt_'), RL].join('\n'), c);
   return c;
 }
 

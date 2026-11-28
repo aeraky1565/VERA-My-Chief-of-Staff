@@ -27,7 +27,7 @@ function sheetOf(rows) {
       setValue: v => { data[r - 1] = data[r - 1] || []; data[r - 1][c - 1] = v; },
       getValue: () => (data[r - 1] || [])[c - 1],
       clearContent: () => { for (let i = 0; i < (nr || 1); i++) data[r - 1 + i] = []; }, setBackground() { return this; } }),
-    appendRow: v => data.push(v.slice()), deleteRows: (a, n) => data.splice(a - 1, n), setFrozenRows() {} };
+    appendRow: v => data.push(v.slice()), deleteRows: (a, n) => data.splice(a - 1, n), deleteRow: a => data.splice(a - 1, 1), setFrozenRows() {} };
 }
 function ctx(rows) {
   const c = { String, Number, Math, JSON, Date, Object, Array, isNaN, parseInt, parseFloat, RegExp, Logger: { log() {} },
@@ -120,6 +120,23 @@ console.log('\nwhat VERA learned');
   check('quiet, kept and what you act on', l.quiet.length === 1 && l.quiet[0].label === 'PTO burn' && l.kept[0].pattern === 'wedding_thankyou' && l.engaged[0].pattern === 'cd_maturity', J(l));
   check('the reason is plain', /^Raised 216 times; you’ve never acted on it\.$/.test(l.quiet[0].why), l.quiet[0].why);
   check('this week’s new quiets, for the weekly line', l.newThisWeek.length === 1);
+}
+
+console.log('\nbroad kinds learn per task, trip or goal');
+{
+  const c = ctx([]);
+  const map = { task_neglect_air_filter: 'task_neglect_air_filter', TASK_NEGLECT_EBAY_DISCOVERY: 'task_neglect_ebay_discovery', task_neglect_TASK_0012: 'task_neglect',
+    itinerary_empty_niagara_falls: 'itinerary_empty_niagara_falls', 'packing_not_started_vic_florida': 'packing_not_started_vic_florida', goal_stall_french_fluency: 'goal_stall_french_fluency',
+    trip_final_check_alaska_cruise: 'trip_final_alaska_cruise', cd_maturity_decision: 'cd_maturity', wedding_thankyou_letters: 'wedding_thankyou' };
+  const bad = Object.keys(map).filter(k => c.extractKeyPattern_(k) !== map[k]).map(k => k + '→' + c.extractKeyPattern_(k));
+  check('task_neglect, itinerary_empty, packing_not_started, goal_stall, trip_final keep the next two words; other kinds stay two', !bad.length, bad.join(', '));
+  check('a quiet broad row no longer hides one task', !c.slIsQuietKey_('task_neglect_air_filter', ['task_neglect']) && c.slIsQuietKey_('task_neglect_air_filter', ['task_neglect_air_filter']));
+  const rows = ['pto_burn', 'task_neglect', 'itinerary_empty', 'gym', 'packing_not', 'goal_stall', 'trip_final', 'task_neglect_air_filter'].map(p => [p, '9', '0', '0', '0', '0', TODAY, '50', 'Quiet']);
+  const c2 = ctx(rows);
+  const n = c2.slDropBroadRows_(c2.sheet);
+  check('the merged broad rows are removed (and only those)', n === 5 && J(c2.sheet.data.slice(1).map(r => r[0])) === J(['pto_burn', 'gym', 'task_neglect_air_filter']), J(c2.sheet.data.slice(1).map(r => r[0])));
+  check('…a second run removes nothing', c2.slDropBroadRows_(c2.sheet) === 0);
+  check('it runs with the nightly count and when the panel opens', /slDropBroadRows_\(sheet\);/.test(SL.slice(SL.indexOf('function slRecordFlagsGenerated_('))) && /slDropBroadRows_\(ensureSignalLearningTab_\(\)\)/.test(SL.slice(SL.indexOf('function webSignalLearned_('))));
 }
 
 console.log('\nwiring');
