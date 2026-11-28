@@ -1606,34 +1606,54 @@ function computePTOStats_(ptoResult, cfg, today) {
 
 // ---- Buffer day: when it's worth suggesting (Nov 28) -------------------------------------------
 
+var PTO_BUFFER_NO_BREAK_DAYS_ = 42, PTO_BUFFER_BACKOFF_AFTER_ = 3;
+
 /** Pure: iso + n days. */
 function ptoAddIso_(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
 /**
- * Pure: whether one Friday is worth a buffer day. ctx: {off: {iso: label} (PTO and holidays),
- * travel: [{from, to, label}], busyDays: heavy days Mon–Thu of that week (nearest Friday only)}.
- * → {date, why, kind: 'long'|'heavy'} or null.
+ * Pure: whether one workday is worth a buffer day. ctx: {off: {iso: label} (PTO and holidays),
+ * travel: [{from, to, label}], packed: {iso: true}, busyDays (Mon–Thu of the nearest Friday's
+ * week), heavyMin, sinceOff, backoff}. nearest: the nearest Friday (heavy and no-break apply there).
+ * → {date, why, kind: 'bridge'|'long'|'heavy'|'break'} or null.
+ *   bridge: a workday between two days off (Tue PTO, Thu PTO → Wed), joining them into one break;
+ *   long: a Friday with Thursday or Monday off, a Monday with Friday or Tuesday off (a 4-day weekend).
  */
-function ptoBufferFor_(fri, ctx, nearest) {
+function ptoBufferFor_(day, ctx, nearest) {
   var off = ctx.off || {}, travel = ctx.travel || [];
-  var away = function(iso) { return travel.some(function(t) { return t.from && iso >= t.from && iso <= (t.to || t.from); }); };
-  if (off[fri] || away(fri)) return null;                       // already off, or you're traveling
-  var mon = ptoAddIso_(fri, 3), thu = ptoAddIso_(fri, -1);
-  if (off[mon]) return { date: fri, kind: 'long', why: 'makes a 4-day weekend with ' + off[mon] + ' on Monday' };
-  if (off[thu]) return { date: fri, kind: 'long', why: 'makes a 4-day weekend with ' + off[thu] + ' on Thursday' };
-  if (nearest && (ctx.busyDays || 0) >= 3) return { date: fri, kind: 'heavy', why: 'a heavy week (' + ctx.busyDays + ' packed days before it)' };
+  var trip = function(iso) { var t = travel.filter(function(x) { return x.from && iso >= x.from && iso <= (x.to || x.from); })[0]; return t ? (t.label || 'your trip') : ''; };
+  var offLabel = function(iso) { return off[iso] || trip(iso); };
+  var dow = new Date(day + 'T12:00:00Z').getUTCDay();
+  if (dow === 0 || dow === 6) return null;
+  if (offLabel(day) || (ctx.packed || {})[day]) return null;     // already off, traveling, or a packed day
+  var prevWork = ptoAddIso_(day, dow === 1 ? -3 : -1), nextWork = ptoAddIso_(day, dow === 5 ? 3 : 1);
+  var before = offLabel(prevWork), after = offLabel(nextWork);
+  if (before && after) return { date: day, kind: 'bridge', why: 'joins ' + before + ' and ' + after + ' into one break' };
+  if (dow === 5 && after) return { date: day, kind: 'long', why: 'makes a 4-day weekend with ' + after + ' on Monday' };
+  if (dow === 5 && before) return { date: day, kind: 'long', why: 'makes a 4-day weekend with ' + before + ' on Thursday' };
+  if (dow === 1 && before) return { date: day, kind: 'long', why: 'makes a 4-day weekend with ' + before + ' on Friday' };
+  if (dow === 1 && after) return { date: day, kind: 'long', why: 'makes a 4-day weekend with ' + after + ' on Tuesday' };
+  if (!nearest) return null;
+  if (ctx.backoff) return null;                                 // you deleted 3 in a row: only long weekends and bridges for now
+  if ((ctx.busyDays || 0) >= (ctx.heavyMin || 3)) return { date: day, kind: 'heavy', why: 'a heavy week (' + ctx.busyDays + ' packed days before it)' };
+  if ((ctx.sinceOff || 0) >= PTO_BUFFER_NO_BREAK_DAYS_) return { date: day, kind: 'break', why: 'no day off in ' + Math.floor(ctx.sinceOff / 7) + ' weeks' };
   return null;
 }
-/** Pure: the Friday to suggest: a 4-day weekend in the next 3 Fridays first, else this week if it's heavy. */
-function ptoBufferChoose_(fridays, ctx) {
-  var long = null, heavy = null;
-  (fridays || []).forEach(function(f, i) {
-    var r = ptoBufferFor_(f, ctx, i === 0);
-    if (!r) return;
-    if (r.kind === 'long' && !long) long = r;
-    if (r.kind === 'heavy' && !heavy) heavy = r;
+/**
+ * Pure: the day to suggest from the workdays ahead (earliest first): a bridge, then a 4-day
+ * weekend, then this week's Friday if the week is heavy or there's been no break in 6 weeks.
+ * isPacked(iso), when given, is asked only about a day that would otherwise be picked.
+ */
+function ptoBufferChoose_(days, ctx, isPacked) {
+  var got = {}, firstFri = (days || []).filter(function(d) { return new Date(d + 'T12:00:00Z').getUTCDay() === 5; })[0];
+  ctx.packed = ctx.packed || {};
+  (days || []).forEach(function(d) {
+    var r = ptoBufferFor_(d, ctx, d === firstFri);
+    if (!r || got[r.kind]) return;
+    if (isPacked && isPacked(d)) { ctx.packed[d] = true; return; }
+    got[r.kind] = r;
   });
-  return long || heavy;
+  return got.bridge || got.long || got.heavy || got['break'] || null;
 }
 /** Days off (PTO, holidays) and trips, from the PTO stats. */
 function ptoBufferContext_(stats, cfg, today) {
@@ -1646,7 +1666,25 @@ function ptoBufferContext_(stats, cfg, today) {
   try { var y = today.getFullYear(); [y, y + 1].forEach(function(yy) { var hs = ptsVerizonHolidays_(yy); Object.keys(hs).forEach(function(k) { off[k] = off[k] || hs[k]; }); }); } catch (e) {}
   (stats.upcomingTravel || []).forEach(function(t) { if (t && t.arrivalDate) travel.push({ from: String(t.arrivalDate).slice(0, 10), to: String(t.departureDate || t.arrivalDate).slice(0, 10), label: t.label }); });
   ((cfg && cfg.vacationBlocks) || []).forEach(function(b) { if (b && b.start) travel.push({ from: b.start, to: b.end || b.start, label: b.label || 'trip' }); });
-  return { off: off, travel: travel, busyDays: 0 };
+  // The last day off before today (PTO, holiday, trip), for "no day off in 6 weeks".
+  var todayIso = ptoAddIso_(today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0'), 0), last = '';
+  Object.keys(off).forEach(function(d) { if (d < todayIso && d > last) last = d; });
+  travel.forEach(function(t) { var end = t.to < todayIso ? t.to : (t.from < todayIso ? ptoAddIso_(todayIso, -1) : ''); if (end && end > last) last = end; });
+  var since = last ? Math.round((Date.parse(todayIso + 'T12:00:00Z') - Date.parse(last + 'T12:00:00Z')) / 86400000) : 0;
+  return { off: off, travel: travel, busyDays: 0, packed: {}, sinceOff: since, heavyMin: 3, backoff: false };
+}
+/** Pure: the packed days a heavy week needs: 2 in Oct–Dec when more buffer days are left than days to the year's end that make a long weekend or a bridge, else 3. */
+function ptoBufferHeavyMin_(todayIso, remaining, ctx) {
+  if (+String(todayIso).slice(5, 7) < 10) return 3;
+  var end = String(todayIso).slice(0, 4) + '-12-31', n = 0;
+  for (var d = ptoAddIso_(todayIso, 1); d <= end; d = ptoAddIso_(d, 1)) { var r = ptoBufferFor_(d, { off: ctx.off, travel: ctx.travel, packed: {} }, false); if (r) n++; }
+  return (remaining || 0) > n ? 2 : 3;
+}
+/** That day has 3+ meetings or 3+ hours of them. */
+function ptoDayPacked_(iso) {
+  var day = new Date(iso + 'T00:00:00'), end = new Date(day.getTime() + 86400000), meetings = 0, mins = 0;
+  CalendarApp.getAllCalendars().forEach(function(cal) { try { cal.getEvents(day, end).forEach(function(ev) { if (ev.isAllDayEvent()) return; meetings++; mins += (ev.getEndTime() - ev.getStartTime()) / 60000; }); } catch (e) {} });
+  return meetings >= 3 || mins >= 180;
 }
 /** Heavy days Mon–Thu of a Friday's week: more than 4 meetings or 5 hours, as the capacity check counts them. */
 function ptoWeekBusyDays_(fridayIso) {
@@ -1843,12 +1881,22 @@ function writeVERARecommendations_(stats, cfg, ss, memory) {
       bDecline.setDate(bDecline.getDate() + ((8 - bDecline.getDay()) % 7 || 7)); // next Monday after that Friday
       bDeclinedUntil = Utilities.formatDate(bDecline, tz, 'yyyy-MM-dd');
       bProps.setProperty('PTO_BUFFER_DECLINED_UNTIL', bDeclinedUntil);
+      // Three deleted in a row: for 30 days, only 4-day weekends are suggested.
+      var bDeclines = (parseInt(bProps.getProperty('PTO_BUFFER_DECLINES'), 10) || 0) + 1;
+      bProps.setProperty('PTO_BUFFER_DECLINES', String(bDeclines));
+      if (bDeclines >= PTO_BUFFER_BACKOFF_AFTER_) bProps.setProperty('PTO_BUFFER_BACKOFF_UNTIL', ptoAddIso_(todayStr, 30));
       bProps.deleteProperty('PTO_BUFFER_EVENT_ID');
       bProps.deleteProperty('PTO_BUFFER_EVENT_DATE');
       bEventId   = '';
       bEventDate = '';
       Logger.log('PTO Buffer: event deleted by user — declined until ' + bDeclinedUntil);
     }
+  }
+
+  // A suggestion whose Friday has passed (you kept it): forget it, and the deletions start over.
+  if (bEventId && bEventDate && bEventDate < todayStr) {
+    bProps.deleteProperty('PTO_BUFFER_EVENT_ID'); bProps.deleteProperty('PTO_BUFFER_EVENT_DATE'); bProps.deleteProperty('PTO_BUFFER_DECLINES');
+    bEventId = ''; bEventDate = '';
   }
 
   // Clear any stale VERA Buffer Day events that we no longer track (safety sweep)
@@ -1861,15 +1909,20 @@ function writeVERARecommendations_(stats, cfg, ss, memory) {
 
   var buf = stats.bufferStatus;
   if (buf.remaining > 0) {
-    // A buffer Friday is suggested only when it earns its keep (Nov 28): it makes a 4-day
-    // weekend with PTO or a holiday on the Thursday or Monday (any of the next 3 Fridays), or
-    // the coming week is heavy. Never on a day that's already off, a holiday, or a travel day.
+    // A buffer day is suggested only when it earns its keep (Nov 28): it bridges two days off,
+    // makes a 4-day weekend (a Friday or Monday next to PTO or a holiday), or this week is heavy
+    // or has had no break in 6 weeks. Never on a day already off, a holiday, a travel day or a packed day.
     var bCtx = ptoBufferContext_(stats, cfg, today);
-    var fridays = [];
-    var fri = new Date(today.getTime()); fri.setDate(fri.getDate() + 1);
-    for (var sb = 0; fridays.length < 3 && sb < 28; sb++) { if (fri.getDay() === 5) fridays.push(Utilities.formatDate(fri, tz, 'yyyy-MM-dd')); fri.setDate(fri.getDate() + 1); }
-    try { bCtx.busyDays = ptoWeekBusyDays_(fridays[0]); } catch (eb) { bCtx.busyDays = 0; }
-    var pick = ptoBufferChoose_(fridays, bCtx);
+    // The workdays of the next 3 weeks; the heavy-week and no-break rules use this week's Friday.
+    var bDays = [], bd = new Date(today.getTime());
+    for (var sb = 0; sb < 21; sb++) { bd.setDate(bd.getDate() + 1); if (bd.getDay() !== 0 && bd.getDay() !== 6) bDays.push(Utilities.formatDate(bd, tz, 'yyyy-MM-dd')); }
+    var firstFri = bDays.filter(function(d) { return new Date(d + 'T12:00:00Z').getUTCDay() === 5; })[0];
+    try { bCtx.busyDays = ptoWeekBusyDays_(firstFri); } catch (eb) { bCtx.busyDays = 0; }
+    // Year end: more buffer days left than days that make a long weekend → a lighter heavy-week bar.
+    bCtx.heavyMin = ptoBufferHeavyMin_(todayStr, buf.remaining, bCtx);
+    bCtx.backoff = !!(bProps.getProperty('PTO_BUFFER_BACKOFF_UNTIL') && todayStr < bProps.getProperty('PTO_BUFFER_BACKOFF_UNTIL'));
+    // A day that is itself packed isn't one you'd realistically take off (asked only of a day that qualifies).
+    var pick = ptoBufferChoose_(bDays, bCtx, function(d) { try { return ptoDayPacked_(d); } catch (ep) { return false; } });
     if (pick && bDeclinedUntil && pick.date < bDeclinedUntil) pick = null;   // you deleted that week's suggestion
 
     if (pick && (!bEventId || bEventDate !== pick.date)) {
