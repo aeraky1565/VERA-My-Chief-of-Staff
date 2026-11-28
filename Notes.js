@@ -255,7 +255,9 @@ function webNoteCapture_(body) {
   if (r.kind === 'shopping') {
     var stores = getShoppingList_();
     if (!stores.length) return { ok: false, error: 'No shopping list is set up yet.' };
-    var s = stores.filter(function(x) { return /^(general|any|anything|misc|other|groceries)$/i.test(String(x.storeName || '').trim()); })[0] || stores[0];
+    // The store you usually buy it at (Learning.js), else the general list.
+    var s = (typeof rlUsualList_ === 'function' ? rlUsualList_(stores, r.text) : null)
+      || stores.filter(function(x) { return /^(general|any|anything|misc|other|groceries)$/i.test(String(x.storeName || '').trim()); })[0] || stores[0];
     addShoppingItem_(s.tabId, r.text);
     return { ok: true, kind: 'shopping', title: r.text, store: s.storeName, tabId: s.tabId, index: (s.items || []).length };
   }

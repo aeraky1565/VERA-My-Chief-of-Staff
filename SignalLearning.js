@@ -412,7 +412,10 @@ function webSignalLearned_() {
   // Receipt groups and seasons per item, and the card per store (Learning.js).
   if (typeof rlLearnedLists_ === 'function') { try { var rl = rlLearnedLists_(rlItems_(), rlCards_()); out.receipts = rl.items; out.cards = rl.cards;
     var snz = rlSnoozes_(); out.snoozes = Object.keys(snz).map(function(k) { var u = rlSnoozeUsual_(snz, k); return u ? { key: k, label: k.replace(/_/g, ' ').replace(/\|/g, ' · '), choice: u.choice, usual: u.label, times: u.times } : null; }).filter(Boolean);
-    out.checkin = rlCiSuggest_(rlTiming_(), getConfigValues() || {}, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')); } catch (e) { out.receipts = out.receipts || []; out.cards = out.cards || []; out.snoozes = []; out.checkin = []; } }
+    var tasks = []; try { tasks = getOpenTasks() || []; } catch (te) {}
+    out.tasks = rlTaskHints_(tasks, rlTasks_(), Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'));
+    out.meals = rlMealPanel_();
+    out.checkin = rlCiSuggest_(rlTiming_(), getConfigValues() || {}, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')); } catch (e) { out.receipts = out.receipts || []; out.cards = out.cards || []; out.snoozes = out.snoozes || []; out.checkin = out.checkin || []; out.tasks = out.tasks || []; out.meals = out.meals || { dropped: [] }; } }
   return out;
 }
 /** GET signal_keep — pattern: keep showing it (not quieted again for SL_KEEP_DAYS_ days). */

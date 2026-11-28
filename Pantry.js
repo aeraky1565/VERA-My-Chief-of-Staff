@@ -239,6 +239,8 @@ function getLastPurchase_(normalizedName) {
  * Falls back to the first Google Doc tab name.
  */
 function getPreferredStore_(normalizedName) {
+  // Where you've been buying it lately (Learning.js), then the most-bought store.
+  if (typeof rlStoreFor_ === 'function') { var learned = rlStoreFor_(normalizedName); if (learned) return learned; }
   var rows = getPurchaseRows_(normalizedName);
   if (!rows.length) {
     // Fall back to first tab in the shopping Google Doc

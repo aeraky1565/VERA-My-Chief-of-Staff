@@ -197,6 +197,8 @@ function upsertMealPlanEntry_(weekStart, day, date, mealName, type, status, note
   var existing = rows.find(function(r) { return r.weekStart === weekStart && r.day === day; });
 
   if (existing) {
+    // A suggested dinner replaced before it was cooked (Learning.js).
+    if (mealName !== undefined && existing.mealName && typeof rlNoteMealReplace_ === 'function') rlNoteMealReplace_(weekStart, day, existing.mealName, mealName, existing.status);
     sheet.getRange(existing.rowNum, MP_COL_.MEAL_NAME + 1).setValue(mealName  !== undefined ? mealName  : existing.mealName);
     sheet.getRange(existing.rowNum, MP_COL_.TYPE      + 1).setValue(type      !== undefined ? type      : existing.type);
     sheet.getRange(existing.rowNum, MP_COL_.STATUS    + 1).setValue(status    !== undefined ? status    : existing.status);
@@ -348,10 +350,14 @@ function moveMealPlanEntry_(fromWeekStart, fromDay, toWeekStart, toDay) {
     ? { mealName: target.mealName, type: target.type, status: target.status, notes: target.notes }
     : { mealName: '', type: '', status: 'Planned', notes: '' };
 
-  upsertMealPlanEntry_(toWeekStart, toDay, dayDateForWeek_(toWeekStart, toDay),
-    carried.mealName, carried.type, carried.status, carried.notes);
-  upsertMealPlanEntry_(fromWeekStart, fromDay, dayDateForWeek_(fromWeekStart, fromDay),
-    returning.mealName, returning.type, returning.status, returning.notes);
+  // A move or swap isn't a replacement (Learning.js).
+  if (typeof RL_MEAL_MOVING_ !== 'undefined') RL_MEAL_MOVING_ = true;
+  try {
+    upsertMealPlanEntry_(toWeekStart, toDay, dayDateForWeek_(toWeekStart, toDay),
+      carried.mealName, carried.type, carried.status, carried.notes);
+    upsertMealPlanEntry_(fromWeekStart, fromDay, dayDateForWeek_(fromWeekStart, fromDay),
+      returning.mealName, returning.type, returning.status, returning.notes);
+  } finally { if (typeof RL_MEAL_MOVING_ !== 'undefined') RL_MEAL_MOVING_ = false; }
   // What a dinner uses, and how it was rated, go with it (or swap with it).
   mpSetExtras_(toWeekStart, toDay, source.uses || [], source.rating || '');
   mpSetExtras_(fromWeekStart, fromDay, swapped ? (target.uses || []) : [], swapped ? (target.rating || '') : '');
@@ -407,7 +413,8 @@ function suggestWeekMeals_(weekStart) {
     '- Fri–Sun: can be more elaborate, takeout or eating out is fine 1–2 nights\n' +
     '- Avoid repeating these recent dinners: ' + recentList + '\n' +
     '- Draw from these household recipes if suitable: ' + recipeList + '\n' +
-    '- Mix of Home Cooked, Takeout, and Eating Out across the week\n\n' +
+    '- Mix of Home Cooked, Takeout, and Eating Out across the week\n' +
+    (function() { var l = typeof rlMealPromptFor_ === 'function' ? rlMealPromptFor_(weekStart) : ''; return l ? 'What VERA has learned about this household:\n' + l + '\n' : ''; })() + '\n' +
     'Reply ONLY with a valid JSON array, no markdown fences, no explanation:\n' +
     '[{"day":"Mon","meal":"Pasta Carbonara","type":"Home Cooked"},{"day":"Tue",...}]';
 
@@ -441,5 +448,6 @@ function suggestWeekMeals_(weekStart) {
       dayDateForWeek_(weekStart, s.day), s.meal, s.type || 'Home Cooked', 'Planned', '');
   });
 
+  if (typeof rlNoteMealsSuggested_ === 'function') rlNoteMealsSuggested_(weekStart, suggestions);   // to notice the ones you replace
   return suggestions;
 }

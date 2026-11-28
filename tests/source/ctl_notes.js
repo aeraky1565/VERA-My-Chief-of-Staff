@@ -19,7 +19,7 @@ const CONTROLS = [
   ['any mention of "remind me" routes', nt("var m = t.match(/^(?:remind me", "var m = t.match(/(?:remind me")],
   ['"buy" anywhere routes', nt("var b = t.match(/^buy\\b", "var b = t.match(/\\bbuy\\b")],
   ['"tomorrow" isn’t a due date', nt("due = d[1].toLowerCase() === 'today' ? today : ntAddDays_(today, 1);", "due = '';")],
-  ['shopping ignores the General list', nt("var s = stores.filter(function(x) { return /^(general|any|anything|misc|other|groceries)$/i.test(String(x.storeName || '').trim()); })[0] || stores[0];", 'var s = stores[0];')],
+  ['shopping ignores the General list', nt("      || stores.filter(function(x) { return /^(general|any|anything|misc|other|groceries)$/i.test(String(x.storeName || '').trim()); })[0] || stores[0];", '      || stores[0];')],
   ['a Vault note can be shared', nt("vals[NT_COL_.SHARE] = ntBool_(p.share) && !ntBool_(p.vault) ? 'true' : '';", "vals[NT_COL_.SHARE] = ntBool_(p.share);")],
   ['the header never gets the new columns', nt('  if (Object.keys(want).length) ntSetCells_(head, want);', '')],
   ['Undo leaves the shopping item', nt("if (b.kind === 'shopping') return deleteShoppingItem_(String(b.tabId || ''), b.index);", '')],

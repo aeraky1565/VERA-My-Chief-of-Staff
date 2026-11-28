@@ -180,6 +180,9 @@ var VERA_STATE_BUNDLES_ = {
   // Snooze habits per kind of flag, and when you answer the morning check-in (Learning.js, B2).
   LEARN_SNOOZE:      ['LEARN_SNOOZE'],
   LEARN_TIMING:      ['LEARN_TIMING'],
+  // Recurring tasks you do on your own schedule, and what the meal plan learned (Learning.js, C).
+  LEARN_TASKS:       ['LEARN_TASKS'],
+  LEARN_MEALS:       ['LEARN_MEALS'],
   MAIL:              ['MAIL_COUNTER_PIECES', 'MAIL_COUNTER_PACKAGES', 'MAIL_COUNTER_LAST_SCAN',
                       'MAIL_COUNTER_LAST_SCAN_RUN', 'MAIL_COUNTER_LAST_RESET'],
   // Two bundles on purpose: you set the override from chat or Slack while the

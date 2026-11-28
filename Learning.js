@@ -170,8 +170,9 @@ function rlLearnedLists_(items, cards) {
 /** GET learn_forget — type item|card, key: VERA forgets that one. */
 function webLearnForget_(e) {
   var p = (e && e.parameter) || e || {}, type = String(p.type || ''), key = String(p.key || '');
-  if (!key || (type !== 'item' && type !== 'card' && type !== 'snooze')) return { ok: false, error: 'Which one?' };
+  if (!key || ['item', 'card', 'snooze', 'meal'].indexOf(type) === -1) return { ok: false, error: 'Which one?' };
   return veraLocked_(function() {
+    if (type === 'meal') { var mm = rlMeals_(); if (!(mm.replaced || {})[key]) return { ok: false, error: 'VERA hasn’t learned that one' }; delete mm.replaced[key]; rlMealsSave_(mm); return { ok: true, type: type, key: key }; }
     if (type === 'snooze') { var sm = rlSnoozes_(); if (!sm[key]) return { ok: false, error: 'VERA hasn’t learned that one' }; delete sm[key]; veraStateSet_('LEARN_SNOOZE', { LEARN_SNOOZE: Object.keys(sm).length ? JSON.stringify(sm) : '' }); return { ok: true, type: type, key: key }; }
     if (type === 'item') { var m = rlItems_(); if (!m[key]) return { ok: false, error: 'VERA hasn’t learned that one' }; delete m[key]; rlItemsSave_(m); }
     else { var c = rlCards_(); if (!c[key]) return { ok: false, error: 'VERA hasn’t learned that one' }; delete c[key]; veraStateSet_('LEARN_CARDS', { LEARN_CARDS: Object.keys(c).length ? JSON.stringify(c) : '' }); }
@@ -332,4 +333,287 @@ function webLearnCheckin_(e) {
     delete t[which]; rlTimingSave_(t);
     return { ok: true, which: which, key: s.key, time: s.to };
   });
+}
+
+// ---- the store per item (plan C1) ------------------------------------------------------------
+// Where you buy each item, from Purchase History: purchases in the last RL_STORE_RECENT_DAYS_
+// count double, anything older than a year is ignored. A store is learned once it holds
+// RL_STORE_MIN_ points and most of them. Used when an item is added without a store (Jot a
+// note, chat, Used it, restock) and as a hint on the Shopping list: "You usually buy this at
+// Costco · Move".
+
+var RL_STORE_RECENT_DAYS_ = 60, RL_STORE_WINDOW_DAYS_ = 365, RL_STORE_MIN_ = 3, RL_STORE_SHARE_ = 0.6;
+
+function rlDaysBetween_(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000); }
+
+/** Pure: rows [{norm, store, date}] → {norm: {store, score, total}} for items with a learned store. */
+function rlStoreMap_(rows, today) {
+  var acc = {};
+  (rows || []).forEach(function(r) {
+    var n = String(r.norm || '').trim().toLowerCase(), s = String(r.store || '').trim(), d = String(r.date || '').slice(0, 10);
+    if (!n || !s || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    var age = rlDaysBetween_(d, today);
+    if (age < 0 || age > RL_STORE_WINDOW_DAYS_) return;
+    var w = age <= RL_STORE_RECENT_DAYS_ ? 2 : 1;
+    acc[n] = acc[n] || {}; acc[n][s] = (acc[n][s] || 0) + w;
+  });
+  var out = {};
+  Object.keys(acc).forEach(function(n) {
+    var total = 0, best = '', top = 0;
+    Object.keys(acc[n]).forEach(function(s) { total += acc[n][s]; if (acc[n][s] > top) { top = acc[n][s]; best = s; } });
+    if (top >= RL_STORE_MIN_ && top / total >= RL_STORE_SHARE_) out[n] = { store: best, score: top, total: total };
+  });
+  return out;
+}
+/** Pure: a list's text as the item it names ("🤖 paper towels (est. ~Dec 3)" → "paper towels"). */
+function rlItemNorm_(text) {
+  var t = String(text || '').replace(/^🤖\s*/, '').replace(/\s*\(est\..*?\)$/, '').trim();
+  return (typeof normalizeItemName_ === 'function' ? normalizeItemName_(t) : t.toLowerCase()).toLowerCase();
+}
+/** Pure: the shopping list for a store name: the same name, else one that contains the other. */
+function rlListFor_(lists, store) {
+  var s = String(store || '').trim().toLowerCase();
+  if (!s) return null;
+  return (lists || []).filter(function(l) { return String(l.storeName || '').trim().toLowerCase() === s; })[0]
+    || (lists || []).filter(function(l) { var n = String(l.storeName || '').trim().toLowerCase(); return n && (n.indexOf(s) !== -1 || s.indexOf(n) !== -1); })[0] || null;
+}
+/** Purchase History as [{norm, store, date}]. Never throws. */
+function rlStoreRows_() {
+  try {
+    var sh = getPurchaseHistorySheet_();
+    if (sh.getLastRow() < 2) return [];
+    var tz = Session.getScriptTimeZone();
+    return sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues().map(function(r) {
+      return { norm: String(r[2] || ''), store: String(r[7] || ''), date: r[4] instanceof Date ? Utilities.formatDate(r[4], tz, 'yyyy-MM-dd') : String(r[4] || '').slice(0, 10) };
+    });
+  } catch (e) { return []; }
+}
+/** The store you usually buy an item at, or ''. map: from rlStoreMap_ (read when not given). */
+function rlStoreFor_(name, map) {
+  try { var m = map || rlStoreMap_(rlStoreRows_(), rlDay_()), k = rlItemNorm_(name); return m[k] ? m[k].store : ''; } catch (e) { return ''; }
+}
+/** The shopping list an item usually goes on, or null. */
+function rlUsualList_(lists, name, map) { var s = rlStoreFor_(name, map); return s ? rlListFor_(lists, s) : null; }
+
+/** Pure: the lists with a hint on each open item that's usually bought at another listed store. */
+function rlShoppingHints_(stores, map) {
+  (stores || []).forEach(function(s) {
+    (s.items || []).forEach(function(it) {
+      if (it.done) return;
+      var got = (map || {})[rlItemNorm_(it.text)], to = got ? rlListFor_(stores, got.store) : null;
+      if (to && to.tabId !== s.tabId) { it.usualStore = to.storeName; it.usualTabId = to.tabId; }
+    });
+  });
+  return stores;
+}
+
+/** GET shopping_move — tabId, index, toTabId: the item moves to that store's list. */
+function webShoppingMove_(e) {
+  var p = (e && e.parameter) || {}, from = String(p.tabId || ''), to = String(p.toTabId || ''), index = parseInt(p.index, 10);
+  if (!from || !to || from === to || !(index >= 0)) return { ok: false, error: 'Which item, and to which list?' };
+  var lists = getShoppingList_(), src = lists.filter(function(l) { return l.tabId === from; })[0], dst = lists.filter(function(l) { return l.tabId === to; })[0];
+  var it = src && (src.items || []).filter(function(i) { return i.index === index; })[0];
+  if (!it || !dst) return { ok: false, error: 'That list changed. Reload and try again.' };
+  addShoppingItem_(dst.tabId, it.text);
+  deleteShoppingItem_(src.tabId, it.index);
+  return { ok: true, text: it.text, from: src.storeName, to: dst.storeName };
+}
+
+// ---- recurring tasks you do on your own schedule (plan C3) ----------------------------------
+// Each completion of a recurring task is remembered: the day it was due and the day you did it.
+// A weekday task (weekly, every Sunday) done late on the same other weekday at least 2 of the
+// last 3 times → "change it to every Tuesday?". A task on an interval (every N days, weeks,
+// months, years) whose last 3 gaps between completions all run long or short of it by 3 days
+// and a quarter → "change it to every 2 months?". Move it changes the task; Not now waits 30 days.
+
+var RL_TASK_KEEP_ = 6, RL_MAX_TASKS_ = 60, RL_TASK_LATER_DAYS_ = 30;
+var RL_WEEKDAYS_ = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+var RL_UNIT_DAYS_ = { day: 1, week: 7, month: 30.44, year: 365.25 };
+
+function rlTaskKey_(text) { return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/\|/g, ' ').slice(0, 60); }
+function rlTasks_() { try { return JSON.parse(veraStateGet_('LEARN_TASKS').LEARN_TASKS || '{}') || {}; } catch (e) { return {}; } }
+function rlTasksSave_(m) {
+  var keys = Object.keys(m);
+  if (keys.length > RL_MAX_TASKS_) {
+    var last = function(k) { var d = (m[k].done || []); return d.length ? d[d.length - 1].split(':')[0] : ''; };
+    keys.sort(function(a, b) { return last(b).localeCompare(last(a)); });
+    keys.slice(RL_MAX_TASKS_).forEach(function(k) { delete m[k]; });
+  }
+  veraStateSet_('LEARN_TASKS', { LEARN_TASKS: Object.keys(m).length ? JSON.stringify(m) : '' });
+}
+/** Pure: the map after a completion: done "yyyy-MM-dd:due" pairs, the last RL_TASK_KEEP_. */
+function rlTaskDone_(m, text, cadence, doneIso, dueIso) {
+  var out = JSON.parse(JSON.stringify(m || {})), k = rlTaskKey_(text);
+  if (!k || !/^\d{4}-\d{2}-\d{2}$/.test(String(doneIso))) return out;
+  var e = out[k] || { done: [] };
+  if (e.cadence !== String(cadence || '')) { e = { done: [] }; e.cadence = String(cadence || ''); }   // a changed repeat starts over
+  e.done = (e.done || []).concat([doneIso + ':' + (/^\d{4}-\d{2}-\d{2}$/.test(String(dueIso || '')) ? dueIso : '')]).slice(-RL_TASK_KEEP_);
+  out[k] = e;
+  return out;
+}
+function rlDow_(iso) { return new Date(iso + 'T12:00:00Z').getUTCDay(); }
+function rlCadenceLabel_(unit, n) {
+  if (n === 1) return { day: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' }[unit];
+  return 'Every ' + n + ' ' + unit + 's';
+}
+/** Pure: the suggestion for one task's entry, or null. → {to, text, kind}. today: for Not now. */
+function rlTaskSuggest_(e, today) {
+  if (!e || !e.cadence || (e.later && e.later > today)) return null;
+  var c = typeof parseCadence_ === 'function' ? parseCadence_(e.cadence) : null;
+  if (!c || c.none) return null;
+  var done = (e.done || []).map(function(s) { var p = s.split(':'); return { done: p[0], due: p[1] || '' }; });
+  var weekly = c.weekday != null || (c.unit === 'week' && c.n === 1);
+  if (weekly) {
+    var last = done.slice(-3);
+    if (last.length < 3 || !last.every(function(x) { return x.due && x.done > x.due; })) return null;
+    var count = {}; last.forEach(function(x) { var d = rlDow_(x.done); count[d] = (count[d] || 0) + 1; });
+    var best = Object.keys(count).filter(function(d) { return count[d] >= 2; })[0];
+    if (best == null) return null;
+    var now = c.weekday != null ? c.weekday : rlDow_(last[last.length - 1].due);
+    if (+best === now) return null;
+    var day = RL_WEEKDAYS_[+best];
+    return { kind: 'weekday', to: 'Every ' + day, weekday: +best,
+      text: 'You’ve done this on a ' + day + ' ' + count[best] + ' of the last 3 times, after its ' + RL_WEEKDAYS_[now] + ' due day. Change it to every ' + day + '?' };
+  }
+  if (!c.unit || done.length < 4) return null;
+  var per = RL_UNIT_DAYS_[c.unit] * c.n, slack = Math.max(3, per * 0.25);
+  var gaps = []; for (var i = done.length - 3; i < done.length; i++) gaps.push(rlDaysBetween_(done[i - 1].done, done[i].done));
+  var longer = gaps.every(function(g) { return g >= per + slack; }), shorter = gaps.every(function(g) { return g <= per - slack; });
+  if (!longer && !shorter) return null;
+  var sorted = gaps.slice().sort(function(a, b) { return a - b; }), med = sorted[1];
+  var n = Math.max(1, Math.round(med / RL_UNIT_DAYS_[c.unit]));
+  if (n === c.n || n > 99) return null;
+  var to = rlCadenceLabel_(c.unit, n);
+  return { kind: 'interval', to: to,
+    text: 'The last 3 times you did this about every ' + med + ' days, not ' + String(e.cadence).toLowerCase() + '. Change it to ' + to.toLowerCase() + '?' };
+}
+/** After a recurring task is checked off. Never throws. */
+function rlNoteTaskDone_(text, cadence, dueIso) {
+  try { var b = rlTasks_(), a = rlTaskDone_(b, text, cadence, rlDay_(), dueIso); if (JSON.stringify(a) !== JSON.stringify(b)) rlTasksSave_(a); }
+  catch (e) { Logger.log('rlNoteTaskDone_ (non-fatal): ' + e.message); }
+}
+/** Pure: open tasks with a learnHint where VERA has a suggestion. → the suggestions list for the panel. */
+function rlTaskHints_(tasks, m, today) {
+  var out = [];
+  (tasks || []).forEach(function(t) {
+    if (!t || !t.recurring || t.source === 'google') return;
+    var k = rlTaskKey_(t.task), e = (m || {})[k];
+    if (!e || String(e.cadence) !== String(t.recurring)) return;
+    var s = rlTaskSuggest_(e, today);
+    if (!s) return;
+    t.learnHint = { key: k, text: s.text, to: s.to };
+    out.push({ key: k, task: t.task, id: t.id, text: s.text, to: s.to });
+  });
+  return out;
+}
+/** GET learn_task — key, do apply|later. Apply changes the open task's repeat (and due day, for a weekday). */
+function webLearnTask_(e) {
+  var p = (e && e.parameter) || e || {}, key = String(p.key || ''), how = String(p['do'] || '');
+  if (!key || (how !== 'apply' && how !== 'later')) return { ok: false, error: 'Which task?' };
+  return veraLocked_(function() {
+    var m = rlTasks_(), en = m[key], today = rlDay_();
+    if (!en) return { ok: false, error: 'VERA hasn’t learned that one' };
+    if (how === 'later') { en.later = rlAddDays_(today, RL_TASK_LATER_DAYS_); rlTasksSave_(m); return { ok: true, key: key, until: en.later }; }
+    var s = rlTaskSuggest_(en, today);
+    if (!s) return { ok: false, error: 'Nothing to change right now' };
+    var open = (getOpenTasks() || []).filter(function(t) { return t.source !== 'google' && rlTaskKey_(t.task) === key && String(t.recurring) === String(en.cadence); });
+    if (!open.length) return { ok: false, error: 'That task isn’t open right now' };
+    var params = { id: open[0].id, recurring: s.to };
+    if (s.kind === 'weekday') { var add = (s.weekday - rlDow_(today) + 7) % 7; params.dueDate = rlAddDays_(today, add === 0 ? 7 : add); }
+    webUpdateTask_({ parameter: params });
+    delete m[key]; rlTasksSave_(m);
+    return { ok: true, key: key, id: open[0].id, recurring: s.to, dueDate: params.dueDate || '' };
+  });
+}
+
+// ---- the meal plan (plan C6) -------------------------------------------------------------------
+// What Suggest week learns: meals you marked Again come back once they're 3+ weeks old; a
+// suggestion you replace twice without cooking it isn't suggested again (listed in What VERA
+// learned, with Suggest again); foods on hand, use-soon first, are worked in; and a night that
+// is usually takeout or eating out (4+ of the last 8 weeks it was planned) stays that way.
+
+var RL_MEAL_DROP_ = 2, RL_MEAL_FAV_AGE_ = 21, RL_MEAL_DAY_MIN_ = 4, RL_MEAL_DAY_SHARE_ = 0.6;
+var RL_MEAL_MOVING_ = false;   // a move or swap (moveMealPlanEntry_) isn't a replacement
+
+function rlMeals_() { try { return JSON.parse(veraStateGet_('LEARN_MEALS').LEARN_MEALS || '{}') || {}; } catch (e) { return {}; } }
+function rlMealsSave_(m) { veraStateSet_('LEARN_MEALS', { LEARN_MEALS: JSON.stringify(m) }); }
+function rlMealKey_(name) { return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 60); }
+
+/** Pure: after Suggest week wrote its picks: "weekStart|day" → meal, the last 3 weeks kept. */
+function rlMealsSuggested_(m, weekStart, picks) {
+  var out = JSON.parse(JSON.stringify(m || {})); out.sugg = out.sugg || {};
+  (picks || []).forEach(function(s) { if (s && s.day && s.meal) out.sugg[weekStart + '|' + s.day] = String(s.meal).slice(0, 60); });
+  var keep = Object.keys(out.sugg).map(function(k) { return k.split('|')[0]; }).filter(function(w, i, a) { return a.indexOf(w) === i; }).sort().slice(-3);
+  Object.keys(out.sugg).forEach(function(k) { if (keep.indexOf(k.split('|')[0]) === -1) delete out.sugg[k]; });
+  return out;
+}
+/** Pure: a planned dinner changed before it was cooked. A suggestion replaced counts against it. */
+function rlMealReplace_(m, weekStart, day, oldName, newName, status) {
+  var out = JSON.parse(JSON.stringify(m || {})), slot = weekStart + '|' + day, s = (out.sugg || {})[slot];
+  if (!s || rlMealKey_(s) !== rlMealKey_(oldName) || rlMealKey_(oldName) === rlMealKey_(newName)) return out;
+  if (String(status || 'Planned') !== 'Planned') return out;
+  delete out.sugg[slot];
+  out.replaced = out.replaced || {};
+  var k = rlMealKey_(oldName); out.replaced[k] = (out.replaced[k] || 0) + 1;
+  return out;
+}
+/** Pure: the meals not to suggest again. */
+function rlMealDropped_(m) { var r = (m || {}).replaced || {}; return Object.keys(r).filter(function(k) { return r[k] >= RL_MEAL_DROP_; }); }
+
+/** Pure: what Suggest week should know. rows: Meal Plan rows (any weeks); onHand: [{item, useSoon, status}]. */
+function rlMealContext_(rows, onHand, m, weekStart) {
+  var dropped = rlMealDropped_(m), cutoff = rlAddDays_(weekStart, -RL_MEAL_FAV_AGE_), seen = {};
+  var recent = {}; (rows || []).forEach(function(r) { if (r.mealName && r.weekStart > cutoff && r.weekStart < weekStart) recent[rlMealKey_(r.mealName)] = 1; });
+  var favorites = [];
+  (rows || []).slice().sort(function(a, b) { return String(b.weekStart).localeCompare(String(a.weekStart)); }).forEach(function(r) {
+    var k = rlMealKey_(r.mealName);
+    if (!k || r.rating !== 'again' || r.weekStart > cutoff || recent[k] || seen[k] || dropped.indexOf(k) !== -1) return;
+    seen[k] = 1; favorites.push(r.mealName);
+  });
+  var food = (onHand || []).filter(function(x) { return x && x.item && String(x.status || 'on hand') === 'on hand'; })
+    .sort(function(a, b) { return (b.useSoon ? 1 : 0) - (a.useSoon ? 1 : 0); }).slice(0, 8);
+  var weeks = (rows || []).map(function(r) { return r.weekStart; }).filter(function(w, i, a) { return w < weekStart && a.indexOf(w) === i; }).sort().slice(-8);
+  var days = [];
+  ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function(d) {
+    var planned = (rows || []).filter(function(r) { return r.day === d && r.mealName && weeks.indexOf(r.weekStart) !== -1; });
+    if (planned.length < RL_MEAL_DAY_MIN_) return;
+    var by = {}; planned.forEach(function(r) { if (r.type === 'Takeout' || r.type === 'Eating Out') by[r.type] = (by[r.type] || 0) + 1; });
+    var out = (by.Takeout || 0) + (by['Eating Out'] || 0);
+    if (out / planned.length < RL_MEAL_DAY_SHARE_) return;
+    days.push({ day: d, type: (by.Takeout || 0) >= (by['Eating Out'] || 0) ? 'Takeout' : 'Eating Out', times: out, of: planned.length });
+  });
+  return { favorites: favorites.slice(0, 6), dropped: dropped, food: food.map(function(x) { return { item: x.item, useSoon: !!x.useSoon }; }), days: days };
+}
+/** Pure: the context as lines for the prompt ('' when there is nothing). */
+function rlMealPrompt_(cx) {
+  var l = [];
+  if (cx.favorites.length) l.push('- Bring back one or two of these favourites (marked Again): ' + cx.favorites.join(', '));
+  if (cx.dropped.length) l.push('- Never suggest these (replaced before): ' + cx.dropped.join(', '));
+  if (cx.food.length) l.push('- Use up what is on hand: ' + cx.food.map(function(x) { return x.item + (x.useSoon ? ' (use soon)' : ''); }).join(', '));
+  cx.days.forEach(function(d) { l.push('- ' + d.day + ' is usually ' + d.type.toLowerCase() + ' (' + d.times + ' of the last ' + d.of + '): plan it as ' + d.type); });
+  return l.join('\n');
+}
+/** For suggestWeekMeals_: the prompt lines. Never throws. */
+function rlMealPromptFor_(weekStart) {
+  try {
+    var sheet = getSpreadsheet().getSheetByName(TABS.MEAL_PLAN), rows = sheet ? _readMealPlanRows_(sheet) : [];
+    var onHand = []; try { onHand = ohRead_(ohSheet_()).filter(function(x) { return x.weekStart === weekStart || x.weekStart === addWeeksToStart_(weekStart, -1); }); } catch (e) {}
+    return rlMealPrompt_(rlMealContext_(rows, onHand, rlMeals_(), weekStart));
+  } catch (e) { Logger.log('rlMealPromptFor_ (non-fatal): ' + e.message); return ''; }
+}
+function rlNoteMealsSuggested_(weekStart, picks) { try { rlMealsSave_(rlMealsSuggested_(rlMeals_(), weekStart, picks)); } catch (e) { Logger.log('rlNoteMealsSuggested_ (non-fatal): ' + e.message); } }
+function rlNoteMealReplace_(weekStart, day, oldName, newName, status) {
+  if (RL_MEAL_MOVING_) return;
+  try { var b = rlMeals_(), a = rlMealReplace_(b, weekStart, day, oldName, newName, status); if (JSON.stringify(a) !== JSON.stringify(b)) rlMealsSave_(a); }
+  catch (e) { Logger.log('rlNoteMealReplace_ (non-fatal): ' + e.message); }
+}
+
+/** For What VERA learned: dropped meals (Suggest again), and the nights that are usually out. */
+function rlMealPanel_() {
+  var m = rlMeals_(), out = { dropped: rlMealDropped_(m).map(function(k) { return { key: k, name: k, times: m.replaced[k] }; }), days: [], favorites: [] };
+  try {
+    var sheet = getSpreadsheet().getSheetByName(TABS.MEAL_PLAN), cx = rlMealContext_(sheet ? _readMealPlanRows_(sheet) : [], [], m, getCurrentWeekStart_());
+    out.days = cx.days; out.favorites = cx.favorites;
+  } catch (e) {}
+  return out;
 }

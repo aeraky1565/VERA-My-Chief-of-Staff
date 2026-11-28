@@ -665,7 +665,10 @@ function ShopRow(props){var h=React.createElement,it=props.row.item,view=props.r
       h('button',{type:'button',onClick:props.cancelEdit,style:{minHeight:40,background:'none',border:'1px solid #2a3a60',borderRadius:6,color:'#8a9abf',fontSize:13,padding:'0 10px',cursor:'pointer'}},'Cancel'))
     :h(React.Fragment,null,
       h('span',{className:'shop-name',style:{flex:1,minWidth:0,display:'flex',flexDirection:'column',gap:2,padding:'8px 0',fontSize:15,color:it.done?'#4a5a7a':'#dde1f0',textDecoration:it.done?'line-through':'none',cursor:busy?'wait':'pointer'},onClick:function(){if(!busy)props.onToggle(it.index,it.done);}},view.name,
-        isVERA&&!it.done&&h('span',{className:'shop-vera',style:{fontSize:11,color:'#e3c46a'}},'VERA added'+(view.est?' · runs out ~'+view.est:''))),
+        isVERA&&!it.done&&h('span',{className:'shop-vera',style:{fontSize:11,color:'#e3c46a'}},'VERA added'+(view.est?' · runs out ~'+view.est:'')),
+        // Where you usually buy it (Learning.js): a hint, and Move when the screen can.
+        !it.done&&it.usualStore&&h('span',{className:'shop-usual',style:{fontSize:11,color:'#8ab4f8',display:'inline-flex',alignItems:'center',gap:6,flexWrap:'wrap'}},'You usually buy this at '+it.usualStore,
+          props.onMove&&it.usualTabId?h('button',{type:'button',className:'shop-usual-move','aria-label':'Move '+view.name+' to '+it.usualStore,disabled:busy,onClick:function(e){e.stopPropagation();props.onMove(it.index,it.usualTabId);},style:{minHeight:28,padding:'0 10px',borderRadius:999,border:'1px solid #2a4080',background:'#0a1220',color:'#8ab4f8',fontSize:11,cursor:'pointer'}},'Move'):null)),
       h('button',{type:'button',title:'Edit','aria-label':'Edit '+view.name,onClick:function(e){e.stopPropagation();props.startEdit();},style:{background:'none',border:'none',cursor:'pointer',color:'#6f7fa6',fontSize:15,minWidth:40,minHeight:40,padding:0,flexShrink:0}},'✎'),
       h('button',{type:'button',title:'Delete','aria-label':'Delete '+view.name,onClick:function(e){e.stopPropagation();props.onDelete(it.index);},style:{background:'none',border:'none',cursor:'pointer',color:'#6f7fa6',fontSize:15,minWidth:40,minHeight:40,padding:0,flexShrink:0}},'✕')));}
 
@@ -808,7 +811,8 @@ function ShoppingTab(props){var h=React.createElement,stores=props.stores||[],bu
   var rowProps=function(r){var editing=editingIndex!==null&&editingIndex.tabId===current.tabId&&editingIndex.index===r.item.index;
     var saveEdit=function(){if(editText.trim()){props.onEdit(current.tabId,r.item.index,editText);setEditingIndex(null);}};
     return {key:r.item.index,row:r,busy:busy,editing:editing,editText:editText,setEditText:setEditText,saveEdit:saveEdit,cancelEdit:function(){setEditingIndex(null);},
-      startEdit:function(){setEditingIndex({tabId:current.tabId,index:r.item.index});setEditText(r.item.text);},onToggle:toggle,onDelete:function(i){props.onDelete&&props.onDelete(current.tabId,i);}};};
+      startEdit:function(){setEditingIndex({tabId:current.tabId,index:r.item.index});setEditText(r.item.text);},onToggle:toggle,onDelete:function(i){props.onDelete&&props.onDelete(current.tabId,i);},
+      onMove:props.onMove?function(i,to){props.onMove(current.tabId,i,to);}:null};};
   return h('div',{className:'shop-tab'},
     h('div',{className:'shop-pills',style:{display:'flex',gap:8,overflowX:'auto',paddingBottom:2,marginBottom:12}},stores.map(function(s){var pending=s.items.filter(function(i){return !i.done;}).length,on=s.tabId===current.tabId;
       return h('button',{key:s.tabId,type:'button',className:'shop-pill'+(on?' on':''),'aria-pressed':on,onClick:function(){setActiveStore(s.tabId);setDraft('');},style:{flexShrink:0,display:'inline-flex',alignItems:'center',gap:8,minHeight:44,padding:'0 8px 0 16px',borderRadius:999,cursor:'pointer',fontSize:14,fontWeight:600,background:on?'#c9a84c':'#0d1528',color:on?'#1a1405':'#cfd8ef',border:'1px solid '+(on?'#c9a84c':'#2a3a5c')}},s.storeName,
@@ -16567,6 +16571,20 @@ function App() {
     setBusy(false);
   }
 
+  // To the store you usually buy it at (Learning.js).
+  async function handleMoveShoppingItem(tabId, itemIndex, toTabId) {
+    setBusy(true);
+    try {
+      const r = await apiAction(apiUrl, apiToken, 'shopping_move', { tabId, index: itemIndex, toTabId });
+      if (r && r.ok === false) throw new Error(r.error || '');
+      showToast('✓ Moved to ' + ((r && r.to) || 'its usual store'));
+      await loadShopping(apiUrl, apiToken);
+    } catch (err) {
+      setError('Could not move the item: ' + err.message);
+    }
+    setBusy(false);
+  }
+
   async function handleDeleteShoppingItem(tabId, itemIndex) {
     // Optimistic removal
     setShopping(prev => prev.map(store =>
@@ -16698,6 +16716,7 @@ function App() {
             onEdit={handleUpdateShoppingItem}
             busy={busy}
             onAddText={handleAdd}
+            onMove={handleMoveShoppingItem}
             onScanReceipt={(tabId, file) => resizeImage(file, 1600).then(img => apiPost(apiUrl, apiToken, { action: 'receipt_scan', tabId, image: img.base64, mime: img.mimeType }))}
             onSaveReceipt={(tabId, items) => apiPost(apiUrl, apiToken, { action: 'receipt_log', tabId, items })}
           />

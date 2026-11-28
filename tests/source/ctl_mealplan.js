@@ -105,8 +105,8 @@ const CONTROLS = {
   }),
   'the source day is never cleared': b => {
     const s = b['MealPlan.js'];
-    const clear = '  upsertMealPlanEntry_(fromWeekStart, fromDay, dayDateForWeek_(fromWeekStart, fromDay),\n' +
-                  '    returning.mealName, returning.type, returning.status, returning.notes);';
+    const clear = '    upsertMealPlanEntry_(fromWeekStart, fromDay, dayDateForWeek_(fromWeekStart, fromDay),\n' +
+                  '      returning.mealName, returning.type, returning.status, returning.notes);';
     if (s.indexOf(clear) === -1) throw new Error('the source write moved');
     return { 'MealPlan.js': s.replace(clear, '') };
   },

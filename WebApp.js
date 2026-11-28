@@ -111,6 +111,7 @@ function doGet(e) {
       case 'signal_learned':  return jsonOut_(webSignalLearned_());                  // SignalLearning.js (#260)
       case 'signal_keep':     return jsonOut_(webSignalKeep_(e));
       case 'learn_forget':    return jsonOut_(webLearnForget_(e));                    // Learning.js (B1)
+      case 'learn_task':      return jsonOut_(webLearnTask_(e));                      // Learning.js (C): a recurring task's new repeat
       case 'learn_checkin':   return jsonOut_(peopleOwnerOnly_() || webLearnCheckin_(e));   // Learning.js (B2): Move it / Not now
       case 'signal_auto':     return jsonOut_(webSignalAuto_(e));
       case 'signal_regroup':  return jsonOut_(webSignalRegroup_(e));
@@ -128,6 +129,7 @@ function doGet(e) {
       case 'shopping_add':    return jsonOut_(webAddShoppingItem_(e));
       case 'shopping_delete': return jsonOut_(webDeleteShoppingItem_(e));
       case 'shopping_update': return jsonOut_(webUpdateShoppingItem_(e));
+      case 'shopping_move':   return jsonOut_(webShoppingMove_(e));                   // Learning.js: to the store you usually buy it at
       case 'projects':              return jsonOut_(webGetProjects_());
       case 'create_project':        return jsonOut_(webCreateProject_(e));
       case 'complete_project_task': return jsonOut_(webCompleteProjectTask_(e.parameter.row));
@@ -1217,6 +1219,8 @@ function webGetTasks_() {
       doneThisWeek = tasksDoneRecent_(rows, ftToday_(), 7, TASK_HEADERS.indexOf('Completed'));
     }
   } catch (e) { Logger.log('webGetTasks_: ' + e.message); }
+  // A recurring task you do on your own schedule: the suggested change (Learning.js).
+  try { if (typeof rlTaskHints_ === 'function') rlTaskHints_(tasks, rlTasks_(), ftToday_()); } catch (e) { Logger.log('webGetTasks_: hints (non-fatal) — ' + e.message); }
   return { ok: true, count: tasks.length, tasks: tasks, doneThisWeek: doneThisWeek };
 }
 
@@ -1464,6 +1468,8 @@ function webCompleteTask_(id) {
   if (!isRecurring || !taskText) {
     return { ok: true, id: id, action: 'completed', flag: flag };
   }
+  // When you actually do it, against when it was due (Learning.js).
+  if (typeof rlNoteTaskDone_ === 'function') rlNoteTaskDone_(taskText, recurringVal, dueRaw instanceof Date ? Utilities.formatDate(dueRaw, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(dueRaw || '').slice(0, 10));
 
   const tz      = Session.getScriptTimeZone();
   const today   = new Date(); today.setHours(0, 0, 0, 0);
@@ -1565,6 +1571,8 @@ function webUpdateTask_(e) {
 
 function webGetShopping_() {
   const stores = getShoppingList_();
+  // "You usually buy this at Costco · Move" (Learning.js).
+  if (typeof rlShoppingHints_ === 'function') { try { rlShoppingHints_(stores, rlStoreMap_(rlStoreRows_(), ftToday_())); } catch (e) { Logger.log('webGetShopping_: hints (non-fatal) — ' + e.message); } }
   return { ok: true, count: stores.length, stores: stores };
 }
 

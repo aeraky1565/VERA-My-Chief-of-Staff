@@ -1027,7 +1027,7 @@ function buildChatSystemPrompt_(context) {
     '  mentions a warranty, guarantee or "covered until" date on any object, record it with add_home_item rather\n' +
     '  than only replying \u2014 an unrecorded warranty is one nobody is reminded about.\n' +
     '- For record_home_service: pass the row number from HOME ITEMS above, OR the item name. Sets Last Service=today, computes Next Service, creates a GCal reminder.\n' +
-    '- For add_shopping_item: store_name must partially match one of the SHOPPING STORES listed above.\n' +
+    '- For add_shopping_item: store_name must partially match one of the SHOPPING STORES listed above, or be "usual" when Ahmed doesn\u2019t say a store (VERA puts it where he usually buys it).\n' +
     '- For update_goal: valid fields are "status" (To Do/In Progress/Done/Paused), "title", "category", "progress", "notes". Use goal ID from YEARLY GOALS above.\n' +
     '- For delete_goal / delete_interest: always confirm the item name with Ahmed before deleting.\n' +
     '- For add_thought: use PROACTIVELY — when Ahmed mentions something capturable mid-conversation (a half-formed plan, "I\'ve been thinking about X", "random thought", "some day I want to", "what if we tried", "I should look into", "maybe we should", "I wonder if"), silently capture it with add_thought and mention "I\'ve parked that as a thought for later." Do NOT require Ahmed to explicitly ask. Use add_idea for intentional, structured braindump entries with a clear category. Use add_thought for anything raw, unfiltered, or passing.\n' +
@@ -1957,7 +1957,9 @@ function executeActions_(rawText) {
         if (!asStore || !asText) throw new Error('Store name and item text are both required');
         var asStores = getShoppingList_();
         var asFound  = null;
-        for (var asi = 0; asi < asStores.length; asi++) {
+        // "usual": the store it's usually bought at (Learning.js), else the first list.
+        if (/^(usual|auto|any)$/i.test(asStore)) asFound = (typeof rlUsualList_ === 'function' ? rlUsualList_(asStores, asText) : null) || asStores[0] || null;
+        for (var asi = 0; !asFound && asi < asStores.length; asi++) {
           if (asStores[asi].storeName.toLowerCase().indexOf(asStore.toLowerCase()) !== -1) {
             asFound = asStores[asi]; break;
           }
