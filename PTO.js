@@ -1604,6 +1604,62 @@ function computePTOStats_(ptoResult, cfg, today) {
 
 // ---- VERA Calendar recommendations ------------------------------------------
 
+// ---- Buffer day: when it's worth suggesting (Nov 28) -------------------------------------------
+
+/** Pure: iso + n days. */
+function ptoAddIso_(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+/**
+ * Pure: whether one Friday is worth a buffer day. ctx: {off: {iso: label} (PTO and holidays),
+ * travel: [{from, to, label}], busyDays: heavy days Mon–Thu of that week (nearest Friday only)}.
+ * → {date, why, kind: 'long'|'heavy'} or null.
+ */
+function ptoBufferFor_(fri, ctx, nearest) {
+  var off = ctx.off || {}, travel = ctx.travel || [];
+  var away = function(iso) { return travel.some(function(t) { return t.from && iso >= t.from && iso <= (t.to || t.from); }); };
+  if (off[fri] || away(fri)) return null;                       // already off, or you're traveling
+  var mon = ptoAddIso_(fri, 3), thu = ptoAddIso_(fri, -1);
+  if (off[mon]) return { date: fri, kind: 'long', why: 'makes a 4-day weekend with ' + off[mon] + ' on Monday' };
+  if (off[thu]) return { date: fri, kind: 'long', why: 'makes a 4-day weekend with ' + off[thu] + ' on Thursday' };
+  if (nearest && (ctx.busyDays || 0) >= 3) return { date: fri, kind: 'heavy', why: 'a heavy week (' + ctx.busyDays + ' packed days before it)' };
+  return null;
+}
+/** Pure: the Friday to suggest: a 4-day weekend in the next 3 Fridays first, else this week if it's heavy. */
+function ptoBufferChoose_(fridays, ctx) {
+  var long = null, heavy = null;
+  (fridays || []).forEach(function(f, i) {
+    var r = ptoBufferFor_(f, ctx, i === 0);
+    if (!r) return;
+    if (r.kind === 'long' && !long) long = r;
+    if (r.kind === 'heavy' && !heavy) heavy = r;
+  });
+  return long || heavy;
+}
+/** Days off (PTO, holidays) and trips, from the PTO stats. */
+function ptoBufferContext_(stats, cfg, today) {
+  var off = {}, travel = [];
+  (stats.events || []).forEach(function(e) {
+    if (!e.startDate) return;
+    for (var d = String(e.startDate).slice(0, 10), n = 0; d <= String(e.endDate || e.startDate).slice(0, 10) && n < 60; d = ptoAddIso_(d, 1), n++) off[d] = off[d] || (e.label || 'PTO');
+  });
+  (stats.holidays || []).forEach(function(h) { if (h && h.date) off[h.date] = off[h.date] || h.label || 'a holiday'; });
+  try { var y = today.getFullYear(); [y, y + 1].forEach(function(yy) { var hs = ptsVerizonHolidays_(yy); Object.keys(hs).forEach(function(k) { off[k] = off[k] || hs[k]; }); }); } catch (e) {}
+  (stats.upcomingTravel || []).forEach(function(t) { if (t && t.arrivalDate) travel.push({ from: String(t.arrivalDate).slice(0, 10), to: String(t.departureDate || t.arrivalDate).slice(0, 10), label: t.label }); });
+  ((cfg && cfg.vacationBlocks) || []).forEach(function(b) { if (b && b.start) travel.push({ from: b.start, to: b.end || b.start, label: b.label || 'trip' }); });
+  return { off: off, travel: travel, busyDays: 0 };
+}
+/** Heavy days Mon–Thu of a Friday's week: more than 4 meetings or 5 hours, as the capacity check counts them. */
+function ptoWeekBusyDays_(fridayIso) {
+  if (!fridayIso) return 0;
+  var n = 0, cals = CalendarApp.getAllCalendars();
+  for (var k = 4; k >= 1; k--) {
+    var day = new Date(ptoAddIso_(fridayIso, -k) + 'T00:00:00'), end = new Date(day.getTime() + 86400000), meetings = 0, mins = 0;
+    cals.forEach(function(cal) { try { cal.getEvents(day, end).forEach(function(ev) { if (ev.isAllDayEvent()) return; meetings++; mins += (ev.getEndTime() - ev.getStartTime()) / 60000; }); } catch (e) {} });
+    if (meetings > 4 || mins > 300) n++;
+  }
+  return n;
+}
+
 // ============================================================
 // PTO MEMORY — stateful suggestion store
 // ============================================================
@@ -1805,51 +1861,35 @@ function writeVERARecommendations_(stats, cfg, ss, memory) {
 
   var buf = stats.bufferStatus;
   if (buf.remaining > 0) {
-    // Check trigger: no upcoming PTO in 21 days OR last PTO > 30 days ago
-    var daysSinceLast = 999;
-    var daysToNext    = 999;
+    // A buffer Friday is suggested only when it earns its keep (Nov 28): it makes a 4-day
+    // weekend with PTO or a holiday on the Thursday or Monday (any of the next 3 Fridays), or
+    // the coming week is heavy. Never on a day that's already off, a holiday, or a travel day.
+    var bCtx = ptoBufferContext_(stats, cfg, today);
+    var fridays = [];
+    var fri = new Date(today.getTime()); fri.setDate(fri.getDate() + 1);
+    for (var sb = 0; fridays.length < 3 && sb < 28; sb++) { if (fri.getDay() === 5) fridays.push(Utilities.formatDate(fri, tz, 'yyyy-MM-dd')); fri.setDate(fri.getDate() + 1); }
+    try { bCtx.busyDays = ptoWeekBusyDays_(fridays[0]); } catch (eb) { bCtx.busyDays = 0; }
+    var pick = ptoBufferChoose_(fridays, bCtx);
+    if (pick && bDeclinedUntil && pick.date < bDeclinedUntil) pick = null;   // you deleted that week's suggestion
 
-    for (var j = 0; j < stats.events.length; j++) {
-      var evj = stats.events[j];
-      if (evj.status === 'Used') {
-        var diff1 = Math.round((today.getTime() - new Date(evj.endDate).getTime()) / (24*60*60*1000));
-        if (diff1 >= 0 && diff1 < daysSinceLast) daysSinceLast = diff1;
-      } else if (evj.status === 'Planned') {
-        var diff2 = Math.round((new Date(evj.startDate).getTime() - today.getTime()) / (24*60*60*1000));
-        if (diff2 >= 0 && diff2 < daysToNext) daysToNext = diff2;
+    if (pick && (!bEventId || bEventDate !== pick.date)) {
+      // A new or different Friday: replace what was suggested before.
+      if (bEventId) {
+        for (var i2f = 0; i2f < existing.length; i2f++) { if (existing[i2f].getId() === bEventId) { try { existing[i2f].deleteEvent(); } catch (e2f) {} break; } }
       }
-    }
-
-    var shouldTrigger = (daysSinceLast > 30 || daysToNext > 21);
-
-    // Find nearest upcoming Friday
-    var friday = new Date(today.getTime());
-    friday.setDate(friday.getDate() + 1); // start tomorrow
-    var safetyBreak = 0;
-    while (friday.getDay() !== 5 && safetyBreak < 14) {
-      friday.setDate(friday.getDate() + 1);
-      safetyBreak++;
-    }
-    var fridayStr = Utilities.formatDate(friday, tz, 'yyyy-MM-dd');
-
-    // Skip if today is still within the declined window (i.e. before next Monday)
-    var declinedThisWeek = bDeclinedUntil && todayStr < bDeclinedUntil;
-
-    if (shouldTrigger && !declinedThisWeek && !bEventId) {
-      // No existing tracked event for this Friday — create one
-      var fridayEnd = new Date(friday.getTime());
+      var friday = new Date(pick.date + 'T00:00:00'), fridayEnd = new Date(friday.getTime());
       fridayEnd.setDate(fridayEnd.getDate() + 1);
       try {
-        var bufEvent = vera.createAllDayEvent('VERA Buffer Day — consider taking this off', friday, fridayEnd);
+        var bufEvent = vera.createAllDayEvent('VERA Buffer Day — ' + pick.why, friday, fridayEnd);
         bufEvent.setColor(CalendarApp.EventColor.YELLOW);
         bProps.setProperty('PTO_BUFFER_EVENT_ID',   bufEvent.getId());
-        bProps.setProperty('PTO_BUFFER_EVENT_DATE',  fridayStr);
-        Logger.log('PTO Buffer: created for ' + fridayStr + ' (id: ' + bufEvent.getId() + ')');
+        bProps.setProperty('PTO_BUFFER_EVENT_DATE',  pick.date);
+        Logger.log('PTO Buffer: created for ' + pick.date + ' (' + pick.why + ')');
       } catch(e3) {
         Logger.log('PTO: could not create buffer event: ' + e3.message);
       }
-    } else if (!shouldTrigger || declinedThisWeek) {
-      // Trigger cleared or week declined — remove any lingering tracked event
+    } else if (!pick) {
+      // Nothing worth a buffer day now: remove any lingering tracked event.
       if (bEventId) {
         for (var i2d = 0; i2d < existing.length; i2d++) {
           if (existing[i2d].getId() === bEventId) {
@@ -1860,10 +1900,7 @@ function writeVERARecommendations_(stats, cfg, ss, memory) {
         bProps.deleteProperty('PTO_BUFFER_EVENT_ID');
         bProps.deleteProperty('PTO_BUFFER_EVENT_DATE');
       }
-      if (!shouldTrigger) {
-        // Trigger gone — also clear any lingering declined window
-        bProps.deleteProperty('PTO_BUFFER_DECLINED_UNTIL');
-      }
+      if (bDeclinedUntil && todayStr >= bDeclinedUntil) bProps.deleteProperty('PTO_BUFFER_DECLINED_UNTIL');
     }
   } else {
     // No buffer remaining — clean up if anything was tracked
