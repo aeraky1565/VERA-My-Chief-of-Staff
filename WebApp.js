@@ -111,6 +111,7 @@ function doGet(e) {
       case 'signal_learned':  return jsonOut_(webSignalLearned_());                  // SignalLearning.js (#260)
       case 'signal_keep':     return jsonOut_(webSignalKeep_(e));
       case 'learn_forget':    return jsonOut_(webLearnForget_(e));                    // Learning.js (B1)
+      case 'learn_checkin':   return jsonOut_(peopleOwnerOnly_() || webLearnCheckin_(e));   // Learning.js (B2): Move it / Not now
       case 'signal_auto':     return jsonOut_(webSignalAuto_(e));
       case 'signal_regroup':  return jsonOut_(webSignalRegroup_(e));
       case 'flag_mute':       return jsonOut_(webFlagMute_(id));
@@ -1050,6 +1051,11 @@ function webGetFlags_(e) {
     if (quiet.length) flags.forEach(function(f) { if (slIsQuietKey_(f.key, quiet)) { f.vq = true; f.pattern = extractKeyPattern_(f.key); } });
   } catch (vqErr) { Logger.log('webGetFlags_: quiet patterns (non-fatal) — ' + vqErr.message); }
 
+  // Snooze habits (Learning.js): the kind's usual snooze, offered first in the menu.
+  try {
+    if (typeof rlSnoozes_ === 'function') { var snz = rlSnoozes_(); if (Object.keys(snz).length) flags.forEach(function(f) { var u = rlUsualSnoozeFor_(f.key, snz); if (u) f.usualSnooze = { choice: u.choice, label: u.label }; }); }
+  } catch (snErr) { Logger.log('webGetFlags_: snooze habits (non-fatal) — ' + snErr.message); }
+
   // A combined "Use soon" flag carries its foods, for a Used it button each (OnHand.js).
   try {
     if (typeof ohFlagItems_ === 'function' && flags.some(function(f) { return f.key.indexOf('ONHAND|OH-') === 0 && !f.resolved; })) {
@@ -1280,6 +1286,7 @@ function webSnooze_(id, days, until) {
   try {
     const flagKey = found.sheet.getRange(found.rowNum, 10).getValue(); // Column J: Key
     if (flagKey) recordFlagOutcome_(String(flagKey), 'snoozed');
+    if (flagKey && typeof rlNoteSnooze_ === 'function') rlNoteSnooze_(String(flagKey), until, days, ftToday_());   // snooze habits (Learning.js)
   } catch (slErr) {
     Logger.log('SignalLearning: snooze hook error (non-fatal) — ' + slErr.message);
   }

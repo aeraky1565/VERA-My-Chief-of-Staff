@@ -38,7 +38,7 @@ function ctx(today) {
     veraLocked_: fn => fn() };
   vm.createContext(c);
   vm.runInContext([/var VERA_STATE_BUNDLES_ = \{[\s\S]*?\n\};/.exec(SET)[0], ...['veraStateProp_', 'veraStateNames_', 'veraStateGet_', 'veraStateSet_'].map(n => extractFn(SET, n)),
-    extractFn(PAN, 'normalizeItemName_'), extractFn(HP, 'hpSeasonGuess_'), RL].join('\n'), c);
+    extractFn(PAN, 'normalizeItemName_'), extractFn(HP, 'hpSeasonGuess_'), /var SL_MONTHS_ = .*;/.exec(SL)[0], extractFn(SL, 'extractKeyPattern_'), extractFn(read('Notify.js'), 'notifMinutes_'), extractFn(read('Notify.js'), 'checkinAt_'), RL].join('\n'), c);
   return c;
 }
 
@@ -112,6 +112,74 @@ const GRB = blk(APP, '// ---- GroceryRun (Log a grocery run', '// ---- /GroceryR
 check('the screens take the learned season: both dashboards', /function rcSeasonFor_\(x\)\{return x&&x\.season\?String\(x\.season\):rcSeasonGuess_/.test(GRB) && GRB === blk(LITE, '// ---- GroceryRun (Log a grocery run', '// ---- /GroceryRun ----') && SHB === blk(LITE, '// ---- ShopList (Shopping tab)', '// ---- /ShopList ----'));
 check('…on reading and on turning a line into 🎄 Home', (GRB.match(/rcSeasonFor_\(x\)/g) || []).length === 3 && (SHB.match(/rcSeasonFor_\(x\)/g) || []).length === 2 && !/rcSeasonGuess_\(x\.name\)|[^ ]rcSeasonGuess_\(name\)/.test(GRB + SHB));
 
+
+console.log('\nSnooze habits');
+{
+  const c = ctx();
+  // 2026-11-28 is a Saturday: Monday is 2 days out, so the menu's "Monday" isn't offered; use a Wednesday.
+  const W = '2026-11-25';
+  check('what each snooze was: Tomorrow, 2 days, Monday, A week, Slack’s 3 days, a picked date', J(['2026-11-26', '2026-11-27', '2026-11-30', '2026-12-02', '', '2026-12-25'].map((u, i) => c.rlSnoozeChoice_(u, i === 4 ? 3 : null, W)))
+    === J(['tomorrow', '2days', 'monday', 'week', 'd3', 'date']));
+  check('…and back to a day', c.rlSnoozeUntil_('monday', W) === '2026-11-30' && c.rlSnoozeUntil_('d3', W) === '2026-11-28' && c.rlSnoozeUntil_('week', W) === '2026-12-02' && c.rlSnoozeUntil_('date', W) === '');
+  let m = {};
+  m = c.rlSnoozeRun_(m, 'pto_burn', 'monday', W); m = c.rlSnoozeRun_(m, 'pto_burn', 'monday', W);
+  check('twice is not yet a habit', c.rlSnoozeUsual_(m, 'pto_burn') === null);
+  m = c.rlSnoozeRun_(m, 'pto_burn', 'monday', W);
+  check('three times in a row: the usual, with its label', J(c.rlSnoozeUsual_(m, 'pto_burn')) === J({ choice: 'monday', label: 'Monday', times: 3, at: W }));
+  m = c.rlSnoozeRun_(m, 'pto_burn', 'tomorrow', W);
+  check('a different choice starts the count again', c.rlSnoozeUsual_(m, 'pto_burn') === null);
+  ['date', 'date', 'date'].forEach(x => { m = c.rlSnoozeRun_(m, 'gift', x, W); });
+  check('a date you pick is never suggested', c.rlSnoozeUsual_(m, 'gift') === null);
+  ['', '', ''].forEach(() => c.rlNoteSnooze_('PTO_BURN_BEHIND_2026_11', '2026-11-30', null, W));
+  const kind = c.extractKeyPattern_('PTO_BURN_BEHIND_2026_11');
+  check('a real snooze is noted under the flag’s kind', c.rlUsualSnoozeFor_('PTO_BURN_BEHIND_2026_12').choice === 'monday' && !!c.rlSnoozes_()[kind], J(c.rlSnoozes_()));
+  check('Forget a snooze habit', c.webLearnForget_({ parameter: { type: 'snooze', key: kind } }).ok && !c.rlUsualSnoozeFor_('PTO_BURN_BEHIND_2026_12'));
+}
+
+console.log('\nThe morning check-in time');
+{
+  const c = ctx();
+  let t = {};
+  const day = n => '2026-11-' + String(n).padStart(2, '0');
+  [60, 55, 70, 50, 65, 58, 62].forEach((w, i) => { t = c.rlCiSent_(t, day(2 + i), 390, false); t = c.rlCiAnswer_(t, day(2 + i), 390 + w); t = c.rlCiAnswer_(t, day(2 + i), 390 + w + 200); });
+  check('only the day’s first answer counts', t.wd.length === 7 && t.wd[0] === '2026-11-02:60', J(t.wd));
+  check('seven days: too soon to suggest', c.rlCiSuggest_(t, {}, '2026-11-28').length === 0);
+  t = c.rlCiSent_(t, day(20), 390, false); t = c.rlCiAnswer_(t, day(20), 450);
+  let sg = c.rlCiSuggest_(t, { morning_checkin_time: '06:30' }, '2026-11-28');
+  check('eight days, usually about an hour late: move the 6:30 workday check-in to 7:30', sg.length === 1 && sg[0].which === 'wd' && sg[0].key === 'morning_checkin_time' && sg[0].from === '06:30' && sg[0].to === '07:30' && sg[0].wait === 60, J(sg));
+  check('…said plainly', /usually answer about 60 min after the 6:30 AM check-in \(8 days\)\. Move it to 7:30 AM\?/.test(sg[0] && sg[0].text), sg[0] && sg[0].text);
+  check('weekends are counted apart', c.rlCiSuggest_(t, {}, '2026-11-28').every(x => x.which !== 'we'));
+  let q = {}; for (let i = 1; i <= 9; i++) { q = c.rlCiSent_(q, day(i), 390, false); q = c.rlCiAnswer_(q, day(i), 390 + 30); }
+  check('answering within 45 minutes: no suggestion', c.rlCiSuggest_(q, {}, '2026-11-28').length === 0);
+  let late = {}; for (let i = 1; i <= 9; i++) { late = c.rlCiSent_(late, day(i), 510, true); late = c.rlCiAnswer_(late, day(i), 510 + 180); }
+  const lw = c.rlCiSuggest_(late, {}, '2026-11-28')[0];
+  check('never later than 10:00', lw && lw.which === 'we' && lw.to === '10:00', J(lw));
+  let odd = c.rlCiSent_({}, day(1), 390, false); odd = c.rlCiAnswer_(odd, day(2), 500);
+  check('an answer on another day than the check-in teaches nothing', !odd.wd);
+  check('Not now holds it back until its date', c.rlCiSuggest_(Object.assign({}, t, { later: { wd: '2026-12-20' } }), {}, '2026-11-28').length === 0 && c.rlCiSuggest_(Object.assign({}, t, { later: { wd: '2026-11-20' } }), {}, '2026-11-28').length === 1);
+  c.rlTimingSave_(t);
+  const saved = []; c.webSetConfigValue_ = e => { saved.push(e.parameter); return { ok: true }; }; c.getConfigValues = () => ({ morning_checkin_time: '06:30' });
+  const r = c.webLearnCheckin_({ parameter: { which: 'wd', do: 'apply' } });
+  check('Move it sets the Config time and starts counting again', r.ok && J(saved) === J([{ key: 'morning_checkin_time', value: '07:30' }]) && !c.rlTiming_().wd, J(r));
+  c.rlTimingSave_(t);
+  const l = c.webLearnCheckin_({ parameter: { which: 'wd', do: 'later' } });
+  check('Not now: 30 days', l.ok && l.until === '2026-12-28' && c.rlTiming_().later.wd === '2026-12-28');
+  check('…nothing to move says so', c.webLearnCheckin_({ parameter: { which: 'we', do: 'apply' } }).ok === false);
+}
+
+console.log('\nWiring (B2)');
+{
+  const SLK = read('Slack.js'), REM = read('Reminders.js');
+  check('its own bundles', /LEARN_SNOOZE:\s+\['LEARN_SNOOZE'\]/.test(SET) && /LEARN_TIMING:\s+\['LEARN_TIMING'\]/.test(SET));
+  check('every snooze is noted', /rlNoteSnooze_\(String\(flagKey\), until, days, ftToday_\(\)\)/.test(extractFn(WEB, 'webSnooze_')));
+  check('Flags carry the usual snooze', /f\.usualSnooze = \{ choice: u\.choice, label: u\.label \}/.test(extractFn(WEB, 'webGetFlags_')));
+  check('Slack’s snooze button uses it, and the tap honours it', /'Snooze: ' \+ u\.label : 'Snooze 3 days'/.test(extractFn(SLK, 'buildFlagBlocks_')) && /rlSnoozeUntil_\(sv\[1\], ftToday_\(\)\)/.test(extractFn(SLK, 'handleSlackInteractionSync_')));
+  check('the check-in going out and your first answer are noted', /rlNoteCheckinSent_\(now, weekend\)/.test(extractFn(REM, 'checkMorningWellnessCheckin_')) && /rlNoteCheckinAnswer_\(new Date\(\)\)/.test(extractFn(SLK, 'handleSlackInteractionSync_')));
+  check('Move it is yours alone', /case 'learn_checkin':\s*return jsonOut_\(peopleOwnerOnly_\(\) \|\| webLearnCheckin_\(e\)\)/.test(WEB));
+  check('the panel data', /out\.snoozes = /.test(extractFn(SL, 'webSignalLearned_')) && /out\.checkin = rlCiSuggest_\(/.test(extractFn(SL, 'webSignalLearned_')));
+  check('the morning email is left alone', !/morning_nudge_time|morning_email/.test(RL));
+}
+
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
 const PAGES = process.env.VERA_PAGES_ROOT || ROOT;
 (async () => {
@@ -120,7 +188,9 @@ const PAGES = process.env.VERA_PAGES_ROOT || ROOT;
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const LEARNED = { ok: true, patterns: 12, quiet: [], kept: [], engaged: [], newThisWeek: [],
     receipts: [{ key: 'string lights', name: 'string lights', kind: 'home', season: 'Christmas', times: 2, at: '2026-11-28' }, { key: 'oat milk', name: 'oat milk', kind: 'grocery', season: '', times: 1, at: '2026-11-20' }],
-    cards: [{ key: 'costco|Ahmed', store: 'Costco', who: 'Ahmed', card: 'Costco Visa', times: 3, at: '2026-11-28' }] };
+    cards: [{ key: 'costco|Ahmed', store: 'Costco', who: 'Ahmed', card: 'Costco Visa', times: 3, at: '2026-11-28' }],
+    snoozes: [{ key: 'pto_burn', label: 'pto burn', choice: 'monday', usual: 'Monday', times: 4 }],
+    checkin: [{ which: 'wd', key: 'morning_checkin_time', from: '06:30', to: '07:30', wait: 60, days: 9, text: 'On workdays you usually answer about 60 min after the 6:30 AM check-in (9 days). Move it to 7:30 AM?' }] };
   for (const width of [390, 1280]) {
     console.log('\n@' + width);
     const page = await browser.newPage({ viewport: { width, height: 1000 } });
@@ -133,6 +203,8 @@ const PAGES = process.env.VERA_PAGES_ROOT || ROOT;
       document.querySelectorAll('.modal-overlay').forEach(n => n.remove()); const root = document.getElementById('root'); if (root) root.style.display = 'none';
       const d = document.createElement('div'); d.id = 'sl'; d.style.padding = '0 16px'; document.body.appendChild(d);
       ReactDOM.createRoot(d).render(React.createElement(SysLearned, { apiUrl: 'u', apiToken: 't' }));
+      const f = document.createElement('div'); f.id = 'fc'; f.style.padding = '0 16px'; document.body.appendChild(f); window.__acts = [];
+      ReactDOM.createRoot(f).render(React.createElement(FlagCard, { flag: { id: 'F1', date: '2026-11-25', source: 'Nightly', flag: 'PTO burn behind', reason: 'r', urgency: 'Low', key: 'pto_burn_behind', usualSnooze: { choice: 'week', label: 'A week' } }, onAction: function(a, id, x, until, label) { window.__acts.push([a, id, until, label]); }, busy: false, today: '2026-11-25' }));
     }, LEARNED);
     await page.waitForTimeout(400);
     const t = await page.$eval('#sl', n => n.innerText).catch(() => '');
@@ -142,6 +214,18 @@ const PAGES = process.env.VERA_PAGES_ROOT || ROOT;
     await page.click('#sl .sl-card .sl-forget'); await page.waitForTimeout(80);
     const sent = (await page.evaluate(() => window.__ev)).filter(e => e.action === 'learn_forget').map(e => e.type + ':' + e.key);
     check('Forget sends learn_forget for that one', J(sent) === J(['item:string lights', 'card:costco|Ahmed']), J(sent));
+    const t2 = await page.$eval('#sl', n => n.innerText).catch(() => '');
+    check('the check-in suggestion, with Move it and Not now', /Morning check-in time/.test(t2) && /Move it to 7:30 AM\?/.test(t2) && !!(await page.$('#sl .sl-ci-apply')) && !!(await page.$('#sl .sl-ci-later')), t2);
+    check('Snooze habits: the kind, its usual, Forget', /Snooze habits · 1/i.test(t2) && /pto burn/.test(t2) && /Usually Monday · 4 times in a row/.test(t2), t2);
+    await page.click('#sl .sl-ci-apply'); await page.waitForTimeout(80);
+    await page.click('#sl .sl-snooze .sl-forget'); await page.waitForTimeout(80);
+    const ev2 = (await page.evaluate(() => window.__ev));
+    check('Move it sends learn_checkin apply; Forget sends the snooze', ev2.some(e => e.action === 'learn_checkin' && e.which === 'wd' && e.do === 'apply') && ev2.some(e => e.action === 'learn_forget' && e.type === 'snooze' && e.key === 'pto_burn'));
+    await page.click('#fc .btn-snooze'); await page.waitForTimeout(60);
+    const menu = await page.$$eval('#fc .flag-snooze-menu [role=menuitem]', ns => ns.map(n => n.innerText));
+    check('Flags: your usual snooze comes first, marked', /^A week/.test(menu[0] || '') && /you usually pick this/.test(menu[0] || '') && !!(await page.$('#fc .flag-snooze-usual')) && menu.filter(x => /^A week/.test(x)).length === 1, J(menu));
+    await page.click('#fc .flag-snooze-usual'); await page.waitForTimeout(40);
+    check('…and snoozes a week from today', J(await page.evaluate(() => window.__acts)) === J([['snooze', 'F1', '2026-12-02', 'A week']]));
     check('no sideways scroll, no page errors', !(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) && !errs.length, errs.join(' | '));
     await page.close();
   }

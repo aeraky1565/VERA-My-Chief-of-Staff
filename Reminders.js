@@ -257,6 +257,7 @@ function checkMorningWellnessCheckin_(now, hour, cfg) {
   if (isSlackConfigured_()) {
     sendMorningWellnessSlack_(sleepHours, steps);
     markSent_(ruleKey, 'morning_wellness_checkin');
+    if (typeof rlNoteCheckinSent_ === 'function') rlNoteCheckinSent_(now, weekend);   // when you answer, for a better time (Learning.js)
     Logger.log('checkMorningWellnessCheckin_: sent for ' + dateStr);
   }
 }

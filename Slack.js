@@ -312,12 +312,12 @@ function buildFlagBlocks_(flag) {
           action_id: 'acknowledge_flag',
           value:     String(flag.id || flag.key || ''),
         },
-        {
-          type:      'button',
-          text:      { type: 'plain_text', text: 'Snooze 3 days' },
-          action_id: 'snooze_flag',
-          value:     String(flag.id || flag.key || ''),
-        },
+        (function() {
+          // Your usual snooze for this kind of flag (Learning.js), else 3 days.
+          var u = typeof rlUsualSnoozeFor_ === 'function' && flag.key ? rlUsualSnoozeFor_(flag.key) : null;
+          return { type: 'button', text: { type: 'plain_text', text: u ? 'Snooze: ' + u.label : 'Snooze 3 days' },
+                   action_id: 'snooze_flag', value: String(flag.id || flag.key || '') + (u ? '|' + u.choice : '') };
+        })(),
       ],
     },
     { type: 'divider' },
@@ -811,8 +811,10 @@ function handleSlackInteractionSync_(payload) {
       ackText = ':white_check_mark: Flag acknowledged.';
 
     } else if (actionId === 'snooze_flag') {
-      webSnooze_(value, 3);
-      ackText = ':zzz: Snoozed for 3 days.';
+      // "F12|monday": your usual snooze for this kind (Learning.js); a bare id is 3 days.
+      var sv = String(value || '').split('|'), sUntil = sv[1] && typeof rlSnoozeUntil_ === 'function' ? rlSnoozeUntil_(sv[1], ftToday_()) : '';
+      webSnooze_(sv[0], sUntil ? null : 3, sUntil || undefined);
+      ackText = sUntil ? ':zzz: Snoozed: ' + rlSnoozeLabel_(sv[1]) + ' (' + sUntil + ').' : ':zzz: Snoozed for 3 days.';
 
     } else if (EVENING_MOVE_IDS_[actionId]) {
       // The evening check-in's answer (Gym / Walk / Stretch / Not today), logged to Fitness;
@@ -846,6 +848,7 @@ function handleSlackInteractionSync_(payload) {
         catch (e) { Logger.log('wellness log: ' + e.message); }
       }
       ackText = '\u2705 ' + label + ' ' + wellShow_(metric, val);
+      if (typeof rlNoteCheckinAnswer_ === 'function') rlNoteCheckinAnswer_(new Date());   // how long the check-in waited (Learning.js)
       var newBlocks = wellnessAfterTap_((payload.message && payload.message.blocks) || [], metric, val);
       if (newBlocks.length) updatedBlocks = newBlocks;
     }

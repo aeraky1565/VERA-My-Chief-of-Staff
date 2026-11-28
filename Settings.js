@@ -177,6 +177,9 @@ var VERA_STATE_BUNDLES_ = {
   // and the card per store. One property each, so neither can crowd the other past 9 KB.
   LEARN_ITEMS:       ['LEARN_ITEMS'],
   LEARN_CARDS:       ['LEARN_CARDS'],
+  // Snooze habits per kind of flag, and when you answer the morning check-in (Learning.js, B2).
+  LEARN_SNOOZE:      ['LEARN_SNOOZE'],
+  LEARN_TIMING:      ['LEARN_TIMING'],
   MAIL:              ['MAIL_COUNTER_PIECES', 'MAIL_COUNTER_PACKAGES', 'MAIL_COUNTER_LAST_SCAN',
                       'MAIL_COUNTER_LAST_SCAN_RUN', 'MAIL_COUNTER_LAST_RESET'],
   // Two bundles on purpose: you set the override from chat or Slack while the

@@ -170,10 +170,166 @@ function rlLearnedLists_(items, cards) {
 /** GET learn_forget — type item|card, key: VERA forgets that one. */
 function webLearnForget_(e) {
   var p = (e && e.parameter) || e || {}, type = String(p.type || ''), key = String(p.key || '');
-  if (!key || (type !== 'item' && type !== 'card')) return { ok: false, error: 'Which one?' };
+  if (!key || (type !== 'item' && type !== 'card' && type !== 'snooze')) return { ok: false, error: 'Which one?' };
   return veraLocked_(function() {
+    if (type === 'snooze') { var sm = rlSnoozes_(); if (!sm[key]) return { ok: false, error: 'VERA hasn’t learned that one' }; delete sm[key]; veraStateSet_('LEARN_SNOOZE', { LEARN_SNOOZE: Object.keys(sm).length ? JSON.stringify(sm) : '' }); return { ok: true, type: type, key: key }; }
     if (type === 'item') { var m = rlItems_(); if (!m[key]) return { ok: false, error: 'VERA hasn’t learned that one' }; delete m[key]; rlItemsSave_(m); }
     else { var c = rlCards_(); if (!c[key]) return { ok: false, error: 'VERA hasn’t learned that one' }; delete c[key]; veraStateSet_('LEARN_CARDS', { LEARN_CARDS: Object.keys(c).length ? JSON.stringify(c) : '' }); }
     return { ok: true, type: type, key: key };
+  });
+}
+
+// ---- snooze habits (plan B2) ----------------------------------------------------------------
+// Each snooze is remembered per kind of flag (extractKeyPattern_, SignalLearning.js) as the
+// choice you made: tomorrow, 2 days, Monday, a week, or N days from Slack. The same choice
+// RL_SNOOZE_STREAK_ times in a row makes it that kind's usual: offered first in the Flags menu
+// ("you usually pick this") and on Slack's snooze button. Nothing is snoozed for you. A date
+// you pick yourself is never suggested, and starts the count again.
+
+var RL_SNOOZE_STREAK_ = 3;
+var RL_MAX_SNOOZE_ = 80;
+var RL_SNOOZE_LABELS_ = { tomorrow: 'Tomorrow', '2days': '2 days', monday: 'Monday', week: 'A week' };
+
+/** Pure: days from today to the next Monday, the way the Flags menu counts it (1–7). */
+function rlToMonday_(todayIso) { var dow = new Date(todayIso + 'T12:00:00Z').getUTCDay(); return ((8 - dow) % 7) || 7; }
+function rlAddDays_(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+/** Pure: what a snooze was: tomorrow | 2days | monday | week | dN | date. */
+function rlSnoozeChoice_(until, days, todayIso) {
+  var u = String(until == null ? '' : until).trim();
+  if (!u) { var n = parseInt(days, 10); if (!(n >= 1)) n = 2; return n === 1 ? 'tomorrow' : n === 2 ? '2days' : n === 7 ? 'week' : 'd' + Math.min(n, 365); }
+  var mon = rlToMonday_(todayIso);
+  if (mon > 2 && u === rlAddDays_(todayIso, mon)) return 'monday';
+  if (u === rlAddDays_(todayIso, 1)) return 'tomorrow';
+  if (u === rlAddDays_(todayIso, 2)) return '2days';
+  if (u === rlAddDays_(todayIso, 7)) return 'week';
+  return 'date';
+}
+/** Pure: the day a choice lands on from today, or '' (a picked date has none). */
+function rlSnoozeUntil_(choice, todayIso) {
+  if (choice === 'tomorrow') return rlAddDays_(todayIso, 1);
+  if (choice === '2days') return rlAddDays_(todayIso, 2);
+  if (choice === 'week') return rlAddDays_(todayIso, 7);
+  if (choice === 'monday') return rlAddDays_(todayIso, rlToMonday_(todayIso));
+  var m = /^d(\d{1,3})$/.exec(String(choice || ''));
+  return m ? rlAddDays_(todayIso, Math.max(1, Math.min(365, +m[1]))) : '';
+}
+function rlSnoozeLabel_(choice) { var m = /^d(\d+)$/.exec(String(choice || '')); return RL_SNOOZE_LABELS_[choice] || (m ? m[1] + ' days' : ''); }
+
+/** Pure: the snooze map after one: "choice|times in a row|date" per kind. */
+function rlSnoozeRun_(m, kind, choice, today) {
+  var out = Object.assign({}, m || {}), k = String(kind || '').slice(0, 60);
+  if (!k || !choice) return out;
+  var p = String(out[k] || '').split('|');
+  out[k] = [choice, p[0] === choice ? (parseInt(p[1], 10) || 1) + 1 : 1, today].join('|');
+  return out;
+}
+/** Pure: a kind's usual snooze, or null. */
+function rlSnoozeUsual_(m, kind) {
+  var p = String((m || {})[String(kind || '')] || '').split('|'), times = parseInt(p[1], 10) || 0;
+  if (!p[0] || p[0] === 'date' || times < RL_SNOOZE_STREAK_ || !rlSnoozeLabel_(p[0])) return null;
+  return { choice: p[0], label: rlSnoozeLabel_(p[0]), times: times, at: p[2] || '' };
+}
+function rlSnoozes_() { try { return JSON.parse(veraStateGet_('LEARN_SNOOZE').LEARN_SNOOZE || '{}') || {}; } catch (e) { return {}; } }
+function rlKindOf_(flagKey) { try { return typeof extractKeyPattern_ === 'function' ? extractKeyPattern_(String(flagKey || '')) : ''; } catch (e) { return ''; } }
+
+/** After a snooze. Never throws. */
+function rlNoteSnooze_(flagKey, until, days, todayIso) {
+  try {
+    var kind = rlKindOf_(flagKey);
+    if (!kind) return;
+    var before = rlSnoozes_(), after = rlSnoozeRun_(before, kind, rlSnoozeChoice_(until, days, todayIso), todayIso);
+    var keys = Object.keys(after);
+    if (keys.length > RL_MAX_SNOOZE_) {
+      keys.sort(function(a, b) { return String(after[b].split('|')[2]).localeCompare(String(after[a].split('|')[2])); });
+      keys.slice(RL_MAX_SNOOZE_).forEach(function(k) { delete after[k]; });
+    }
+    if (JSON.stringify(after) !== JSON.stringify(before)) veraStateSet_('LEARN_SNOOZE', { LEARN_SNOOZE: JSON.stringify(after) });
+  } catch (e) { Logger.log('rlNoteSnooze_ (non-fatal): ' + e.message); }
+}
+/** A flag key's usual snooze, or null. Never throws. */
+function rlUsualSnoozeFor_(flagKey, map) {
+  try { var k = rlKindOf_(flagKey); return k ? rlSnoozeUsual_(map || rlSnoozes_(), k) : null; } catch (e) { return null; }
+}
+
+// ---- the morning check-in's time (plan B2) ---------------------------------------------------
+// When the check-in goes out, the minute is noted; your first answer that day notes how long it
+// waited. Workdays and weekends are counted apart (they have their own times). With
+// RL_CI_MIN_DAYS_ answered days, a typical wait (the median) of RL_CI_LATE_MIN_ minutes or more
+// suggests a later time, rounded to 15 minutes and never past 10:00. Nothing moves on its own:
+// What VERA learned offers [Move it] (sets the Config time) or [Not now] (30 days).
+
+var RL_CI_KEEP_ = 14, RL_CI_MIN_DAYS_ = 8, RL_CI_LATE_MIN_ = 45, RL_CI_LATEST_ = 10 * 60, RL_CI_SNOOZE_DAYS_ = 30;
+
+function rlTiming_() { try { return JSON.parse(veraStateGet_('LEARN_TIMING').LEARN_TIMING || '{}') || {}; } catch (e) { return {}; } }
+function rlTimingSave_(t) { veraStateSet_('LEARN_TIMING', { LEARN_TIMING: Object.keys(t).length ? JSON.stringify(t) : '' }); }
+
+/** Pure: the timing state after the check-in went out at minute `at` on `day`. */
+function rlCiSent_(t, day, at, weekend) { var o = JSON.parse(JSON.stringify(t || {})); o.sent = { day: day, at: at, we: !!weekend }; return o; }
+/** Pure: after an answer at minute `now` on `day`: the first answer to today's check-in adds a sample. */
+function rlCiAnswer_(t, day, now) {
+  var o = JSON.parse(JSON.stringify(t || {})), s = o.sent;
+  if (!s || s.day !== day || s.done) return o;
+  var wait = now - s.at;
+  s.done = true;
+  if (wait < 0 || wait > 6 * 60) return o;
+  var k = s.we ? 'we' : 'wd';
+  o[k] = (o[k] || []).concat([day + ':' + Math.round(wait)]).slice(-RL_CI_KEEP_);
+  return o;
+}
+function rlClock_(m) { var h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ':' + (mm < 10 ? '0' : '') + mm + (h < 12 ? ' AM' : ' PM'); }
+function rlHHMM_(m) { var h = Math.floor(m / 60), mm = m % 60; return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm; }
+
+/** Pure: the suggestions: [{which: 'wd'|'we', key, from, to, wait, days, text}]. cfg: Config; today for Not now. */
+function rlCiSuggest_(t, cfg, today) {
+  var out = [];
+  [['wd', false, 'morning_checkin_time', 'workday'], ['we', true, 'morning_checkin_weekend_time', 'weekend']].forEach(function(w) {
+    var xs = ((t || {})[w[0]] || []).map(function(s) { return parseInt(String(s).split(':')[1], 10); }).filter(function(n) { return n >= 0; });
+    if (xs.length < RL_CI_MIN_DAYS_) return;
+    if ((t.later || {})[w[0]] && t.later[w[0]] > today) return;
+    var sorted = xs.slice().sort(function(a, b) { return a - b; }), mid = Math.floor(sorted.length / 2);
+    var med = sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+    if (med < RL_CI_LATE_MIN_) return;
+    var from = typeof checkinAt_ === 'function' ? checkinAt_('morning', cfg || {}, w[1]) : (w[1] ? 510 : 390);
+    var to = Math.min(RL_CI_LATEST_, Math.round((from + med) / 15) * 15);
+    if (to <= from) return;
+    out.push({ which: w[0], key: w[2], from: rlHHMM_(from), to: rlHHMM_(to), wait: med, days: xs.length,
+      text: 'On ' + w[3] + 's you usually answer about ' + med + ' min after the ' + rlClock_(from) + ' check-in (' + xs.length + ' days). Move it to ' + rlClock_(to) + '?' });
+  });
+  return out;
+}
+
+/** From checkMorningWellnessCheckin_: the check-in just went out. Never throws. */
+function rlNoteCheckinSent_(now, weekend) {
+  try {
+    var tz = Session.getScriptTimeZone(), day = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+    var at = parseInt(Utilities.formatDate(now, tz, 'H'), 10) * 60 + parseInt(Utilities.formatDate(now, tz, 'm'), 10);
+    rlTimingSave_(rlCiSent_(rlTiming_(), day, at, weekend));
+  } catch (e) { Logger.log('rlNoteCheckinSent_ (non-fatal): ' + e.message); }
+}
+/** From the Slack handler: a check-in answer. Only the day's first one counts. Never throws. */
+function rlNoteCheckinAnswer_(now) {
+  try {
+    var tz = Session.getScriptTimeZone(), day = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+    var t = rlTiming_();
+    if (!t.sent || t.sent.day !== day || t.sent.done) return;
+    var m = parseInt(Utilities.formatDate(now, tz, 'H'), 10) * 60 + parseInt(Utilities.formatDate(now, tz, 'm'), 10);
+    rlTimingSave_(rlCiAnswer_(t, day, m));
+  } catch (e) { Logger.log('rlNoteCheckinAnswer_ (non-fatal): ' + e.message); }
+}
+
+/** GET learn_checkin — which wd|we, do apply|later. Apply sets the Config time and starts the count again. */
+function webLearnCheckin_(e) {
+  var p = (e && e.parameter) || e || {}, which = String(p.which || ''), how = String(p.do || '');
+  if ((which !== 'wd' && which !== 'we') || (how !== 'apply' && how !== 'later')) return { ok: false, error: 'Which check-in?' };
+  return veraLocked_(function() {
+    var t = rlTiming_(), today = rlDay_();
+    if (how === 'later') { t.later = t.later || {}; t.later[which] = rlAddDays_(today, RL_CI_SNOOZE_DAYS_); rlTimingSave_(t); return { ok: true, which: which, until: t.later[which] }; }
+    var s = rlCiSuggest_(t, getConfigValues() || {}, today).filter(function(x) { return x.which === which; })[0];
+    if (!s) return { ok: false, error: 'Nothing to change right now' };
+    var r = webSetConfigValue_({ parameter: { key: s.key, value: s.to } });
+    if (!r || !r.ok) return r || { ok: false, error: 'Couldn’t save the time' };
+    delete t[which]; rlTimingSave_(t);
+    return { ok: true, which: which, key: s.key, time: s.to };
   });
 }

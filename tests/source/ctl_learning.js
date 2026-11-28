@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_rl');
-const FILES = ['Learning.js', 'HomePurchases.js', 'Settings.js', 'GroceryRun.js', 'Groceries.js', 'Pantry.js', 'WebApp.js', 'SignalLearning.js', 'docs/app.js', 'docs/dashboard-lite.html'];
+const FILES = ['Learning.js', 'HomePurchases.js', 'Notify.js', 'Slack.js', 'Reminders.js', 'Settings.js', 'GroceryRun.js', 'Groceries.js', 'Pantry.js', 'WebApp.js', 'SignalLearning.js', 'docs/app.js', 'docs/dashboard-lite.html'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 const swap = (src, from, to) => {
@@ -13,6 +13,21 @@ const swap = (src, from, to) => {
 };
 const T = 'test_learning.js';
 const CONTROLS = [
+  ["twice is a snooze habit", "Learning.js", "var RL_SNOOZE_STREAK_ = 3;", "var RL_SNOOZE_STREAK_ = 2;"],
+  ["a different snooze keeps counting", "Learning.js", "  out[k] = [choice, p[0] === choice ? (parseInt(p[1], 10) || 1) + 1 : 1, today].join('|');", "  out[k] = [choice, (parseInt(p[1], 10) || 0) + 1, today].join('|');"],
+  ["a picked date is suggested", "Learning.js", "if (!p[0] || p[0] === 'date' || times < RL_SNOOZE_STREAK_ || !rlSnoozeLabel_(p[0])) return null;", "if (!p[0] || times < RL_SNOOZE_STREAK_) return null;"],
+  ["Monday reads as a date", "Learning.js", "  if (mon > 2 && u === rlAddDays_(todayIso, mon)) return 'monday';\n", ""],
+  ["snoozes aren't noted", "WebApp.js", "    if (flagKey && typeof rlNoteSnooze_ === 'function') rlNoteSnooze_(String(flagKey), until, days, ftToday_());", ""],
+  ["Flags don't get the usual", "WebApp.js", "if (u) f.usualSnooze = { choice: u.choice, label: u.label };", ""],
+  ["Slack's button ignores it", "Slack.js", "text: u ? 'Snooze: ' + u.label : 'Snooze 3 days'", "text: 'Snooze 3 days'"],
+  ["every answer counts", "Learning.js", "  if (!s || s.day !== day || s.done) return o;", "  if (!s || s.day !== day) return o;"],
+  ["weekends counted with workdays", "Learning.js", "  var k = s.we ? 'we' : 'wd';", "  var k = 'wd';"],
+  ["a week is enough", "Learning.js", "RL_CI_MIN_DAYS_ = 8,", "RL_CI_MIN_DAYS_ = 7,"],
+  ["any lateness suggests", "Learning.js", "    if (med < RL_CI_LATE_MIN_) return;\n", ""],
+  ["no 10:00 cap", "Learning.js", "var to = Math.min(RL_CI_LATEST_, Math.round((from + med) / 15) * 15);", "var to = Math.round((from + med) / 15) * 15;"],
+  ["Not now does nothing", "Learning.js", "    if ((t.later || {})[w[0]] && t.later[w[0]] > today) return;\n", ""],
+  ["Move it doesn't save", "Learning.js", "    var r = webSetConfigValue_({ parameter: { key: s.key, value: s.to } });", "    var r = { ok: true };"],
+  ["the send isn't noted", "Reminders.js", "    if (typeof rlNoteCheckinSent_ === 'function') rlNoteCheckinSent_(now, weekend);", ""],
   ["a change isn't learned", "Learning.js", "    if (d.changed) m[d.key] = rlItemStr_(", "    if (false) m[d.key] = rlItemStr_("],
   ["confirmations don't count", "Learning.js", "    else if (cur) m[d.key] = rlItemStr_({ kind: cur.kind, season: cur.season, times: cur.times + 1, at: today });", ""],
   ["a season change isn't a change", "Learning.js", " || (kind === 'home' && season !== (gp[1] || ''));", ";"],
