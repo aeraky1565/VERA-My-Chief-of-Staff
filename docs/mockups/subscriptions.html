@@ -85,6 +85,7 @@
   .tag.end{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 40%,var(--line));background:var(--amberbg)}
   .tag.risk{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,var(--line));background:var(--redbg)}
   .tag.who{color:var(--blue)}
+  .tag.other{color:var(--mute);border-style:dashed}
   .tag.vz{color:#ff5a5f;border-color:color-mix(in srgb,#ff5a5f 40%,var(--line));background:rgba(255,90,95,.10)}
   .group-h{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px}
   .group-h h3{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
@@ -129,7 +130,7 @@
 <body>
 <div class="wrap">
   <h1>Subscriptions: mockup</h1>
-  <p class="sub">Home Front › Subscriptions, for you and Victoria. Peacock, Paramount+ and every card credit come from your Bills and Card Perks tabs; the four Verizon perks come from your Verizon screenshot. Rows marked <span class="sample">sample</span> are made up to show the other cases. Tap a subscription to open its details.</p>
+  <p class="sub">Home Front › Subscriptions, for you and Victoria. Peacock, Paramount+ and every card credit come from your Bills and Card Perks tabs; the Verizon perks follow your screenshot, with sample prices. Rows marked <span class="sample">sample</span> are made up to show the other cases. Tap a subscription to open its details.</p>
 
   <div class="tabs" role="tablist">
     <button role="tab" class="on" data-p="page">The page</button>
@@ -145,9 +146,9 @@
     <div class="grid">
       <div class="stack">
         <div class="band">
-          <div><div class="k">List price</div><div class="v num">$77.91<span style="font-size:13px;font-weight:500;color:var(--faint)">/mo</span></div><div class="s">13 subscriptions</div></div>
+          <div><div class="k">List price</div><div class="v num">$94.41<span style="font-size:13px;font-weight:500;color:var(--faint)">/mo</span></div><div class="s">13 you pay for · 1 paid by others</div></div>
           <div class="perk"><div class="k">Card credits cover</div><div class="v num">−$29.44</div><div class="s">2 Platinum credits</div></div>
-          <div class="pay"><div class="k">You pay</div><div class="v num">$48.47<span style="font-size:13px;font-weight:500;color:var(--faint)">/mo</span></div><div class="s num">$582 a year</div></div>
+          <div class="pay"><div class="k">You pay</div><div class="v num">$64.97<span style="font-size:13px;font-weight:500;color:var(--faint)">/mo</span></div><div class="s num">$780 a year</div></div>
         </div>
 
         <div class="card">
@@ -166,6 +167,7 @@
             <button class="chip on">All<span class="n">13</span></button>
             <button class="chip">📺 Streaming<span class="n">4</span></button>
             <button class="chip">📱 Verizon perks<span class="n">4</span></button>
+            <button class="chip">🤝 Paid by others<span class="n">1</span></button>
             <button class="chip">💻 Software<span class="n">2</span></button>
             <button class="chip">📰 News<span class="n">1</span></button>
             <button class="chip">🛒 Memberships<span class="n">2</span></button>
@@ -200,34 +202,34 @@
             </button>
           </div>
 
-          <div class="group-h"><h3>📱 Verizon plan perks</h3><span class="num">$18.50 on the phone bill</span></div>
+          <div class="group-h"><h3>📱 Verizon plan perks</h3><span class="num">$35.00 · on the phone bill</span></div>
           <div class="list">
             <button class="sub-card">
               <div class="logo" style="background:#0b1f5c">D</div>
               <div><div class="nm">Disney+, Hulu, ESPN+</div><div class="pl">Bundle · with ads</div></div>
-              <div class="price"><div class="net num">—</div><div class="per">in the $18.50</div></div>
+              <div class="price"><div class="net num">$10.00</div><div class="per">a month <span class="sample">sample</span></div></div>
               <div class="meta"><span class="tag vz">📱 Verizon perk</span><span class="tag who">Both</span></div>
             </button>
             <button class="sub-card">
               <div class="logo" style="background:#e50914">N</div>
               <div><div class="nm">Netflix &amp; HBO Max</div><div class="pl">Bundle · with ads</div></div>
-              <div class="price"><div class="net num">—</div><div class="per">in the $18.50</div></div>
+              <div class="price"><div class="net num">$10.00</div><div class="per">a month <span class="sample">sample</span></div></div>
               <div class="meta"><span class="tag vz">📱 Verizon perk</span><span class="tag who">Both</span></div>
             </button>
             <button class="sub-card">
               <div class="logo" style="background:#ff0000">▶</div>
               <div><div class="nm">YouTube Premium</div><div class="pl">Ad-free YouTube · YouTube Music</div></div>
-              <div class="price"><div class="net num">—</div><div class="per">in the $18.50</div></div>
+              <div class="price"><div class="net num">$10.00</div><div class="per">a month <span class="sample">sample</span></div></div>
               <div class="meta"><span class="tag vz">📱 Verizon perk</span><span class="tag who">Ahmed</span></div>
             </button>
             <button class="sub-card">
               <div class="logo" style="background:#e60023">♥</div>
               <div><div class="nm">Verizon Family Plus</div><div class="pl">Location sharing · parental controls</div></div>
-              <div class="price"><div class="net num">—</div><div class="per">in the $18.50</div></div>
+              <div class="price"><div class="net num">$5.00</div><div class="per">a month <span class="sample">sample</span></div></div>
               <div class="meta"><span class="tag vz">📱 Verizon perk</span><span class="tag">Other</span></div>
             </button>
           </div>
-          <p class="hint" style="margin:6px 2px 0">Verizon shows one total, $18.50 a month, for all four. Add each perk's price and VERA shows them one by one. They're already part of the Verizon Family Phone Bill, so the Budget doesn't count them twice.</p>
+          <p class="hint" style="margin:6px 2px 0">Each perk has its own price. They're already part of the Verizon Family Phone Bill, so the Budget doesn't count them twice.</p>
 
           <div class="group-h"><h3>🛒 Memberships</h3><span class="num">$12.95 list · you pay $0</span></div>
           <div class="list">
@@ -266,6 +268,17 @@
               <div class="meta"><span class="tag end">📈 Intro ends Jan 14</span><span class="tag who">Victoria</span></div>
             </button>
           </div>
+
+          <div class="group-h"><h3>🤝 Paid by others</h3><span>not in your totals</span></div>
+          <div class="list">
+            <button class="sub-card">
+              <div class="logo" style="background:#232f3e">a</div>
+              <div><div class="nm">Amazon Prime <span class="sample">sample</span></div><div class="pl">Household sharing · Prime Video, free shipping</div></div>
+              <div class="price"><div class="net num" style="color:var(--mute)">$0 to you</div><div class="per">$14.99 paid by your brother</div></div>
+              <div class="meta"><span class="tag other">🤝 Paid by your brother</span><span class="tag who">Both use it</span><span class="tag">No Bills row · not in the Budget</span></div>
+            </button>
+          </div>
+          <p class="hint" style="margin:6px 2px 0">For things you use but someone else pays for: what's included, the login and the manage link are kept here. It never touches your totals, Bills, the Budget or your card credits, and VERA sends no price or renewal reminders for it. You can turn on "Tell me if it ends", in case he cancels.</p>
 
           <div class="addrow"><button class="btn pri" data-go="add">＋ Add a subscription</button><button class="btn" data-go="chat">or tell VERA in Chat</button></div>
         </div>
@@ -374,7 +387,7 @@
           <label class="f">Price<input class="in num" value="$16.99"></label>
           <label class="f">Billed<select class="in"><option>Monthly</option><option>Yearly</option><option>Every 3 months</option></select></label>
           <label class="f">Next charge<input class="in" value="2026-12-04"></label>
-          <label class="f">Paid through<select class="in"><option>AMEX Gold</option><option>AMEX Platinum</option><option>Verizon plan perk</option><option>Included with another subscription</option></select><span class="hint">No credit on Gold covers Spotify</span></label>
+          <label class="f">Paid through<select class="in"><option>AMEX Gold</option><option>AMEX Platinum</option><option>Verizon plan perk</option><option>Included with another subscription</option><option>Paid by someone else…</option></select><span class="hint">No credit on Gold covers Spotify. "Paid by someone else" asks who, and keeps it out of your money.</span></label>
           <label class="f">Account<select class="in"><option>Victoria</option><option>Ahmed</option></select></label>
           <label class="f">Who uses it<select class="in"><option>Both</option><option>Ahmed</option><option>Victoria</option></select></label>
           <label class="f full">What's included<input class="in" value="2 accounts, ad-free music, offline downloads, audiobooks (15 h/mo)"></label>
@@ -391,6 +404,7 @@
           <li>If "Also add it to Bills" is ticked, a Bills row is added (category Subscriptions) and linked. Peacock and Paramount+ are linked to their Bills rows the first time the page opens.</li>
           <li>The matching card credit is found from Card Perks by the card and the perk's name, and its net cost is shown right away. From then on, every charge marks that credit used, so its reminders stop.</li>
           <li>“Verizon plan perk” skips the Bills row, since it’s already in the phone bill.</li>
+          <li>“Paid by someone else” skips Bills, the totals and card credits completely. Only the details are kept.</li>
           <li>Any end date sets up its reminder; nothing else is scheduled.</li>
         </ul>
       </div>
@@ -406,7 +420,7 @@
           <div class="bubble me">add NYT digital, $4 a month on the Gold card, intro ends Jan 14 then $25</div>
           <div class="bubble vera">Added <b>New York Times</b> (📰 News): $4.00/mo on AMEX Gold, Victoria's account. The intro price ends <b>Jan 14</b>, then $25.00. I'll remind you Jan 7. No card credit covers it.<br><span class="hint">Undo · Open</span></div>
           <div class="bubble me">how much are we paying for streaming?</div>
-          <div class="bubble vera">$44.98 a month: $18.50 for the Verizon perks (Disney+/Hulu/ESPN+, Netflix &amp; HBO Max, YouTube Premium) plus Peacock, Paramount+ and Starz. The Platinum credit covers Peacock and Paramount+, so you pay <b>$28.49</b>. The Disney Bundle credit isn't applying, because it's billed to Gold.</div>
+          <div class="bubble vera">$56.48 a month: $30 for the Verizon perks (Disney+/Hulu/ESPN+, Netflix &amp; HBO Max, YouTube Premium) plus Peacock, Paramount+ and Starz. The Platinum credit covers Peacock and Paramount+, so you pay <b>$39.99</b>. Not counted: Prime Video, which your brother pays for. The Disney Bundle credit isn't applying, because it's billed to Gold.</div>
           <div class="bubble me">cancel starz at end of month</div>
           <div class="bubble vera">Starz is <b>set to cancel</b>, ending Jan 12, the end of the paid period. Remember to cancel it at Starz too; I can't do it for you.</div>
         </div>
@@ -447,8 +461,9 @@
             <tr><td>Includes</td><td>NBC next day, live sports, 3 screens</td><td>pre-filled for known services</td></tr>
             <tr><td>Price · Billing</td><td>10.99 · Monthly</td><td>Monthly / Yearly / Every N months</td></tr>
             <tr><td>Next charge</td><td>2026-12-07</td><td>moves on after each charge</td></tr>
-            <tr><td>Paid through</td><td>Card</td><td>Card · Verizon perk · Included with another</td></tr>
+            <tr><td>Paid through</td><td>Card</td><td>Card · Verizon perk · Included with another · Someone else</td></tr>
             <tr><td>Card</td><td>AMEX Platinum</td><td>from Credit Cards (blank for Verizon perks)</td></tr>
+            <tr><td>Paid by</td><td>your brother</td><td>only for “Someone else”; kept out of every total</td></tr>
             <tr><td>Perk</td><td><code>CP-7</code></td><td>Card Perks ID, picked automatically, can be changed</td></tr>
             <tr><td>Bill</td><td>Peacock Subscription</td><td>link to Bills, so the Budget doesn't count it twice</td></tr>
             <tr><td>Account · Users</td><td>Ahmed · Both</td><td></td></tr>
@@ -466,10 +481,11 @@
           <p class="sect">How it fits with what's there</p>
           <ul class="plain">
             <li><b>Bills stay the money record.</b> Peacock and Paramount+ keep their Bills rows; the Budget and cashflow don't change.</li>
-            <li><b>Verizon perks</b> are their own kind: their price is part of the phone bill, so they never get a Bills row of their own. The page shows the $18.50 once.</li>
+            <li><b>Verizon perks</b> are their own kind: their price is part of the phone bill, so they never get a Bills row of their own. Each perk keeps its own price.</li>
+            <li><b>Paid by someone else</b>: listed for reference only. Never in totals, Bills, the Budget, credits or reminders, unless you ask to hear when it ends.</li>
             <li><b>A credit a subscription uses is marked used for you.</b> Nightly, each subscription that charged sets its credit’s <b>Last Used</b> in Card Perks to this month. The “perk expiring” and “use it or lose it” flags then skip it, and any already raised are resolved.</li>
             <li><b>Card Perks stay the credit record.</b> A shared credit (Platinum streaming $25) is split across the subscriptions that use it, cheapest first.</li>
-            <li><b>A Home Front tile</b>: "📺 Subscriptions · you pay $48/mo · 1 trial ending".</li>
+            <li><b>A Home Front tile</b>: "📺 Subscriptions · you pay $65/mo · 1 trial ending".</li>
             <li><b>Chat</b> can add, list, set to cancel and answer "how much…".</li>
             <li><b>Nightly</b>: moves next-charge dates on, ends subscriptions on their end date, and raises the alerts.</li>
           </ul>
