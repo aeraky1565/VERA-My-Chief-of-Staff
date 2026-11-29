@@ -58,7 +58,7 @@
   .secret{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
   .secret .lb{color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
   .secret code{font:600 14px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;overflow-wrap:anywhere}
-  .secret .ctl{display:flex;gap:4px;grid-row:1 / span 2;grid-column:3}
+  .secret .ctl{display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:150px;gap:4px;grid-row:1 / span 2;grid-column:3}
   .used{height:6px;border-radius:99px;background:var(--card);border:1px solid var(--line);overflow:hidden}
   .used i{display:block;height:100%;background:var(--gold)}
   .edit{display:none;gap:6px;align-items:center;flex-wrap:wrap}
@@ -103,7 +103,7 @@
   <div class="grid">
     <div class="stack">
       <div class="band">
-        <div class="tot"><div class="k">On your cards</div><div class="v num">$312.40</div><div class="s">6 cards at 5 stores</div></div>
+        <div class="tot"><div class="k">On your cards</div><div class="v num">$412.03</div><div class="s">8 cards · 1 prepaid works anywhere</div></div>
         <div class="exp"><div class="k">Expiring soon</div><div class="v num">$10.00</div><div class="s">Starbucks bonus, Dec 11</div></div>
         <div><div class="k">To give</div><div class="v num">$75.00</div><div class="s">2 cards bought as presents</div></div>
       </div>
@@ -119,7 +119,7 @@
 
       <div class="card">
         <p class="sect">Your cards</p>
-        <div class="filters"><button class="on">All 6</button><button>Mine 4</button><button>Victoria's 2</button><button>Expiring 1</button></div>
+        <div class="filters"><button class="on">All 8</button><button>Mine 6</button><button>Victoria's 2</button><button>Expiring 1</button></div>
         <div class="stack" id="cards"></div>
         <details>
           <summary>Used up · 3</summary>
@@ -172,6 +172,8 @@
           <div class="bubble v">Added Target $50.00 (••••4417). It's in Home Front › Savings › Gift cards.</div>
           <div class="bubble me">I used $23.40 of the Target card</div>
           <div class="bubble v">Target now shows $26.60.</div>
+          <div class="bubble me">Add a $10 Starbucks bonus card, use by Dec 11</div>
+          <div class="bubble v">Added Starbucks $10.00 bonus card. I'll remind you Nov 11 and Dec 4.</div>
           <div class="bubble me">What gift cards do I have for Costco?</div>
           <div class="bubble v">One: Costco Shop Card, $85.00 (yours).</div>
         </div>
@@ -179,9 +181,9 @@
 
       <div class="card">
         <p class="sect">To give</p>
-        <div class="row"><span><b>Sephora · $50</b><br><span class="hint">For Sarah · birthday Dec 18 · in Gifts</span></span><button class="btn sm">Given</button></div>
+        <div class="row"><span><b>Sephora · $50</b><br><span class="hint">For Victoria · birthday Dec 18 · in Gifts</span><br><span class="chip blue">Hidden from Victoria</span></span><button class="btn sm">Given</button></div>
         <div class="row"><span><b>Barnes &amp; Noble · $25</b><br><span class="hint">For Yasmin · Christmas · in Gifts</span></span><button class="btn sm">Given</button></div>
-        <p class="hint" style="margin-bottom:0">Given cards leave this page and stay on the Gifts entry.</p>
+        <p class="hint" style="margin-bottom:0">Given cards leave this page and stay on the Gifts entry. A card for Victoria is hidden from her automatically; you can switch that per card.</p>
       </div>
 
       <div class="card">
@@ -201,10 +203,12 @@
 var CARDS = [
   {store:'Costco', color:'#c8102e', ab:'C', bal:85, of:100, num:'7015 2234 9981 0063', pin:'4471', who:'You', checked:'Nov 22', exp:'', url:'#'},
   {store:'Target', color:'#cc0000', ab:'T', bal:26.6, of:50, num:'0412 7789 3301 4417', pin:'8820', who:'You', checked:'Today', exp:'', url:'#'},
-  {store:'Starbucks', color:'#00704a', ab:'S', bal:10, of:10, num:'6159 0021 7734 2290', pin:'31907812', who:'Victoria', checked:'Nov 28', exp:'Dec 11', url:'#', note:'Bonus card'},
+  {store:'Starbucks', color:'#00704a', ab:'S', bal:10, of:10, num:'6159 0021 7734 2290', pin:'31907812', who:'Victoria', checked:'Nov 28', exp:'Dec 11', url:'#', kind:'Bonus card'},
   {store:'Starbucks', color:'#00704a', ab:'S', bal:18.8, of:25, num:'6159 0021 5520 7716', pin:'55902231', who:'Victoria', checked:'Nov 28', exp:'', url:'#'},
   {store:"Macy's", color:'#e21a2c', ab:'M', bal:40, of:50, num:'2204 8812 0045 7731', pin:'219', who:'You', checked:'Apr 30', exp:'', url:'#', stale:true},
-  {store:'Amazon', color:'#232f3e', ab:'a', bal:132, of:150, num:'XK4P-9QWT2R-7MZ3', pin:'', who:'You', checked:'Nov 15', exp:'', url:'#'}
+  {store:'Amazon', color:'#232f3e', ab:'a', bal:132, of:150, num:'XK4P-9QWT2R-7MZ3', pin:'', who:'You', checked:'Nov 15', exp:'', url:'#'},
+  {store:'Visa prepaid', color:'#1a1f71', ab:'V', bal:62.15, of:100, num:'4031 6622 0918 5540', pin:'417', pinLb:'CVV', who:'You', checked:'Nov 20', exp:'', url:'#', kind:'Prepaid · any store · exp 08/29'},
+  {store:'Home Depot', color:'#f96302', ab:'H', bal:37.48, of:37.48, num:'9810 4402 7713 0059', pin:'0612', who:'You', checked:'Nov 9', exp:'', url:'#', kind:'Store credit · return'}
 ];
 function money(n){return '$'+n.toFixed(2)}
 function mask(s){var d=s.replace(/[^0-9A-Z]/gi,'');return '•••• '+d.slice(-4)}
@@ -214,13 +218,13 @@ function render(){
     var pct=Math.round((1-c.bal/c.of)*100);
     h+='<div class="gc" data-i="'+i+'">'+
       '<div class="top"><div class="logo" style="background:'+c.color+'">'+c.ab+'</div>'+
-      '<div style="min-width:0"><div class="nm">'+c.store+(c.note?' <span class="hint">· '+c.note+'</span>':'')+'</div>'+
+      '<div style="min-width:0"><div class="nm">'+c.store+(c.kind?' <span class="chip">'+c.kind+'</span>':'')+'</div>'+
       '<div class="meta">'+c.who+' · checked '+c.checked+(c.stale?' <span class="chip">old</span>':'')+(c.exp?' <span class="chip amber">ends '+c.exp+'</span>':'')+'</div></div>'+
       '<div class="bal"><div class="v num">'+money(c.bal)+'</div><div class="of num">of '+money(c.of)+'</div></div></div>'+
       '<div class="used" aria-hidden="true"><i style="width:'+pct+'%"></i></div>'+
       '<div class="secret"><span class="lb">Number</span><code class="num" data-k="num">'+mask(c.num)+'</code>'+
-      '<span class="ctl"><button class="btn sm" data-a="show">Show</button><button class="btn sm ghost" data-a="copy">Copy</button></span>'+
-      '<span class="lb">'+(c.pin?'PIN':'Code')+'</span><code class="num" data-k="pin">'+(c.pin?'••••':'<span class="hint">none on this card</span>')+'</code></div>'+
+      '<span class="ctl"><button class="btn sm" data-a="show">Show</button><button class="btn sm ghost" data-a="copy">Copy #</button>'+(c.pin?'<button class="btn sm ghost" data-a="copypin">Copy '+(c.pinLb||'PIN')+'</button>':'')+'</span>'+
+      '<span class="lb">'+(c.pinLb||'PIN')+'</span><code class="num" data-k="pin">'+(c.pin?'••••':'<span class="hint">none on this card</span>')+'</code></div>'+
       '<div class="acts" style="margin-top:0"><button class="btn sm" data-a="edit">Update balance</button><a class="btn sm ghost" href="'+c.url+'" style="text-decoration:none;display:inline-flex;align-items:center;color:inherit">Check balance ↗</a><button class="btn sm ghost" data-a="done">Mark used up</button></div>'+
       '<div class="edit"><input type="number" step="0.01" value="'+c.bal.toFixed(2)+'" aria-label="New balance" style="width:110px"><button class="btn sm pri" data-a="save">Save</button><span class="hint">Type what the store\'s site shows.</span></div>'+
     '</div>';
@@ -241,6 +245,9 @@ document.getElementById('cards').addEventListener('click',function(ev){
   } else if(a==='copy'){
     try{navigator.clipboard.writeText(c.num.replace(/\s/g,''))}catch(e){}
     toast('Number copied');
+  } else if(a==='copypin'){
+    try{navigator.clipboard.writeText(c.pin)}catch(e){}
+    toast((c.pinLb||'PIN')+' copied');
   } else if(a==='edit'){
     box.querySelector('.edit').classList.toggle('on');
   } else if(a==='save'){
