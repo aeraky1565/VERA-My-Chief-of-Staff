@@ -3257,6 +3257,8 @@ function checkCardPerksExpiring_() {
 
   var flagsGenerated = 0;
   var sharedCal = null;
+  // Credits told "stop reminding me" on the Subscriptions page (Subscriptions.js).
+  var quietPerks = typeof subQuietPerks_ === 'function' ? subQuietPerks_() : [];
 
   data.forEach(function(row) {
     var id          = String(row[0]).trim();
@@ -3272,6 +3274,7 @@ function checkCardPerksExpiring_() {
     if (!activeCards[cardName]) return;   // card not found or marked inactive
     if (needsReview) return;              // paused pending review
     if (isAutopay) return;                // on autopay — fully excluded from tracking
+    if (quietPerks.indexOf(id) !== -1) return;   // "Stop reminding me" in Home Front › Subscriptions
     // A standing benefit has nothing to expire. Without this it would fall to the
     // Monthly default and raise a "use it or lose it" flag, email and calendar
     // event every single month, forever.

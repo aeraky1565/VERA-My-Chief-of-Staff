@@ -990,6 +990,9 @@ function buildChatSystemPrompt_(context) {
     'ACTION:update_loyalty_points|{program}|{new_total}  \u2014 update a loyalty program\'s point balance\n' +
     'ACTION:gift_bought|{item}|{for whom, or blank}|{amount, or blank}  \u2014 a gift or souvenir bought on the trip under way (or just ended): ticks it off Travel \u203a Gifts, or adds it\n' +
     // Reference documents
+    'ACTION:sub_list|{category or blank}  \u2014 the subscriptions (Home Front \u203a Subscriptions): each one\'s price, how it\'s paid, card credits, end dates, and the totals. Use it for any question about subscriptions or streaming costs.\n' +
+    'ACTION:sub_add|{service}|{price}|{Monthly or Yearly}|{card name, or Verizon, or included, or someone else: who}|{Trial, Intro, Cancel or blank}|{end date YYYY-MM-DD or blank}|{price after, or blank}  \u2014 add a subscription. "paid by my brother" \u2192 someone else: my brother (kept out of every total).\n' +
+    'ACTION:sub_cancel|{service}|{end date YYYY-MM-DD or blank}  \u2014 set a subscription to cancel; blank ends it at its next charge (the end of the paid period). It doesn\'t cancel with the provider.\n' +
     'ACTION:eye_rx|{person or blank}  \u2014 the current glasses and contacts prescriptions (Health \u203a Care \u203a Eyes). Use it when asked for an eye, glasses or contacts prescription.\n' +
     'ACTION:fsa_check|{item}  \u2014 is an item or service FSA / HSA eligible? Answers from the FSA documents in Resources (Coverage.js). Use it whenever asked whether something is FSA, HSA or HCSA eligible.\n' +
     'ACTION:read_resource|{resource_name_or_id}  \u2014 fetch and read the full content of a reference document. Only use when Ahmed specifically asks about the contents of a document or policy.\n' +
@@ -2667,6 +2670,15 @@ function executeActions_(rawText) {
       }
 
       // ACTION:read_resource|{name_or_id} — fetch document content; result triggers a second Claude pass
+      else if (type === 'sub_list') {
+        executed.push('SUBS:' + subChatText_((args[0] || '').trim()));
+      }
+      else if (type === 'sub_add') {
+        executed.push('sub_add (' + subChatAdd_((args[0] || '').trim(), (args[1] || '').trim(), (args[2] || '').trim(), (args[3] || '').trim(), (args[4] || '').trim(), (args[5] || '').trim(), (args[6] || '').trim()) + ')');
+      }
+      else if (type === 'sub_cancel') {
+        executed.push('sub_cancel (' + subChatCancel_((args[0] || '').trim(), (args[1] || '').trim()) + ')');
+      }
       else if (type === 'eye_rx') {
         executed.push('EYE_RX:' + eyChatText_((args[0] || '').trim()));
       }
@@ -3013,7 +3025,7 @@ function processChat_(userMessage, sessionId, imageBase64, imageMimeType) {
 
   // Second pass — if read_resource was executed, feed the content back to Claude
   var resourceContents = actionResult.executed.filter(function(x) {
-    return x.indexOf('READ_RESOURCE_CONTENT:') === 0 || x.indexOf('READ_RESOURCE_ERROR:') === 0 || x.indexOf('FSA_CHECK') === 0 || x.indexOf('EYE_RX:') === 0;
+    return x.indexOf('READ_RESOURCE_CONTENT:') === 0 || x.indexOf('READ_RESOURCE_ERROR:') === 0 || x.indexOf('FSA_CHECK') === 0 || x.indexOf('EYE_RX:') === 0 || x.indexOf('SUBS:') === 0;
   });
   if (resourceContents.length > 0) {
     var resourceMsg = 'The following document content was retrieved:\n\n' + resourceContents.join('\n\n') +

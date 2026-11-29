@@ -184,6 +184,8 @@ var VERA_STATE_BUNDLES_ = {
   // Recurring tasks you do on your own schedule, and what the meal plan learned (Learning.js, C).
   LEARN_TASKS:       ['LEARN_TASKS'],
   LEARN_MEALS:       ['LEARN_MEALS'],
+  // Home Front › Subscriptions: dismissed "Needs you" items, credits told to stop reminding, the one-time fill from Bills.
+  SUBSCRIPTIONS:     ['SUB_DISMISSED', 'SUB_QUIET', 'SUB_SEEDED'],
   MAIL:              ['MAIL_COUNTER_PIECES', 'MAIL_COUNTER_PACKAGES', 'MAIL_COUNTER_LAST_SCAN',
                       'MAIL_COUNTER_LAST_SCAN_RUN', 'MAIL_COUNTER_LAST_RESET'],
   // Two bundles on purpose: you set the override from chat or Slack while the

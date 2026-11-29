@@ -141,6 +141,7 @@ function nightlySteps_() {
     S('checkTripDecisions_', 3, function() { checkTripDecisions_(); }),
     S('checkTripDecisionPremises_', 3, function() { checkTripDecisionPremises_(); }),
     // Close last period's lapsed perk flags before raising this period's.
+    S('checkSubscriptions_', 3, function() { checkSubscriptions_(); }),   // Subscriptions.js: before the perk check, so credits a subscription used are already marked
     S('closeExpiredPerkFlags_', 3, function() { closeExpiredPerkFlags_(); }),
     S('checkCardPerksExpiring_', 3, function() { checkCardPerksExpiring_(); }),
     S('checkCardPerksActive_', 3, function() { checkCardPerksActive_(); }),

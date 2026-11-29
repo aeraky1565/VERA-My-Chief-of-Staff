@@ -186,6 +186,7 @@ function doGet(e) {
       case 'bills_schedule':          return jsonOut_(webGetBillsSchedule_()); // BillSchedule.js — tracker amounts + VERA's Bill Schedule
       case 'bills_reconcile':         return jsonOut_(webGetBillsReconcile_(e));
       case 'budget_actuals':          return jsonOut_(webGetBudgetActuals_(e)); // plan vs actual per Budget line, from the uploads
+      case 'subscriptions':           return jsonOut_(webGetSubscriptions_()); // Subscriptions.js — Home Front › Subscriptions: costs, card credits, Verizon perks, end dates
       case 'eyes':                    return jsonOut_(webGetEyes_()); // Eyes.js — Health › Care › Eyes: glasses and contacts prescriptions, usual brands, orders, supply
       case 'eye_photo':               return jsonOut_(webEyePhoto_(e));
       case 'coverage':                return jsonOut_(webGetCoverage_()); // Coverage.js — Health › Care › Coverage: cards (from the cheat sheet), covered, FSA questions, perks
@@ -775,6 +776,10 @@ function doPost(e) {
       case 'eye_read':                   return jsonOut_(webEyeRead_(body));
       case 'recipe_read':                return jsonOut_(webRecipeRead_(body));   // Recipes.js
       case 'recipe_save':                return jsonOut_(webRecipeSave_(body));
+      case 'sub_save':                   return jsonOut_(webSubSave_(body));      // Subscriptions.js
+      case 'sub_end':                    return jsonOut_(webSubEnd_(body));
+      case 'sub_archive':                return jsonOut_(webSubArchive_(body));
+      case 'sub_dismiss':                return jsonOut_(webSubDismiss_(body));
       case 'eye_save':                   return jsonOut_(webEyeSave_(body));
       case 'eye_delete':                 return jsonOut_(webEyeDelete_(body));
       case 'eye_usual_save':             return jsonOut_(webEyeUsualSave_(body));
