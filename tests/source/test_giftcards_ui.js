@@ -20,7 +20,7 @@ check('Gift cards sits after Coupons in Home Front › Savings, in both', [APP, 
 check('the full dashboard offers and draws it', /\{id:'giftcards',label:'🎁 Gift cards'\}/.test(APP) && /sub==='giftcards'&&React\.createElement\(GiftCardsTab,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP));
 check('…and the lite one', /\{ id:'giftcards',\s+label:'🎁 Gift cards'\s+\}/.test(LITE) && /sub === 'giftcards' && \(\s*<GiftCardsTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
 check('the shopping list shows it per store (shared ShopList, both)', [APP, LITE].every(s => s.indexOf("h(GcStoreNote,{apiUrl:props.grocery.apiUrl,apiToken:props.grocery.apiToken,store:current.storeName,variant:'chip',onOpen:props.onOpenGiftCards||null})") !== -1));
-check('the grocery run shows it once a store is picked (shared GroceryRun, both)', [APP, LITE].every(s => s.indexOf("f.store?h(GcStoreNote,{key:'gc',apiUrl:props.apiUrl,apiToken:props.apiToken,store:f.store,variant:'line'}):null") !== -1));
+check('the grocery run shows it once a store is picked (shared GroceryRun, both)', [APP, LITE].every(s => s.indexOf("f.store&&typeof GcStoreNote==='function'?h(GcStoreNote,{key:'gc',apiUrl:props.apiUrl,apiToken:props.apiToken,store:f.store,variant:'line'}):null") !== -1));
 check('Which card leads with it, in both', APP.indexOf("React.createElement(GcStoreNote,{apiUrl:apiUrl,apiToken:apiToken,variant:'which'}),React.createElement(CardWhich,") !== -1 && LITE.indexOf('<GcStoreNote apiUrl={apiUrl} apiToken={apiToken} variant="which" /><CardWhich') !== -1);
 check('the full shopping list chip opens Gift cards', /onOpenGiftCards:function\(\)\{VERA_GOTO_\['home_front'\]='giftcards';openMainTab\('home_front'\);\}/.test(APP));
 
