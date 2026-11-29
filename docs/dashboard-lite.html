@@ -5475,7 +5475,7 @@ var HF_GROUPS=[
   {id:'chores',label:'Chores',icon:'🧹',items:['chores','chores_for_others']},
   {id:'kitchen',label:'Kitchen',icon:'🍽️',items:['meal_plan','recipes','pantry','takeouts']},
   {id:'hosting',label:'Hosting',icon:'🎉',items:['guests','gatherings','guide']},
-  {id:'savings',label:'Savings',icon:'💰',items:['coupons','resell']}];
+  {id:'savings',label:'Savings',icon:'💰',items:['subscriptions','coupons','resell']}];
 // Pure: the groups that have sections on offer, each with those sections in group order ({id,label} from tabs).
 function hfGroupsFor_(tabs,groups){var by={};(tabs||[]).forEach(function(t){by[t.id]=t;});
   return (groups||HF_GROUPS).map(function(g){return {id:g.id,label:g.label,icon:g.icon,tabs:g.items.filter(function(id){return by[id];}).map(function(id){return by[id];})};})
@@ -5864,6 +5864,7 @@ function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub 
     { id:'guests',    label:'👥 Guests'    },
     { id:'gatherings', label:'🎊 Gatherings' },
     { id:'guide',     label:'🧾 Sitter & guest guide' },
+    { id:'subscriptions',      label:'📺 Subscriptions'      },
     { id:'coupons',            label:'🎟️ Coupons'            },
     { id:'resell',             label:'💰 Resell'             },
   ];
@@ -6166,6 +6167,10 @@ function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub 
 
       {sub === 'resell' && (
         <ResellListView apiUrl={apiUrl} apiToken={apiToken} />
+      )}
+
+      {sub === 'subscriptions' && (
+        <SubscriptionsTab apiUrl={apiUrl} apiToken={apiToken} />
       )}
 
       {sub === 'coupons' && (
@@ -13231,6 +13236,161 @@ function JointPlan(props){var h=React.createElement,tb=props.tb,part=props.part,
     (cp.undated||[]).length?h('span',{key:'und',className:'jp-undated',style:{fontSize:12,color:C.warn}},'No due day yet: '+cp.undated.join(', ')+'. Set one on Bills to place it.'):null]);}
 // ---- /JointPlan ----
 
+// ---- SubscriptionsTab (Home Front › Savings › Subscriptions) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// What each subscription costs, what card credits cover, and what you pay; Verizon perks shown at their price
+// but already in the phone bill; "paid by others" listed but in no total. Needs you (trials, intro prices,
+// unused credits, a card renewing), credit meters, coming up, and the add / edit form. Server: Subscriptions.js.
+var SBC={card:'#0d1b3e',br:'#1e3060',deep:'#070f1e',line:'#1c2a48',txt:'#dde1f0',mute:'#8a9abf',soft:'#aab6d6',acc:'#8ab4f8',gold:'#d4b35a',ok:'#8fe3c4',warn:'#f6d27a',bad:'#ffb4a9',vz:'#ff8a8f'};
+var SB_ICONS={Streaming:'📺',Software:'💻',News:'📰',Memberships:'🛒',Other:'📦'};
+function sbMoney_(n){if(n==null||isNaN(n))return '—';var v=Math.round(Number(n)*100)/100;return '$'+(Math.abs(v-Math.round(v))<0.005?Math.round(v).toLocaleString('en-US'):v.toFixed(2));}
+function sbDay_(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return s||'';return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+(+m[3]);}
+function sbPer_(b){b=String(b||'').toLowerCase();if(/year|annual/.test(b))return 'a year';var m=b.match(/every\s+(\d+)/);return m?'every '+m[1]+' months':'a month';}
+// Pure: which rows a chip shows. f: 'all' | a category | 'verizon' | 'others' | 'ending'.
+function sbFilter_(rows,f){return (rows||[]).filter(function(r){if(r.state==='ended')return f==='ended';if(f==='all')return true;if(f==='verizon')return r.phone;if(f==='others')return r.other;
+  if(f==='ending')return r.state==='trial'||r.state==='intro'||r.state==='ending';return !r.phone&&!r.other&&r.category===f;});}
+// Pure: the list in groups: each category (yours), then Verizon perks, then paid by others.
+function sbGroups_(rows,cats){var out=[];(cats||[]).forEach(function(c){var g=rows.filter(function(r){return !r.phone&&!r.other&&r.category===c;});if(g.length)out.push({id:c,label:(SB_ICONS[c]||'')+' '+c,rows:g});});
+  var vz=rows.filter(function(r){return r.phone;});if(vz.length)out.push({id:'verizon',label:'📱 Verizon plan perks',rows:vz,phone:true});
+  var ot=rows.filter(function(r){return r.other;});if(ot.length)out.push({id:'others',label:'🤝 Paid by others',rows:ot,others:true});return out;}
+// Pure: a blank form, or one filled from a row.
+function sbForm_(r){r=r||{};return {id:r.id||'',service:r.service||'',category:r.category||'',plan:r.plan||'',includes:r.includes||'',price:r.price==null?'':String(r.price),billing:r.billing||'Monthly',
+  nextCharge:r.nextCharge||'',paidThrough:r.paidThrough||'Card',card:r.card||'',perk:r.id?(r.perk||'none'):'',bill:r.bill||'',paidBy:r.paidBy||'',account:r.account||'',users:r.users||'',login:r.id?undefined:'',
+  endKind:r.endKind||'',endDate:r.endDate||'',thenPrice:r.thenPrice==null?'':String(r.thenPrice),manageUrl:r.manageUrl||'',notes:r.notes||'',tellIfEnds:!!r.tellIfEnds,addBill:!r.id};}
+function SubscriptionsTab(props){var h=React.createElement,C=SBC;
+  var _d=React.useState(null),d=_d[0],setD=_d[1];
+  var _e=React.useState(''),err=_e[0],setErr=_e[1];
+  var _f=React.useState('all'),filt=_f[0],setFilt=_f[1];
+  var _o=React.useState(''),open=_o[0],setOpen=_o[1];
+  var _m=React.useState(null),form=_m[0],setForm=_m[1];
+  var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
+  var _n=React.useState(''),note=_n[0],setNote=_n[1];
+  function load(){return apiGet(props.apiUrl,props.apiToken,{action:'subscriptions'}).then(function(r){if(r&&r.ok){setD(r);setErr('');}else setErr((r&&r.error)||'Subscriptions couldn’t be read.');}).catch(function(e){setErr(e.message||'Subscriptions couldn’t be read.');});}
+  React.useEffect(function(){load();},[props.apiUrl,props.apiToken]);
+  function post(body,done){setBusy(true);setNote('');return apiPost(props.apiUrl,props.apiToken,body).then(function(r){setBusy(false);if(done)done(r);return load();}).catch(function(e){setBusy(false);setNote(e.message||'That didn’t save.');});}
+  var box={background:C.card,border:'1px solid '+C.br,borderRadius:14,padding:14};
+  var btn=function(label,on,opts){opts=opts||{};return h('button',{type:'button',disabled:busy,onClick:on,style:{padding:'6px 12px',minHeight:34,borderRadius:9,border:'1px solid '+(opts.pri?C.gold:C.br),background:opts.pri?C.gold:opts.ghost?'transparent':C.deep,color:opts.pri?'#1a1405':C.txt,fontSize:12.5,fontWeight:600,cursor:'pointer'}},label);};
+  var sect=function(t){return h('div',{style:{fontSize:11,letterSpacing:'.08em',textTransform:'uppercase',color:C.mute,fontWeight:600,margin:'0 0 8px'}},t);};
+  var tag=function(t,c){return h('span',{style:{fontSize:11.5,borderRadius:6,padding:'1px 7px',border:'1px solid '+(c||C.line),color:c||C.soft,background:C.deep,whiteSpace:'nowrap'}},t);};
+  if(err)return h('div',{className:'sb-tab sb-unavailable',style:Object.assign({},box,{color:C.soft,fontSize:13})},err);
+  if(!d)return h('div',{className:'sb-tab',style:{color:C.mute,fontSize:13,padding:14}},'Loading subscriptions…');
+  var t=d.totals||{},rows=d.rows||[];
+  // ---- add / edit form
+  if(form){var set=function(k){return function(e){var v=e&&e.target?(e.target.type==='checkbox'?e.target.checked:e.target.value):e;setForm(function(f){var n=Object.assign({},f);n[k]=v;
+      if(k==='service'){var kn=(d.known||[]).filter(function(x){return x.name.toLowerCase()===String(v).toLowerCase();})[0];if(kn){if(!f.category)n.category=kn.category;if(!f.includes)n.includes=kn.includes;if(!f.manageUrl)n.manageUrl=kn.url;}}
+      return n;});};};
+    var inp=function(label,k,o){o=o||{};return h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:12.5,color:C.soft,gridColumn:o.full?'1 / -1':undefined}},label,
+      o.options?h('select',{value:form[k]==null?'':form[k],onChange:set(k),style:{padding:'8px 10px',minHeight:38,borderRadius:9,border:'1px solid '+C.br,background:C.deep,color:C.txt}},o.options.map(function(x){var v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;return h('option',{key:v,value:v},l);}))
+      :h('input',{value:form[k]==null?'':form[k],onChange:set(k),type:o.type||'text',list:o.list,placeholder:o.ph||'',inputMode:o.num?'decimal':undefined,'aria-label':label,style:{padding:'8px 10px',minHeight:38,borderRadius:9,border:'1px solid '+C.br,background:C.deep,color:C.txt}}),o.hint?h('span',{style:{fontSize:11.5,color:C.mute}},o.hint):null);};
+    var cardPerks=(d.perks||[]).filter(function(p){return p.monthly&&form.card&&(p.card.toLowerCase().indexOf(form.card.toLowerCase())!==-1||form.card.toLowerCase().indexOf(p.card.toLowerCase())!==-1);});
+    var isCard=form.paidThrough==='Card',other=form.paidThrough==='Someone else';
+    var save=function(){var body=Object.assign({action:'sub_save'},form);if(body.login===undefined)delete body.login;if(body.perk==='')delete body.perk;post(body,function(){setForm(null);setOpen(form.id||'');});};
+    return h('div',{className:'sb-tab sb-form',style:box},
+      sect(form.id?'Edit '+form.service:'Add a subscription'),
+      h('datalist',{id:'sb-known'},(d.known||[]).map(function(k){return h('option',{key:k.name,value:k.name});})),
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,210px),1fr))',gap:10}},
+        inp('Service','service',{list:'sb-known',full:true,hint:'Pick a known one and VERA fills in what’s included, the category and the manage link.'}),
+        inp('Plan','plan',{ph:'e.g. Premium, with ads'}),
+        inp('Category','category',{options:[['','Choose…']].concat((d.categories||[]).map(function(c){return [c,(SB_ICONS[c]||'')+' '+c];}))}),
+        inp('Price','price',{num:true,ph:'10.99'}),
+        inp('Billed','billing',{options:['Monthly','Yearly','Every 3 months','Every 6 months']}),
+        inp('Next charge','nextCharge',{type:'date'}),
+        inp('Paid through','paidThrough',{options:[['Card','A card'],['Verizon perk','A Verizon perk (in the phone bill)'],['Included','Included with another'],['Someone else','Someone else pays']],
+          hint:form.paidThrough==='Verizon perk'?'$0 to the Budget and to “You pay”: it’s already in the phone bill.':other?'Kept here for reference only: in no total, Bills, the Budget or card credits.':''}),
+        isCard?inp('Card','card',{options:[['','Choose…']].concat((d.cards||[]).map(function(c){return [c,c];}))}):null,
+        isCard?inp('Card credit','perk',{options:[['','Pick for me'],['none','None']].concat(cardPerks.map(function(p){return [p.id,p.perk+' ('+sbMoney_(p.monthly)+'/mo)'];})),hint:'A credit it uses is marked used in Card Perks every month, so its reminders stop.'}):null,
+        other?inp('Who pays','paidBy',{ph:'e.g. my brother'}):null,
+        inp('Account','account',{ph:'Ahmed or Victoria'}),
+        inp('Who uses it','users',{ph:'Both'}),
+        d.owner?inp('Login','login',{ph:'email (only you see it)'}):null,
+        inp('What’s included','includes',{full:true}),
+        inp('End date kind','endKind',{options:[['','None · keeps renewing'],['Trial','Trial ends'],['Intro','Intro price ends'],['Cancel','Set to cancel']]}),
+        form.endKind?inp(form.endKind==='Cancel'?'Ends on':'Ends on','endDate',{type:'date'}):null,
+        form.endKind==='Trial'||form.endKind==='Intro'?inp('Price after','thenPrice',{num:true}):null,
+        inp('Manage link','manageUrl',{ph:'https://',full:true}),
+        inp('Notes','notes',{full:true}),
+        isCard&&(d.bills||[]).length?inp('Bills row','bill',{options:[['','None']].concat((d.bills||[]).map(function(b){return [b,b];})),hint:'Linked, so the Budget keeps counting it once.'}):null),
+      isCard&&!form.id&&!form.bill?h('label',{style:{display:'flex',gap:8,alignItems:'center',fontSize:13,color:C.soft,marginTop:10}},h('input',{type:'checkbox',checked:!!form.addBill,onChange:set('addBill')}),'Also add it to Bills, so the Budget counts it'):null,
+      other?h('label',{style:{display:'flex',gap:8,alignItems:'center',fontSize:13,color:C.soft,marginTop:10}},h('input',{type:'checkbox',checked:!!form.tellIfEnds,onChange:set('tellIfEnds')}),'Tell me if it ends'):null,
+      note?h('div',{role:'alert',style:{color:C.bad,fontSize:13,marginTop:10}},note):null,
+      h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}},btn(form.id?'Save':'Add '+(form.service||'subscription'),save,{pri:true}),btn('Cancel',function(){setForm(null);setNote('');},{ghost:true})));}
+  // ---- the page
+  var byId={};rows.forEach(function(r){byId[r.id]=r;});
+  var act=function(n,a){if(a==='quiet')return btn('Stop reminding me about this credit',function(){post({action:'sub_dismiss',key:n.key,quietPerk:n.perkId});},{ghost:true});
+    if(a==='keep')return btn('Keep it',function(){post({action:'sub_dismiss',key:n.key});});
+    if(a==='cancel'){var r=byId[n.subId];return btn('Set to cancel',function(){post({action:'sub_end',id:n.subId,kind:'Cancel',date:(r&&(r.endDate||r.next))||d.today});});}
+    if(a==='edit')return btn('Edit',function(){setForm(sbForm_(byId[n.subId]));});return null;};
+  var sevC={amber:C.warn,red:C.bad,green:C.ok,blue:C.acc};
+  var needs=(d.needs||[]);
+  var band=h('div',{className:'sb-band',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,104px),1fr))',gap:1,background:C.br,border:'1px solid '+C.br,borderRadius:14,overflow:'hidden'}},
+    [['List price',sbMoney_(t.list),'/mo',(t.count||0)+' you pay for'+(t.others?' · '+t.others+' paid by others':''),C.txt],
+     ['Card credits cover','−'+sbMoney_(t.covered),'',(t.creditCount||0)+' credit'+(t.creditCount===1?'':'s'),C.ok],
+     ['You pay',sbMoney_(t.pay),'/mo',sbMoney_(t.yearly)+' a year',C.gold]].map(function(x){return h('div',{key:x[0],style:{background:C.card,padding:'12px 14px'}},
+      h('div',{style:{fontSize:11.5,color:C.mute}},x[0]),h('div',{className:'sb-num',style:{fontSize:20,fontWeight:700,color:x[4],fontVariantNumeric:'tabular-nums'}},x[1],x[2]?h('span',{style:{fontSize:13,fontWeight:500,color:C.mute}},x[2]):null),
+      h('div',{style:{fontSize:12,color:C.soft}},x[3]));}));
+  var phoneLine=t.phoneCount?h('div',{className:'sb-phone',style:{fontSize:12.5,color:C.soft,margin:'8px 2px 0'}},'Plus '+sbMoney_(t.phone)+'/mo of Verizon perks ('+t.phoneCount+') already in your phone bill: $0 to the Budget, no bill reminders.'):null;
+  var needBox=needs.length?h('div',{className:'sb-needs',style:box},sect('Needs you · '+needs.length),h('div',{style:{display:'flex',flexDirection:'column',gap:8}},needs.map(function(n){return h('div',{key:n.key,className:'sb-need',style:{display:'flex',gap:10,alignItems:'flex-start',padding:'10px 12px',borderRadius:12,border:'1px solid '+C.line,background:C.deep}},
+      h('div',{'aria-hidden':true,style:{width:28,height:28,borderRadius:8,display:'grid',placeItems:'center',flex:'none',color:sevC[n.sev]||C.acc,border:'1px solid '+(sevC[n.sev]||C.acc)}},n.icon||'•'),
+      h('div',{style:{flex:1,minWidth:0}},h('div',{style:{fontWeight:600,fontSize:14,color:C.txt}},n.title),h('div',{style:{fontSize:12.5,color:C.soft}},n.detail),
+        h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginTop:6}},(n.actions||[]).map(function(a){return h(React.Fragment,{key:a},act(n,a));}),btn('Dismiss',function(){post({action:'sub_dismiss',key:n.key});},{ghost:true}))));}))):null;
+  var cats=[];rows.forEach(function(r){if(!r.phone&&!r.other&&r.state!=='ended'&&cats.indexOf(r.category)===-1)cats.push(r.category);});
+  var chips=[['all','All',rows.filter(function(r){return r.state!=='ended';}).length]].concat((d.categories||[]).filter(function(c){return cats.indexOf(c)!==-1;}).map(function(c){return [c,(SB_ICONS[c]||'')+' '+c,sbFilter_(rows,c).length];}),
+    [['verizon','📱 Verizon perks',sbFilter_(rows,'verizon').length],['others','🤝 Paid by others',sbFilter_(rows,'others').length],['ending','Ending soon',sbFilter_(rows,'ending').length],['ended','Ended',sbFilter_(rows,'ended').length]]).filter(function(c){return c[0]==='all'||c[2]>0;});
+  var shown=sbFilter_(rows,filt),groups=filt==='ended'?[{id:'ended',label:'Ended',rows:shown}]:sbGroups_(shown,d.categories);
+  var card=function(r){var isOpen=open===r.id,price=r.priceNow;
+    var right=r.other?h('div',{style:{textAlign:'right'}},h('div',{style:{fontSize:15,fontWeight:700,color:C.soft}},'$0 to you'),h('div',{style:{fontSize:11.5,color:C.mute}},sbMoney_(price)+' paid by '+(r.paidBy||'someone else')))
+      :h('div',{style:{textAlign:'right'}},r.covered>0?h('div',{style:{fontSize:12,color:C.mute,textDecoration:'line-through'}},sbMoney_(r.monthly)):null,
+        h('div',{className:'sb-net',style:{fontSize:17,fontWeight:700,color:r.covered>0&&r.net===0?C.ok:C.txt,fontVariantNumeric:'tabular-nums'}},r.state==='trial'?'$0':r.covered>0?sbMoney_(r.net):sbMoney_(price)),
+        h('div',{style:{fontSize:11.5,color:C.mute}},r.state==='trial'?'then '+sbMoney_(r.after):r.state==='intro'?'then '+sbMoney_(r.after):r.phone?'in the phone bill':sbPer_(r.billing)));
+    var tags=[];
+    if(r.covered>0)tags.push(tag('💳 '+r.perkName,C.ok));
+    if(r.phone)tags.push(tag('📱 Verizon perk',C.vz));
+    if(r.other)tags.push(tag('🤝 Paid by '+(r.paidBy||'someone else')));
+    if(r.included)tags.push(tag('Included'));
+    if(r.warn)tags.push(tag('⚠ '+r.warn,C.bad));
+    if(r.state==='trial')tags.push(tag('⏳ Trial ends '+sbDay_(r.endDate),C.warn));
+    if(r.state==='intro')tags.push(tag('📈 Intro ends '+sbDay_(r.endDate),C.warn));
+    if(r.state==='ending')tags.push(tag('Set to cancel · ends '+sbDay_(r.endDate),C.warn));
+    if(r.users||r.account)tags.push(tag(r.users||r.account,C.acc));
+    if(r.next&&!r.phone)tags.push(tag('Next charge '+sbDay_(r.next)));
+    if(r.card&&!r.covered)tags.push(tag(r.card));
+    var dl=function(k,v){return v?[h('dt',{key:k+'t',style:{color:C.mute}},k),h('dd',{key:k+'d',style:{margin:0,color:C.txt}},v)]:[];};
+    return h('div',{key:r.id,className:'sb-sub',style:{border:'1px solid '+(isOpen?C.acc:C.line),borderRadius:12,background:C.card}},
+      h('button',{type:'button','aria-expanded':isOpen,onClick:function(){setOpen(isOpen?'':r.id);},style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:'4px 12px',width:'100%',textAlign:'left',background:'none',border:0,padding:12,color:C.txt,cursor:'pointer'}},
+        h('div',null,h('div',{style:{fontWeight:700,fontSize:15}},r.service),h('div',{style:{fontSize:12.5,color:C.soft}},[r.plan,r.includes].filter(Boolean).join(' · ').slice(0,120))),right,
+        h('div',{style:{gridColumn:'1 / -1',display:'flex',flexWrap:'wrap',gap:6,marginTop:4}},tags.map(function(x,i){return h(React.Fragment,{key:i},x);}))),
+      isOpen?h('div',{className:'sb-detail',style:{borderTop:'1px solid '+C.line,padding:12}},
+        h('dl',{style:{display:'grid',gridTemplateColumns:'minmax(90px,130px) minmax(0,1fr)',gap:'6px 12px',fontSize:13,margin:0}},
+          dl('Included',r.includes),dl('Price',sbMoney_(r.price)+' '+sbPer_(r.billing)+(r.thenPrice!=null&&r.endKind?' · then '+sbMoney_(r.thenPrice):'')),
+          dl('Paid through',r.phone?'Verizon perk (in the phone bill)':r.other?'Paid by '+(r.paidBy||'someone else'):r.included?'Included with another subscription':(r.card||'Card not set')+(r.covered>0?' · '+r.perkName+' covers '+sbMoney_(r.covered)+'/mo, marked used in Card Perks each month':'')),
+          dl('Account',r.account),dl('Who uses it',r.users),dl('Login',r.login),dl('Bills row',r.bill?r.bill+' (linked)':''),dl('Notes',r.notes)),
+        h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}},
+          btn('Edit',function(){setForm(sbForm_(r));}),
+          r.endKind==='Cancel'?btn('Keep it after all',function(){post({action:'sub_end',id:r.id,kind:''});}):btn('Set to cancel',function(){post({action:'sub_end',id:r.id,kind:'Cancel',date:r.next||d.today});}),
+          r.manageUrl?h('a',{href:r.manageUrl,target:'_blank',rel:'noopener noreferrer',style:{alignSelf:'center',color:C.acc,fontSize:13}},'Manage at the provider ↗'):null,
+          btn('Archive',function(){post({action:'sub_archive',id:r.id});setOpen('');},{ghost:true}))):null);};
+  var list=h('div',{className:'sb-list'},
+    h('div',{role:'group','aria-label':'Show',style:{display:'flex',gap:6,flexWrap:'wrap',margin:'2px 0 10px'}},chips.map(function(c){var on=filt===c[0];return h('button',{key:c[0],type:'button','aria-pressed':on,onClick:function(){setFilt(c[0]);},
+      style:{border:'1px solid '+(on?C.gold:C.line),background:on?'rgba(212,179,90,.12)':C.deep,color:on?C.txt:C.soft,borderRadius:99,padding:'4px 11px',minHeight:32,fontSize:12.5,fontWeight:600,cursor:'pointer'}},c[1],' ',h('span',{style:{color:C.mute,fontWeight:500}},c[2]));})),
+    rows.length?null:h('div',{style:Object.assign({},box,{color:C.soft,fontSize:13})},'No subscriptions yet. Add one, or tell VERA in Chat: “add Netflix, $17.99 a month on the Gold card”.'),
+    groups.map(function(g){var gl=g.rows.reduce(function(n,r){return n+(r.counted?r.monthly:0);},0),gp=g.rows.reduce(function(n,r){return n+(r.counted?r.net:0);},0),ph=g.rows.reduce(function(n,r){return n+(r.phone?r.monthly:0);},0);
+      return h('div',{key:g.id,className:'sb-group'},h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8,margin:'14px 2px 6px'}},
+        h('h3',{style:{margin:0,fontSize:13,letterSpacing:'.06em',textTransform:'uppercase',color:C.mute}},g.label),
+        h('span',{style:{fontSize:12.5,color:C.soft,fontVariantNumeric:'tabular-nums'}},g.others?'not in your totals':g.phone?sbMoney_(ph)+' · in the phone bill':sbMoney_(gl)+' list · you pay '+sbMoney_(gp))),
+        h('div',{style:{display:'flex',flexDirection:'column',gap:8}},g.rows.map(card)));}),
+    h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}},btn('＋ Add a subscription',function(){setForm(sbForm_(null));setNote('');},{pri:true})));
+  var meters=(d.meters||[]).length?h('div',{className:'sb-meters',style:box},sect('Card credits this month'),(d.meters||[]).map(function(m){var pct=m.credit?Math.min(100,Math.round(m.used/m.credit*100)):0;
+    return h('div',{key:m.id,style:{display:'flex',flexDirection:'column',gap:6,padding:'10px 0',borderTop:'1px solid '+C.line}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:13.5}},h('b',{style:{fontWeight:600}},m.card+' · '+m.perk),h('span',{style:{fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'}},sbMoney_(m.used)+' of '+sbMoney_(m.credit))),
+      h('div',{role:'img','aria-label':pct+'% used',style:{height:8,borderRadius:99,background:C.deep,border:'1px solid '+C.line,overflow:'hidden'}},h('i',{style:{display:'block',height:'100%',width:pct+'%',background:C.ok}})),
+      h('div',{style:{fontSize:12,color:C.mute}},m.subs.length?m.subs.map(function(s){return s.service+' '+sbMoney_(s.covered);}).join(' · ')+(m.left>=0.5?' · '+sbMoney_(m.left)+' unused':' · fully used'):(m.quiet?'Nothing uses it · reminders off':'Nothing here uses it')));}),
+    h('div',{style:{fontSize:12,color:C.mute,marginTop:6}},'A credit a subscription pays for is marked used in Card Perks each month, so you get no “use it or lose it” reminders for it.')):null;
+  var coming=(d.coming||[]).length?h('div',{className:'sb-coming',style:box},sect('Coming up · next 60 days'),h('ul',{style:{listStyle:'none',margin:0,padding:0,display:'flex',flexDirection:'column',gap:8}},(d.coming||[]).slice(0,12).map(function(c,i){
+    var what=c.kind==='charge'?c.service+' '+sbMoney_(c.amount)+(c.covered?' · covered by a credit':''):c.kind==='trial'?c.service+' trial ends · then '+sbMoney_(c.amount):c.kind==='intro'?c.service+' intro price ends · then '+sbMoney_(c.amount):c.service+' ends (you cancelled)';
+    return h('li',{key:i,style:{fontSize:13.5,color:c.kind==='charge'?C.txt:C.warn}},h('b',{style:{display:'inline-block',minWidth:56,color:C.soft}},sbDay_(c.date)),what);}))):null;
+  return h('div',{className:'sb-tab',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,340px),1fr))',gap:16,alignItems:'start'}},
+    h('div',{style:{display:'flex',flexDirection:'column',gap:12,minWidth:0}},h('div',null,band,phoneLine),note?h('div',{role:'alert',style:{color:C.bad,fontSize:13}},note):null,needBox,list),
+    h('div',{style:{display:'flex',flexDirection:'column',gap:12,minWidth:0}},meters,coming));}
+// ---- /SubscriptionsTab ----
 // ---- CoverageTab (Health › Care › Coverage, issue #257) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // Four tabs for looking things up: Cards (who has medical, dental and vision, and each card's numbers,
 // READ from the household cheat sheet; a private number shows on tap, then copies), Covered (from the
