@@ -85,6 +85,7 @@
   .tag.end{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 40%,var(--line));background:var(--amberbg)}
   .tag.risk{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,var(--line));background:var(--redbg)}
   .tag.who{color:var(--blue)}
+  .tag.vz{color:#ff5a5f;border-color:color-mix(in srgb,#ff5a5f 40%,var(--line));background:rgba(255,90,95,.10)}
   .group-h{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px}
   .group-h h3{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
   .group-h span{font-size:12.5px;color:var(--mute)}
@@ -128,7 +129,7 @@
 <body>
 <div class="wrap">
   <h1>Subscriptions: mockup</h1>
-  <p class="sub">Home Front › Subscriptions, for you and Victoria. Peacock, Paramount+ and every card credit come from your Bills and Card Perks tabs. Rows marked <span class="sample">sample</span> are made up to show the other cases. Tap a subscription to open its details.</p>
+  <p class="sub">Home Front › Subscriptions, for you and Victoria. Peacock, Paramount+ and every card credit come from your Bills and Card Perks tabs; the four Verizon perks come from your Verizon screenshot. Rows marked <span class="sample">sample</span> are made up to show the other cases. Tap a subscription to open its details.</p>
 
   <div class="tabs" role="tablist">
     <button role="tab" class="on" data-p="page">The page</button>
@@ -144,32 +145,34 @@
     <div class="grid">
       <div class="stack">
         <div class="band">
-          <div><div class="k">List price</div><div class="v num">$84.40<span style="font-size:13px;font-weight:500;color:var(--faint)">/mo</span></div><div class="s">10 subscriptions</div></div>
+          <div><div class="k">List price</div><div class="v num">$77.91<span style="font-size:13px;font-weight:500;color:var(--faint)">/mo</span></div><div class="s">13 subscriptions</div></div>
           <div class="perk"><div class="k">Card credits cover</div><div class="v num">−$29.44</div><div class="s">2 Platinum credits</div></div>
-          <div class="pay"><div class="k">You pay</div><div class="v num">$54.96<span style="font-size:13px;font-weight:500;color:var(--faint)">/mo</span></div><div class="s num">$660 a year</div></div>
+          <div class="pay"><div class="k">You pay</div><div class="v num">$48.47<span style="font-size:13px;font-weight:500;color:var(--faint)">/mo</span></div><div class="s num">$582 a year</div></div>
         </div>
 
         <div class="card">
-          <p class="sect">Needs you · 4</p>
+          <p class="sect">Needs you · 5</p>
           <div class="stack" style="gap:8px">
             <div class="need amber"><div class="ic">⏳</div><div><div class="t">Apple TV+ trial ends Tue, Dec 2 <span class="sample">sample</span></div><div class="d">Turns into $12.99/mo on the Gold card, with no credit to cover it.</div><div class="acts"><button class="btn">Keep it</button><button class="btn">Cancel · open Apple</button></div></div></div>
             <div class="need amber"><div class="ic">📈</div><div><div class="t">NYT intro price ends Jan 14 <span class="sample">sample</span></div><div class="d">$4.00 → $25.00 a month. You pay <b>+$21/mo</b> after that.</div><div class="acts"><button class="btn">Remind me Jan 7</button><button class="btn ghost">Set to cancel</button></div></div></div>
-            <div class="need green"><div class="ic">💡</div><div><div class="t">$8.51 a month of the Platinum streaming credit goes unused</div><div class="d">Peacock and Paramount+ use $16.49 of $25, so $102 a year goes unused. It covers Disney+, Hulu, Peacock and others: moving the Disney Bundle onto the Platinum card would use the rest.</div><div class="acts"><button class="btn">See the options</button></div></div></div>
-            <div class="need red"><div class="ic">⚠</div><div><div class="t">Disney Bundle is billed to the Gold card</div><div class="d">The $7 Disney Bundle credit is on Blue Cash Everyday, so this month it doesn't apply. Change the card at Disney to get it back. <span class="sample">sample</span></div><div class="acts"><button class="btn">Open Disney account</button><button class="btn ghost">It's right, dismiss</button></div></div></div>
+            <div class="need green"><div class="ic">💡</div><div><div class="t">The $7 a month Blue Cash Disney credit goes unused</div><div class="d">Disney+, Hulu and ESPN+ come through your Verizon perks, and this credit only applies when Disney is billed to the Blue Cash card. That's $84 a year. No subscription uses it, so Card Perks keeps reminding you.</div><div class="acts"><button class="btn">Compare: Verizon perk vs Disney on Blue Cash</button><button class="btn ghost">Stop reminding me about this credit</button></div></div></div>
+            <div class="need blue"><div class="ic">🔁</div><div><div class="t">Walmart+ may already include Paramount+ or Peacock</div><div class="d">Walmart+ lets you pick Paramount+ Essential or Peacock Premium as its streaming benefit. You pay for both separately on the Platinum credit. If you claim one through Walmart+, $5.50 to $10.99 of that credit is freed up.</div><div class="acts"><button class="btn">Check Walmart+ benefits</button><button class="btn ghost">Already using it</button></div></div></div>
+            <div class="need green"><div class="ic">💡</div><div><div class="t">$8.51 a month of the Platinum streaming credit goes unused</div><div class="d">Peacock and Paramount+ use $16.49 of $25, so $102 a year goes unused.</div></div></div>
           </div>
         </div>
 
         <div>
           <div class="chips" role="group" aria-label="Category">
-            <button class="chip on">All<span class="n">10</span></button>
-            <button class="chip">📺 Streaming<span class="n">5</span></button>
+            <button class="chip on">All<span class="n">13</span></button>
+            <button class="chip">📺 Streaming<span class="n">4</span></button>
+            <button class="chip">📱 Verizon perks<span class="n">4</span></button>
             <button class="chip">💻 Software<span class="n">2</span></button>
             <button class="chip">📰 News<span class="n">1</span></button>
             <button class="chip">🛒 Memberships<span class="n">2</span></button>
             <button class="chip">Ending soon<span class="n">3</span></button>
           </div>
 
-          <div class="group-h"><h3>📺 Streaming</h3><span class="num">$51.47 list · you pay $34.98</span></div>
+          <div class="group-h"><h3>📺 Streaming</h3><span class="num">$26.48 list · you pay $9.99</span></div>
           <div class="list">
             <button class="sub-card" data-go="detail">
               <div class="logo" style="background:#1d1d1f">P</div>
@@ -184,24 +187,47 @@
               <div class="meta"><span class="tag perk">💳 Platinum streaming credit</span><span class="tag who">Ahmed</span></div>
             </button>
             <button class="sub-card">
-              <div class="logo" style="background:#0b1f5c">D</div>
-              <div><div class="nm">Disney Bundle <span class="sample">sample price</span></div><div class="pl">Disney+ · Hulu · ESPN+ · with ads</div></div>
-              <div class="price"><div class="list num">$16.99</div><div class="net num">$16.99</div><div class="per">credit not applied</div></div>
-              <div class="meta"><span class="tag risk">⚠ Billed to Gold, credit is on Blue Cash</span><span class="tag who">Victoria</span></div>
-            </button>
-            <button class="sub-card">
               <div class="logo" style="background:#000">tv</div>
               <div><div class="nm">Apple TV+ <span class="sample">sample</span></div><div class="pl">Free trial</div></div>
               <div class="price"><div class="net num">$0</div><div class="per">then $12.99</div></div>
               <div class="meta"><span class="tag end">⏳ Trial ends Dec 2</span><span class="tag who">Both</span></div>
             </button>
             <button class="sub-card">
-              <div class="logo" style="background:#e50914">N</div>
-              <div><div class="nm">Netflix <span class="sample">sample</span></div><div class="pl">Standard · ad-free · 2 screens</div></div>
-              <div class="price"><div class="net num">$17.99</div><div class="per">a month</div></div>
-              <div class="meta"><span class="tag end">Set to cancel · ends Jan 12</span><span class="tag who">Both</span></div>
+              <div class="logo" style="background:#121212">S</div>
+              <div><div class="nm">Starz <span class="sample">sample</span></div><div class="pl">Monthly · ad-free</div></div>
+              <div class="price"><div class="net num">$9.99</div><div class="per">a month</div></div>
+              <div class="meta"><span class="tag end">Set to cancel · ends Jan 12</span><span class="tag who">Victoria</span><span class="tag">AMEX Gold</span></div>
             </button>
           </div>
+
+          <div class="group-h"><h3>📱 Verizon plan perks</h3><span class="num">$18.50 on the phone bill</span></div>
+          <div class="list">
+            <button class="sub-card">
+              <div class="logo" style="background:#0b1f5c">D</div>
+              <div><div class="nm">Disney+, Hulu, ESPN+</div><div class="pl">Bundle · with ads</div></div>
+              <div class="price"><div class="net num">—</div><div class="per">in the $18.50</div></div>
+              <div class="meta"><span class="tag vz">📱 Verizon perk</span><span class="tag who">Both</span></div>
+            </button>
+            <button class="sub-card">
+              <div class="logo" style="background:#e50914">N</div>
+              <div><div class="nm">Netflix &amp; HBO Max</div><div class="pl">Bundle · with ads</div></div>
+              <div class="price"><div class="net num">—</div><div class="per">in the $18.50</div></div>
+              <div class="meta"><span class="tag vz">📱 Verizon perk</span><span class="tag who">Both</span></div>
+            </button>
+            <button class="sub-card">
+              <div class="logo" style="background:#ff0000">▶</div>
+              <div><div class="nm">YouTube Premium</div><div class="pl">Ad-free YouTube · YouTube Music</div></div>
+              <div class="price"><div class="net num">—</div><div class="per">in the $18.50</div></div>
+              <div class="meta"><span class="tag vz">📱 Verizon perk</span><span class="tag who">Ahmed</span></div>
+            </button>
+            <button class="sub-card">
+              <div class="logo" style="background:#e60023">♥</div>
+              <div><div class="nm">Verizon Family Plus</div><div class="pl">Location sharing · parental controls</div></div>
+              <div class="price"><div class="net num">—</div><div class="per">in the $18.50</div></div>
+              <div class="meta"><span class="tag vz">📱 Verizon perk</span><span class="tag">Other</span></div>
+            </button>
+          </div>
+          <p class="hint" style="margin:6px 2px 0">Verizon shows one total, $18.50 a month, for all four. Add each perk's price and VERA shows them one by one. They're already part of the Verizon Family Phone Bill, so the Budget doesn't count them twice.</p>
 
           <div class="group-h"><h3>🛒 Memberships</h3><span class="num">$12.95 list · you pay $0</span></div>
           <div class="list">
@@ -256,14 +282,14 @@
           <div class="meter">
             <div class="row"><b>Blue Cash Disney Bundle</b><span class="num">$0 of $7</span></div>
             <div class="bar" aria-label="0% used"><i class="used" style="width:0%"></i></div>
-            <div class="foot"><span class="left">Not applied</span>: the bundle is billed to Gold</div>
+            <div class="foot"><span class="left">Unused</span>: Disney comes through Verizon, not this card</div>
           </div>
           <div class="meter">
             <div class="row"><b>Platinum Walmart+</b><span class="num">$12.95 of $13</span></div>
             <div class="bar" aria-label="99% used"><i class="used" style="width:99.6%"></i></div>
             <div class="foot">Walmart+ $12.95 · fully used</div>
           </div>
-          <p class="hint" style="margin:8px 0 0">From Card Perks. Using a credit here also sets its <b>Last Used</b> there, so Card Hub doesn't nag you about it.</p>
+          <p class="hint" style="margin:8px 0 0">From Card Perks. A credit a subscription pays for is marked used in Card Perks on every charge, so you get no “use it or lose it” or “expiring” reminders for it.</p>
         </div>
 
         <div class="card">
@@ -272,7 +298,7 @@
             <li class="warn"><b>Dec 2</b> Apple TV+ trial ends<div class="w">+$12.99/mo unless cancelled</div></li>
             <li><b>Dec 7</b> Peacock $10.99<div class="w">covered by Platinum</div></li>
             <li><b>Dec 18</b> iCloud+ $9.99</li>
-            <li class="warn"><b>Jan 12</b> Netflix ends (you cancelled)<div class="w">−$17.99/mo from then</div></li>
+            <li class="warn"><b>Jan 12</b> Starz ends (you cancelled)<div class="w">−$9.99/mo from then</div></li>
             <li class="warn"><b>Jan 14</b> NYT intro price ends<div class="w">$4 → $25</div></li>
           </ul>
         </div>
@@ -299,7 +325,7 @@
         <dl class="dl">
           <dt>What's included</dt><dd><div class="inc"><span>NBC shows next day</span><span>Live sports (Premier League, NFL SNF)</span><span>Bravo</span><span>1080p</span><span>3 screens</span><span>With ads</span></div></dd>
           <dt>Price</dt><dd class="num">$10.99 a month · billed monthly on the 7th</dd>
-          <dt>Paid with</dt><dd>AMEX Platinum <span class="tag perk" style="margin-left:4px">Streaming credit pays all of it</span></dd>
+          <dt>Paid with</dt><dd>AMEX Platinum <span class="tag perk" style="margin-left:4px">Streaming credit pays all of it</span><div class="hint">Each charge marks the Platinum streaming credit used in Card Perks, so you get no reminders for it.</div></dd>
           <dt>Account</dt><dd>Ahmed · ahmed’s Gmail <span class="hint">(login shown only to you)</span></dd>
           <dt>Who uses it</dt><dd>Both</dd>
           <dt>Started</dt><dd>Mar 2026</dd>
@@ -342,28 +368,29 @@
       <div class="card">
         <p class="sect">Add a subscription</p>
         <div class="fgrid">
-          <label class="f full">Service<input class="in" value="Disney Bundle"><span class="prefill">✓ Known service: VERA filled in what's included, the manage link and the category</span></label>
-          <label class="f">Plan<select class="in"><option>Duo Basic (with ads)</option><option>Trio Premium (no ads)</option></select></label>
+          <label class="f full">Service<input class="in" value="Spotify"><span class="prefill">✓ Known service: VERA filled in what's included, the manage link and the category</span></label>
+          <label class="f">Plan<select class="in"><option>Premium Duo</option><option>Premium Individual</option><option>Premium Family</option></select></label>
           <label class="f">Category<select class="in"><option>📺 Streaming</option><option>💻 Software</option><option>📰 News</option><option>🛒 Memberships</option><option>Other</option></select></label>
           <label class="f">Price<input class="in num" value="$16.99"></label>
           <label class="f">Billed<select class="in"><option>Monthly</option><option>Yearly</option><option>Every 3 months</option></select></label>
           <label class="f">Next charge<input class="in" value="2026-12-04"></label>
-          <label class="f">Paid with<select class="in"><option>AMEX Blue Cash Everyday</option><option>AMEX Platinum</option><option>AMEX Gold</option></select><span class="prefill">✓ Disney Bundle credit $7 applies on this card</span></label>
+          <label class="f">Paid through<select class="in"><option>AMEX Gold</option><option>AMEX Platinum</option><option>Verizon plan perk</option><option>Included with another subscription</option></select><span class="hint">No credit on Gold covers Spotify</span></label>
           <label class="f">Account<select class="in"><option>Victoria</option><option>Ahmed</option></select></label>
           <label class="f">Who uses it<select class="in"><option>Both</option><option>Ahmed</option><option>Victoria</option></select></label>
-          <label class="f full">What's included<input class="in" value="Disney+, Hulu, with ads"></label>
+          <label class="f full">What's included<input class="in" value="2 accounts, ad-free music, offline downloads, audiobooks (15 h/mo)"></label>
           <label class="f">End date type<select class="in"><option>None · keeps renewing</option><option>Trial ends</option><option>Intro price ends</option><option>Set to cancel</option></select></label>
           <label class="f">End date<input class="in" placeholder="—"></label>
           <label class="f full"><span><input type="checkbox" checked> Also add it to Bills, so the Budget counts it</span></label>
         </div>
-        <div class="addrow"><button class="btn pri">Add Disney Bundle</button><button class="btn ghost">Cancel</button></div>
+        <div class="addrow"><button class="btn pri">Add Spotify</button><button class="btn ghost">Cancel</button></div>
       </div>
       <div class="card">
         <p class="sect">What happens when you tap Add</p>
         <ul class="plain">
           <li>A row goes into the new <b>Subscriptions</b> tab.</li>
           <li>If "Also add it to Bills" is ticked, a Bills row is added (category Subscriptions) and linked. Peacock and Paramount+ are linked to their Bills rows the first time the page opens.</li>
-          <li>The matching card credit is found from Card Perks by the card and the perk's name, and its net cost is shown right away.</li>
+          <li>The matching card credit is found from Card Perks by the card and the perk's name, and its net cost is shown right away. From then on, every charge marks that credit used, so its reminders stop.</li>
+          <li>“Verizon plan perk” skips the Bills row, since it’s already in the phone bill.</li>
           <li>Any end date sets up its reminder; nothing else is scheduled.</li>
         </ul>
       </div>
@@ -379,9 +406,9 @@
           <div class="bubble me">add NYT digital, $4 a month on the Gold card, intro ends Jan 14 then $25</div>
           <div class="bubble vera">Added <b>New York Times</b> (📰 News): $4.00/mo on AMEX Gold, Victoria's account. The intro price ends <b>Jan 14</b>, then $25.00. I'll remind you Jan 7. No card credit covers it.<br><span class="hint">Undo · Open</span></div>
           <div class="bubble me">how much are we paying for streaming?</div>
-          <div class="bubble vera">$51.47 a month list price for 5 services; the Platinum credit covers $16.49, so you pay <b>$34.98</b>. The Disney Bundle credit isn't applying, because it's billed to Gold.</div>
-          <div class="bubble me">cancel netflix at end of month</div>
-          <div class="bubble vera">Netflix is <b>set to cancel</b>, ending Jan 12, the end of the paid period. Remember to cancel at netflix.com/account too; I can't do it for you.</div>
+          <div class="bubble vera">$44.98 a month: $18.50 for the Verizon perks (Disney+/Hulu/ESPN+, Netflix &amp; HBO Max, YouTube Premium) plus Peacock, Paramount+ and Starz. The Platinum credit covers Peacock and Paramount+, so you pay <b>$28.49</b>. The Disney Bundle credit isn't applying, because it's billed to Gold.</div>
+          <div class="bubble me">cancel starz at end of month</div>
+          <div class="bubble vera">Starz is <b>set to cancel</b>, ending Jan 12, the end of the paid period. Remember to cancel it at Starz too; I can't do it for you.</div>
         </div>
       </div>
       <div class="card">
@@ -392,7 +419,9 @@
             <tr><td>3 days before a trial ends</td><td>Apple TV+ trial ends Tue. Keep ($12.99/mo) or cancel?</td></tr>
             <tr><td>7 days before an intro price ends</td><td>NYT goes from $4 to $25 on Jan 14.</td></tr>
             <tr><td>A card credit is unused for the month</td><td>$8.51 of the Platinum streaming credit is unused this month.</td></tr>
-            <tr><td>Paid with a card that lacks its credit</td><td>Disney Bundle is on Gold; the $7 credit is on Blue Cash.</td></tr>
+            <tr><td>A credit with no subscription using it</td><td>Blue Cash $7 Disney credit is unused (Disney comes through Verizon). One tap stops these reminders.</td></tr>
+            <tr><td>Paid with a card that lacks its credit</td><td>e.g. if Peacock were moved to Gold: “the streaming credit is on Platinum”.</td></tr>
+            <tr><td><b>Never</b>: a credit a subscription uses</td><td>No “use it or lose it” or “expiring” flag for the Platinum streaming or Walmart+ credits. Each charge marks them used.</td></tr>
             <tr><td>30 days before a card renews</td><td>Platinum renews Mar 14; 3 subscriptions depend on its credits ($29.44/mo).</td></tr>
             <tr><td>An annual plan renews in 14 days</td><td>1Password renews Apr 3 for $71.88.</td></tr>
           </tbody>
@@ -418,7 +447,8 @@
             <tr><td>Includes</td><td>NBC next day, live sports, 3 screens</td><td>pre-filled for known services</td></tr>
             <tr><td>Price · Billing</td><td>10.99 · Monthly</td><td>Monthly / Yearly / Every N months</td></tr>
             <tr><td>Next charge</td><td>2026-12-07</td><td>moves on after each charge</td></tr>
-            <tr><td>Card</td><td>AMEX Platinum</td><td>from Credit Cards</td></tr>
+            <tr><td>Paid through</td><td>Card</td><td>Card · Verizon perk · Included with another</td></tr>
+            <tr><td>Card</td><td>AMEX Platinum</td><td>from Credit Cards (blank for Verizon perks)</td></tr>
             <tr><td>Perk</td><td><code>CP-7</code></td><td>Card Perks ID, picked automatically, can be changed</td></tr>
             <tr><td>Bill</td><td>Peacock Subscription</td><td>link to Bills, so the Budget doesn't count it twice</td></tr>
             <tr><td>Account · Users</td><td>Ahmed · Both</td><td></td></tr>
@@ -436,8 +466,10 @@
           <p class="sect">How it fits with what's there</p>
           <ul class="plain">
             <li><b>Bills stay the money record.</b> Peacock and Paramount+ keep their Bills rows; the Budget and cashflow don't change.</li>
+            <li><b>Verizon perks</b> are their own kind: their price is part of the phone bill, so they never get a Bills row of their own. The page shows the $18.50 once.</li>
+            <li><b>A credit a subscription uses is marked used for you.</b> Nightly, each subscription that charged sets its credit’s <b>Last Used</b> in Card Perks to this month. The “perk expiring” and “use it or lose it” flags then skip it, and any already raised are resolved.</li>
             <li><b>Card Perks stay the credit record.</b> A shared credit (Platinum streaming $25) is split across the subscriptions that use it, cheapest first.</li>
-            <li><b>A Home Front tile</b>: "📺 Subscriptions · you pay $55/mo · 1 trial ending".</li>
+            <li><b>A Home Front tile</b>: "📺 Subscriptions · you pay $48/mo · 1 trial ending".</li>
             <li><b>Chat</b> can add, list, set to cancel and answer "how much…".</li>
             <li><b>Nightly</b>: moves next-charge dates on, ends subscriptions on their end date, and raises the alerts.</li>
           </ul>
