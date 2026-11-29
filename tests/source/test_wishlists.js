@@ -191,6 +191,21 @@ console.log('\nwishes nobody has claimed');
   check('"Hiking Socks" by "Wool hiking socks"', w[1].claimed === true);
   check('"Ceramic Teapot" is NOT claimed', w[2].claimed === false);
   check('a struck wish counts as taken care of', w[3].claimed === true);
+  check('states: in the table → claimed (with its row), struck and not in the table → bought, neither → open',
+    w[0].state === 'claimed' && !!w[0].match && w[0].match.item === 'Yoga Mat' && w[1].state === 'claimed' && w[2].state === 'open' && !w[2].match && w[3].state === 'bought' && !w[3].match);
+}
+console.log('\nVictoria 2026: crossed out = bought; crossed out and in the table = claimed');
+{
+  S.sec = { wishlist: ['New 4-Slot Toaster', 'Stainless-steel strainer/collander', 'Garlic press', 'Shower seat', 'Ergonomic keyboard/mouse', 'Pie cutter', 'Apple watch band (doesn\'t snag on stuff)']
+      .map(t => ({ text: t, done: t === 'Shower seat' || t === 'Ergonomic keyboard/mouse' })),
+    gifts: [{ item: 'Ergonomic keyboard/mouse', purchaserRaw: 'AE', names: ['Ahmed'], purchased: false, wrapped: false }], ideas: [] };
+  const w = vm.runInContext('wishMarkClaims_(sec)', S).wishlist, by = t => w.find(x => x.text.indexOf(t) === 0);
+  check('Shower seat (crossed, not in the table) → bought', by('Shower seat').state === 'bought' && by('Shower seat').claimed);
+  check('Ergonomic keyboard/mouse (crossed, in the table) → claimed by Ahmed, not yet bought', by('Ergonomic').state === 'claimed' && !!by('Ergonomic').match && by('Ergonomic').match.names.join() === 'Ahmed' && by('Ergonomic').match.purchased === false);
+  check('the other five → open (not claimed)', w.filter(x => x.state === 'open').length === 5 && w.filter(x => !x.claimed).length === 5);
+  S.sec = { wishlist: [{ text: 'Garlic press', done: false }], gifts: [{ item: 'Garlic press', names: ['Victoria'], purchased: true, wrapped: true }], ideas: [] };
+  const g = vm.runInContext('wishMarkClaims_(sec)', S).wishlist[0];
+  check('in the table but not crossed out yet → claimed, carrying bought and wrapped', g.state === 'claimed' && !!g.match && g.match.purchased && g.match.wrapped);
 }
 
 // ============ the year ======================================================

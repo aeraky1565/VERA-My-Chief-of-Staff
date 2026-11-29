@@ -65,7 +65,16 @@ const CONTROLS = {
     [WL]: swap(b[WL], "    var mapped = initials[t.toUpperCase()];", "    var mapped = null;"),
   }),
   'unclaimed wishes are never marked': b => ({
-    [WL]: swap(b[WL], "    w.claimed = w.done || sec.gifts.some(", "    w.claimed = true || sec.gifts.some("),
+    [WL]: swap(b[WL], "    w.claimed = w.state !== 'open';", "    w.claimed = true;"),
+  }),
+  'a crossed wish in the table reads as bought': b => ({
+    [WL]: swap(b[WL], "    w.state = g ? 'claimed' : w.done ? 'bought' : 'open';", "    w.state = w.done ? 'bought' : g ? 'claimed' : 'open';"),
+  }),
+  'a crossed wish not in the table reads as open': b => ({
+    [WL]: swap(b[WL], "    w.state = g ? 'claimed' : w.done ? 'bought' : 'open';", "    w.state = g ? 'claimed' : 'open';"),
+  }),
+  'the claim carries no table row': b => ({
+    [WL]: swap(b[WL], "    w.match = g ? {", "    w.match = false ? {"),
   }),
   'the year rolls over on Dec 26 instead of Jan 1': b => ({
     [WL]: swap(b[WL], "  return (today || new Date()).getFullYear();",

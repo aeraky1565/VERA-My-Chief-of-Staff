@@ -4202,6 +4202,10 @@ The full screen (Home Front › Savings › Coupons) has counters (**Expire this
 | `get_coupons` | `withUsed` (`1` for the full screen) | Coupons with `expired`, `daysLeft`, `removeOn`, `percent`; used ones (`used`, `usedOn`, `saved`) only with `withUsed=1`; `savedThisYear` |
 | `mark_coupon_used` | `id`, `saved` (optional) | Keeps the coupon as Used with today and what it saved |
 
+### Christmas wish lists: what each wish shows
+
+On each person's wish list (People › Wish lists, `WishLists.js` `wishMarkClaims_`), a wish in the year's gift table is **claimed by <who>**, crossed out or not, and carries the table's **✓ bought** and **✓ wrapped** ticks. A wish crossed out but not in the table shows **✓ bought**. Anything else shows **not claimed**.
+
 ### Gift cards
 
 **Home Front › Savings › Gift cards** (`GiftCardsTab`, shared by both dashboards; `GiftCards.js`, tab **Gift Cards**) keeps every gift card, bonus card (a promo card with a use-by date), prepaid Visa / Amex card and store credit you and Victoria hold, plus cards bought to give. Balances never touch the Budget or net worth.

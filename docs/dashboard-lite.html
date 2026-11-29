@@ -7171,7 +7171,11 @@ function WishListsView(props) {
         kids.push(e('div', { key: 'wl' }, label('Asked for'), s.wishlist.map(function(w, i) {
           return e('div', { key: i, className: 'wl-wish', style: { fontSize: 13, padding: '3px 0', display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' } },
             e('span', { style: { textDecoration: w.done ? 'line-through' : 'none', color: w.done ? C.faint : C.fg } }, w.text),
-            !w.claimed ? e('span', { className: 'wl-unclaimed', style: { fontSize: 11, color: C.warn } }, 'not claimed') : null);
+            w.state === 'bought' ? e('span', { className: 'wl-state wl-bought' }, chip(true, 'bought'))
+              : w.state === 'claimed' || (w.claimed && w.match) ? e('span', { className: 'wl-state wl-claimed', style: { display: 'inline-flex', gap: 6, alignItems: 'baseline', flexWrap: 'wrap' } },
+                  e('span', { style: { fontSize: 11, color: '#8ab4f8' } }, 'claimed' + (w.match && w.match.names && w.match.names.length ? ' by ' + w.match.names.join(' & ') : '')),
+                  w.match && w.match.purchased ? chip(true, 'bought') : null, w.match && w.match.wrapped ? chip(true, 'wrapped') : null)
+              : !w.claimed ? e('span', { className: 'wl-unclaimed', style: { fontSize: 11, color: C.warn } }, 'not claimed') : null);
         })));
       }
       if (s.gifts.length) {

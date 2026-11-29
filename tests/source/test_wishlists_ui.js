@@ -19,7 +19,9 @@ const DATA = {
   ok: true, upcomingYear: 2026, unmappedInitials: ['QX'],
   people: [
     { person: 'Robin', years: [2026, 2025], notStarted: false, error: null, sections: {
-      2026: { wishlist: [{ text: 'Ceramic Teapot', done: false, claimed: false }, { text: 'Yoga Matt', done: true, claimed: true }],
+      2026: { wishlist: [{ text: 'Ceramic Teapot', done: false, claimed: false, state: 'open' }, { text: 'Yoga Matt', done: true, claimed: true, state: 'claimed', match: { item: 'Yoga Mat', names: ['Victoria'], purchased: true, wrapped: false } },
+                         { text: 'Shower seat', done: true, claimed: true, state: 'bought', match: null },
+                         { text: 'Garlic press', done: false, claimed: true, state: 'claimed', match: { item: 'Garlic press', names: ['Ahmed'], purchased: true, wrapped: true } }],
               gifts: [G('Yoga Mat', ['Victoria'], true, true, false), G('Scarf', ['Jordan'], false, false, false),
                       G('Hiking Socks', ['Ahmed'], true, false, false, true)],
               ideas: ['Pottery class'] },
@@ -80,6 +82,9 @@ const click = (page, sel) => page.$eval('#wlprobe ' + sel, b => b.click());
       check('…with earlier years behind the picker', (await page.$eval('#wlprobe .wl-year', s => Array.from(s.options).map(o => o.value).join(','))) === '2026,2025');
       check('one card per person', (await count(page, '.wl-card')) === 2);
       check('a person with nothing for 2026 reads "Not started yet"', (await count(page, '.wl-notstarted')) === 1 && /Sam[\s\S]*Not started yet/.test(t));
+      check('crossed and not in the table: bought', /Shower seat\s*✓ bought/.test(t) && (await count(page, '.wl-wish .wl-bought')) === 1, t);
+      check('crossed and in the table: claimed by who, with the table’s bought', /Yoga Matt\s*claimed by Victoria\s*✓ bought/.test(t) && !/Yoga Matt\s*claimed by Victoria\s*✓ bought\s*✓ wrapped/.test(t) && (await count(page, '.wl-wish .wl-claimed')) === 2, t);
+      check('ticked in the table as bought and wrapped: both show on the wish', /Garlic press\s*claimed by Ahmed\s*✓ bought\s*✓ wrapped/.test(t), t);
       check('the unclaimed wish is marked, the struck one isn’t', (await count(page, '.wl-unclaimed')) === 1 && /Ceramic Teapot\s*not claimed/.test(t), t);
       check('our gifts stand out', (await count(page, '.wl-gift.wl-ours')) === 2 && (await count(page, '.wl-gift')) === 3);
       check('who is buying, by name, with the stocking noted', /Ahmed · stocking/.test(t) && /Jordan/.test(t));

@@ -237,10 +237,20 @@ function wishMatches_(a, b) {
   });
 }
 
-/** Marks each open wish claimed or not, against the year's gift table. */
+/**
+ * Each wish's state, from the strikethrough and the year's gift table:
+ *   in the table (crossed out or not) → 'claimed' — someone took it; the table row says who
+ *                                        and whether it's bought and wrapped (w.match)
+ *   crossed out, not in the table     → 'bought'  — someone got it outside the table
+ *   neither                           → 'open'    — not claimed
+ * claimed is true for all but open.
+ */
 function wishMarkClaims_(sec) {
   sec.wishlist.forEach(function(w) {
-    w.claimed = w.done || sec.gifts.some(function(g) { return wishMatches_(w.text, g.item); });
+    var g = sec.gifts.filter(function(x) { return wishMatches_(w.text, x.item); })[0];
+    w.state = g ? 'claimed' : w.done ? 'bought' : 'open';
+    w.match = g ? { item: g.item, names: g.names || [], purchaserRaw: g.purchaserRaw, purchased: !!g.purchased, wrapped: !!g.wrapped } : null;
+    w.claimed = w.state !== 'open';
   });
   return sec;
 }
