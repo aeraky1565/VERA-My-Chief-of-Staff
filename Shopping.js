@@ -199,11 +199,35 @@ function updateShoppingItem_(tabId, itemIndex, newText) {
 // ---- Add item --------------------------------------------------------------
 
 /**
- * Appends a new bullet-point list item to a shopping tab.
+ * Pure: an item's name for spotting duplicates in one store's list. "🤖 Milk (est. ~Oct 30)",
+ * "milk", "Milk." and "2 milk" are all "milk"; "Eggs" and "egg" match; case, punctuation and
+ * spacing don't count.
+ */
+function shopDupKey_(text) {
+  return String(text == null ? '' : text).toLowerCase()
+    .replace(/^\s*🤖\s*/, '').replace(/\s*\(est\..*?\)\s*$/, '')
+    .replace(/^\s*(x\s*)?\d+(\.\d+)?\s*(x\b|×)?\s*/, '').replace(/\s*(x|×)\s*\d+\s*$/, '')
+    .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+    .split(' ').map(function(w) { return w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w; }).join(' ');
+}
+
+/**
+ * Pure: the duplicate of text among a tab's items ([{ index, text, done }]), or null.
+ */
+function shopFindDup_(items, text) {
+  var k = shopDupKey_(text);
+  if (!k) return null;
+  for (var i = 0; i < (items || []).length; i++) if (shopDupKey_(items[i].text) === k) return items[i];
+  return null;
+}
+
+/**
+ * Appends a new bullet-point list item to a shopping tab, unless that store's list already has it:
+ * then a ticked-off copy is unticked (back on the list) and an open one is left as it is.
  *
  * @param {string} tabId  - The tab ID returned by getShoppingList_()
  * @param {string} text   - The item text to add
- * @returns {{ ok: boolean, tabId: string, text: string }}
+ * @returns {{ ok: boolean, tabId: string, text: string, duplicate?: boolean, reopened?: boolean, index?: number }}
  */
 function addShoppingItem_(tabId, text) {
   var docId = getShoppingDocId_();
@@ -219,6 +243,20 @@ function addShoppingItem_(tabId, text) {
   if (!found) throw new Error('Shopping tab not found: ' + tabId);
 
   var body = found.asDocumentTab().getBody();
+  // One of each per store: look for it in this tab first.
+  var have = [];
+  for (var i = 0; i < body.getNumChildren(); i++) {
+    var ch = body.getChild(i);
+    if (ch.getType() !== DocumentApp.ElementType.LIST_ITEM) continue;
+    var li = ch.asListItem(), t = li.getText().trim();
+    if (t) have.push({ index: i, text: t, done: li.editAsText().isStrikethrough(0) === true, el: li });
+  }
+  var dup = shopFindDup_(have, text);
+  if (dup) {
+    if (dup.done) dup.el.editAsText().setStrikethrough(0, dup.text.length - 1, false);
+    Logger.log('addShoppingItem_: tab=' + tabId + ' "' + text + '" already there as "' + dup.text + '"' + (dup.done ? ', unticked' : ''));
+    return { ok: true, tabId: tabId, text: dup.text, duplicate: true, reopened: dup.done, index: dup.index };
+  }
   body.appendListItem(text).setGlyphType(DocumentApp.GlyphType.BULLET);
 
   Logger.log('addShoppingItem_: tab=' + tabId + ' text=' + text);
