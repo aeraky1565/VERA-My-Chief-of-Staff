@@ -57,78 +57,107 @@
   .chosen{font-size:12.5px;color:var(--green)}
   .note{font-size:12.5px;color:var(--mute);margin-top:16px;max-width:70ch}
   @media (max-width:520px){.bar{grid-template-columns:78px minmax(0,1fr) 56px}.verdict{font-size:16px}}
+  .choice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .choice button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 4px;min-height:44px;font-size:12.5px;font-weight:600;color:var(--soft)}
+  .choice button[aria-pressed=true]{border-color:var(--gold);color:var(--ink);background:rgba(201,168,76,.12)}
+  .choice .rec{display:block;font-size:10.5px;font-weight:700;color:var(--green);letter-spacing:.03em}
+  .resv{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:13px}
+  .resv dt{color:var(--mute)}.resv dd{margin:0;font-variant-numeric:tabular-nums}
+  .day{border:1px solid var(--blue);border-radius:14px;background:var(--card);padding:14px;display:flex;flex-direction:column;gap:10px;margin-top:16px}
+  .day-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .day-h b{font-size:15px}.day-h span{font-size:12px;color:var(--mute)}
+  .spot{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center;border:1px dashed var(--edge);border-radius:10px;padding:8px}
+  .spot .ph{aspect-ratio:4/3;border-radius:8px;background:linear-gradient(135deg,#1f2c48,#0f1830);display:grid;place-items:center;font-size:12px;color:var(--mute);text-align:center}
+  .tabs2{display:flex;gap:6px}
+  .tabs2 button{border:1px solid var(--line);background:var(--deep);border-radius:8px;padding:4px 10px;min-height:32px;font-size:12px;font-weight:600;color:var(--soft)}
+  .tabs2 button[aria-pressed=true]{border-color:var(--blue);color:var(--ink)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Getting to the airport <span class="sample">Sample data</span></h1>
-  <p class="sub">A card in the trip summary, shown when the trip leaves from and returns to the same home airport (IAD, DCA or BWI). Pick a sample trip.</p>
+  <p class="sub">A card in the trip summary, shown when a trip leaves from and returns to the same home airport (IAD, DCA or BWI). Below it, the travel-day box on the day you leave and the day you come back. Pick a sample trip.</p>
   <div class="switch" role="group" aria-label="Sample trip" id="switch"></div>
   <div class="trip" id="trip"></div>
-  <p class="note">Uber fares are learned from your Uber receipt emails (typical and high, per airport and direction), with defaults until there are receipts. Parking uses each airport's economy lot rate from Config. Uber Cash left on your cards that month is taken off. VERA only advises: the choice is yours, and "Switch" just changes which reminder you get.</p>
+  <div id="dayboxes"></div>
+  <p class="note">Uber fares come from your Uber rides since you moved in May 2026 (screenshots now, receipt emails later): IAD $57.95 and DCA $40.93 so far; older rides from your previous address are ignored. BWI has no rides yet, so it uses a default. Parking rates are in Config: IAD Garage 1/2 $21/day, DCA Economy $19/day, BWI Daily Garage $16/day. Uber Cash left on your Amex cards that month is taken off. VERA advises; the choice is yours.</p>
 </div>
 <script>
 var TRIPS = [
-  { id: 'bwi', label: 'BWI · 9 days · late return', name: 'Lisbon', dates: 'Dec 18 – Dec 27', airport: 'BWI', days: 9, out: 'Thu Dec 18 · 6:10pm', back: 'Sat Dec 27 · lands 11:40pm',
-    lot: 'BWI Daily Garage', rate: 14, uberOut: 82, uberBack: 98, credit: 25, receipts: 4, verdict: 'park',
-    title: 'Drive and park at BWI', why: 'Parking is about $29 less than two Ubers, and you land at 11:40pm.',
-    factors: [['park', 'You land at 11:40pm on Saturday: late-night fares run about 20% higher and pickups are slower.'], ['park', '9 days is long, but BWI is far enough that the Uber still costs more.'], ['none', 'One of you, no checked bags: an UberX is fine.'], ['none', 'No snow in the forecast for Dec 27.']],
-    reserve: 'Reserve parking at BWI Daily Garage by Dec 11 (about $126 for 9 days)', breakEven: 75 },
-  { id: 'dca', label: 'DCA · 3 days', name: 'Boston', dates: 'Jan 9 – Jan 12', airport: 'DCA', days: 3, out: 'Fri Jan 9 · 8:05am', back: 'Mon Jan 12 · lands 2:20pm',
-    lot: 'DCA Economy Garage', rate: 27, uberOut: 24, uberBack: 26, credit: 15, receipts: 11, verdict: 'uber',
-    title: 'Take an Uber to DCA', why: 'Two Ubers come to about $35 after Uber Cash; parking would be about $81.',
-    factors: [['uber', 'DCA is 20 minutes away: Ubers are short and cheap.'], ['none', 'You land at 2:20pm on a Monday: normal fares.'], ['none', 'No snow in the forecast for Jan 12.']],
-    reserve: '', breakEven: 0 },
-  { id: 'iad', label: 'IAD · 7 days · close call', name: 'Denver', dates: 'Feb 13 – Feb 20', airport: 'IAD', days: 7, out: 'Fri Feb 13 · 7:30am', back: 'Fri Feb 20 · lands 6:15pm',
-    lot: 'IAD Economy Lot', rate: 12, uberOut: 55, uberBack: 58, credit: 25, receipts: 6, verdict: 'close',
-    title: 'Close call: park unless the Uber is under $54 a leg', why: 'Parking is about $84; two typical Ubers are about $88 after Uber Cash.',
-    factors: [['none', 'Just you with a carry-on: an UberX is fine. (Two of you with checked bags would mean an UberXL, about $75 a leg, and parking would win.)'], ['uber', 'Snow is forecast for Feb 20 (4–6 in): no digging the car out at Economy Lot.'], ['none', 'You land at 6:15pm on a Friday: normal to busy fares.']],
-    reserve: 'Reserve parking at IAD Economy Lot by Feb 6 (about $84 for 7 days)', breakEven: 54 }
+  { id: 'bwi', label: 'BWI · 9 days · late return', name: 'Lisbon', dates: 'Dec 18 – Dec 27', airport: 'BWI', days: 9, out: 'Thu Dec 18 · leaves 6:10pm', back: 'Sat Dec 27 · lands 11:40pm', outDay: 'Thu Dec 18', backDay: 'Sat Dec 27',
+    lot: 'BWI Daily Garage', rate: 16, uberOut: 85, uberBack: 95, credit: 25, src: 'No Uber rides to BWI yet: using a default ($85, about 20% more after 10pm).', verdict: 'park',
+    title: 'Drive and park at BWI', why: 'Parking is about $11 less than two Ubers, and you land at 11:40pm.',
+    factors: [['park', 'You land at 11:40pm on a Saturday: late fares run higher and pickups are slower.'], ['none', 'Just you with a carry-on: an UberX is fine.'], ['none', 'No snow forecast for Dec 27.']],
+    reserveBy: 'Dec 11', link: 'ParkON (BWI has no official booking)', breakEven: 84, conf: 'PO-58213', cancel: 'Free to cancel until 24 hours before entry (Dec 17, 6:10pm)' },
+  { id: 'dca', label: 'DCA · 3 days', name: 'Boston', dates: 'Jan 9 – Jan 12', airport: 'DCA', days: 3, out: 'Fri Jan 9 · leaves 8:05am', back: 'Mon Jan 12 · lands 2:20pm', outDay: 'Fri Jan 9', backDay: 'Mon Jan 12',
+    lot: 'DCA Economy Lot', rate: 19, uberOut: 41, uberBack: 41, credit: 15, src: 'From your Uber ride to DCA on Sep 25 ($40.93). One ride so far, so the range firms up as more come in.', verdict: 'park',
+    title: 'Drive and park at DCA', why: 'The Economy Lot is about $57; two Ubers are about $67 after Uber Cash.',
+    factors: [['none', 'Morning departure and an afternoon landing: normal fares.'], ['none', 'Just you with a carry-on.'], ['none', 'No snow forecast for Jan 12.']],
+    reserveBy: 'Jan 2', link: 'reserve.flyreagan.com', breakEven: 36, conf: 'DCA-7Q4K2M', cancel: 'Free to cancel or change until 1 hour before entry (Jan 9, 6:05am)' },
+  { id: 'iad', label: 'IAD · 4 days · close call', name: 'Denver', dates: 'Feb 13 – Feb 17', airport: 'IAD', days: 4, out: 'Fri Feb 13 · leaves 7:30am', back: 'Tue Feb 17 · lands 6:15pm', outDay: 'Fri Feb 13', backDay: 'Tue Feb 17',
+    lot: 'IAD Garage 1 or 2', rate: 21, uberOut: 58, uberBack: 58, credit: 25, src: 'From your Uber ride to IAD on Nov 6 ($57.95). One ride so far, so the range firms up as more come in.', verdict: 'close',
+    title: 'Close call: park unless the Uber is under $54 a leg', why: 'Garage 1/2 is about $84; two Ubers are about $91 after Uber Cash.',
+    factors: [['uber', 'Snow is forecast for Feb 17 (4–6 in): no clearing the car if it is on the open top level.'], ['none', 'Just you with a carry-on.'], ['none', 'You land at 6:15pm on a Tuesday: normal fares.']],
+    reserveBy: 'Feb 6', link: 'flydulles.com reservations', breakEven: 54, conf: 'IAD-3HX9WP', cancel: 'Free to cancel or change until 1 hour before entry (Feb 13, 5:30am)' }
 ];
-var cur = 'bwi', chosen = {};
+var cur = 'bwi', pick = {}, dayView = 'out', photo = {};
 function $(id) { return document.getElementById(id); }
 function money(n) { return '$' + Math.round(n); }
 function render() {
   $('switch').innerHTML = TRIPS.map(function(t) { return '<button type="button" aria-pressed="' + (t.id === cur) + '" data-id="' + t.id + '">' + t.label + '</button>'; }).join('');
   var t = TRIPS.filter(function(x) { return x.id === cur; })[0];
   var park = t.rate * t.days, uberList = t.uberOut + t.uberBack, uberNet = Math.max(0, uberList - t.credit), max = Math.max(park, uberList);
-  var pick = chosen[t.id] || (t.verdict === 'uber' ? 'uber' : 'park');
-  var icon = t.verdict === 'park' ? '🅿️' : t.verdict === 'uber' ? '🚕' : '⚖️';
+  var rec = t.verdict === 'uber' ? 'uber' : 'park', p = pick[t.id] || rec;
   var tag = t.verdict === 'park' ? '<span class="tag park">Drive</span>' : t.verdict === 'uber' ? '<span class="tag uber">Uber</span>' : '<span class="tag close">Close call</span>';
   var bar = function(label, total, net, color, math) {
     var w = Math.round(total / max * 100), nw = Math.round(net / max * 100);
     return '<div class="bar"><span>' + label + '</span><span class="track" role="img" aria-label="' + label + ' ' + money(net) + '"><i class="fill" style="width:' + nw + '%;background:' + color + '"></i>' +
       (total > net ? '<i class="credit" style="left:' + nw + '%;width:' + (w - nw) + '%"></i>' : '') + '</span><span class="amt">' + money(net) + '</span></div><div class="math">' + math + '</div>';
   };
+  var choice = '<div class="choice" role="group" aria-label="How you\'re getting there">' + [['park', '🅿️ Drive & park'], ['uber', '🚕 Uber'], ['drop', '🚗 Dropped off']].map(function(c) {
+    return '<button type="button" data-pick="' + c[0] + '" aria-pressed="' + (p === c[0]) + '">' + c[1] + (c[0] === rec ? '<span class="rec">VERA suggests</span>' : '') + '</button>'; }).join('') + '</div>';
+  var after = p === 'park'
+    ? '<div class="acts"><a class="btn pri" href="#" onclick="return false">Reserve at ' + t.lot + ' ↗</a></div><div class="src">Books through ' + t.link + '. Reserve by ' + t.reserveBy + ' (7 days before); this clears by itself when the confirmation email arrives.</div>'
+    : p === 'uber' ? '<div class="chosen">✓ Uber both ways. VERA reminds you the evening before to schedule the pickup.</div>'
+    : '<div class="chosen">✓ Someone is dropping you off. No parking reminder. <a href="#" onclick="return false" style="color:var(--blue)">Who? (optional)</a></div>';
   var ride =
     '<div class="ride">' +
-      '<div class="ride-h"><div class="ride-ic" aria-hidden="true">' + icon + '</div><div><div class="verdict">' + t.title + tag + '</div><div class="why">' + t.why + '</div></div></div>' +
+      '<div class="ride-h"><div class="ride-ic" aria-hidden="true">' + (t.verdict === 'close' ? '⚖️' : t.verdict === 'park' ? '🅿️' : '🚕') + '</div><div><div class="verdict">' + t.title + tag + '</div><div class="why">' + t.why + '</div></div></div>' +
       '<div class="bars">' +
-        bar('🅿️ Park', park, park, 'var(--park)', t.lot + ': ' + money(t.rate) + '/day × ' + t.days + ' days') +
-        bar('🚕 Uber', uberList, uberNet, 'var(--uber)', 'Usually ' + money(t.uberOut) + ' there + ' + money(t.uberBack) + ' back = ' + money(uberList) + (t.credit ? ', less ' + money(t.credit) + ' Uber Cash left in ' + (t.id === 'dca' ? 'January' : t.id === 'iad' ? 'February' : 'December') + ' (striped)' : '')) +
+        bar('🅿️ Park', park, park, 'var(--park)', t.lot + ': ' + money(t.rate) + '/day × ' + t.days + ' days · walk to the terminal') +
+        bar('🚕 Uber', uberList, uberNet, 'var(--uber)', 'About ' + money(t.uberOut) + ' there + ' + money(t.uberBack) + ' back = ' + money(uberList) + ', less ' + money(t.credit) + ' Uber Cash left that month (striped)') +
       '</div>' +
-      (t.breakEven ? '<div class="be">⚖️ <b>Take the Uber only if each leg is under ' + money(t.breakEven) + '.</b> Check the price in the app before you book; above that, parking wins.</div>' : '') +
+      '<div class="be">⚖️ <b>Take the Uber only if each leg is under ' + money(t.breakEven) + '.</b> Check the app before you book; above that, parking wins.</div>' +
       '<ul class="factors">' + t.factors.map(function(f) { return '<li><span class="lean ' + f[0] + '">' + (f[0] === 'park' ? '→ drive' : f[0] === 'uber' ? '→ Uber' : 'neutral') + '</span><span>' + f[1] + '</span></li>'; }).join('') + '</ul>' +
-      '<div class="src">Uber prices learned from ' + t.receipts + ' of your Uber receipts to and from ' + t.airport + '. Parking rate from Config (' + t.lot + ').</div>' +
-      '<div class="acts">' +
-        (pick === 'park' && t.reserve ? '<a class="btn pri" href="#" onclick="return false">Reserve parking ↗</a>' : '') +
-        '<button type="button" class="btn" data-pick="' + (pick === 'park' ? 'uber' : 'park') + '">' + (pick === 'park' ? 'Switch to Uber' : 'Switch to parking') + '</button>' +
-      '</div>' +
-      '<div class="chosen">' + (pick === 'park' ? '✓ Plan: drive and park. ' + (t.reserve ? t.reserve + '.' : '') : '✓ Plan: Uber both ways. VERA reminds you the evening before to book the ride for ' + t.out.split('·')[1].trim() + ' minus your airport buffer.') + '</div>' +
+      '<div class="src">' + t.src + '</div>' +
+      choice + after +
     '</div>';
-  var needs = pick === 'park' && t.reserve
-    ? '<div class="need"><i>🅿️</i><span><b>' + t.reserve + '</b><br><span class="dim">Flag 7 days before the trip; clears when you mark it reserved.</span></span></div>' : '';
+  var needs = p === 'park' ? '<div class="need"><i>🅿️</i><span><b>Reserve parking at ' + t.lot + ' by ' + t.reserveBy + '</b> (about ' + money(park) + ' for ' + t.days + ' days)<br><span class="dim">Clears when the confirmation email arrives.</span></span></div>' : '';
   $('trip').innerHTML =
     '<div class="trip-h"><b>✈️ ' + t.name + '</b><span>' + t.dates + ' · from ' + t.airport + '</span></div>' +
-    '<div class="pills" aria-hidden="true"><span class="pill fly">' + t.out.split('·')[0] + '<br>✈️</span><span class="pill">…</span><span class="pill fly">' + t.back.split('·')[0] + '<br>✈️</span></div>' +
+    '<div class="pills" aria-hidden="true"><span class="pill fly">' + t.outDay + '<br>✈️</span><span class="pill">…</span><span class="pill fly">' + t.backDay + '<br>✈️</span></div>' +
     '<div class="sect">Needs attention</div>' + (needs || '<div class="need dim"><i>✓</i><span>Nothing for getting to the airport.</span></div>') +
     '<div class="sect">Getting to the airport</div>' + ride +
     '<div class="sect dim">Where you sleep · Getting around · …</div>';
+  // ---- the travel-day box (Today), on the day you leave and the day you're back
+  var resv = '<dl class="resv"><dt>Lot</dt><dd>' + t.lot + '</dd><dt>Confirmation</dt><dd><b>' + t.conf + '</b></dd><dt>Entry</dt><dd>' + t.outDay + ', 2 hours before the flight</dd><dt>Exit</dt><dd>' + t.backDay + '</dd><dt>Cancel</dt><dd>' + t.cancel + '</dd></dl>';
+  var spot = photo[t.id]
+    ? '<div class="spot"><div class="ph">📷<br>Level 3, row F</div><div><b>Where you parked</b><div class="src">Added ' + t.outDay + ' · Level 3, row F · it clears once you\'ve driven home.</div></div></div>'
+    : '<div class="spot"><div class="ph">No photo yet</div><div><b>Where you parked</b><div class="src">Snap the spot and the level sign; it\'ll be at the top of this box on the day you come back.</div><div class="acts" style="margin-top:6px"><button type="button" class="btn" data-photo="1">📷 Add a photo</button></div></div></div>';
+  var box = p !== 'park' ? '<div class="day"><div class="day-h"><b>✈️ Today: ' + t.name + '</b><span>travel-day box</span></div><div class="src">' + (p === 'uber' ? 'Uber both ways: nothing to show here for parking.' : 'Someone is dropping you off: nothing to show here for parking.') + '</div></div>'
+    : '<div class="day"><div class="day-h"><b>✈️ ' + (dayView === 'out' ? 'Today: off to ' + t.name : 'Today: home from ' + t.name) + '</b><span>travel-day box · ' + (dayView === 'out' ? t.out : t.back) + '</span></div>' +
+      '<div class="tabs2" role="group" aria-label="Which day"><button type="button" data-day="out" aria-pressed="' + (dayView === 'out') + '">Day you leave</button><button type="button" data-day="back" aria-pressed="' + (dayView === 'back') + '">Day you\'re back</button></div>' +
+      (dayView === 'back' ? spot + '<div class="sect" style="margin:4px 0 0">Your parking</div>' + resv : '<div class="sect" style="margin:4px 0 0">Your parking</div>' + resv + spot) +
+      '</div>';
+  $('dayboxes').innerHTML = box;
 }
 document.addEventListener('click', function(e) {
   var b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.id) { cur = b.dataset.id; render(); }
-  if (b.dataset.pick) { chosen[cur] = b.dataset.pick; render(); }
+  if (b.dataset.id) { cur = b.dataset.id; dayView = 'out'; }
+  if (b.dataset.pick) pick[cur] = b.dataset.pick;
+  if (b.dataset.day) dayView = b.dataset.day;
+  if (b.dataset.photo) photo[cur] = true;
+  render();
 });
 render();
 </script>
