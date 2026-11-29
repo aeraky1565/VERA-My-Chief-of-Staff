@@ -431,7 +431,7 @@ function webLuBagSave_(body) {
       var ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
       for (var i = 0; i < ids.length; i++) if (String(ids[i][0]).trim() === row[0]) { sh.getRange(i + 2, 1, 1, BAG_HEADERS.length).setValues([row]); return { ok: true, bags: luBags_() }; }
     }
-    row[0] = row[0] || 'BAG-' + new Date().getTime().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    row[0] = row[0] || (typeof veraNewId_ === 'function' ? veraNewId_('BAG') : 'BAG-' + Date.now());   // IdCheck.js
     sh.appendRow(row);
     return { ok: true, bags: luBags_() };
   });

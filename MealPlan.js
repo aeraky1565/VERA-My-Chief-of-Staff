@@ -18,9 +18,9 @@ var MEAL_PLAN_TYPES_ = ['Home Cooked', 'Leftovers', 'Takeout', 'Eating Out'];
  * @returns {string}
  */
 function generateId_(prefix) {
+  // The time plus 8 hex from a UUID (IdCheck.js): two saves in one second can't share an ID.
   var ts  = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMddHHmmss');
-  var rnd = Math.floor(Math.random() * 1000);
-  return (prefix || 'ID') + '-' + ts + '-' + rnd;
+  return (prefix || 'ID') + '-' + ts + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase();
 }
 
 // Column indices (0-based) matching MEAL_PLAN_HEADERS

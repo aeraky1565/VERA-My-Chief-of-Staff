@@ -572,8 +572,7 @@ function syncWatchdogFlags_(notices) {
   var isResolved = function(i) { return String(rows[i][8] || '').trim().toLowerCase() === 'yes'; };
   var appended = 0;
   var append = function(key, flag, reason, urgency) {
-    var rand2 = String(Math.floor(Math.random() * 90) + 10);
-    var row = ['FLAG-' + dateStr.replace(/-/g, '') + '-' + rand2, dateStr, WATCHDOG_FLAG_SOURCE_,
+    var row = [(typeof veraNewId_ === 'function' ? veraNewId_('FLAG') : 'FLAG-' + Date.now()), dateStr, WATCHDOG_FLAG_SOURCE_,   // IdCheck.js
                flag, reason, urgency, 'No', '', 'No', key, ''];
     sheet.appendRow(row);
     rows.push(row);

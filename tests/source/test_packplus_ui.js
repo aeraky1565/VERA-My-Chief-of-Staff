@@ -45,7 +45,7 @@ var PACKING_ITEM_HEADERS = HEAD.PackingItems, BAG_HEADERS = HEAD.Bags, TRIP_META
 var TE_OWNER_ = 'Ahmed', TE_PARTNER_ = 'Victoria';
 var LockService = { getScriptLock: function() { return { waitLock: function() {}, releaseLock: function() {} }; } };
 var Session = { getScriptTimeZone: function() { return 'UTC'; } }, Logger = { log: function() {} };
-var Utilities = { formatDate: function(d, tz, f) { return f === 'yyyy-MM-dd HH:mm' ? NOW.replace('T', ' ') : f === 'yyyy-MM-dd' ? NOW.slice(0, 10) : f === 'yyyyMMdd' ? NOW.slice(0, 10).replace(/-/g, '') : NOW; } };
+var Utilities = { getUuid: function() { return (Math.random().toString(16).slice(2) + '00000000').slice(0, 8) + '-0000-4000-8000-000000000000'; }, formatDate: function(d, tz, f) { return f === 'yyyy-MM-dd HH:mm' ? NOW.replace('T', ' ') : f === 'yyyy-MM-dd' ? NOW.slice(0, 10) : f === 'yyyyMMdd' ? NOW.slice(0, 10).replace(/-/g, '') : NOW; } };
 function tripKeyMatches_(a, b) { var v = String(a == null ? '' : a).trim(); return !!v && v === String(b).trim(); }
 function tripRowIs_(a, id, b) { return tripKeyMatches_(a, b); }   // #239: no Trip IDs in these rows
 function getSpreadsheet() { return { getSheetByName: function(n) { return SHEETS[n] || null; } }; }

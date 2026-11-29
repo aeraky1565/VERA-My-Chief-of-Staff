@@ -54,7 +54,7 @@ function ctx(o) {
     BAG_HEADERS: H.Bags, TRIP_META_HEADERS: H.TripMeta, ITINERARY_HEADERS: [],
     TE_OWNER_: 'Ahmed', TE_PARTNER_: 'Victoria',
     Session: { getScriptTimeZone: () => 'UTC' }, Logger: { log: () => {} },
-    Utilities: { formatDate: (d, tz, f) => { const n = o.now || '2027-07-01T09:00'; return f === 'yyyy-MM-dd HH:mm' ? n.replace('T', ' ') : f === 'yyyy-MM-dd' ? n.slice(0, 10) : f === 'yyyyMMdd' ? n.slice(0, 10).replace(/-/g, '') : n; } },
+    Utilities: { getUuid: () => require('crypto').randomUUID(), formatDate: (d, tz, f) => { const n = o.now || '2027-07-01T09:00'; return f === 'yyyy-MM-dd HH:mm' ? n.replace('T', ' ') : f === 'yyyy-MM-dd' ? n.slice(0, 10) : f === 'yyyyMMdd' ? n.slice(0, 10).replace(/-/g, '') : n; } },
     LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
     tripKeyMatches_: (a, b) => { const v = String(a == null ? '' : a).trim(); return !!v && v === String(b).trim(); },
     getSpreadsheet: () => ({ getSheetByName: n => sheets[n] || null }),

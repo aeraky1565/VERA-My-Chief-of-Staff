@@ -1244,9 +1244,8 @@ function appendExactKeyFlags_(flagSheet, flags, dateStr) {
   var written = 0;
   (flags || []).forEach(function(f) {
     if (!f.key || keys[f.key]) return;
-    var rand2 = String(Math.floor(Math.random() * 90) + 10);
     flagSheet.appendRow([
-      'FLAG-' + dateStr.replace(/-/g, '') + '-' + rand2,
+      (typeof veraNewId_ === 'function' ? veraNewId_('FLAG') : 'FLAG-' + Date.now()),   // IdCheck.js: 2 random digits gave 90 IDs a day, and nights of 15+ flags shared them
       dateStr, f.source, f.flag, f.reason, f.urgency,
       'No', '', 'No', f.key, '', flagDueCell_(f.due),
     ]);
@@ -1334,8 +1333,7 @@ function writeFlags(flags) {
       return;
     }
 
-    const rand2 = String(Math.floor(Math.random() * 90) + 10); // 10–99, never repeats across runs
-    const id = 'FLAG-' + timestamp + '-' + rand2;
+    const id = (typeof veraNewId_ === 'function' ? veraNewId_('FLAG') : 'FLAG-' + Date.now());   // IdCheck.js (was the time + 2 random digits, which repeated)
 
     const row = [
       id,                     // A: ID
@@ -2437,9 +2435,8 @@ function upsertKeyedFlags_(sheet, prefix, source, wanted, dateStr) {
   var appended = 0;
   Object.keys(wanted).forEach(function(key) {
     if (seen[key]) return;
-    var rand2 = String(Math.floor(Math.random() * 90) + 10);
     sheet.appendRow([
-      'FLAG-' + dateStr.replace(/-/g, '') + '-' + rand2,
+      (typeof veraNewId_ === 'function' ? veraNewId_('FLAG') : 'FLAG-' + Date.now()),   // IdCheck.js
       wanted[key].date || dateStr, source,
       wanted[key].flag, wanted[key].reason, wanted[key].urgency,
       'No', '', 'No', key, '', flagDueCell_(wanted[key].due),

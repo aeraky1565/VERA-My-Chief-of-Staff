@@ -111,7 +111,7 @@ function getFinancialGoals_() {
 function createFinancialGoal_(fields) {
   var ss    = getSpreadsheet();
   var sheet = ss.getSheetByName(TABS.FINANCIAL_GOALS);
-  var id    = 'FGOAL-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd') + '-' + Math.floor(Math.random() * 900 + 100);
+  var id    = (typeof veraNewId_ === 'function' ? veraNewId_('FGOAL') : 'FGOAL-' + Date.now());   // IdCheck.js
   var row   = [
     id,
     fields.name               || '',

@@ -115,7 +115,7 @@ function harness(rows) {
     console, Date, Math, String, Number, Object, Array, JSON, isNaN, parseInt, Error,
     Logger: { log: m => logs.push(String(m)) },
     Session: { getScriptTimeZone: () => 'America/New_York' },
-    Utilities: { formatDate },
+    Utilities: { getUuid: () => require('crypto').randomUUID(), formatDate },
     TABS: { MEAL_PLAN: 'Meal Plan' },
     MEAL_PLAN_HEADERS: HEADERS,
     getSpreadsheet: () => ({ getSheetByName: n => (n === 'Meal Plan' ? sheet : null) }),

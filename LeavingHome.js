@@ -168,7 +168,7 @@ function lhRunIs_(r, tripKey) { return tripRowIs_(r.tripKey, r.tripId, tripKey);
 function lhHousehold_() {
   return [typeof TE_OWNER_ !== 'undefined' ? TE_OWNER_ : 'Ahmed', typeof TE_PARTNER_ !== 'undefined' ? TE_PARTNER_ : 'Victoria'];
 }
-function lhId_(p) { return p + new Date().getTime().toString(36) + Math.floor(Math.random() * 46656).toString(36); }
+function lhId_(p) { return p + new Date().getTime().toString(36) + Utilities.getUuid().replace(/-/g, '').slice(0, 6); }   // IdCheck.js
 
 function lhTplSheet_() { return ensureSheet(getSpreadsheet(), TABS.LEAVE_HOME, LEAVE_HOME_HEADERS); }
 function lhRunSheet_() { return ensureSheet(getSpreadsheet(), TABS.LEAVE_RUNS, LEAVE_RUN_HEADERS); }

@@ -238,9 +238,8 @@ function pkAllRows_() {
 function pkTripRows_(tripKey) { return pkAllRows_().filter(function(r) { return tripRowIs_(r.tripKey, r.tripId, tripKey); }); }   // #239: Trip ID first
 
 function pkNewId_(sh, seqHint) {
-  var dateKey = Utilities.formatDate(new Date(), pkTz_(), 'yyyyMMdd'), seq = 1;
-  if (sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function(r) { if (String(r[0]).indexOf('PACK-' + dateKey) === 0) seq++; });
-  return 'PACK-' + dateKey + '-' + String(seq + (seqHint || 0)).padStart(2, '0');
+  // Was the day's row count + 1, which a deleted row made repeat (IdCheck.js).
+  return (typeof veraNewId_ === 'function' ? veraNewId_('PACK') : 'PACK-' + Date.now());
 }
 /** Appends items: [{person, category, item, qty, why, source, status}]. */
 function pkAppend_(tripKey, items) {

@@ -380,7 +380,7 @@ function syncCalendarBirthdaysToImportantDates_() {
     });
 
     if (!alreadyExists) {
-      var id = 'id_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      var id = 'id_' + Date.now() + '_' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);   // IdCheck.js
       sheet.appendRow([id, dateKey, person + "'s Birthday", person, 'Yes', 30, '', '']);
       // Add to existing array so subsequent iterations in the same run don't double-add
       existing.push({ ID: id, Date: dateKey, Label: person + "'s Birthday",

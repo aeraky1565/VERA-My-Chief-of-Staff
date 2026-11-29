@@ -111,6 +111,8 @@ function doGet(e) {
       case 'signal_learned':  return jsonOut_(webSignalLearned_());                  // SignalLearning.js (#260)
       case 'signal_keep':     return jsonOut_(webSignalKeep_(e));
       case 'learn_forget':    return jsonOut_(webLearnForget_(e));                    // Learning.js (B1)
+      case 'id_check':        return jsonOut_(webIdCheck_());                         // IdCheck.js: duplicate IDs across the tabs
+      case 'id_fix':          return jsonOut_(peopleOwnerOnly_() || webIdFix_(e));
       case 'learn_task':      return jsonOut_(webLearnTask_(e));                      // Learning.js (C): a recurring task's new repeat
       case 'learn_checkin':   return jsonOut_(peopleOwnerOnly_() || webLearnCheckin_(e));   // Learning.js (B2): Move it / Not now
       case 'signal_auto':     return jsonOut_(webSignalAuto_(e));
@@ -9156,7 +9158,7 @@ function webImportCalendarBirthdays_(e) {
   var ss      = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet   = ss.getSheetByName(TABS.IMPORTANT_DATES);
   entries.forEach(function(en) {
-    var id = 'id_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    var id = 'id_' + Date.now() + '_' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);   // IdCheck.js
     sheet.appendRow([id, en.date, en.label, en.person, 'Yes', 30, '', '']);
     Utilities.sleep(50);
   });
