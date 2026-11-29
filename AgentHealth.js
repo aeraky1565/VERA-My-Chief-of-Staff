@@ -126,7 +126,9 @@ function agentLogRuns_(values) {
     }
     if (!at && !date) return;
     var notes = cNotes === -1 ? '' : String(r[cNotes] == null ? '' : r[cNotes]).trim();
-    var status = cStatus === -1 ? (/\b(error|errors|fail|failed|failure|could not|couldn.t|unavailable)\b/i.test(notes) ? 'Partial' : 'OK') : (agentStatusWord_(r[cStatus]) || 'OK');
+    // "no area errors", "returned 0, no error", "0 failures" say all is well (HAILEY writes one every sweep): not a problem
+    var troubled = notes.replace(/\b(no|0|zero|without)\s+(\w+\s+){0,2}(errors?|failures?|failed)\b/gi, '');
+    var status = cStatus === -1 ? (/\b(error|errors|fail|failed|failure|could not|couldn.t|unavailable)\b/i.test(troubled) ? 'Partial' : 'OK') : (agentStatusWord_(r[cStatus]) || 'OK');
     var summary = cSummary !== -1 ? String(r[cSummary] == null ? '' : r[cSummary]).trim() : '';
     if (!summary && counts.length) {
       summary = counts.map(function(x) { var v = r[x.i]; return v === '' || v == null ? '' : x.h.charAt(0).toUpperCase() + x.h.slice(1) + ' ' + v; }).filter(String).join(' · ');

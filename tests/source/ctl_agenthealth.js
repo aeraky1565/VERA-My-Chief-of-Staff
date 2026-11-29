@@ -10,6 +10,8 @@ FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); }
 const swap = (src, from, to) => { if (src.indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); return src.replace(from, () => to); };
 const A = 'AgentHealth.js', APP = 'docs/app.js';
 const CONTROLS = [
+  ['"no errors" counts as an error again', b => ({ [A]: swap(b[A], "var troubled = notes.replace(", "var troubled = notes; notes.replace(") })],
+  ['every negation is waved through', b => ({ [A]: swap(b[A], "(errors?|failures?|failed)\\b/gi, '');", "(errors?|failures?|failed)\\b/gi, '').replace(/error|fail|could not/gi, '');") })],
   ['weekdays include the weekend', b => ({ [A]: swap(b[A], "else if (w === 'weekdays') days = [1, 2, 3, 4, 5];", "else if (w === 'weekdays') days = [0, 1, 2, 3, 4, 5, 6];") })],
   ['eod ignored', b => ({ [A]: swap(b[A], "var due = sched.eod ? ", "var due = false ? ") })],
   ['no grace after the scheduled time', b => ({ [A]: swap(b[A], ": at + AGENT_GRACE_HOURS_ * 3600000;", ": at;") })],

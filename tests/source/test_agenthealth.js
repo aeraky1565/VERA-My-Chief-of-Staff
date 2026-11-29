@@ -74,6 +74,13 @@ console.log('\nagentLogRuns_: Run Logs by header');
               ['2026-11-12 12:43', 'Both', 40, 2, 1, 0, 'all good'], ['2026-11-11 12:41', 'Both', 38, 0, 0, 1, 'Zillow error for one area']];
   const h = run(c, 'agentLogRuns_(hailey)');
   check('HAILEY’s sweep: no Status column, so errors in Notes make it Partial', h[0].status === 'OK' && h[1].status === 'Partial' && /^Results returned 40 · New 2 · Price cuts 1 · Gone 0$/.test(h[0].summary), J(h));
+  c.said = [['Run time (UTC)', 'Results returned', 'Notes'],
+             ['2026-11-27T12:39Z', 95, 'Scheduled run. Chicago suburbs 17 of 17 (no area errors). Zillow: worked. Sheets: worked. Gmail: worked.'],
+             ['2026-11-26T12:38Z', 96, 'La Grange and Hinsdale returned 0, no error'], ['2026-11-25T12:38Z', 96, '0 failures, without any errors'],
+             ['2026-11-24T12:38Z', 97, 'Zillow error on Chicago'], ['2026-11-23T12:38Z', 98, 'Gmail: failed'], ['2026-11-20T12:38Z', 99, 'no area errors; Sheets could not write row 4']];
+  const sd = run(c, 'agentLogRuns_(said)').map(x => x.status);
+  check('"no area errors", "no error", "0 failures" are OK, not Partial', J(sd.slice(0, 3)) === J(['OK', 'OK', 'OK']), J(sd));
+  check('…a real error or failure is still Partial, even next to a "no errors"', J(sd.slice(3)) === J(['Partial', 'Partial', 'Partial']), J(sd));
   c.digest = [['Digest date', 'Tracked', 'Available now', 'Notes'], ['2026-11-01', 20, 9, 'sent'], ['', '', '', '']];
   const d = run(c, 'agentLogRuns_(digest)');
   check('the Weekly Digest: date-only rows, blank rows skipped', d.length === 1 && d[0].date === '2026-11-01' && d[0].at === '', J(d));
