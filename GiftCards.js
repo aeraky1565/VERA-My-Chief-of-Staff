@@ -376,20 +376,33 @@ function webGcFound_(body) {
   return res;
 }
 
-/** POST gc_extract { imageBase64, imageMimeType, backBase64?, backMimeType? } — read a card from photos of its front and back. */
+var GC_FILE_MIMES_ = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
+var GC_MAX_B64_ = 14000000;   // about 10 MB of file
+
+/** Pure: one uploaded file as a Claude content block (a PDF as a document, a picture as an image), or { error }. Nothing is kept. */
+function gcFileBlock_(b64, mime) {
+  var data = String(b64 || '').replace(/^data:[^,]+,/, ''), m = String(mime || 'image/jpeg').toLowerCase().replace('image/jpg', 'image/jpeg');
+  if (!data) return { error: 'No file came through.' };
+  if (GC_FILE_MIMES_.indexOf(m) === -1) return { error: 'That isn’t a picture or a PDF.' };
+  if (data.length > GC_MAX_B64_) return { error: 'That file is over 10 MB.' };
+  return { block: { type: m === 'application/pdf' ? 'document' : 'image', source: { type: 'base64', media_type: m, data: data } } };
+}
+
+/** POST gc_extract { imageBase64, imageMimeType, backBase64?, backMimeType? } — read a card from photos of it, a screenshot or an e-gift PDF. */
 function webGcExtract_(body) {
   var b = body || {};
-  if (!b.imageBase64) return { ok: false, error: 'imageBase64 required' };
-  var content = [{ type: 'image', source: { type: 'base64', media_type: b.imageMimeType || 'image/jpeg', data: b.imageBase64 } }];
-  if (b.backBase64) content.push({ type: 'image', source: { type: 'base64', media_type: b.backMimeType || 'image/jpeg', data: b.backBase64 } });
-  content.push({ type: 'text', text: 'These are photos of a gift card (front' + (b.backBase64 ? ' and back' : '') + '). Return ONLY a JSON object, no markdown, with keys: ' +
+  var front = gcFileBlock_(b.imageBase64, b.imageMimeType);
+  if (front.error) return { ok: false, error: front.error };
+  var content = [front.block];
+  if (b.backBase64) { var back = gcFileBlock_(b.backBase64, b.backMimeType); if (back.error) return { ok: false, error: back.error }; content.push(back.block); }
+  content.push({ type: 'text', text: 'This is a gift card or e-gift card: photos of it (front' + (b.backBase64 ? ' and back' : '') + '), a screenshot, or the PDF or email it came in. Return ONLY a JSON object, no markdown, with keys: ' +
     'store (the brand, e.g. "Target"), kind ("Gift card" | "Bonus card" | "Prepaid" | "Store credit"; Prepaid for Visa/Mastercard/Amex gift cards), ' +
     'number (the card number exactly as printed, with its spaces), pin (PIN, access code or security code; for a prepaid card the 3-digit CVV; "" if none), ' +
     'balance (a number if a value is printed, else ""), expires (YYYY-MM-DD if a use-by or valid-thru date is printed, else ""; for MM/YY use the last day of that month).' });
   var resp = fetchTracked_('anthropic', CLAUDE_API_URL, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
     payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 400, messages: [{ role: 'user', content: content }] }) });
-  if (resp.getResponseCode() !== 200) return { ok: false, error: 'VERA couldn’t read the photo (' + resp.getResponseCode() + '). Type it in instead.' };
+  if (resp.getResponseCode() !== 200) return { ok: false, error: 'VERA couldn’t read it (' + resp.getResponseCode() + '). Type it in instead.' };
   try {
     var text = ((JSON.parse(resp.getContentText()).content || [])[0] || {}).text || '';
     var s = text.indexOf('{'), e = text.lastIndexOf('}');

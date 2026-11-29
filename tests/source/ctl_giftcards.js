@@ -41,6 +41,9 @@ const CONTROLS = [
   ["short names match", "GiftCards.js", "return s.length >= 4 && l.indexOf(s) === 0;", "return l.indexOf(s) === 0;"],
   ["chat shows full numbers", "GiftCards.js", "': ' + gcMoney_(x.balance || 0) + ' ' + x.last4 +", "': ' + gcMoney_(x.balance || 0) + ' ' + gcText_((gcRows_().filter(function(z) { return z.id === x.id; })[0] || {}).number) +"],
   ["chat picks the first of two", "GiftCards.js", "if (rows.length > 1) return 'There are ' + rows.length + ' ' + store + ' cards (", "if (false) return 'There are ' + rows.length + ' ' + store + ' cards ("],
+  ["a PDF sent as an image", "GiftCards.js", "type: m === 'application/pdf' ? 'document' : 'image'", "type: 'image'"],
+  ["any file type sent", "GiftCards.js", "if (GC_FILE_MIMES_.indexOf(m) === -1) return { error:", "if (false) return { error:"],
+  ["no size limit", "GiftCards.js", "if (data.length > GC_MAX_B64_) return", "if (false) return"],
   ["no nightly step", "NightlyRunner.js", "    S('checkGiftCards_', 3, function() { checkGiftCards_(); }),", ""],
   ["no chat second pass", "Chat.js", " || x.indexOf('GIFTCARDS:') === 0;", ";"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);

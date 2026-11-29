@@ -239,6 +239,22 @@ check('gc_used on no card says so', /No active gift card for Zara/.test(run('gcC
 WHO = { name: 'Victoria', owner: false };
 check('Chat respects hidden cards too', !/Sephora/.test(run('gcChatText_("")')));
 
+console.log('\nReading a photo or a file');
+let SENT = null;
+S.CLAUDE_API_URL = 'x'; S.CLAUDE_MODEL = 'm'; S.getApiKey = () => 'k';
+S.fetchTracked_ = (k, u, o) => { SENT = JSON.parse(o.payload); return { getResponseCode: () => 200, getContentText: () => J({ content: [{ text: J({ store: 'Amazon', kind: 'Gift card', number: 'AB12-CD34', pin: '', balance: '25', expires: '' }) }] }) }; };
+r = run('webGcExtract_({imageBase64:"JVBERi0x",imageMimeType:"application/pdf"})');
+check('a PDF goes to Claude as a document, and the card comes back', r.ok && SENT.messages[0].content[0].type === 'document' && SENT.messages[0].content[0].source.media_type === 'application/pdf' && r.extracted.store === 'Amazon' && r.extracted.balance === 25, J(r));
+r = run('webGcExtract_({imageBase64:"data:image/png;base64,iVBOR",imageMimeType:"image/png"})');
+check('a screenshot goes as an image, with the data: prefix stripped', r.ok && SENT.messages[0].content[0].type === 'image' && SENT.messages[0].content[0].source.data === 'iVBOR');
+r = run('webGcExtract_({imageBase64:"AAAA",imageMimeType:"image/jpeg",backBase64:"BBBB",backMimeType:"image/jpeg"})');
+check('front and back photos both go', r.ok && SENT.messages[0].content.length === 3 && SENT.messages[0].content[1].source.data === 'BBBB');
+SENT = null;
+check('a Word file is refused, and nothing is sent', run('webGcExtract_({imageBase64:"AAAA",imageMimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"})').error === 'That isn’t a picture or a PDF.' && SENT === null);
+check('a file over 10 MB is refused', /over 10 MB/.test(run('webGcExtract_({imageBase64:"' + 'A'.repeat(14000001) + '",imageMimeType:"image/png"})').error) && SENT === null);
+check('no file is refused', run('webGcExtract_({})').ok === false);
+check('nothing is saved to Drive or the sheet', !/veraDriveSave_|appendRow|setValues/.test(GC.slice(GC.indexOf('function webGcExtract_('), GC.indexOf('// ---- nightly'))));
+
 console.log('\nWiring');
 check('routes: GET gift_cards, gc_nudges; POST gc_save, gc_reveal, gc_balance, gc_status, gc_dismiss, gc_found, gc_extract',
   /case 'gift_cards':\s+return jsonOut_\(webGetGiftCards_\(\)\)/.test(WEB) && /case 'gc_nudges':\s+return jsonOut_\(webGcNudges_\(\)\)/.test(WEB)

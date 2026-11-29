@@ -142,7 +142,7 @@ const NUDGES = { ok: true, stores: [{ store: 'Costco', key: 'costco', balance: 8
     await clickText('[aria-label="Show"] button', 'All'); await wait(100);
     // Add: type, a present
     await tap('#gcprobe .gc-add'); await wait(100);
-    check(L + ': the add form: photo, type, chat', (await page.$$eval('#gcprobe .gc-way', ns => ns.map(n => n.innerText.trim()))).join('|') === '📷 Photo|⌨️ Type it|💬 In Chat');
+    check(L + ': the add form: photo or file, type, chat', (await page.$$eval('#gcprobe .gc-way', ns => ns.map(n => n.innerText.trim()))).join('|') === '📷 Photo or file|⌨️ Type it|💬 In Chat');
     const setField = (label, v) => page.$$eval('#gcprobe .gc-form label', (ls, [label, v]) => { const l = ls.find(x => x.firstChild && x.firstChild.textContent === label); const el = l.querySelector('input,select');
       const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); }, [label, v]);
     await setField('Store', 'Lego'); await setField('Balance', '40'); await setField('Card number', '1234 5678'); await setField('Held by', 'To give'); await wait(100);
@@ -161,6 +161,19 @@ const NUDGES = { ok: true, stores: [{ store: 'Costco', key: 'costco', balance: 8
     check(L + ': Read the card sends the photo to gc_extract', p.length === 1 && p[0].action === 'gc_extract' && !!p[0].imageBase64, JSON.stringify(p.map(x => x.action)));
     const filled = await page.$$eval('#gcprobe .gc-form input', ns => ns.map(n => n.value));
     check(L + ': …and fills the form to check', filled.includes('Target') && filled.includes('0412 0000 0000 9999') && filled.includes('1111') && filled.includes('50') && /Check it before saving/.test(await txt('.gc-form')), JSON.stringify(filled));
+    await clickText('.gc-form button', 'Cancel'); await wait(100);
+    await tap('#gcprobe .gc-add'); await wait(100); await tap('#gcprobe .gc-way-photo'); await wait(100);
+    const fileIn = await page.$eval('#gcprobe .gc-pic-file', n => ({ accept: n.getAttribute('accept'), capture: n.hasAttribute('capture') }));
+    const camIn = await page.$eval('#gcprobe .gc-pic-front', n => ({ accept: n.getAttribute('accept'), capture: n.getAttribute('capture') }));
+    check(L + ': upload a file takes pictures and PDFs, from Files or Photos (no camera forced)', fileIn.accept === 'image/*,application/pdf' && fileIn.capture === false && camIn.capture === 'environment', JSON.stringify([fileIn, camIn]));
+    check(L + ': the way is called Photo or file, and says nothing is kept', /Photo or file/.test(await txt('.gc-way-photo')) && /screenshot or the PDF from an e-gift email/.test(await txt('.gc-photo')) && /Nothing is kept/.test(await txt('.gc-photo')));
+    await page.setInputFiles('#gcprobe .gc-pic-file', { name: 'egift.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+    await wait(100);
+    check(L + ': the chosen file is named', /egift\.pdf/.test(await txt('.gc-pick-file')));
+    await tap('#gcprobe .gc-read'); await wait(600);
+    p = await posts();
+    check(L + ': a PDF goes to gc_extract as itself (application/pdf, not resized), with no back', p.length === 1 && p[0].action === 'gc_extract' && p[0].imageMimeType === 'application/pdf' && p[0].imageBase64 === Buffer.from('%PDF-1.4 test').toString('base64') && !p[0].backBase64, JSON.stringify(p.map(x => [x.action, x.imageMimeType])));
+    check(L + ': …and fills the form, saying it was read from the file', (await page.$$eval('#gcprobe .gc-form input', ns => ns.map(n => n.value))).includes('0412 0000 0000 9999') && /read this from the file/.test(await txt('.gc-form')));
     await clickText('.gc-form button', 'Cancel'); await wait(100);
     await tap('#gcprobe .gc-add'); await wait(100); await tap('#gcprobe .gc-way-chat'); await wait(100);
     check(L + ': In Chat shows what to say', /I used \$23\.40 of the Target card/.test(await txt('.gc-chat-tip')));
