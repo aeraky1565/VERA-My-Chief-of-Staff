@@ -29,6 +29,12 @@ function veraNewId_(prefix) {
   return String(prefix || 'ID') + '-' + d + '-' + hex.replace(/-/g, '').slice(0, 8).toUpperCase();
 }
 
+/** A random tail for IDs that start with the time ('LP-' + Date.now()): two saved in the same millisecond no longer match. */
+function veraIdTail_(sep) {
+  var hex = typeof Utilities.getUuid === 'function' ? Utilities.getUuid().replace(/-/g, '')
+    : ('000000' + Math.floor(Math.random() * 0xffffff).toString(16)).slice(-6);   // only a test's stand-in Utilities lacks getUuid
+  return (sep || '-') + hex.slice(0, 6);
+}
 /** Pure: duplicate IDs in one column. ids: the column's values (row 2 first). → [{id, rows: [sheet rows]}] */
 function idcDuplicates_(ids) {
   var at = {};

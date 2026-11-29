@@ -4936,7 +4936,7 @@ function tdWriteDecision_(tripKey, groupKey, slotDate, status, chosenItemId, sno
   var now = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var rowNum = tdFindDecisionRow_(sheet, tripKey, groupKey);
   var values = [
-    rowNum === -1 ? 'TD-' + Date.now() : String(sheet.getRange(rowNum, 1).getValue() || 'TD-' + Date.now()),
+    rowNum === -1 ? 'TD-' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('-') : '') : String(sheet.getRange(rowNum, 1).getValue() || 'TD-' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('-') : '')),
     tripKey, groupKey, slotDate || '', status, chosenItemId || '', snoozedUntil || '', now,
     notes || '', (typeof tripIdCell_ === 'function' ? tripIdCell_(tripKey) : ''),
   ];
@@ -7209,7 +7209,7 @@ function webAddCountry_(e) {
   var occasion  = (p.occasion  || '').trim();
   if (!country) throw new Error('Country is required.');
   var sheet = plCountriesSheet_();   // Places.js: adds the Occasion header to an older tab
-  var id = 'c_' + Date.now();
+  var id = 'c_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   sheet.appendRow([id, country, city, year, traveller, tripKey, notes, occasion]);
   return { ok: true, entry: { ID: id, Country: country, City: city, Year: year,
                                Traveller: traveller, 'Trip Key': tripKey, Notes: notes, Occasion: occasion } };
@@ -7261,7 +7261,7 @@ function webAddBucketItem_(e) {
   var occasion   = (p.occasion   || '').trim();
   if (!country) throw new Error('Country is required.');
   var sheet = plBucketSheet_();   // Places.js: adds Occasion and Trip Idea to an older tab
-  var id = 'b_' + Date.now();
+  var id = 'b_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var bestMonths = typeof bpMonthsText_ === 'function' ? bpMonthsText_(bpMonths_(p.bestMonths || '')) : '';
   sheet.appendRow([id, country, city, targetYear, traveller, stars, dreamTrip, notes, '', occasion, '', bestMonths]);
   return { ok: true, entry: { ID: id, Country: country, City: city,
@@ -7830,7 +7830,7 @@ function webAddPrescription_(e) {
   var medication = (p.medication || '').trim();
   if (!medication) throw new Error('medication is required');
 
-  var id = 'RX-' + Date.now();
+  var id = 'RX-' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('-') : '');
   var row = [
     id,
     (p.person     || 'Ahmed').trim(),
@@ -8130,7 +8130,7 @@ function webAddCard_(e) {
   var p = (e && e.parameter) ? e.parameter : {};
   var cardName = (p.cardName || p.card_name || '').trim();
   if (!cardName) throw new Error('cardName is required');
-  var id = 'CC-' + Date.now();
+  var id = 'CC-' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('-') : '');
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ensureCreditCardSchema_(ss.getSheetByName(TABS.CREDIT_CARDS));
   sheet.appendRow([
@@ -8262,7 +8262,7 @@ function webAddCardReward_(e) {
   var rate     = (p.rate     || '').toString().trim();
   var rateType = (p.rateType || '').trim();
   if (!cardName || !category || !rate || !rateType) throw new Error('cardName, category, rate, rateType are required');
-  var id    = 'CR-' + Date.now();
+  var id    = 'CR-' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('-') : '');
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ss.getSheetByName(TABS.CARD_REWARDS);
   sheet.appendRow([id, cardName, category, rate, rateType, (p.conditions || '').trim()]);
@@ -8359,7 +8359,7 @@ function webAddCardPerk_(e) {
   // not "add it, then go and edit it". Validated before the row exists, so a bad
   // date fails loudly instead of creating a perk with a stamp nothing can read.
   var lastUsed = perkAnchorForWrite_(frequency, p.lastUsed);
-  var id    = 'CP-' + Date.now();
+  var id    = 'CP-' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('-') : '');
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ss.getSheetByName(TABS.CARD_PERKS);
   sheet.appendRow([id, cardName, perk, (p.amount || '').toString().trim(), frequency, (p.category || '').trim(), lastUsed, '', autopay]);
@@ -8803,7 +8803,7 @@ function webAddLoyaltyProgram_(e) {
   var program     = (p.program     || '').trim();
   var totalPoints = (p.totalPoints || '0').toString().trim();
   if (!program) throw new Error('program is required');
-  var id    = 'LP-' + Date.now();
+  var id    = 'LP-' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('-') : '');
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = cardEnsureHeaders_(ss.getSheetByName(TABS.LOYALTY_PROGRAMS), LOYALTY_PROGRAM_HEADERS);
   sheet.appendRow([
@@ -8868,7 +8868,7 @@ function webAddRewardsGoal_(e) {
   var targetProgram = (p.targetProgram || '').trim();
   var targetPoints  = (p.targetPoints  || '0').toString().trim();
   if (!goal || !targetProgram) throw new Error('goal and targetProgram are required');
-  var id    = 'RG-' + Date.now();
+  var id    = 'RG-' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('-') : '');
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = cardEnsureHeaders_(ss.getSheetByName(TABS.REWARDS_GOALS), REWARDS_GOAL_HEADERS);
   sheet.appendRow([
@@ -8971,7 +8971,7 @@ function webAddGiftIdea_(e) {
   var person = (p.person || '').trim();
   var idea   = (p.idea   || '').trim();
   if (!person || !idea) return { ok: false, error: 'person and idea required' };
-  var id = 'gi_' + Date.now();
+  var id = 'gi_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   var gs = ss.getSheetByName(TABS.GIFT_IDEAS), price = giPrice_(p.price), link = giLink_(p.link);   // Gifts.js
@@ -9064,7 +9064,7 @@ function webAddImportantDate_(e) {
   var addToCal  = (p.addToCalendar || '').trim();
   var calLead   = (p.calendarLeadDays || '').toString().trim();
   if (!label || !date) return { ok: false, error: 'label and date required' };
-  var id = 'id_' + Date.now();
+  var id = 'id_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   ensureImportantDatesSchema_(ss.getSheetByName(TABS.IMPORTANT_DATES))
     .appendRow([id, date, label, person, recurring, leadTime, notes, '', addToCal, calLead, '']);
@@ -9194,7 +9194,7 @@ function webAddChore_(e) {
   var dueBy = hfYmd_(p.dueBy || '');   // upkeep only: "by Nov 15"
   var sheet = hfChoresSheet_();
   var sort  = sheet.getLastRow(); // append at end of cadence group
-  var id    = 'ch_' + Date.now();
+  var id    = 'ch_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var added = new Date().toISOString().slice(0, 10);
   sheet.appendRow([id, chore, cadence, sort, false, '', added, '', dueBy]);
   var owner = chOwner_(p.owner);   // Chores.js
@@ -9293,7 +9293,7 @@ function webAddResellItem_(e) {
   if (!item) return { ok: false, error: 'item required' };
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ss.getSheetByName(TABS.RESELL_LIST);
-  var id    = 'rs_' + Date.now();
+  var id    = 'rs_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var added = new Date().toISOString().slice(0, 10);
   var askP  = p.askingPrice   ? parseFloat(p.askingPrice)   : '';
   var origP = p.originalPrice ? parseFloat(p.originalPrice) : '';
@@ -9362,7 +9362,7 @@ function webAddContract_(e) {
   var p = e.parameter || {};
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ss.getSheetByName(TABS.CONTRACTS);
-  var id    = 'con_' + Date.now();
+  var id    = 'con_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var tz    = Session.getScriptTimeZone();
   sheet.appendRow([
     id,
@@ -9541,7 +9541,7 @@ function webAddVehicle_(e) {
   var p     = e.parameter || {};
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ss.getSheetByName(TABS.VEHICLES);
-  var id    = 'veh_' + Date.now();
+  var id    = 'veh_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   if (p['Current Mileage'] && !p['Mileage Updated']) p['Mileage Updated'] = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');   // #245
   var row   = VEHICLE_HEADERS.map(function(h) {
     if (h === 'ID') return id;
@@ -9722,7 +9722,7 @@ function webAddFinancialGoal_(e) {
   var p     = e.parameter || {};
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ss.getSheetByName(TABS.FINANCIAL_GOALS);
-  var id    = 'fg_' + Date.now();
+  var id    = 'fg_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var tz    = Session.getScriptTimeZone();
   sheet.appendRow([
     id,
@@ -9848,7 +9848,7 @@ function webSaveScenario_(e) {
   var p      = e.parameter || {};
   var ss     = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet  = ss.getSheetByName(TABS.FINANCIAL_SCENARIOS);
-  var id     = 'sc_' + Date.now();
+  var id     = 'sc_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var tz     = Session.getScriptTimeZone();
   sheet.appendRow([
     id,
@@ -10391,7 +10391,7 @@ function webAddBucketActivity_(e) {
   var ss    = getSpreadsheet();
   var sheet = ss.getSheetByName(TABS.BUCKET_ACTIVITIES);
   if (!sheet) throw new Error('BucketActivities tab not found. Run setupVERA() first.');
-  var id = 'ba_' + Date.now();
+  var id = 'ba_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var dt = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   sheet.appendRow([id, bucketId, activity, '', dt]);
   return { ok: true, activity: { ID: id, 'Bucket ID': bucketId, Activity: activity, Done: '', 'Added Date': dt } };
@@ -11886,7 +11886,7 @@ function webSaveCoupon_(body) {
   var tz    = Session.getScriptTimeZone();
   var id    = (b.id || '').toString().trim();
   var row   = [
-    id || ('coup_' + Date.now()),
+    id || ('coup_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '')),
     (b.store       || '').toString().trim(),
     (b.offer       || '').toString().trim(),
     (b.discount    || '').toString().trim(),
@@ -11986,7 +11986,7 @@ function webSaveFlyer_(body) {
     var sh = ss.getSheetByName(TABS.NEIGHBORHOOD_FLYERS);
     if (!sh) return { ok: false, error: 'NEIGHBORHOOD_FLYERS sheet not found' };
     var tz  = Session.getScriptTimeZone();
-    var id  = 'fly_' + Date.now();
+    var id  = 'fly_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
     var tags = b.tags;
     if (Array.isArray(tags)) tags = tags.join(', ');
     sh.appendRow([

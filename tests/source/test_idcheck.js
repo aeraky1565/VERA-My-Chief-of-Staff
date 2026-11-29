@@ -81,6 +81,7 @@ console.log('\nFix');
   check('…Fix refuses it and leaves the rows alone', r2.ok === false && /Tasks row 2/.test(r2.error) && f2.data[2][0] === 'FLAG-9', J(r2));
   check('a tab without an ID column is refused', ctx([sheet('Notes', [['Title'], ['a'], ['a']])]).webIdFix_({ parameter: { tab: 'Notes', id: 'a' } }).ok === false);
   check('the new ID: prefix, date, 8 hex', /^FLAG-20261128-[0-9A-F]{8}$/.test(c.veraNewId_('FLAG')));
+  check('a time-based ID gets a tail from a UUID, after its own separator', c.veraIdTail_('_') === '_abcdef' && c.veraIdTail_('-') === '-abcdef');
 }
 
 console.log('\nPrevention: every maker uses it');
@@ -92,6 +93,10 @@ console.log('\nPrevention: every maker uses it');
     /Utilities\.getUuid\(\)/.test(read('MealPlan.js').slice(read('MealPlan.js').indexOf('function generateId_'), read('MealPlan.js').indexOf('function generateId_') + 400))
     && /veraNewId_\('FGOAL'\)/.test(read('FinancialGoals.js')) && !/Math\.random\(\) \* 1000/.test(read('ImportantDates.js'))
     && /veraNewId_\('BAG'\)/.test(read('Luggage.js')) && !/Math\.random/.test(read('LeavingHome.js')));
+  check('no add action makes an ID from the time alone (countries, loyalty programs, cards, perks, gifts…)',
+    !/'[A-Za-z]+[-_]' \+ Date\.now\(\)(?! \+ (\(typeof veraIdTail_|'_' \+ Utilities))/.test(WEB)
+    && /var id = 'c_' \+ Date\.now\(\) \+ \(typeof veraIdTail_ === 'function' \? veraIdTail_\('_'\) : ''\);/.test(WEB)
+    && /var id    = 'LP-' \+ Date\.now\(\) \+ \(typeof veraIdTail_ === 'function' \? veraIdTail_\('-'\) : ''\);/.test(WEB));
 }
 
 console.log('\nWiring');
