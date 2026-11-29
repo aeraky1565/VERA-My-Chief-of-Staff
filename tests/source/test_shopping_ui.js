@@ -129,6 +129,8 @@ check('…otherwise new, or non-food when the model says so', kind({ name: 'pear
       await page.$eval('#shopprobe .shop-checked-toggle', b => b.click()); await wait(100);
       check(L + ': …and fold away', !(await page.$$eval('#shopprobe .shop-row', rs => rs.some(r => /olive oil/.test(r.innerText)))) && /Show$/.test(await tog()));
       await page.$eval('#shopprobe .shop-checked-toggle', b => b.click()); await wait(100);
+      const order = await page.$eval('#shopprobe .shop-tab', t => { const kids = Array.from(t.querySelectorAll('.shop-add, .shop-bar, .shop-aisle, .shop-checked')); return { seq: kids.map(k => k.className.split(' ')[0]).join(','), pos: getComputedStyle(t.querySelector('.shop-bar')).position }; });
+      check(L + ': Done shopping sits under the add box, above the list, not stuck to the bottom', /^shop-add,shop-bar,shop-aisle/.test(order.seq) && order.pos !== 'sticky', JSON.stringify(order));
       check(L + ': the bar says what\'s left and what\'s checked off', await page.$eval('#shopprobe .shop-bar-text', n => n.innerText) === '3 left · 1 checked off');
       // ---- Done shopping and a receipt ----
       await page.$eval('#shopprobe .shop-done-btn', b => b.click()); await wait(150);
