@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VERA Gift Cards Mockup</title>
+<style>
+  :root{--bg:#070c18;--card:#0e1628;--deep:#0a1120;--line:#1f2b45;--edge:#2c3f68;--ink:#dfe4f2;--mute:#9babc9;--faint:#6c7ea5;--gold:#d2ad52;--blue:#8ab4f8;--green:#4ade80;--red:#f87171;--amber:#fbbf24;--btn:#1a2540;--goldbg:rgba(210,173,82,.10);--greenbg:rgba(74,222,128,.10);--amberbg:rgba(251,191,36,.10);--redbg:rgba(248,113,113,.10);--bluebg:rgba(138,180,248,.10)}
+  @media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f3f5fa;--card:#fff;--deep:#eef1f8;--line:#dde3ee;--edge:#c3cde2;--ink:#17203a;--mute:#4d5a79;--faint:#6b7898;--gold:#94761f;--blue:#2c5cb5;--green:#1c8448;--red:#be3a2f;--amber:#a86b00;--btn:#f1f4fa;--goldbg:rgba(148,118,31,.08);--greenbg:rgba(28,132,72,.08);--amberbg:rgba(168,107,0,.08);--redbg:rgba(190,58,47,.08);--bluebg:rgba(44,92,181,.08)}}
+  :root[data-theme="light"]{--bg:#f3f5fa;--card:#fff;--deep:#eef1f8;--line:#dde3ee;--edge:#c3cde2;--ink:#17203a;--mute:#4d5a79;--faint:#6b7898;--gold:#94761f;--blue:#2c5cb5;--green:#1c8448;--red:#be3a2f;--amber:#a86b00;--btn:#f1f4fa;--goldbg:rgba(148,118,31,.08);--greenbg:rgba(28,132,72,.08);--amberbg:rgba(168,107,0,.08);--redbg:rgba(190,58,47,.08);--bluebg:rgba(44,92,181,.08)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px 16px 64px}
+  h1{font-size:19px;margin:0 0 2px} .sub{color:var(--faint);font-size:12.5px;margin:0 0 12px;max-width:70ch}
+  .crumb{font-size:12.5px;color:var(--faint);margin-bottom:6px} .crumb b{color:var(--mute)}
+  .tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:16px}
+  .tabs span{padding:9px 12px;color:var(--mute);font-weight:600;white-space:nowrap;border-bottom:2px solid transparent}
+  .tabs span.on{color:var(--ink);border-bottom-color:var(--gold)}
+  .grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .sect{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:0 0 8px;font-weight:600}
+  .hint{font-size:12.5px;color:var(--faint)}
+  .stack{display:flex;flex-direction:column;gap:12px}
+  .num{font-variant-numeric:tabular-nums}
+  .sample{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--faint);border:1px dashed var(--edge);border-radius:6px;padding:0 5px;margin-left:6px;vertical-align:middle;text-transform:uppercase}
+  .band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .band>div{background:var(--card);padding:12px 14px}
+  .band .k{font-size:11.5px;color:var(--faint)} .band .v{font-size:22px;font-weight:700;line-height:1.2} .band .s{font-size:12px;color:var(--mute)}
+  .band .tot .v{color:var(--gold)} .band .exp .v{color:var(--amber)}
+  @media (max-width:520px){.band{grid-template-columns:1fr}.band .v{font-size:20px}}
+  .need{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--deep)}
+  .need .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none;font-size:14px;font-weight:700}
+  .need.amber .ic{background:var(--amberbg);color:var(--amber)} .need.blue .ic{background:var(--bluebg);color:var(--blue)} .need.mute .ic{background:var(--btn);color:var(--mute)}
+  .need .t{font-weight:600;font-size:14px} .need .d{font-size:12.5px;color:var(--mute)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .btn{border:1px solid var(--edge);background:var(--btn);border-radius:9px;padding:5px 11px;font-size:12.5px;font-weight:600;min-height:32px}
+  .btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .btn.ghost{background:none}
+  .btn.sm{min-height:28px;padding:3px 9px;font-size:12px}
+  .chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;border-radius:99px;padding:1px 8px;border:1px solid var(--line);color:var(--mute);background:var(--deep);white-space:nowrap}
+  .chip.amber{color:var(--amber);background:var(--amberbg);border-color:transparent}
+  .chip.green{color:var(--green);background:var(--greenbg);border-color:transparent}
+  .chip.blue{color:var(--blue);background:var(--bluebg);border-color:transparent}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .filters button{border:1px solid var(--line);background:var(--deep);border-radius:99px;padding:3px 11px;font-size:12.5px;color:var(--mute);min-height:30px}
+  .filters button.on{background:var(--goldbg);border-color:var(--gold);color:var(--ink)}
+  /* gift card */
+  .gc{border:1px solid var(--line);border-radius:12px;background:var(--deep);padding:12px;display:flex;flex-direction:column;gap:10px}
+  .gc .top{display:flex;gap:10px;align-items:center}
+  .logo{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff;flex:none}
+  .gc .nm{font-weight:650;font-size:15px} .gc .meta{font-size:12px;color:var(--faint)}
+  .gc .bal{margin-left:auto;text-align:right}
+  .gc .bal .v{font-size:20px;font-weight:700;line-height:1.1} .gc .bal .of{font-size:11.5px;color:var(--faint)}
+  .secret{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .secret .lb{color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+  .secret code{font:600 14px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;overflow-wrap:anywhere}
+  .secret .ctl{display:flex;gap:4px;grid-row:1 / span 2;grid-column:3}
+  .used{height:6px;border-radius:99px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+  .used i{display:block;height:100%;background:var(--gold)}
+  .edit{display:none;gap:6px;align-items:center;flex-wrap:wrap}
+  .edit.on{display:flex}
+  input[type=text],input[type=number],input[type=date],select{background:var(--card);border:1px solid var(--edge);border-radius:8px;padding:5px 8px;font-size:13px;min-height:32px;max-width:100%}
+  details{border-top:1px solid var(--line);padding-top:10px}
+  summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--mute)}
+  .row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+  .row:first-child{border-top:0}
+  /* add sheet */
+  .ways{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+  .ways button{border:1px solid var(--line);background:var(--deep);border-radius:10px;padding:8px 4px;font-size:12.5px;font-weight:600;color:var(--mute);min-height:44px}
+  .ways button.on{border-color:var(--gold);background:var(--goldbg);color:var(--ink)}
+  .way{display:none}.way.on{display:block}
+  .form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .form label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--faint)}
+  .form .full{grid-column:1 / -1}
+  .shot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  .shot div{aspect-ratio:1.6;border:1px dashed var(--edge);border-radius:10px;display:grid;place-items:center;font-size:12px;color:var(--faint);background:var(--deep)}
+  .read{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--deep);font-size:13px}
+  .read .r{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+  .read .r span:first-child{color:var(--faint)}
+  .bubble{background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px;margin-bottom:6px}
+  .bubble.me{background:var(--goldbg);border-color:transparent;margin-left:24px}
+  .bubble.v{margin-right:24px}
+  /* nudges */
+  .nudge{border:1px solid var(--line);border-radius:10px;background:var(--deep);padding:8px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
+  .nudge .where{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);flex:none;width:86px}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:7px 14px;border-radius:99px;font-size:13px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.on{opacity:1}
+  @media (prefers-reduced-motion:reduce){.toast{transition:none}}
+  @media (max-width:520px){.ways{grid-template-columns:repeat(2,minmax(0,1fr))}.form{grid-template-columns:1fr}.nudge{flex-direction:column;align-items:flex-start}.nudge .where{width:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb">Home Front › <b>Savings</b></div>
+  <div class="tabs" aria-label="Savings tabs"><span>Subscriptions</span><span>Coupons</span><span class="on">Gift cards</span><span>Resell</span></div>
+  <h1>Gift cards <span class="sample">Sample data</span></h1>
+  <p class="sub">Every card you and Victoria hold, with its number and PIN kept hidden until you tap Show. Balances here don't touch the Budget or net worth.</p>
+
+  <div class="grid">
+    <div class="stack">
+      <div class="band">
+        <div class="tot"><div class="k">On your cards</div><div class="v num">$312.40</div><div class="s">6 cards at 5 stores</div></div>
+        <div class="exp"><div class="k">Expiring soon</div><div class="v num">$10.00</div><div class="s">Starbucks bonus, Dec 11</div></div>
+        <div><div class="k">To give</div><div class="v num">$75.00</div><div class="s">2 cards bought as presents</div></div>
+      </div>
+
+      <div class="card">
+        <p class="sect">Needs you</p>
+        <div class="stack">
+          <div class="need amber"><div class="ic">!</div><div><div class="t">Starbucks bonus card ends in 12 days</div><div class="d">$10.00 left · use by Dec 11. There's a Starbucks on your Saturday errands route.</div><div class="acts"><button class="btn">Add to Saturday</button><button class="btn ghost">Mark used up</button></div></div></div>
+          <div class="need blue"><div class="ic">@</div><div><div class="t">Found in Gmail: $50 Amazon e-gift card</div><div class="d">From Mom, Nov 27 · "Happy Thanksgiving!" VERA read the claim code from the email.</div><div class="acts"><button class="btn pri">Add it</button><button class="btn ghost">Not a gift card</button></div></div></div>
+          <div class="need mute"><div class="ic">?</div><div><div class="t">Macy's balance last checked 7 months ago</div><div class="d">It says $40.00. Check it on Macy's site, then type what it shows.</div><div class="acts"><button class="btn">Check balance ↗</button><button class="btn">Update balance</button></div></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="sect">Your cards</p>
+        <div class="filters"><button class="on">All 6</button><button>Mine 4</button><button>Victoria's 2</button><button>Expiring 1</button></div>
+        <div class="stack" id="cards"></div>
+        <details>
+          <summary>Used up · 3</summary>
+          <div style="margin-top:6px">
+            <div class="row"><span>Chipotle · $25</span><span class="hint">Used up Oct 30</span></div>
+            <div class="row"><span>Home Depot · $100</span><span class="hint">Used up Sep 14</span></div>
+            <div class="row"><span>Target · $20</span><span class="hint">Used up Aug 2</span></div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <p class="sect">Add a gift card</p>
+        <div class="ways" role="tablist">
+          <button class="on" data-w="photo">Photo</button><button data-w="type">Type it</button><button data-w="gmail">From Gmail</button><button data-w="chat">In Chat</button>
+        </div>
+        <div class="way on" id="w-photo">
+          <div class="shot"><div>Front ✓</div><div>Back ✓</div></div>
+          <div class="read">
+            <div class="hint" style="margin-bottom:4px">VERA read this. Check it before saving.</div>
+            <div class="r"><span>Store</span><b>Target</b></div>
+            <div class="r"><span>Number</span><code class="num">0412 7789 3301 4417</code></div>
+            <div class="r"><span>PIN</span><code class="num">8820</code></div>
+            <div class="r"><span>Balance</span><b class="num">$50.00</b> <span class="hint">from the card face</span></div>
+          </div>
+          <div class="acts"><button class="btn pri">Save card</button><button class="btn ghost">Fix something</button></div>
+        </div>
+        <div class="way" id="w-type">
+          <div class="form">
+            <label class="full">Store<input type="text" value="REI"></label>
+            <label class="full">Card number<input type="text" placeholder="6006 4929 …" inputmode="numeric"></label>
+            <label>PIN / security code<input type="text" placeholder="Optional"></label>
+            <label>Balance<input type="number" value="75"></label>
+            <label>Expires<input type="date"></label>
+            <label>Held by<select><option>You</option><option>Victoria</option><option>To give</option></select></label>
+            <label class="full">From / note<input type="text" placeholder="e.g. Work raffle"></label>
+          </div>
+          <div class="acts"><button class="btn pri">Save card</button></div>
+        </div>
+        <div class="way" id="w-gmail">
+          <p class="hint" style="margin-top:0">Each night VERA looks for e-gift card emails ("You've received a gift card", claim codes) and asks before adding one.</p>
+          <div class="row"><span>Amazon · $50 · from Mom</span><button class="btn sm pri">Add</button></div>
+          <div class="row"><span>Uber Eats · $15 · promo</span><button class="btn sm">Add</button></div>
+          <div class="row"><span>Best Buy rewards certificate · $5</span><button class="btn sm ghost">Skip</button></div>
+        </div>
+        <div class="way" id="w-chat">
+          <div class="bubble me">Add a $50 Target gift card, number 0412 7789 3301 4417, PIN 8820</div>
+          <div class="bubble v">Added Target $50.00 (••••4417). It's in Home Front › Savings › Gift cards.</div>
+          <div class="bubble me">I used $23.40 of the Target card</div>
+          <div class="bubble v">Target now shows $26.60.</div>
+          <div class="bubble me">What gift cards do I have for Costco?</div>
+          <div class="bubble v">One: Costco Shop Card, $85.00 (yours).</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="sect">To give</p>
+        <div class="row"><span><b>Sephora · $50</b><br><span class="hint">For Sarah · birthday Dec 18 · in Gifts</span></span><button class="btn sm">Given</button></div>
+        <div class="row"><span><b>Barnes &amp; Noble · $25</b><br><span class="hint">For Yasmin · Christmas · in Gifts</span></span><button class="btn sm">Given</button></div>
+        <p class="hint" style="margin-bottom:0">Given cards leave this page and stay on the Gifts entry.</p>
+      </div>
+
+      <div class="card">
+        <p class="sect">Where VERA reminds you</p>
+        <div class="stack">
+          <div class="nudge"><span class="where">Grocery run</span><span>Costco on Saturday · <b>You have an $85.00 Costco Shop Card</b></span></div>
+          <div class="nudge"><span class="where">Shopping list</span><span>Target (4 items) <span class="chip green">$26.60 gift card</span></span></div>
+          <div class="nudge"><span class="where">Which card</span><span>At Target: <b>use the gift card first ($26.60)</b>, then Blue Cash for the rest</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+var CARDS = [
+  {store:'Costco', color:'#c8102e', ab:'C', bal:85, of:100, num:'7015 2234 9981 0063', pin:'4471', who:'You', checked:'Nov 22', exp:'', url:'#'},
+  {store:'Target', color:'#cc0000', ab:'T', bal:26.6, of:50, num:'0412 7789 3301 4417', pin:'8820', who:'You', checked:'Today', exp:'', url:'#'},
+  {store:'Starbucks', color:'#00704a', ab:'S', bal:10, of:10, num:'6159 0021 7734 2290', pin:'31907812', who:'Victoria', checked:'Nov 28', exp:'Dec 11', url:'#', note:'Bonus card'},
+  {store:'Starbucks', color:'#00704a', ab:'S', bal:18.8, of:25, num:'6159 0021 5520 7716', pin:'55902231', who:'Victoria', checked:'Nov 28', exp:'', url:'#'},
+  {store:"Macy's", color:'#e21a2c', ab:'M', bal:40, of:50, num:'2204 8812 0045 7731', pin:'219', who:'You', checked:'Apr 30', exp:'', url:'#', stale:true},
+  {store:'Amazon', color:'#232f3e', ab:'a', bal:132, of:150, num:'XK4P-9QWT2R-7MZ3', pin:'', who:'You', checked:'Nov 15', exp:'', url:'#'}
+];
+function money(n){return '$'+n.toFixed(2)}
+function mask(s){var d=s.replace(/[^0-9A-Z]/gi,'');return '•••• '+d.slice(-4)}
+function render(){
+  var h='';
+  CARDS.forEach(function(c,i){
+    var pct=Math.round((1-c.bal/c.of)*100);
+    h+='<div class="gc" data-i="'+i+'">'+
+      '<div class="top"><div class="logo" style="background:'+c.color+'">'+c.ab+'</div>'+
+      '<div style="min-width:0"><div class="nm">'+c.store+(c.note?' <span class="hint">· '+c.note+'</span>':'')+'</div>'+
+      '<div class="meta">'+c.who+' · checked '+c.checked+(c.stale?' <span class="chip">old</span>':'')+(c.exp?' <span class="chip amber">ends '+c.exp+'</span>':'')+'</div></div>'+
+      '<div class="bal"><div class="v num">'+money(c.bal)+'</div><div class="of num">of '+money(c.of)+'</div></div></div>'+
+      '<div class="used" aria-hidden="true"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="secret"><span class="lb">Number</span><code class="num" data-k="num">'+mask(c.num)+'</code>'+
+      '<span class="ctl"><button class="btn sm" data-a="show">Show</button><button class="btn sm ghost" data-a="copy">Copy</button></span>'+
+      '<span class="lb">'+(c.pin?'PIN':'Code')+'</span><code class="num" data-k="pin">'+(c.pin?'••••':'<span class="hint">none on this card</span>')+'</code></div>'+
+      '<div class="acts" style="margin-top:0"><button class="btn sm" data-a="edit">Update balance</button><a class="btn sm ghost" href="'+c.url+'" style="text-decoration:none;display:inline-flex;align-items:center;color:inherit">Check balance ↗</a><button class="btn sm ghost" data-a="done">Mark used up</button></div>'+
+      '<div class="edit"><input type="number" step="0.01" value="'+c.bal.toFixed(2)+'" aria-label="New balance" style="width:110px"><button class="btn sm pri" data-a="save">Save</button><span class="hint">Type what the store\'s site shows.</span></div>'+
+    '</div>';
+  });
+  document.getElementById('cards').innerHTML=h;
+}
+var timer;
+function toast(t){var e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(timer);timer=setTimeout(function(){e.classList.remove('on')},1600)}
+document.getElementById('cards').addEventListener('click',function(ev){
+  var b=ev.target.closest('button');if(!b)return;
+  var box=b.closest('.gc'),c=CARDS[+box.dataset.i],a=b.dataset.a;
+  if(a==='show'){
+    var open=b.textContent==='Show';
+    box.querySelector('[data-k=num]').textContent=open?c.num:mask(c.num);
+    if(c.pin)box.querySelector('[data-k=pin]').textContent=open?c.pin:'••••';
+    b.textContent=open?'Hide':'Show';
+    if(open)setTimeout(function(){if(b.textContent==='Hide')b.click()},30000);
+  } else if(a==='copy'){
+    try{navigator.clipboard.writeText(c.num.replace(/\s/g,''))}catch(e){}
+    toast('Number copied');
+  } else if(a==='edit'){
+    box.querySelector('.edit').classList.toggle('on');
+  } else if(a==='save'){
+    var v=parseFloat(box.querySelector('.edit input').value);
+    if(!isNaN(v)){c.bal=v;c.checked='Today';c.stale=false;render();toast(v===0?c.store+' moved to Used up':'Balance saved')}
+  } else if(a==='done'){
+    toast(c.store+' moved to Used up');
+  }
+});
+document.querySelector('.ways').addEventListener('click',function(ev){
+  var b=ev.target.closest('button');if(!b)return;
+  document.querySelectorAll('.ways button').forEach(function(x){x.classList.toggle('on',x===b)});
+  document.querySelectorAll('.way').forEach(function(x){x.classList.toggle('on',x.id==='w-'+b.dataset.w)});
+});
+render();
+</script>
+</body>
+</html>
