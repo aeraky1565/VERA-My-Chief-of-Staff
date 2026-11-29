@@ -118,6 +118,7 @@ console.log('\nThe first fill from Bills');
   check('…linked to their Bills row, price from Bills, known services filled in', peacock.bill === 'Peacock Subscription' && peacock.price === 10.99 && /NBC/.test(peacock.includes) && /peacocktv/.test(peacock.manageUrl) && para.bill === 'Subscription - Paramount (Plat.)');
   check('“(Plat.)” points at the Platinum card, and its streaming credit is picked', para.card === 'AMEX Platinum' && para.perk === 'CP-7' && para.covered === 5.5, J(para));
   check('no card hint → asks which card', peacock.card === '' && d.needs.some(n => n.key === 'nocard|' + peacock.id));
+  check('several with no card: one line naming them all', run('subCompute_(X, [], [], "2026-11-28", [], [])', { X: [{ id: 'a', service: 'Claude', price: 20, billing: 'Monthly', paidThrough: 'Card', card: '', status: 'Active' }, { id: 'b', service: 'ChatGPT', price: 21, billing: 'Monthly', paidThrough: 'Card', card: '', status: 'Active' }] }).needs.filter(n => n.key.indexOf('nocard') === 0).map(n => n.title + ' / ' + n.detail).join() === '2 subscriptions have no card yet / Claude, ChatGPT. Open each and tap Edit to pick its card, so VERA can match card credits.');
   run('webGetSubscriptions_()');
   check('only once: a second visit adds nothing', STORE.Subscriptions.length === 3 && STATE.SUB_SEEDED === '1');
 }
@@ -161,6 +162,10 @@ console.log('\nThe page: totals, credits, needs');
   check('…$8.51 of the streaming credit unused, $102 a year', d.needs.some(n => n.key === 'left|CP-7' && /\$8\.51/.test(n.title) && /\$102/.test(n.detail)));
   check('…the Disney credit nothing uses, with "stop reminding me"', d.needs.some(n => n.key === 'unused|CP-19' && (n.actions || []).indexOf('quiet') !== -1));
   check('…Walmart+ may already include Peacock or Paramount+', d.needs.some(n => n.key === 'overlap|' + ids.walmart && /Peacock/.test(n.title) && /Paramount/.test(n.title)));
+  const claimed = run('subCompute_(X, [], [], "2026-11-28", [], [])', { X: [{ id: 'w', service: 'Walmart+', price: 12.95, billing: 'Monthly', paidThrough: 'Card', card: 'AMEX Platinum', status: 'Active' },
+    { id: 'p', service: 'Paramount+', price: 0, paidThrough: 'Included', status: 'Active' }, { id: 'u', service: 'Paramount+ no-ads upgrade', price: 5.5, billing: 'Monthly', paidThrough: 'Card', card: 'AMEX Platinum', status: 'Active' },
+    { id: 'k', service: 'Peacock', price: 25, billing: 'Monthly', paidThrough: 'Card', card: 'AMEX Platinum', status: 'Active' }] });
+  check('…but not once its benefit is claimed (Paramount+ marked Included)', !claimed.needs.some(n => n.key.indexOf('overlap|') === 0), J(claimed.needs.map(n => n.key)));
   check('…1Password renews in 7 days', d.needs.some(n => n.key.indexOf('renew|' + ids.onep) === 0));
   check('…the Platinum fee comes up Dec 1 and three subscriptions rely on its credits', d.needs.some(n => n.key.indexOf('fee|AMEX Platinum') === 0 && /Peacock/.test(n.detail) && /\$29\.44/.test(n.detail)));
   check('no "ended" note for your brother’s Prime while it runs; no need for set-to-cancel Starz', !keys.includes('ended') && !d.needs.some(n => n.subId === ids.starz));
@@ -270,7 +275,7 @@ console.log('\nChat');
 {
   fill();
   const t = run('subChatText_("")');
-  check('sub_list: each one, how it’s paid, credits, end dates, and the totals', /Peacock: \$10\.99 a month · AMEX Platinum · \$10\.99\/mo covered by Streaming Credit/.test(t) && /paid by my brother, not counted/.test(t) && /trial ends 2026-12-01, then \$12\.99/.test(t) && /Total: /.test(t) && /plus \$10\/mo of Verizon perks already in the phone bill/.test(t), t);
+  check('sub_list: each one, how it’s paid, credits, end dates, and the totals', /Peacock: \$10\.99 a month · AMEX Platinum · \$10\.99\/mo covered by Streaming Credit/.test(t) && /paid by my brother, not counted/.test(t) && /trial ends 2026-12-01, then \$12\.99/.test(t) && /Total: /.test(t) && /plus \$10\/mo of 1 Verizon perk already in the phone bill/.test(t), t);
   check('sub_list by category', run('subChatText_("news")').split('\n')[0].indexOf('New York Times') !== -1 && !/Peacock/.test(run('subChatText_("news")')));
   const a = run('subChatAdd_("Max","9.99","Monthly","someone else: my brother","","","")');
   check('sub_add "someone else: my brother" → paid by him, out of your money', /Added Max/.test(a) && run('subRows_()').find(s => s.service === 'Max').paidBy === 'my brother' && run('subRows_()').find(s => s.service === 'Max').paidThrough === 'Someone else', a);

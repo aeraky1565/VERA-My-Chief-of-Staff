@@ -74,7 +74,7 @@ const D = { ok: true, today: '2026-11-28', owner: true,
     const posts = () => page.evaluate(() => window.__posts.splice(0));
     const band = await txt('.sb-band');
     check(L + ': the band: list price, what credits cover, what you pay, a year', /List price \$39\.43\/mo 5 you pay for · 1 paid by others/.test(band) && /Card credits cover −\$29\.44 2 credits/.test(band) && /You pay \$9\.99\/mo \$120 a year/.test(band), band);
-    check(L + ': Verizon perks said apart: in the phone bill, $0 to the Budget', /Plus \$10\/mo of Verizon perks \(1\) already in your phone bill: \$0 to the Budget, no bill reminders/.test(await txt('.sb-phone')));
+    check(L + ': Verizon perks said apart: in the phone bill, $0 to the Budget', /Plus \$10\/mo of 1 Verizon perk already in your phone bill: \$0 to the Budget, no bill reminders/.test(await txt('.sb-phone')));
     const needs = await txt('.sb-needs');
     check(L + ': Needs you · 3, in order', /^Needs you · 3 ⏳ Apple TV\+ trial ends in 3 days/i.test(needs) && /Disney Bundle Credit/.test(needs), needs);
     await clickText('.sb-need button', 'Stop reminding me'); await wait(150);

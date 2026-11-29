@@ -212,9 +212,13 @@ function subCompute_(subs, perks, cards, today, dismissed, quiet) {
     if (r.state === 'intro') { var di = subDays_(today, r.endDate); if (di <= 14) add({ key: 'intro|' + r.id + '|' + r.endDate, sev: 'amber', icon: '📈', subId: r.id, title: r.service + ' intro price ends ' + r.endDate,
       detail: subMoney_(r.priceNow) + ' → ' + subMoney_(r.after) + ' ' + subPer_(r.billing) + '.', actions: ['cancel'] }); }
     if (r.counted && r.warn) add({ key: 'card|' + r.id + '|' + r.card, sev: 'red', icon: '⚠', subId: r.id, title: r.service + ': the card credit doesn’t apply', detail: r.warn + '.', actions: ['edit'] });
-    if (r.counted && r.paidThrough === 'Card' && !r.card) add({ key: 'nocard|' + r.id, sev: 'blue', icon: '💳', subId: r.id, title: 'Which card pays for ' + r.service + '?', detail: 'Add the card so VERA can match its card credit.', actions: ['edit'] });
     if (r.counted && r.next && subPeriodMonths_(r.billing) >= 12) { var dr = subDays_(today, r.next); if (dr <= SUB_RENEW_DAYS_) add({ key: 'renew|' + r.id + '|' + r.next, sev: 'amber', icon: '🔁', subId: r.id, title: r.service + ' renews ' + r.next, detail: subMoney_(r.priceNow) + ' for the year.', actions: ['cancel'] }); }
   });
+  // One line for every subscription with no card yet (a bulk import leaves many).
+  var noCard = rows.filter(function(r) { return r.counted && r.paidThrough === 'Card' && !r.card; });
+  if (noCard.length === 1) add({ key: 'nocard|' + noCard[0].id, sev: 'blue', icon: '💳', subId: noCard[0].id, title: 'Which card pays for ' + noCard[0].service + '?', detail: 'Add the card so VERA can match its card credit.', actions: ['edit'] });
+  else if (noCard.length > 1) add({ key: 'nocard|' + noCard.length, sev: 'blue', icon: '💳', title: noCard.length + ' subscriptions have no card yet',
+    detail: noCard.map(function(r) { return r.service; }).join(', ') + '. Open each and tap Edit to pick its card, so VERA can match card credits.' });
   meters.forEach(function(m) {
     if (m.subs.length && m.left >= 0.5) add({ key: 'left|' + m.id, sev: 'green', icon: '💡', perkId: m.id, title: subMoney_(m.left) + ' a month of the ' + m.card + ' ' + m.perk + ' goes unused',
       detail: m.subs.map(function(x) { return x.service; }).join(' and ') + ' use ' + subMoney_(m.used) + ' of ' + subMoney_(m.credit) + ', so ' + subMoney_(m.left * 12) + ' a year goes unused.' });
@@ -224,6 +228,8 @@ function subCompute_(subs, perks, cards, today, dismissed, quiet) {
   // Something that already includes another you pay for (Walmart+ → Paramount+ or Peacock).
   rows.filter(function(r) { return !r.other && r.state !== 'ended'; }).forEach(function(r) {
     var k = subKnown_(r.service); if (!k || !k.gives) return;
+    // Already claimed: one of what it gives is here as "Included" (it gives only one).
+    if (rows.some(function(o) { return o !== r && o.included && k.gives.some(function(re) { return re.test(o.service); }); })) return;
     var dup = rows.filter(function(o) { return o !== r && o.counted && k.gives.some(function(re) { return re.test(o.service); }); });
     if (dup.length) add({ key: 'overlap|' + r.id, sev: 'blue', icon: '🔁', subId: r.id, title: r.service + ' may already include ' + dup.map(function(o) { return o.service; }).join(' or '),
       detail: r.service + ' comes with ' + k.givesText + '. You pay for ' + dup.map(function(o) { return o.service; }).join(' and ') + ' separately; claiming one through ' + r.service + ' frees that money or credit.' });
@@ -509,7 +515,7 @@ function subChatText_(category) {
   });
   var t = d.totals, ids = rows.map(function(r) { return r.id; });
   var needs = cat ? d.needs.filter(function(n) { return n.subId && ids.indexOf(n.subId) !== -1; }) : d.needs;
-  return lines.join('\n') + '\nTotal: ' + subMoney_(t.list) + '/mo list, ' + subMoney_(t.covered) + ' covered by card credits, you pay ' + subMoney_(t.pay) + '/mo (' + subMoney_(t.yearly) + '/yr)' + (t.phoneCount ? ', plus ' + subMoney_(t.phone) + '/mo of Verizon perks already in the phone bill' : '') + '.' +
+  return lines.join('\n') + '\nTotal: ' + subMoney_(t.list) + '/mo list, ' + subMoney_(t.covered) + ' covered by card credits, you pay ' + subMoney_(t.pay) + '/mo (' + subMoney_(t.yearly) + '/yr)' + (t.phoneCount ? ', plus ' + (t.phone ? subMoney_(t.phone) + '/mo of ' : '') + t.phoneCount + ' Verizon perk' + (t.phoneCount === 1 ? '' : 's') + ' already in the phone bill' : '') + '.' +
     (needs.length ? '\nNeeds attention: ' + needs.map(function(n) { return n.title; }).join('; ') + '.' : '');
 }
 
