@@ -93,12 +93,12 @@ var TRIPS = [
     lot: 'DCA Economy Lot', rate: 19, uberOut: 41, uberBack: 41, credit: 15, src: 'From your Uber ride to DCA on Sep 25 ($40.93). One ride so far, so the range firms up as more come in.', verdict: 'park',
     title: 'Drive and park at DCA', why: 'The Economy Lot is about $57; two Ubers are about $67 after Uber Cash.',
     factors: [['none', 'Morning departure and an afternoon landing: normal fares.'], ['none', 'Just you with a carry-on.'], ['none', 'No snow forecast for Jan 12.']],
-    reserveBy: 'Jan 2', link: 'reserve.flyreagan.com', breakEven: 36, conf: 'DCA-7Q4K2M', cancel: 'Free to cancel or change until 1 hour before entry (Jan 9, 6:05am)' },
+    reserveBy: 'Jan 2', link: 'reserve.flyreagan.com (official DCA booking)', breakEven: 36, conf: 'DCA-7Q4K2M', cancel: 'Free to cancel or change until 1 hour before entry (Jan 9, 6:05am)' },
   { id: 'iad', label: 'IAD · 4 days · close call', name: 'Denver', dates: 'Feb 13 – Feb 17', airport: 'IAD', days: 4, out: 'Fri Feb 13 · leaves 7:30am', back: 'Tue Feb 17 · lands 6:15pm', outDay: 'Fri Feb 13', backDay: 'Tue Feb 17',
     lot: 'IAD Garage 1 or 2', rate: 21, uberOut: 58, uberBack: 58, credit: 25, src: 'From your Uber ride to IAD on Nov 6 ($57.95). One ride so far, so the range firms up as more come in.', verdict: 'close',
     title: 'Close call: park unless the Uber is under $54 a leg', why: 'Garage 1/2 is about $84; two Ubers are about $91 after Uber Cash.',
     factors: [['uber', 'Snow is forecast for Feb 17 (4–6 in): no clearing the car if it is on the open top level.'], ['none', 'Just you with a carry-on.'], ['none', 'You land at 6:15pm on a Tuesday: normal fares.']],
-    reserveBy: 'Feb 6', link: 'flydulles.com reservations', breakEven: 54, conf: 'IAD-3HX9WP', cancel: 'Free to cancel or change until 1 hour before entry (Feb 13, 5:30am)' }
+    reserveBy: 'Feb 6', link: 'reserve.flydulles.com (official IAD booking)', breakEven: 54, conf: 'IAD-3HX9WP', cancel: 'Free to cancel or change until 1 hour before entry (Feb 13, 5:30am)' }
 ];
 var cur = 'bwi', pick = {}, dayView = 'out', photo = {};
 function $(id) { return document.getElementById(id); }
@@ -117,7 +117,7 @@ function render() {
   var choice = '<div class="choice" role="group" aria-label="How you\'re getting there">' + [['park', '🅿️ Drive & park'], ['uber', '🚕 Uber'], ['drop', '🚗 Dropped off']].map(function(c) {
     return '<button type="button" data-pick="' + c[0] + '" aria-pressed="' + (p === c[0]) + '">' + c[1] + (c[0] === rec ? '<span class="rec">VERA suggests</span>' : '') + '</button>'; }).join('') + '</div>';
   var after = p === 'park'
-    ? '<div class="acts"><a class="btn pri" href="#" onclick="return false">Reserve at ' + t.lot + ' ↗</a></div><div class="src">Books through ' + t.link + '. Reserve by ' + t.reserveBy + ' (7 days before); this clears by itself when the confirmation email arrives.</div>'
+    ? '<div class="acts"><a class="btn pri" target="_blank" rel="noopener noreferrer" href="' + (t.id === 'iad' ? 'https://reserve.flydulles.com/book/IAD/Parking?parkingCmd=collectParkingDetails' : t.id === 'dca' ? 'https://reserve.flyreagan.com/book/DCA/Parking?parkingCmd=collectParkingDetails' : 'https://www.parkon.com/bwi') + '">Reserve at ' + t.lot + ' ↗</a></div><div class="src">Books through ' + t.link + '. Reserve by ' + t.reserveBy + ' (7 days before); this clears by itself when the confirmation email arrives.</div>'
     : p === 'uber' ? '<div class="chosen">✓ Uber both ways. VERA reminds you the evening before to schedule the pickup.</div>'
     : '<div class="chosen">✓ Someone is dropping you off. No parking reminder. <a href="#" onclick="return false" style="color:var(--blue)">Who? (optional)</a></div>';
   var ride =
