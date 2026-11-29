@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VERA Subscriptions Mockup</title>
+<style>
+  :root{--bg:#070c18;--card:#0e1628;--deep:#0a1120;--line:#1f2b45;--edge:#2c3f68;--ink:#dfe4f2;--mute:#9babc9;--faint:#6c7ea5;--gold:#d2ad52;--blue:#8ab4f8;--green:#4ade80;--red:#f87171;--amber:#fbbf24;--btn:#1a2540;--goldbg:rgba(210,173,82,.10);--greenbg:rgba(74,222,128,.10);--amberbg:rgba(251,191,36,.10);--redbg:rgba(248,113,113,.10);--bluebg:rgba(138,180,248,.10)}
+  @media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f3f5fa;--card:#fff;--deep:#eef1f8;--line:#dde3ee;--edge:#c3cde2;--ink:#17203a;--mute:#4d5a79;--faint:#6b7898;--gold:#94761f;--blue:#2c5cb5;--green:#1c8448;--red:#be3a2f;--amber:#a86b00;--btn:#f1f4fa;--goldbg:rgba(148,118,31,.08);--greenbg:rgba(28,132,72,.08);--amberbg:rgba(168,107,0,.08);--redbg:rgba(190,58,47,.08);--bluebg:rgba(44,92,181,.08)}}
+  :root[data-theme="light"]{--bg:#f3f5fa;--card:#fff;--deep:#eef1f8;--line:#dde3ee;--edge:#c3cde2;--ink:#17203a;--mute:#4d5a79;--faint:#6b7898;--gold:#94761f;--blue:#2c5cb5;--green:#1c8448;--red:#be3a2f;--amber:#a86b00;--btn:#f1f4fa;--goldbg:rgba(148,118,31,.08);--greenbg:rgba(28,132,72,.08);--amberbg:rgba(168,107,0,.08);--redbg:rgba(190,58,47,.08);--bluebg:rgba(44,92,181,.08)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px 16px 64px}
+  h1{font-size:19px;margin:0 0 2px} .sub{color:var(--faint);font-size:12.5px;margin:0 0 12px;max-width:70ch}
+  .tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:16px}
+  .tabs button{border:0;background:none;padding:9px 12px;color:var(--mute);font-weight:600;white-space:nowrap;border-bottom:2px solid transparent;min-height:40px}
+  .tabs button.on{color:var(--ink);border-bottom-color:var(--gold)}
+  .panel{display:none}.panel.on{display:block}
+  .grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .sect{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:0 0 8px;font-weight:600}
+  .hint{font-size:12.5px;color:var(--faint)}
+  .stack{display:flex;flex-direction:column;gap:12px}
+  .num{font-variant-numeric:tabular-nums}
+  .sample{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--faint);border:1px dashed var(--edge);border-radius:6px;padding:0 5px;margin-left:6px;vertical-align:middle;text-transform:uppercase}
+  /* breadcrumb */
+  .crumb{font-size:12.5px;color:var(--faint);margin-bottom:6px}
+  .crumb b{color:var(--mute)}
+  /* summary band */
+  .band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .band>div{background:var(--card);padding:12px 14px}
+  .band .k{font-size:11.5px;color:var(--faint)}
+  .band .v{font-size:22px;font-weight:700;line-height:1.2}
+  .band .s{font-size:12px;color:var(--mute)}
+  .band .pay .v{color:var(--gold)}
+  .band .perk .v{color:var(--green)}
+  @media (max-width:520px){.band{grid-template-columns:1fr}.band .v{font-size:20px}}
+  /* needs you */
+  .need{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--deep)}
+  .need .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none;font-size:14px}
+  .need.amber .ic{background:var(--amberbg);color:var(--amber)}
+  .need.red .ic{background:var(--redbg);color:var(--red)}
+  .need.green .ic{background:var(--greenbg);color:var(--green)}
+  .need.blue .ic{background:var(--bluebg);color:var(--blue)}
+  .need .t{font-weight:600;font-size:14px}
+  .need .d{font-size:12.5px;color:var(--mute)}
+  .need .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .btn{border:1px solid var(--edge);background:var(--btn);border-radius:9px;padding:5px 11px;font-size:12.5px;font-weight:600;min-height:32px}
+  .btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .btn.ghost{background:none}
+  /* meters */
+  .meter{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+  .meter:first-of-type{border-top:0;padding-top:2px}
+  .meter .row{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}
+  .meter .row b{font-weight:600}
+  .bar{height:8px;border-radius:99px;background:var(--deep);border:1px solid var(--line);overflow:hidden;display:flex}
+  .bar i{display:block;height:100%}
+  .bar .used{background:var(--green)}
+  .bar .over{background:var(--amber)}
+  .meter .foot{font-size:12px;color:var(--faint)}
+  .meter .foot .left{color:var(--amber);font-weight:600}
+  /* filters */
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}
+  .chip{border:1px solid var(--line);background:var(--deep);color:var(--mute);border-radius:99px;padding:4px 11px;font-size:12.5px;font-weight:600;min-height:32px}
+  .chip.on{background:var(--goldbg);border-color:var(--gold);color:var(--ink)}
+  .chip .n{color:var(--faint);font-weight:500;margin-left:4px}
+  /* subscription rows */
+  .sub-card{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 12px;align-items:start;cursor:pointer;text-align:left;width:100%}
+  .sub-card:hover{border-color:var(--edge)}
+  .logo{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff;grid-row:span 2}
+  .sub-card .nm{font-weight:700;font-size:15px}
+  .sub-card .pl{font-size:12.5px;color:var(--mute)}
+  .price{text-align:right;grid-row:span 2}
+  .price .list{font-size:12px;color:var(--faint);text-decoration:line-through}
+  .price .net{font-size:17px;font-weight:700}
+  .price .net.free{color:var(--green)}
+  .price .per{font-size:11.5px;color:var(--faint)}
+  .meta{grid-column:2 / 4;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .tag{font-size:11.5px;border-radius:6px;padding:1px 7px;border:1px solid var(--line);color:var(--mute);background:var(--deep);white-space:nowrap}
+  .tag.perk{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,var(--line));background:var(--greenbg)}
+  .tag.end{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 40%,var(--line));background:var(--amberbg)}
+  .tag.risk{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,var(--line));background:var(--redbg)}
+  .tag.who{color:var(--blue)}
+  .group-h{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px}
+  .group-h h3{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+  .group-h span{font-size:12.5px;color:var(--mute)}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .addrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  /* detail */
+  .dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:7px 12px;font-size:13.5px;margin:0}
+  .dl dt{color:var(--faint)}
+  .dl dd{margin:0}
+  .inc{display:flex;flex-wrap:wrap;gap:6px}
+  .inc span{font-size:12.5px;padding:3px 9px;border-radius:8px;background:var(--deep);border:1px solid var(--line)}
+  .timeline{list-style:none;margin:0;padding:0;border-left:2px solid var(--line);margin-left:6px}
+  .timeline li{position:relative;padding:0 0 12px 16px;font-size:13.5px}
+  .timeline li::before{content:"";position:absolute;left:-7px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--card);border:2px solid var(--edge)}
+  .timeline li.warn::before{border-color:var(--amber);background:var(--amberbg)}
+  .timeline li.now::before{border-color:var(--gold);background:var(--gold)}
+  .timeline .w{font-size:12px;color:var(--faint)}
+  /* form */
+  label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute)}
+  .in{border:1px solid var(--edge);background:var(--deep);border-radius:9px;padding:8px 10px;min-height:38px;color:var(--ink)}
+  .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  @media (max-width:520px){.fgrid{grid-template-columns:1fr}}
+  .full{grid-column:1/-1}
+  .prefill{font-size:12px;color:var(--green)}
+  /* chat */
+  .bubble{max-width:86%;padding:9px 12px;border-radius:14px;font-size:14px}
+  .me{align-self:flex-end;background:var(--goldbg);border:1px solid color-mix(in srgb,var(--gold) 40%,var(--line))}
+  .vera{align-self:flex-start;background:var(--deep);border:1px solid var(--line)}
+  .chatbox{display:flex;flex-direction:column;gap:8px}
+  /* table */
+  .tbl{width:100%;border-collapse:collapse;font-size:13px}
+  .tbl th,.tbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  .tbl th{color:var(--faint);font-weight:600;font-size:12px}
+  .scroll{overflow-x:auto}
+  code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--deep);border:1px solid var(--line);border-radius:5px;padding:0 4px}
+  ul.plain{margin:6px 0 0;padding-left:18px;font-size:13.5px}
+  ul.plain li{margin:3px 0}
+  @media (prefers-reduced-motion:no-preference){.sub-card,.chip,.btn{transition:border-color .15s,background .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Subscriptions: mockup</h1>
+  <p class="sub">Home Front › Subscriptions, for you and Victoria. Peacock, Paramount+ and every card credit come from your Bills and Card Perks tabs. Rows marked <span class="sample">sample</span> are made up to show the other cases. Tap a subscription to open its details.</p>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" class="on" data-p="page">The page</button>
+    <button role="tab" data-p="detail">One subscription</button>
+    <button role="tab" data-p="add">Add one</button>
+    <button role="tab" data-p="chat">Chat &amp; alerts</button>
+    <button role="tab" data-p="how">How it's kept</button>
+  </div>
+
+  <!-- ============ THE PAGE ============ -->
+  <section class="panel on" id="p-page">
+    <div class="crumb">🏠 Home Front › <b>📺 Subscriptions</b></div>
+    <div class="grid">
+      <div class="stack">
+        <div class="band">
+          <div><div class="k">List price</div><div class="v num">$84.40<span style="font-size:13px;font-weight:500;color:var(--faint)">/mo</span></div><div class="s">10 subscriptions</div></div>
+          <div class="perk"><div class="k">Card credits cover</div><div class="v num">−$29.44</div><div class="s">2 Platinum credits</div></div>
+          <div class="pay"><div class="k">You pay</div><div class="v num">$54.96<span style="font-size:13px;font-weight:500;color:var(--faint)">/mo</span></div><div class="s num">$660 a year</div></div>
+        </div>
+
+        <div class="card">
+          <p class="sect">Needs you · 4</p>
+          <div class="stack" style="gap:8px">
+            <div class="need amber"><div class="ic">⏳</div><div><div class="t">Apple TV+ trial ends Tue, Dec 2 <span class="sample">sample</span></div><div class="d">Turns into $12.99/mo on the Gold card, with no credit to cover it.</div><div class="acts"><button class="btn">Keep it</button><button class="btn">Cancel · open Apple</button></div></div></div>
+            <div class="need amber"><div class="ic">📈</div><div><div class="t">NYT intro price ends Jan 14 <span class="sample">sample</span></div><div class="d">$4.00 → $25.00 a month. You pay <b>+$21/mo</b> after that.</div><div class="acts"><button class="btn">Remind me Jan 7</button><button class="btn ghost">Set to cancel</button></div></div></div>
+            <div class="need green"><div class="ic">💡</div><div><div class="t">$8.51 a month of the Platinum streaming credit goes unused</div><div class="d">Peacock and Paramount+ use $16.49 of $25, so $102 a year goes unused. It covers Disney+, Hulu, Peacock and others: moving the Disney Bundle onto the Platinum card would use the rest.</div><div class="acts"><button class="btn">See the options</button></div></div></div>
+            <div class="need red"><div class="ic">⚠</div><div><div class="t">Disney Bundle is billed to the Gold card</div><div class="d">The $7 Disney Bundle credit is on Blue Cash Everyday, so this month it doesn't apply. Change the card at Disney to get it back. <span class="sample">sample</span></div><div class="acts"><button class="btn">Open Disney account</button><button class="btn ghost">It's right, dismiss</button></div></div></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="chips" role="group" aria-label="Category">
+            <button class="chip on">All<span class="n">10</span></button>
+            <button class="chip">📺 Streaming<span class="n">5</span></button>
+            <button class="chip">💻 Software<span class="n">2</span></button>
+            <button class="chip">📰 News<span class="n">1</span></button>
+            <button class="chip">🛒 Memberships<span class="n">2</span></button>
+            <button class="chip">Ending soon<span class="n">3</span></button>
+          </div>
+
+          <div class="group-h"><h3>📺 Streaming</h3><span class="num">$51.47 list · you pay $34.98</span></div>
+          <div class="list">
+            <button class="sub-card" data-go="detail">
+              <div class="logo" style="background:#1d1d1f">P</div>
+              <div><div class="nm">Peacock</div><div class="pl">Premium · with ads</div></div>
+              <div class="price"><div class="list num">$10.99</div><div class="net free num">$0</div><div class="per">a month</div></div>
+              <div class="meta"><span class="tag perk">💳 Platinum streaming credit</span><span class="tag who">Ahmed</span><span class="tag">Next charge Dec 7</span></div>
+            </button>
+            <button class="sub-card">
+              <div class="logo" style="background:#0064ff">P+</div>
+              <div><div class="nm">Paramount+</div><div class="pl">Essential · with ads</div></div>
+              <div class="price"><div class="list num">$5.50</div><div class="net free num">$0</div><div class="per">a month</div></div>
+              <div class="meta"><span class="tag perk">💳 Platinum streaming credit</span><span class="tag who">Ahmed</span></div>
+            </button>
+            <button class="sub-card">
+              <div class="logo" style="background:#0b1f5c">D</div>
+              <div><div class="nm">Disney Bundle <span class="sample">sample price</span></div><div class="pl">Disney+ · Hulu · ESPN+ · with ads</div></div>
+              <div class="price"><div class="list num">$16.99</div><div class="net num">$16.99</div><div class="per">credit not applied</div></div>
+              <div class="meta"><span class="tag risk">⚠ Billed to Gold, credit is on Blue Cash</span><span class="tag who">Victoria</span></div>
+            </button>
+            <button class="sub-card">
+              <div class="logo" style="background:#000">tv</div>
+              <div><div class="nm">Apple TV+ <span class="sample">sample</span></div><div class="pl">Free trial</div></div>
+              <div class="price"><div class="net num">$0</div><div class="per">then $12.99</div></div>
+              <div class="meta"><span class="tag end">⏳ Trial ends Dec 2</span><span class="tag who">Both</span></div>
+            </button>
+            <button class="sub-card">
+              <div class="logo" style="background:#e50914">N</div>
+              <div><div class="nm">Netflix <span class="sample">sample</span></div><div class="pl">Standard · ad-free · 2 screens</div></div>
+              <div class="price"><div class="net num">$17.99</div><div class="per">a month</div></div>
+              <div class="meta"><span class="tag end">Set to cancel · ends Jan 12</span><span class="tag who">Both</span></div>
+            </button>
+          </div>
+
+          <div class="group-h"><h3>🛒 Memberships</h3><span class="num">$12.95 list · you pay $0</span></div>
+          <div class="list">
+            <button class="sub-card">
+              <div class="logo" style="background:#0071dc">W+</div>
+              <div><div class="nm">Walmart+</div><div class="pl">Monthly · free delivery · includes Paramount+ Essential</div></div>
+              <div class="price"><div class="list num">$12.95</div><div class="net free num">$0</div><div class="per">a month</div></div>
+              <div class="meta"><span class="tag perk">💳 Platinum Walmart+ credit</span><span class="tag who">Ahmed</span></div>
+            </button>
+            <button class="sub-card">
+              <div class="logo" style="background:#eb1700">D</div>
+              <div><div class="nm">DashPass</div><div class="pl">Free delivery on orders over $12</div></div>
+              <div class="price"><div class="net free num">$0</div><div class="per">a card benefit</div></div>
+              <div class="meta"><span class="tag perk">💳 Sapphire Preferred (×2) · IHG Premier</span><span class="tag">3 cards include it</span></div>
+            </button>
+          </div>
+
+          <div class="group-h"><h3>💻 Software · 📰 News</h3><span class="num">$19.98 list · you pay $19.98</span></div>
+          <div class="list">
+            <button class="sub-card">
+              <div class="logo" style="background:#3a7bd5">☁</div>
+              <div><div class="nm">iCloud+ <span class="sample">sample</span></div><div class="pl">2 TB · shared with Family</div></div>
+              <div class="price"><div class="net num">$9.99</div><div class="per">a month</div></div>
+              <div class="meta"><span class="tag who">Ahmed · shared</span><span class="tag">Next charge Dec 18</span></div>
+            </button>
+            <button class="sub-card">
+              <div class="logo" style="background:#7a2bff">1P</div>
+              <div><div class="nm">1Password Families <span class="sample">sample</span></div><div class="pl">Annual · 5 people</div></div>
+              <div class="price"><div class="net num">$5.99</div><div class="per">$71.88 a year</div></div>
+              <div class="meta"><span class="tag">Renews Apr 3</span><span class="tag who">Both</span></div>
+            </button>
+            <button class="sub-card">
+              <div class="logo" style="background:#111">T</div>
+              <div><div class="nm">New York Times <span class="sample">sample</span></div><div class="pl">All Access · intro rate</div></div>
+              <div class="price"><div class="net num">$4.00</div><div class="per">then $25.00</div></div>
+              <div class="meta"><span class="tag end">📈 Intro ends Jan 14</span><span class="tag who">Victoria</span></div>
+            </button>
+          </div>
+
+          <div class="addrow"><button class="btn pri" data-go="add">＋ Add a subscription</button><button class="btn" data-go="chat">or tell VERA in Chat</button></div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <p class="sect">Card credits this month</p>
+          <div class="meter">
+            <div class="row"><b>Platinum streaming</b><span class="num">$16.49 of $25</span></div>
+            <div class="bar" aria-label="66% used"><i class="used" style="width:66%"></i></div>
+            <div class="foot">Peacock $10.99 · Paramount+ $5.50 · <span class="left">$8.51 unused</span></div>
+          </div>
+          <div class="meter">
+            <div class="row"><b>Blue Cash Disney Bundle</b><span class="num">$0 of $7</span></div>
+            <div class="bar" aria-label="0% used"><i class="used" style="width:0%"></i></div>
+            <div class="foot"><span class="left">Not applied</span>: the bundle is billed to Gold</div>
+          </div>
+          <div class="meter">
+            <div class="row"><b>Platinum Walmart+</b><span class="num">$12.95 of $13</span></div>
+            <div class="bar" aria-label="99% used"><i class="used" style="width:99.6%"></i></div>
+            <div class="foot">Walmart+ $12.95 · fully used</div>
+          </div>
+          <p class="hint" style="margin:8px 0 0">From Card Perks. Using a credit here also sets its <b>Last Used</b> there, so Card Hub doesn't nag you about it.</p>
+        </div>
+
+        <div class="card">
+          <p class="sect">Coming up · next 60 days</p>
+          <ul class="timeline">
+            <li class="warn"><b>Dec 2</b> Apple TV+ trial ends<div class="w">+$12.99/mo unless cancelled</div></li>
+            <li><b>Dec 7</b> Peacock $10.99<div class="w">covered by Platinum</div></li>
+            <li><b>Dec 18</b> iCloud+ $9.99</li>
+            <li class="warn"><b>Jan 12</b> Netflix ends (you cancelled)<div class="w">−$17.99/mo from then</div></li>
+            <li class="warn"><b>Jan 14</b> NYT intro price ends<div class="w">$4 → $25</div></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <p class="sect">A perk you may be missing</p>
+          <p style="margin:0 0 6px;font-size:14px">The Platinum annual fee renews <b>Mar 14</b> <span class="sample">sample date</span>. If you downgrade the card, Peacock, Paramount+ and Walmart+ lose <b>$29.44/mo</b> of credit.</p>
+          <p class="hint" style="margin:0">VERA warns 30 days before a card renewal that subscriptions depend on.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ONE SUBSCRIPTION ============ -->
+  <section class="panel" id="p-detail">
+    <div class="crumb">🏠 Home Front › 📺 Subscriptions › <b>Peacock</b></div>
+    <div class="grid">
+      <div class="card stack">
+        <div style="display:flex;gap:12px;align-items:center">
+          <div class="logo" style="background:#1d1d1f;grid-row:auto">P</div>
+          <div style="flex:1"><div style="font-weight:700;font-size:18px">Peacock</div><div class="hint">Streaming · Premium · with ads</div></div>
+          <div class="price"><div class="list num">$10.99</div><div class="net free num">$0</div></div>
+        </div>
+        <dl class="dl">
+          <dt>What's included</dt><dd><div class="inc"><span>NBC shows next day</span><span>Live sports (Premier League, NFL SNF)</span><span>Bravo</span><span>1080p</span><span>3 screens</span><span>With ads</span></div></dd>
+          <dt>Price</dt><dd class="num">$10.99 a month · billed monthly on the 7th</dd>
+          <dt>Paid with</dt><dd>AMEX Platinum <span class="tag perk" style="margin-left:4px">Streaming credit pays all of it</span></dd>
+          <dt>Account</dt><dd>Ahmed · ahmed’s Gmail <span class="hint">(login shown only to you)</span></dd>
+          <dt>Who uses it</dt><dd>Both</dd>
+          <dt>Started</dt><dd>Mar 2026</dd>
+          <dt>End date</dt><dd>None · keeps renewing</dd>
+          <dt>Bills row</dt><dd>“Peacock Subscription” · linked. The amount and paid status come from Bills, so the Budget is unchanged.</dd>
+          <dt>Manage</dt><dd><a href="#" style="color:var(--blue)">peacocktv.com/account</a> · Cancel: Account › Plans &amp; Payment › Change plan › Cancel</dd>
+        </dl>
+        <div class="addrow" style="margin-top:4px">
+          <button class="btn">Edit</button><button class="btn">Set to cancel…</button><button class="btn">Add an end date…</button><button class="btn ghost">Archive</button>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <p class="sect">End dates this can have</p>
+          <ul class="plain">
+            <li><b>Trial ends</b>: warns 3 days before, with Keep and Cancel.</li>
+            <li><b>Intro price ends</b>: warns 7 days before and shows the new price in the total from that date.</li>
+            <li><b>Set to cancel</b>: runs until the paid period ends, then leaves the total. Nothing is flagged.</li>
+            <li><b>Card credit ends</b>: warns 30 days before a card renews, is downgraded or loses the credit, with the new net cost.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <p class="sect">History</p>
+          <ul class="timeline">
+            <li class="now"><b>Dec 7</b> next charge $10.99 → $0 after credit</li>
+            <li><b>Nov 7</b> $10.99 · credit applied</li>
+            <li><b>Oct 7</b> $10.99 · credit applied</li>
+            <li><b>Mar 2026</b> started on Platinum</li>
+          </ul>
+          <p class="hint" style="margin:4px 0 0">Charges come from the linked Bills row's paid months.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ADD ============ -->
+  <section class="panel" id="p-add">
+    <div class="crumb">🏠 Home Front › 📺 Subscriptions › <b>Add</b></div>
+    <div class="grid">
+      <div class="card">
+        <p class="sect">Add a subscription</p>
+        <div class="fgrid">
+          <label class="f full">Service<input class="in" value="Disney Bundle"><span class="prefill">✓ Known service: VERA filled in what's included, the manage link and the category</span></label>
+          <label class="f">Plan<select class="in"><option>Duo Basic (with ads)</option><option>Trio Premium (no ads)</option></select></label>
+          <label class="f">Category<select class="in"><option>📺 Streaming</option><option>💻 Software</option><option>📰 News</option><option>🛒 Memberships</option><option>Other</option></select></label>
+          <label class="f">Price<input class="in num" value="$16.99"></label>
+          <label class="f">Billed<select class="in"><option>Monthly</option><option>Yearly</option><option>Every 3 months</option></select></label>
+          <label class="f">Next charge<input class="in" value="2026-12-04"></label>
+          <label class="f">Paid with<select class="in"><option>AMEX Blue Cash Everyday</option><option>AMEX Platinum</option><option>AMEX Gold</option></select><span class="prefill">✓ Disney Bundle credit $7 applies on this card</span></label>
+          <label class="f">Account<select class="in"><option>Victoria</option><option>Ahmed</option></select></label>
+          <label class="f">Who uses it<select class="in"><option>Both</option><option>Ahmed</option><option>Victoria</option></select></label>
+          <label class="f full">What's included<input class="in" value="Disney+, Hulu, with ads"></label>
+          <label class="f">End date type<select class="in"><option>None · keeps renewing</option><option>Trial ends</option><option>Intro price ends</option><option>Set to cancel</option></select></label>
+          <label class="f">End date<input class="in" placeholder="—"></label>
+          <label class="f full"><span><input type="checkbox" checked> Also add it to Bills, so the Budget counts it</span></label>
+        </div>
+        <div class="addrow"><button class="btn pri">Add Disney Bundle</button><button class="btn ghost">Cancel</button></div>
+      </div>
+      <div class="card">
+        <p class="sect">What happens when you tap Add</p>
+        <ul class="plain">
+          <li>A row goes into the new <b>Subscriptions</b> tab.</li>
+          <li>If "Also add it to Bills" is ticked, a Bills row is added (category Subscriptions) and linked. Peacock and Paramount+ are linked to their Bills rows the first time the page opens.</li>
+          <li>The matching card credit is found from Card Perks by the card and the perk's name, and its net cost is shown right away.</li>
+          <li>Any end date sets up its reminder; nothing else is scheduled.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CHAT & ALERTS ============ -->
+  <section class="panel" id="p-chat">
+    <div class="grid">
+      <div class="card">
+        <p class="sect">VERA Chat</p>
+        <div class="chatbox">
+          <div class="bubble me">add NYT digital, $4 a month on the Gold card, intro ends Jan 14 then $25</div>
+          <div class="bubble vera">Added <b>New York Times</b> (📰 News): $4.00/mo on AMEX Gold, Victoria's account. The intro price ends <b>Jan 14</b>, then $25.00. I'll remind you Jan 7. No card credit covers it.<br><span class="hint">Undo · Open</span></div>
+          <div class="bubble me">how much are we paying for streaming?</div>
+          <div class="bubble vera">$51.47 a month list price for 5 services; the Platinum credit covers $16.49, so you pay <b>$34.98</b>. The Disney Bundle credit isn't applying, because it's billed to Gold.</div>
+          <div class="bubble me">cancel netflix at end of month</div>
+          <div class="bubble vera">Netflix is <b>set to cancel</b>, ending Jan 12, the end of the paid period. Remember to cancel at netflix.com/account too; I can't do it for you.</div>
+        </div>
+      </div>
+      <div class="card">
+        <p class="sect">Alerts (each as a flag in Flags, and in Slack)</p>
+        <table class="tbl">
+          <thead><tr><th>When</th><th>Says</th></tr></thead>
+          <tbody>
+            <tr><td>3 days before a trial ends</td><td>Apple TV+ trial ends Tue. Keep ($12.99/mo) or cancel?</td></tr>
+            <tr><td>7 days before an intro price ends</td><td>NYT goes from $4 to $25 on Jan 14.</td></tr>
+            <tr><td>A card credit is unused for the month</td><td>$8.51 of the Platinum streaming credit is unused this month.</td></tr>
+            <tr><td>Paid with a card that lacks its credit</td><td>Disney Bundle is on Gold; the $7 credit is on Blue Cash.</td></tr>
+            <tr><td>30 days before a card renews</td><td>Platinum renews Mar 14; 3 subscriptions depend on its credits ($29.44/mo).</td></tr>
+            <tr><td>An annual plan renews in 14 days</td><td>1Password renews Apr 3 for $71.88.</td></tr>
+          </tbody>
+        </table>
+        <p class="hint" style="margin:8px 0 0">A "set to cancel" end date is never flagged. The subscription just leaves the totals on that day.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HOW IT'S KEPT ============ -->
+  <section class="panel" id="p-how">
+    <div class="grid">
+      <div class="card">
+        <p class="sect">New sheet tab: Subscriptions</p>
+        <div class="scroll">
+        <table class="tbl">
+          <thead><tr><th>Column</th><th>Example</th><th>Note</th></tr></thead>
+          <tbody>
+            <tr><td>ID</td><td><code>SUB-20261129-A1B2C3D4</code></td><td>the new ID maker</td></tr>
+            <tr><td>Service</td><td>Peacock</td><td></td></tr>
+            <tr><td>Category</td><td>Streaming</td><td>Streaming · Software · News · Memberships · Other</td></tr>
+            <tr><td>Plan</td><td>Premium (with ads)</td><td></td></tr>
+            <tr><td>Includes</td><td>NBC next day, live sports, 3 screens</td><td>pre-filled for known services</td></tr>
+            <tr><td>Price · Billing</td><td>10.99 · Monthly</td><td>Monthly / Yearly / Every N months</td></tr>
+            <tr><td>Next charge</td><td>2026-12-07</td><td>moves on after each charge</td></tr>
+            <tr><td>Card</td><td>AMEX Platinum</td><td>from Credit Cards</td></tr>
+            <tr><td>Perk</td><td><code>CP-7</code></td><td>Card Perks ID, picked automatically, can be changed</td></tr>
+            <tr><td>Bill</td><td>Peacock Subscription</td><td>link to Bills, so the Budget doesn't count it twice</td></tr>
+            <tr><td>Account · Users</td><td>Ahmed · Both</td><td></td></tr>
+            <tr><td>Login</td><td>(email)</td><td>shown only to you</td></tr>
+            <tr><td>End kind · End date</td><td>Trial · 2026-12-02</td><td>Trial / Intro / Cancel / blank</td></tr>
+            <tr><td>Then price</td><td>12.99</td><td>price after a trial or intro</td></tr>
+            <tr><td>Manage URL · Notes</td><td>peacocktv.com/account</td><td></td></tr>
+            <tr><td>Status</td><td>Active</td><td>Active / Ending / Ended / Archived</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <p class="sect">How it fits with what's there</p>
+          <ul class="plain">
+            <li><b>Bills stay the money record.</b> Peacock and Paramount+ keep their Bills rows; the Budget and cashflow don't change.</li>
+            <li><b>Card Perks stay the credit record.</b> A shared credit (Platinum streaming $25) is split across the subscriptions that use it, cheapest first.</li>
+            <li><b>A Home Front tile</b>: "📺 Subscriptions · you pay $55/mo · 1 trial ending".</li>
+            <li><b>Chat</b> can add, list, set to cancel and answer "how much…".</li>
+            <li><b>Nightly</b>: moves next-charge dates on, ends subscriptions on their end date, and raises the alerts.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <p class="sect">Not in this version</p>
+          <ul class="plain">
+            <li>Finding subscriptions in your transactions (you chose to add them by hand and in Chat).</li>
+            <li>Cancelling at the provider: VERA links to the page but can't cancel for you.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  var tabs=document.querySelectorAll('.tabs button');
+  function show(p){tabs.forEach(function(b){var on=b.dataset.p===p;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);});
+    document.querySelectorAll('.panel').forEach(function(s){s.classList.toggle('on',s.id==='p-'+p);});window.scrollTo({top:0});}
+  tabs.forEach(function(b){b.addEventListener('click',function(){show(b.dataset.p);});});
+  document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.go);});});
+  document.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){document.querySelectorAll('.chip').forEach(function(x){x.classList.remove('on');});c.classList.add('on');});});
+</script>
+</body>
+</html>
