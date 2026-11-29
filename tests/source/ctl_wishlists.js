@@ -67,6 +67,18 @@ const CONTROLS = {
   'unclaimed wishes are never marked': b => ({
     [WL]: swap(b[WL], "    w.claimed = w.state !== 'open';", "    w.claimed = true;"),
   }),
+  'checkbox ticks from the export ignored': b => ({
+    [WL]: swap(b[WL], "    if (b.t === 'p') { if (b.list && ticks.lines[wishMdNorm_(b.text)]) b.struck = true; return; }", "    if (b.t === 'p') return;"),
+  }),
+  'an [x] item not seen as ticked': b => ({
+    [WL]: swap(b[WL], "if ((li[2] && li[2].toLowerCase() === 'x') ||", "if ((false) ||"),
+  }),
+  'table ticks from the export ignored': b => ({
+    [WL]: swap(b[WL], "      row.forEach(function(c, i) { if (i && c && hit[header[i]]) c.struck = true; });", ""),
+  }),
+  'the endpoint skips the export': b => ({
+    [WL]: swap(b[WL], "      var blocks = wishApplyTicks_(wishDocAllBlocks_(DocumentApp.openById(entry.docId)), wishMdTicks_(wishDocMarkdown_(entry.docId)));", "      var blocks = wishDocAllBlocks_(DocumentApp.openById(entry.docId));"),
+  }),
   'a crossed wish in the table reads as bought': b => ({
     [WL]: swap(b[WL], "    w.state = g ? 'claimed' : w.done ? 'bought' : 'open';", "    w.state = w.done ? 'bought' : g ? 'claimed' : 'open';"),
   }),

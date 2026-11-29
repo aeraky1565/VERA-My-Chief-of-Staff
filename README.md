@@ -4206,6 +4206,8 @@ The full screen (Home Front › Savings › Coupons) has counters (**Expire this
 
 On each person's wish list (People › Wish lists, `WishLists.js` `wishMarkClaims_`), a wish in the year's gift table is **claimed by <who>**, crossed out or not, and carries the table's **✓ bought** and **✓ wrapped** ticks. A wish crossed out but not in the table shows **✓ bought**. Anything else shows **not claimed**.
 
+A ticked checkbox's line-through isn't real strikethrough: Apps Script and the Docs API return a ticked and an unticked item alike. So VERA also reads each doc's Markdown export (Drive `files.export`, `text/markdown`), where a ticked item is `- [x]`, and counts those items, and ticked boxes in the gift table, as crossed out (`wishMdTicks_`, `wishApplyTicks_`). If the export fails, it falls back to strikethrough only.
+
 ### Gift cards
 
 **Home Front › Savings › Gift cards** (`GiftCardsTab`, shared by both dashboards; `GiftCards.js`, tab **Gift Cards**) keeps every gift card, bonus card (a promo card with a use-by date), prepaid Visa / Amex card and store credit you and Victoria hold, plus cards bought to give. Balances never touch the Budget or net worth.

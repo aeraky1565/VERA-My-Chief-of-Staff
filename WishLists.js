@@ -95,6 +95,79 @@ function wishDocBlocks_(body) {
 }
 
 // ============================================================
+// TICKED CHECKBOXES — read from the doc's Markdown export
+// ============================================================
+//
+// A ticked checklist box draws its line through the text, but that line is not a
+// strikethrough: Apps Script and the Docs API return a ticked and an unticked item
+// exactly alike. The doc's Markdown export does say which is which ("- [x] Shower seat"),
+// so the ticks are read from there and laid over the blocks. Real strikethrough
+// ("~~…~~", older years) still counts too.
+
+/** Pure: a line's text for matching — no Markdown marks, no case, single spaces. */
+function wishMdNorm_(s) {
+  return String(s || '').replace(/\\(.)/g, '$1').replace(/~~|\*\*|__|`/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** Pure: a Markdown table cell that shows a tick: [x], ☑, ✅, ✓, ✔ or struck-through text. */
+function wishMdCellTicked_(c) {
+  return /\[x\]|☑|✅|✓|✔/i.test(c) || /~~.+~~/.test(c);
+}
+
+/**
+ * Pure: Markdown → { lines: {norm: true} for each ticked or struck list item,
+ *                    cells: {itemNorm: {headerNorm: true}} for each ticked table cell }.
+ */
+function wishMdTicks_(md) {
+  var out = { lines: {}, cells: {} }, header = null;
+  String(md || '').split(/\r?\n/).forEach(function(line) {
+    var li = /^\s*[-*+]\s+(\[([ xX])\]\s*)?(.*)$/.exec(line);
+    if (li) {
+      header = null;
+      var text = li[3].replace(/\s+$/, '');
+      if ((li[2] && li[2].toLowerCase() === 'x') || /^~~.*~~$/.test(text.replace(/\*\*/g, '').trim())) out.lines[wishMdNorm_(text)] = true;
+      return;
+    }
+    if (!/^\s*\|/.test(line)) { header = null; return; }
+    var cells = line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(function(c) { return c.trim(); });
+    if (cells.every(function(c) { return /^:?-{2,}:?$/.test(c) || c === ''; })) return;   // the |---| line
+    if (!header) { header = cells.map(wishMdNorm_); return; }
+    var item = wishMdNorm_(cells[0]);
+    if (!item) return;
+    cells.forEach(function(c, i) {
+      if (i && wishMdCellTicked_(c) && header[i]) { (out.cells[item] = out.cells[item] || {})[header[i]] = true; }
+    });
+  });
+  return out;
+}
+
+/** Pure: marks each ticked list item and table cell as struck in the blocks. Returns the blocks. */
+function wishApplyTicks_(blocks, ticks) {
+  if (!ticks) return blocks;
+  var header = null;
+  (blocks || []).forEach(function(b) {
+    if (b.t === 'p') { if (b.list && ticks.lines[wishMdNorm_(b.text)]) b.struck = true; return; }
+    if (b.t !== 'table' || !b.rows.length) return;
+    header = b.rows[0].map(function(c) { return wishMdNorm_(c && c.text); });
+    b.rows.slice(1).forEach(function(row) {
+      var hit = ticks.cells[wishMdNorm_(row[0] && row[0].text)];
+      if (!hit) return;
+      row.forEach(function(c, i) { if (i && c && hit[header[i]]) c.struck = true; });
+    });
+  });
+  return blocks;
+}
+
+/** The doc as Markdown (Drive export), or '' if it can't be had. */
+function wishDocMarkdown_(docId) {
+  try {
+    var r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(docId) + '/export?mimeType=text%2Fmarkdown',
+      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    return r.getResponseCode() === 200 ? r.getContentText() : '';
+  } catch (e) { Logger.log('wishDocMarkdown_ (non-fatal): ' + e.message); return ''; }
+}
+
+// ============================================================
 // PLAIN BLOCKS → YEARS  (pure)
 // ============================================================
 
@@ -321,7 +394,8 @@ function webGetFamilyWishLists_() {
   var initials = wishInitialsMap_(cfg), unmapped = {};
   var people = entries.map(function(entry) {
     try {
-      var v = wishPersonView_(entry.person, wishDocAllBlocks_(DocumentApp.openById(entry.docId)), initials, upcoming);
+      var blocks = wishApplyTicks_(wishDocAllBlocks_(DocumentApp.openById(entry.docId)), wishMdTicks_(wishDocMarkdown_(entry.docId)));
+      var v = wishPersonView_(entry.person, blocks, initials, upcoming);
       v.unmapped.forEach(function(u) { unmapped[u] = true; });
       return v;
     } catch (err) {

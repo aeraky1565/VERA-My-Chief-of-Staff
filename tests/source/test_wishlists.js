@@ -182,6 +182,35 @@ console.log('\nwho is buying: initials through Config');
 }
 
 // ============ claims =========================================================
+console.log('\nticked checkboxes, read from the doc\'s Markdown export (Victoria\'s real 2026 list)');
+{
+  const MD = fs.readFileSync(path.join(__dirname, 'fixture_wish_victoria.md'), 'utf8');
+  S.md = MD;
+  const ticks = vm.runInContext('wishMdTicks_(md)', S);
+  check('the export\'s [x] items are the ticked ones: Shower seat, Ergonomic keyboard/mouse', ticks.lines['shower seat'] === true && ticks.lines['ergonomic keyboard/mouse'] === true && !ticks.lines['garlic press'] && !ticks.lines['new 4-slot toaster'], JSON.stringify(Object.keys(ticks.lines)));
+  S.md3 = '- [x] Plain tick\n- [ ] Not ticked\n';
+  const t3 = vm.runInContext('wishMdTicks_(md3)', S);
+  check('a [x] item with no strike marks counts as ticked; [ ] does not', t3.lines['plain tick'] === true && !t3.lines['not ticked']);
+  check('real strikethrough (~~…~~) in an older year counts too', ticks.lines['rebel cheese'] === true && ticks.lines['step stool'] === true && !ticks.lines['octopus claw hairclip']);
+  // The blocks as Apps Script sees them: no strikethrough at all on the ticked lines.
+  S.blocks = [{ t: 'table', rows: [[{ text: '2026', struck: false }, { text: '' }, { text: '' }, { text: '' }]] }, { t: 'p', text: 'Wishlist', list: false, struck: false }]
+    .concat(['New 4-Slot Toaster', 'Stainless-steel strainer/collander', 'Garlic press', 'Shower seat', 'Ergonomic keyboard/mouse', 'Pie cutter', "Apple watch band (doesn't snag on stuff)"].map(t => ({ t: 'p', text: t, list: true, struck: false })))
+    .concat([{ t: 'table', rows: [['Item', 'Purchaser', 'Purchased', 'Wrapped'].map(t => ({ text: t, struck: false })), ['Ergonomic keyboard/mouse', 'AE', '', ''].map(t => ({ text: t, struck: false }))] }]);
+  vm.runInContext('wishApplyTicks_(blocks, wishMdTicks_(md))', S);
+  const v = vm.runInContext('wishPersonView_("Victoria", blocks, { AE: "Ahmed" }, 2026)', S).sections[2026].wishlist, by = t => v.find(w => w.text.indexOf(t) === 0);
+  check('Shower seat → bought', by('Shower seat').state === 'bought', JSON.stringify(by('Shower seat')));
+  check('Ergonomic keyboard/mouse → claimed by Ahmed', by('Ergonomic').state === 'claimed' && !!by('Ergonomic').match && by('Ergonomic').match.names.join() === 'Ahmed');
+  check('the other five → not claimed', v.filter(w => w.state === 'open').length === 5);
+  S.md2 = '| Item | Purchaser | Purchased | Wrapped |\n| :---: | :---: | :---: | :---: |\n| Scarf | AE | [x] |  |\n| Mug | VV | ☑ | ✅ |\n';
+  const t2 = vm.runInContext('wishMdTicks_(md2)', S);
+  check('a ticked box in the gift table ([x], ☑, ✅) ticks Purchased / Wrapped by column', t2.cells.scarf.purchased === true && !t2.cells.scarf.wrapped && t2.cells.mug.purchased && t2.cells.mug.wrapped);
+  S.blocks2 = [{ t: 'table', rows: [['Item', 'Purchaser', 'Purchased', 'Wrapped'].map(t => ({ text: t, struck: false })), ['Scarf', 'AE', '', ''].map(t => ({ text: t, struck: false }))] }];
+  vm.runInContext('wishApplyTicks_(blocks2, wishMdTicks_(md2))', S);
+  check('…and lands on that cell', S.blocks2[0].rows[1][2].struck === true && S.blocks2[0].rows[1][3].struck === false);
+  check('no export (it failed) changes nothing', vm.runInContext('wishApplyTicks_([{ t: "p", text: "Shower seat", list: true, struck: false }], wishMdTicks_(""))[0].struck', S) === false);
+  check('the endpoint reads the export for each doc', /wishApplyTicks_\(wishDocAllBlocks_\(DocumentApp\.openById\(entry\.docId\)\), wishMdTicks_\(wishDocMarkdown_\(entry\.docId\)\)\)/.test(WL));
+}
+
 console.log('\nwishes nobody has claimed');
 {
   S.sec = { wishlist: [{ text: 'Yoga Matt', done: false }, { text: 'Hiking Socks', done: false }, { text: 'Ceramic Teapot', done: false }, { text: 'Earrings', done: true }],
