@@ -93,6 +93,8 @@ check('…otherwise new, or non-food when the model says so', kind({ name: 'pear
           onSaveReceipt: (tab, items) => { window.__calls.push(['save', tab, items]); return Promise.resolve({ ok: true, filled: 1, added: 2 }); } }));
       });
       await wait(400);
+      check(L + ': checked-off items start folded away', !(await page.$$eval('#shopprobe .shop-row', rs => rs.some(r => /olive oil/.test(r.innerText)))));
+      await page.$eval('#shopprobe .shop-checked-toggle', b => b.click()); await wait(100);
       const rows = await page.$$eval('#shopprobe .shop-row', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ').trim()));
       check(L + ': a VERA line reads as its name, with when it runs out', rows.some(r => /^milk VERA added · runs out ~Oct 30/.test(r)), JSON.stringify(rows));
       check(L + ': …and the raw marker and estimate are nowhere on screen', !rows.some(r => /🤖|\(est\./.test(r)));
@@ -125,10 +127,12 @@ check('…otherwise new, or non-food when the model says so', kind({ name: 'pear
       check(L + ': another pill shows that store\'s list and add box', /Lemons/.test(await page.$eval('#shopprobe .shop-tab', n => n.innerText)) && await page.$eval('#shopprobe .shop-add-input', n => n.getAttribute('placeholder')) === 'Add to Store B…');
       await page.evaluate(() => Array.from(document.querySelectorAll('#shopprobe .shop-pill')).find(b => /Store A/.test(b.textContent)).click()); await wait(150);
       const tog = () => page.$eval('#shopprobe .shop-checked-toggle', n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
-      check(L + ': checked items sit below, under Checked off', /^CHECKED OFF · 1 Hide$/.test(await tog()), await tog());
+      check(L + ': checked items sit below, under Checked off', /^CHECKED OFF · 1 (Show|Hide)$/.test(await tog()), await tog());
+      const open = () => page.$$eval('#shopprobe .shop-row', rs => rs.some(r => /olive oil/.test(r.innerText)));
+      if (!(await open())) { await page.$eval('#shopprobe .shop-checked-toggle', b => b.click()); await wait(100); }
+      check(L + ': …Show opens them, with Hide to fold', (await open()) && /Hide$/.test(await tog()));
       await page.$eval('#shopprobe .shop-checked-toggle', b => b.click()); await wait(100);
-      check(L + ': …and fold away', !(await page.$$eval('#shopprobe .shop-row', rs => rs.some(r => /olive oil/.test(r.innerText)))) && /Show$/.test(await tog()));
-      await page.$eval('#shopprobe .shop-checked-toggle', b => b.click()); await wait(100);
+      check(L + ': …and Hide folds them away', !(await open()) && /Show$/.test(await tog()));
       const order = await page.$eval('#shopprobe .shop-tab', t => { const kids = Array.from(t.querySelectorAll('.shop-add, .shop-bar, .shop-aisle, .shop-checked')); return { seq: kids.map(k => k.className.split(' ')[0]).join(','), pos: getComputedStyle(t.querySelector('.shop-bar')).position }; });
       check(L + ': Done shopping sits under the add box, above the list, not stuck to the bottom', /^shop-add,shop-bar,shop-aisle/.test(order.seq) && order.pos !== 'sticky', JSON.stringify(order));
       check(L + ': the bar says what\'s left and what\'s checked off', await page.$eval('#shopprobe .shop-bar-text', n => n.innerText) === '3 left · 1 checked off');
@@ -161,7 +165,7 @@ check('…otherwise new, or non-food when the model says so', kind({ name: 'pear
       const saved = await page.$eval('#shopprobe .shop-sheet-saved', n => n.innerText).catch(() => '');
       check(L + ': it says what happened', saved === 'Saved to Pantry: prices added to 1 you checked off, 1 more checked off on the list, 2 new items logged from the receipt.', saved);
       await page.evaluate(() => Array.from(document.querySelectorAll('#shopprobe .shop-sheet button')).find(b => b.textContent === 'Done').click()); await wait(150);
-      check(L + ': Done closes the sheet; the list is as it was', !(await page.$('#shopprobe .shop-sheet')) && /olive oil/.test(await page.$eval('#shopprobe .shop-tab', n => n.innerText)));
+      check(L + ': Done closes the sheet; the list is as it was', !(await page.$('#shopprobe .shop-sheet')) && /CHECKED OFF · 1/.test(await page.$eval('#shopprobe .shop-tab', n => n.innerText)));
       await page.$eval('#shopprobe .shop-done-btn', b => b.click()); await wait(100);
       await page.evaluate(() => { window.__scan = { ok: true, items: [] }; });
       await page.setInputFiles('#shopprobe .shop-snap input[type=file]', { name: 'blur.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([255, 216, 255, 217]) }); await wait(300);

@@ -799,7 +799,7 @@ function ShoppingTab(props){var h=React.createElement,stores=props.stores||[],bu
   var _e=React.useState(null),editingIndex=_e[0],setEditingIndex=_e[1];
   var _t=React.useState(''),editText=_t[0],setEditText=_t[1];
   var _d=React.useState(''),draft=_d[0],setDraft=_d[1];
-  var _o=React.useState(true),showDone=_o[0],setShowDone=_o[1];
+  var _o=React.useState(false),showDone=_o[0],setShowDone=_o[1];   // checked-off items start folded away
   var _sh=React.useState(false),sheet=_sh[0],setSheet=_sh[1];
   React.useEffect(function(){if(stores.length>0){setActiveStore(function(prev){return stores.find(function(s){return s.tabId===prev;})?prev:stores[0].tabId;});}else{setActiveStore(null);}},[stores]);
   if(!stores.length){return h('div',{className:'empty-state'},h('div',{style:{fontSize:32,marginBottom:12}},'🛒'),h('div',null,'No shopping list connected.'),h('div',{style:{fontSize:13,color:'#6b7fa8',marginTop:8}},'Put your Google Doc’s link in the Config tab, row ',h('code',{style:{background:'#13244d',padding:'1px 6px',borderRadius:4}},'shopping_list_doc_id'),', to connect it.'));}
