@@ -993,6 +993,10 @@ function buildChatSystemPrompt_(context) {
     'ACTION:sub_list|{category or blank}  \u2014 the subscriptions (Home Front \u203a Subscriptions): each one\'s price, how it\'s paid, card credits, end dates, and the totals. Use it for any question about subscriptions or streaming costs.\n' +
     'ACTION:sub_add|{service}|{price}|{Monthly or Yearly}|{card name, or Verizon, or included, or someone else: who}|{Trial, Intro, Cancel or blank}|{end date YYYY-MM-DD or blank}|{price after, or blank}  \u2014 add a subscription. "paid by my brother" \u2192 someone else: my brother (kept out of every total).\n' +
     'ACTION:sub_cancel|{service}|{end date YYYY-MM-DD or blank}  \u2014 set a subscription to cancel; blank ends it at its next charge (the end of the paid period). It doesn\'t cancel with the provider.\n' +
+    'ACTION:gc_list|{store or blank}  \u2014 the gift cards (Home Front \u203a Savings \u203a Gift cards): each card\'s balance, holder, use-by date, and cards set aside to give. Use it for any question about gift cards, store credit or prepaid cards. Numbers are never shown in Chat.\n' +
+    'ACTION:gc_add|{store}|{balance}|{card number or blank}|{PIN or CVV or blank}|{Gift card, Bonus card, Prepaid or Store credit}|{use-by date YYYY-MM-DD or blank}|{me, a person\'s name, or to give: person}  \u2014 add a gift card.\n' +
+    'ACTION:gc_used|{store}|{amount spent}|{last 4 digits or blank}  \u2014 take an amount off a gift card ("I used $23.40 of the Target card").\n' +
+    'ACTION:gc_set|{store}|{new balance}|{last 4 digits or blank}  \u2014 set a gift card\'s balance ("the Macy\'s card has $32 left").\n' +
     'ACTION:eye_rx|{person or blank}  \u2014 the current glasses and contacts prescriptions (Health \u203a Care \u203a Eyes). Use it when asked for an eye, glasses or contacts prescription.\n' +
     'ACTION:fsa_check|{item}  \u2014 is an item or service FSA / HSA eligible? Answers from the FSA documents in Resources (Coverage.js). Use it whenever asked whether something is FSA, HSA or HCSA eligible.\n' +
     'ACTION:read_resource|{resource_name_or_id}  \u2014 fetch and read the full content of a reference document. Only use when Ahmed specifically asks about the contents of a document or policy.\n' +
@@ -2679,6 +2683,18 @@ function executeActions_(rawText) {
       else if (type === 'sub_cancel') {
         executed.push('sub_cancel (' + subChatCancel_((args[0] || '').trim(), (args[1] || '').trim()) + ')');
       }
+      else if (type === 'gc_list') {
+        executed.push('GIFTCARDS:' + gcChatText_((args[0] || '').trim()));
+      }
+      else if (type === 'gc_add') {
+        executed.push('gc_add (' + gcChatAdd_((args[0] || '').trim(), (args[1] || '').trim(), (args[2] || '').trim(), (args[3] || '').trim(), (args[4] || '').trim(), (args[5] || '').trim(), (args[6] || '').trim()) + ')');
+      }
+      else if (type === 'gc_used') {
+        executed.push('gc_used (' + gcChatUsed_((args[0] || '').trim(), (args[1] || '').trim(), (args[2] || '').trim()) + ')');
+      }
+      else if (type === 'gc_set') {
+        executed.push('gc_set (' + gcChatSet_((args[0] || '').trim(), (args[1] || '').trim(), (args[2] || '').trim()) + ')');
+      }
       else if (type === 'eye_rx') {
         executed.push('EYE_RX:' + eyChatText_((args[0] || '').trim()));
       }
@@ -3025,7 +3041,7 @@ function processChat_(userMessage, sessionId, imageBase64, imageMimeType) {
 
   // Second pass — if read_resource was executed, feed the content back to Claude
   var resourceContents = actionResult.executed.filter(function(x) {
-    return x.indexOf('READ_RESOURCE_CONTENT:') === 0 || x.indexOf('READ_RESOURCE_ERROR:') === 0 || x.indexOf('FSA_CHECK') === 0 || x.indexOf('EYE_RX:') === 0 || x.indexOf('SUBS:') === 0;
+    return x.indexOf('READ_RESOURCE_CONTENT:') === 0 || x.indexOf('READ_RESOURCE_ERROR:') === 0 || x.indexOf('FSA_CHECK') === 0 || x.indexOf('EYE_RX:') === 0 || x.indexOf('SUBS:') === 0 || x.indexOf('GIFTCARDS:') === 0;
   });
   if (resourceContents.length > 0) {
     var resourceMsg = 'The following document content was retrieved:\n\n' + resourceContents.join('\n\n') +

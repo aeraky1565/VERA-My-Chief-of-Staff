@@ -818,6 +818,7 @@ function ShoppingTab(props){var h=React.createElement,stores=props.stores||[],bu
       return h('button',{key:s.tabId,type:'button',className:'shop-pill'+(on?' on':''),'aria-pressed':on,onClick:function(){setActiveStore(s.tabId);setDraft('');},style:{flexShrink:0,display:'inline-flex',alignItems:'center',gap:8,minHeight:44,padding:'0 8px 0 16px',borderRadius:999,cursor:'pointer',fontSize:14,fontWeight:600,background:on?'#c9a84c':'#0d1528',color:on?'#1a1405':'#cfd8ef',border:'1px solid '+(on?'#c9a84c':'#2a3a5c')}},s.storeName,
         h('span',{style:{minWidth:24,height:24,padding:'0 6px',boxSizing:'border-box',display:'inline-flex',alignItems:'center',justifyContent:'center',borderRadius:999,fontSize:12,fontWeight:700,background:on?'#1a1405':pending?'#1a2a52':'#123322',color:on?'#e3c46a':pending?'#cfe0ff':'#8fe0a8'}},pending===0?'✓':pending));})),
     props.couponsFor&&(function(){var n=props.couponsFor(current.storeName);return n>0?h('button',{type:'button',className:'shop-coupons',onClick:function(){if(props.onOpenCoupons)props.onOpenCoupons(current.storeName);},style:{alignSelf:'flex-start',display:'inline-flex',alignItems:'center',gap:6,minHeight:36,padding:'0 12px',marginBottom:12,borderRadius:999,background:'#1a1530',border:'1px solid #4a3d7a',color:'#d9ccff',fontSize:13,fontWeight:600,cursor:'pointer'}},'🎟 '+n+' coupon'+(n===1?'':'s')+' for '+current.storeName):null;})(),
+    props.grocery&&props.grocery.apiUrl?h(GcStoreNote,{apiUrl:props.grocery.apiUrl,apiToken:props.grocery.apiToken,store:current.storeName,variant:'chip',onOpen:props.onOpenGiftCards||null}):null,
     h('form',{className:'shop-add',onSubmit:function(e){e.preventDefault();addNow();},style:{display:'flex',gap:8,marginBottom:16}},
       h('input',{className:'shop-add-input','aria-label':'Add to '+current.storeName,placeholder:'Add to '+current.storeName+'…',value:draft,onChange:function(e){setDraft(e.target.value);},style:{flex:1,minWidth:0,minHeight:44,padding:'0 14px',borderRadius:999,background:'#0d1528',border:'1px solid #2a3a5c',color:'#dde1f0',fontSize:15,boxSizing:'border-box'}}),
       h('button',{type:'submit',className:'shop-add-btn','aria-label':'Add to '+current.storeName,disabled:busy||!draft.trim(),style:{width:44,height:44,flexShrink:0,borderRadius:999,background:'#c9a84c',color:'#1a1405',border:0,fontSize:22,fontWeight:700,cursor:'pointer',opacity:busy||!draft.trim()?0.6:1}},'+')),
@@ -2262,7 +2263,7 @@ function CardsTab({ apiUrl, apiToken, part }) {
   if (loading) return <div style={{ color:'#a0a8c0', padding:24, textAlign:'center' }}>Loading Credit Card Hub…</div>;
 
   // Card Hub: Shopping › Which card (one best card per row) and Finances › Our cards (a reference; perks can be ticked).
-  if (part === 'cheat') return <div>{error && <div style={{ color:'#ef4444', marginBottom:12, fontSize:13 }}>{error}</div>}<CardWhich cards={cards} rewards={rewards} programs={programs} compact={true} /></div>;
+  if (part === 'cheat') return <div>{error && <div style={{ color:'#ef4444', marginBottom:12, fontSize:13 }}>{error}</div>}<GcStoreNote apiUrl={apiUrl} apiToken={apiToken} variant="which" /><CardWhich cards={cards} rewards={rewards} programs={programs} compact={true} /></div>;
   if (part === 'ref') return <div>{error && <div style={{ color:'#ef4444', marginBottom:12, fontSize:13 }}>{error}</div>}<LiteOurCards cards={cards} rewards={rewards} programs={programs} perks={perks} goals={goals} history={history} onToggle={handleTogglePerk} busy={busy} /></div>;
 
   const panelHead = (title, actions) => (
@@ -5475,7 +5476,7 @@ var HF_GROUPS=[
   {id:'chores',label:'Chores',icon:'🧹',items:['chores','chores_for_others']},
   {id:'kitchen',label:'Kitchen',icon:'🍽️',items:['meal_plan','recipes','pantry','takeouts']},
   {id:'hosting',label:'Hosting',icon:'🎉',items:['guests','gatherings','guide']},
-  {id:'savings',label:'Savings',icon:'💰',items:['subscriptions','coupons','resell']}];
+  {id:'savings',label:'Savings',icon:'💰',items:['subscriptions','coupons','giftcards','resell']}];
 // Pure: the groups that have sections on offer, each with those sections in group order ({id,label} from tabs).
 function hfGroupsFor_(tabs,groups){var by={};(tabs||[]).forEach(function(t){by[t.id]=t;});
   return (groups||HF_GROUPS).map(function(g){return {id:g.id,label:g.label,icon:g.icon,tabs:g.items.filter(function(id){return by[id];}).map(function(id){return by[id];})};})
@@ -5865,6 +5866,7 @@ function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub 
     { id:'gatherings', label:'🎊 Gatherings' },
     { id:'guide',     label:'🧾 Sitter & guest guide' },
     { id:'subscriptions',      label:'📺 Subscriptions'      },
+    { id:'giftcards',          label:'🎁 Gift cards'         },
     { id:'coupons',            label:'🎟️ Coupons'            },
     { id:'resell',             label:'💰 Resell'             },
   ];
@@ -6171,6 +6173,9 @@ function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub 
 
       {sub === 'subscriptions' && (
         <SubscriptionsTab apiUrl={apiUrl} apiToken={apiToken} />
+      )}
+      {sub === 'giftcards' && (
+        <GiftCardsTab apiUrl={apiUrl} apiToken={apiToken} />
       )}
 
       {sub === 'coupons' && (
@@ -11622,6 +11627,7 @@ function GroceryRunSheet(props){var h=React.createElement,C=GQ_C;
             known?null:h('option',{value:''},'Pick a store'),stores.map(function(s){return h('option',{key:s,value:s},s);}),h('option',{value:'__other'},'Another store…'))),
         h('label',{style:lab},f.mode==='scan'&&d.readDate?'Date (from the receipt)':'Date',h('input',{type:'date',className:'gq-date',value:f.date,max:gqTodayC_(),onChange:function(e){set('date',e.target.value);},style:GQ_INPUT})),
         f.date!==gqTodayC_()?h('span',{className:'gq-date-note',style:{gridColumn:'1 / -1',fontSize:12,color:C.mute}},'Not today: it counts toward that day’s pantry week and month.'):null),
+      f.store?h(GcStoreNote,{key:'gc',apiUrl:props.apiUrl,apiToken:props.apiToken,store:f.store,variant:'line'}):null,
       lines.length?h('div',{key:'lh',style:{display:'flex',flexDirection:'column',gap:4}},h('h2',{style:{margin:0,fontSize:18,fontWeight:700,color:C.text}},'Pick what goes to the pantry'),h('span',{style:{fontSize:12,color:C.mute,lineHeight:1.5}},'Tap a chip to change its group: 🥕 Grocery and 🧻 Supply go to the pantry; 🎄 Home (decor, seasonal things, furniture) has its own budget line and stays out. Things on a shopping list get ticked off it.')):null,
       lines.length?h('section',{key:'ls',className:'gq-lines','aria-label':'Receipt lines',style:Object.assign({},card,{gap:0,padding:'4px 12px'})},
         lines.map(function(x,i){var kd=f.kinds[i]||rcKind_(x),home=kd==='home',on=f.picks[i]&&!home,name=x.match||x.name;
@@ -13391,6 +13397,181 @@ function SubscriptionsTab(props){var h=React.createElement,C=SBC;
     h('div',{style:{display:'flex',flexDirection:'column',gap:12,minWidth:0}},h('div',null,band,phoneLine),note?h('div',{role:'alert',style:{color:C.bad,fontSize:13}},note):null,needBox,list),
     h('div',{style:{display:'flex',flexDirection:'column',gap:12,minWidth:0}},meters,coming));}
 // ---- /SubscriptionsTab ----
+// ---- GiftCardsTab (Home Front › Savings › Gift cards) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Every gift card, bonus card, prepaid card and store credit, with the number and PIN hidden until Show
+// (gc_reveal, one card at a time; hidden again after 30 seconds), Copy, the balance set by hand, Used up
+// folded away, To give (linked to Gift Ideas, hidden from the person it's for), and four ways to add one
+// (photo, typing, Gmail finds, Chat). GcStoreNote: "you have a gift card here" on the shopping list,
+// the grocery run and Which card (gc_nudges: balances only). Server: GiftCards.js.
+var GCB={card:'#0d1b3e',br:'#1e3060',deep:'#070f1e',line:'#1c2a48',txt:'#dde1f0',mute:'#8a9abf',soft:'#aab6d6',acc:'#8ab4f8',gold:'#d4b35a',ok:'#8fe3c4',warn:'#f6d27a',bad:'#ffb4a9'};
+var GCB_KIND_ICON={'Gift card':'🎁','Bonus card':'⭐','Prepaid':'💳','Store credit':'🧾'};
+function gcbMoney_(n){if(n==null||isNaN(n))return '—';return '$'+(Math.round(Number(n)*100)/100).toFixed(2);}
+function gcbDay_(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return s||'';return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+(+m[3]);}
+// Pure: a store name for matching (the server's gcStoreKey_ / gcSameStore_ rule).
+function gcbStoreKey_(s){return String(s||'').toLowerCase().replace(/&/g,'and').replace(/'s\b|’s\b/g,'').replace(/\b(the|inc|store|stores|supermarket|market)\b/g,'').replace(/[^a-z0-9]/g,'');}
+function gcbSameStore_(a,b){var x=gcbStoreKey_(a),y=gcbStoreKey_(b);if(!x||!y)return false;if(x===y)return true;var s=x.length<y.length?x:y,l=x.length<y.length?y:x;return s.length>=4&&l.indexOf(s)===0;}
+// Pure: the nudge for one store: { balance, count, soonest } or null. Prepaid cards are never matched to a store.
+function gcbForStore_(stores,name){var hit=(stores||[]).filter(function(s){return !s.anyStore&&gcbSameStore_(s.store,name);});if(!hit.length)return null;
+  return hit.reduce(function(a,s){return {store:a.store||s.store,balance:Math.round((a.balance+s.balance)*100)/100,count:a.count+s.count,soonest:!a.soonest||(s.soonest&&s.soonest<a.soonest)?s.soonest||a.soonest:a.soonest};},{store:'',balance:0,count:0,soonest:''});}
+// Pure: the cards a filter chip shows. f: 'all' | 'expiring' | a holder's name.
+function gcbFilter_(cards,f){return (cards||[]).filter(function(c){if(f==='all')return true;if(f==='expiring')return c.daysLeft!=null&&!c.expired&&c.daysLeft<=30;return String(c.holder||'').toLowerCase()===String(f).toLowerCase();});}
+// Pure: a blank form, or one filled from a card (the number and PIN are never in a card: blank = keep).
+function gcbForm_(c,who){c=c||{};return {id:c.id||'',store:c.store||'',kind:c.kind||'Gift card',number:c.id?undefined:'',pin:c.id?undefined:'',balance:c.balance==null?'':String(c.balance),original:c.original==null?'':String(c.original),
+  expires:c.expires||'',holder:c.holder||who||'',forPerson:c.forPerson||'',occasion:c.occasion||'',hideFrom:c.id?(c.hideFrom||''):undefined,balanceUrl:c.balanceUrl||'',notes:c.notes||''};}
+// The store balances, fetched once a minute at most, for every GcStoreNote on the page.
+var GCB_NUDGE_={at:0,url:'',p:null};
+function gcbNudges_(apiUrl,apiToken){var now=Date.now();if(GCB_NUDGE_.p&&GCB_NUDGE_.url===apiUrl&&now-GCB_NUDGE_.at<60000)return GCB_NUDGE_.p;
+  GCB_NUDGE_={at:now,url:apiUrl,p:apiGet(apiUrl,apiToken,{action:'gc_nudges'}).then(function(r){return (r&&r.stores)||[];}).catch(function(){return [];})};return GCB_NUDGE_.p;}
+function GcStoreNote(props){var h=React.createElement,C=GCB;var _s=React.useState(null),stores=_s[0],setStores=_s[1];
+  React.useEffect(function(){var live=true;if(!props.apiUrl)return;gcbNudges_(props.apiUrl,props.apiToken).then(function(s){if(live)setStores(s);});return function(){live=false;};},[props.apiUrl,props.apiToken]);
+  if(!stores)return null;
+  var open=props.onOpen?function(){props.onOpen(props.store||'');}:null;
+  if(props.variant==='which'){var mine=stores.filter(function(s){return s.balance>0;});if(!mine.length)return null;
+    return h('div',{className:'gc-which',style:{background:C.card,border:'1px solid '+C.br,borderRadius:12,padding:'10px 12px',marginBottom:12}},
+      h('div',{style:{fontSize:12.5,fontWeight:700,color:C.txt,marginBottom:6}},'🎁 Use a gift card first'),
+      h('div',{style:{display:'flex',flexDirection:'column',gap:4}},mine.slice(0,8).map(function(s){return h('div',{key:s.key,className:'gc-which-row',style:{display:'flex',justifyContent:'space-between',gap:10,fontSize:13,color:C.soft}},
+        h('span',null,s.anyStore?'Anywhere: prepaid card'+(s.count>1?'s':''):'At '+s.store+(s.count>1?' ('+s.count+' cards)':'')),h('b',{style:{color:C.ok,fontVariantNumeric:'tabular-nums'}},gcbMoney_(s.balance)));})),
+      h('div',{style:{fontSize:11.5,color:C.mute,marginTop:6}},'Pay with the gift card, then put the rest on the card below.'));}
+  var n=gcbForStore_(stores,props.store);if(!n||!(n.balance>0))return null;
+  var text=n.count>1?n.count+' '+n.store+' gift cards: '+gcbMoney_(n.balance):gcbMoney_(n.balance)+' '+n.store+' gift card';
+  if(props.variant==='chip')return h(open?'button':'span',{type:open?'button':undefined,className:'gc-chip',onClick:open||undefined,style:{alignSelf:'flex-start',display:'inline-flex',alignItems:'center',gap:6,minHeight:36,padding:'0 12px',marginBottom:12,borderRadius:999,background:'#10261d',border:'1px solid #2f6b45',color:'#bff0cf',fontSize:13,fontWeight:600,cursor:open?'pointer':'default'}},'🎁 '+text+(n.soonest?' · use by '+gcbDay_(n.soonest):''));
+  return h('div',{className:'gc-line',role:'note',style:{gridColumn:'1 / -1',fontSize:13,color:'#bff0cf',background:'#10261d',border:'1px solid #2f6b45',borderRadius:10,padding:'8px 10px'}},'🎁 You have a '+text+(n.soonest?' (use by '+gcbDay_(n.soonest)+')':'')+'. Used it? Set the new balance in Home Front › Savings › Gift cards.');}
+function GiftCardsTab(props){var h=React.createElement,C=GCB;
+  var _d=React.useState(null),d=_d[0],setD=_d[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];
+  var _f=React.useState('all'),filt=_f[0],setFilt=_f[1];var _m=React.useState(null),form=_m[0],setForm=_m[1];
+  var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _n=React.useState(''),note=_n[0],setNote=_n[1];
+  var _r=React.useState({}),shown=_r[0],setShown=_r[1];var _x=React.useState(''),editBal=_x[0],setEditBal=_x[1];var _v=React.useState(''),balVal=_v[0],setBalVal=_v[1];
+  var _w=React.useState('type'),way=_w[0],setWay=_w[1];var _p=React.useState({}),pics=_p[0],setPics=_p[1];var _u=React.useState(false),showDone=_u[0],setShowDone=_u[1];
+  var timers=React.useRef({});
+  function load(){return apiGet(props.apiUrl,props.apiToken,{action:'gift_cards'}).then(function(r){if(r&&r.ok){setD(r);setErr('');}else setErr((r&&r.error)||'Gift cards couldn’t be read.');}).catch(function(e){setErr(e.message||'Gift cards couldn’t be read.');});}
+  React.useEffect(function(){load();return function(){Object.keys(timers.current).forEach(function(k){clearTimeout(timers.current[k]);});};},[props.apiUrl,props.apiToken]);
+  function post(body,done){setBusy(true);setNote('');return apiPost(props.apiUrl,props.apiToken,body).then(function(r){setBusy(false);if(r&&r.ok===false){setNote(r.error||'That didn’t save.');return r;}GCB_NUDGE_.at=0;if(done)done(r);load();return r;}).catch(function(e){setBusy(false);setNote(e.message||'That didn’t save.');});}
+  function hide(id){setShown(function(s){var n=Object.assign({},s);delete n[id];return n;});if(timers.current[id]){clearTimeout(timers.current[id]);delete timers.current[id];}}
+  function reveal(id){return apiPost(props.apiUrl,props.apiToken,{action:'gc_reveal',id:id}).then(function(r){if(!r||!r.ok){setNote((r&&r.error)||'Couldn’t show it.');return null;}
+    setShown(function(s){var n=Object.assign({},s);n[id]={number:r.number||'',pin:r.pin||''};return n;});if(timers.current[id])clearTimeout(timers.current[id]);timers.current[id]=setTimeout(function(){hide(id);},30000);return r;}).catch(function(e){setNote(e.message||'Couldn’t show it.');return null;});}
+  function copy(id,which,label){var have=shown[id];var write=function(v){var t=String(v||'').replace(/\s+/g,'');if(!t){setNote('There’s no '+label+' on this card.');return;}
+      try{navigator.clipboard.writeText(t).then(function(){setNote(label+' copied');},function(){setNote('Copy was blocked: tap Show and copy it by hand.');});}catch(e){setNote('Copy was blocked: tap Show and copy it by hand.');}};
+    if(have){write(have[which]);return;}reveal(id).then(function(r){if(r)write(r[which]);});}
+  var box={background:C.card,border:'1px solid '+C.br,borderRadius:14,padding:14};
+  var btn=function(label,on,opts){opts=opts||{};return h('button',{type:'button',disabled:busy&&!opts.free,onClick:on,className:opts.cls,'aria-label':opts.aria,style:{padding:opts.sm?'3px 10px':'6px 12px',minHeight:opts.sm?30:34,borderRadius:9,border:'1px solid '+(opts.pri?C.gold:C.br),background:opts.pri?C.gold:opts.ghost?'transparent':C.deep,color:opts.pri?'#1a1405':C.txt,fontSize:opts.sm?12:12.5,fontWeight:600,cursor:'pointer'}},label);};
+  var sect=function(t){return h('div',{style:{fontSize:11,letterSpacing:'.08em',textTransform:'uppercase',color:C.mute,fontWeight:600,margin:'0 0 8px'}},t);};
+  var tag=function(t,c){return h('span',{style:{fontSize:11.5,borderRadius:6,padding:'1px 7px',border:'1px solid '+(c||C.line),color:c||C.soft,background:C.deep,whiteSpace:'nowrap'}},t);};
+  if(err)return h('div',{className:'gc-tab gc-unavailable',style:Object.assign({},box,{color:C.soft,fontSize:13})},err);
+  if(!d)return h('div',{className:'gc-tab',style:{color:C.mute,fontSize:13,padding:14}},'Loading gift cards…');
+  var t=d.totals||{},people=d.people||[],me=d.viewer||people[0]||'';
+  // ---- add / edit form
+  if(form){var set=function(k){return function(e){var v=e&&e.target?(e.target.type==='checkbox'?e.target.checked:e.target.value):e;setForm(function(f){var n=Object.assign({},f);n[k]=v;return n;});};};
+    var inp=function(label,k,o){o=o||{};return h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:12.5,color:C.soft,gridColumn:o.full?'1 / -1':undefined}},label,
+      o.options?h('select',{value:form[k]==null?'':form[k],onChange:set(k),'aria-label':label,style:{padding:'8px 10px',minHeight:38,borderRadius:9,border:'1px solid '+C.br,background:C.deep,color:C.txt}},o.options.map(function(x){var v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;return h('option',{key:v,value:v},l);}))
+      :h('input',{value:form[k]==null?'':form[k],onChange:set(k),type:o.type||'text',list:o.list,placeholder:o.ph||'',inputMode:o.mode,autoComplete:'off','aria-label':label,style:{padding:'8px 10px',minHeight:38,borderRadius:9,border:'1px solid '+C.br,background:C.deep,color:C.txt}}),o.hint?h('span',{style:{fontSize:11.5,color:C.mute}},o.hint):null);};
+    var give=form.holder==='To give',known=people.filter(function(p){return p.toLowerCase()===String(form.forPerson||'').toLowerCase();})[0];
+    var hideOn=form.hideFrom===undefined?!!known:!!form.hideFrom;
+    var pinL=form.kind==='Prepaid'?'CVV':'PIN / security code';
+    var save=function(){var body=Object.assign({action:'gc_save'},form);if(body.number===undefined||(form.id&&body.number===''))delete body.number;if(body.pin===undefined||(form.id&&body.pin===''))delete body.pin;
+      body.hideFrom=give&&known&&hideOn?known:'';post(body,function(){setForm(null);setPics({});});};
+    var readPhoto=function(){if(!pics.front)return;setBusy(true);setNote('');var both=[resizeImage(pics.front,1600)].concat(pics.back?[resizeImage(pics.back,1600)]:[]);
+      Promise.all(both).then(function(imgs){return apiPost(props.apiUrl,props.apiToken,{action:'gc_extract',imageBase64:imgs[0].base64,imageMimeType:imgs[0].mimeType,backBase64:imgs[1]?imgs[1].base64:undefined,backMimeType:imgs[1]?imgs[1].mimeType:undefined});})
+        .then(function(r){setBusy(false);if(!r||!r.ok){setNote((r&&r.error)||'VERA couldn’t read the card. Type it in.');return;}var x=r.extracted||{};
+          setForm(function(f){return Object.assign({},f,{store:x.store||f.store,kind:x.kind||f.kind,number:x.number||f.number,pin:x.pin||f.pin,balance:x.balance!==''&&x.balance!=null?String(x.balance):f.balance,expires:x.expires||f.expires,source:'Photo'});});setWay('type');setNote('VERA read this from the photo. Check it before saving.');})
+        .catch(function(e){setBusy(false);setNote(e.message||'VERA couldn’t read the card. Type it in.');});};
+    var ways=form.id?null:h('div',{role:'group','aria-label':'How to add it',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,110px),1fr))',gap:6,marginBottom:12}},
+      [['photo','📷 Photo'],['type','⌨️ Type it'],['chat','💬 In Chat']].map(function(w){var on=way===w[0];return h('button',{key:w[0],type:'button','aria-pressed':on,className:'gc-way gc-way-'+w[0],onClick:function(){setWay(w[0]);},style:{border:'1px solid '+(on?C.gold:C.line),background:on?'rgba(212,179,90,.12)':C.deep,color:on?C.txt:C.soft,borderRadius:10,padding:'8px 4px',minHeight:42,fontSize:12.5,fontWeight:600,cursor:'pointer'}},w[1]);}));
+    var photo=h('div',{className:'gc-photo',style:{display:'flex',flexDirection:'column',gap:10}},
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,150px),1fr))',gap:8}},[['front','Front'],['back','Back (number and PIN)']].map(function(p){return h('label',{key:p[0],style:{display:'flex',flexDirection:'column',gap:4,fontSize:12.5,color:C.soft,border:'1px dashed '+C.br,borderRadius:10,padding:10,background:C.deep}},
+        p[1]+(pics[p[0]]?' ✓':''),h('input',{type:'file',accept:'image/*',capture:'environment',className:'gc-pic-'+p[0],onChange:function(e){var f=e.target.files&&e.target.files[0];setPics(function(o){var n=Object.assign({},o);n[p[0]]=f||null;return n;});},style:{fontSize:12,color:C.soft,maxWidth:'100%'}}));})),
+      h('div',{style:{fontSize:12,color:C.mute}},'VERA reads the store, number, PIN and value, then you check them. The photos aren’t kept.'),
+      h('div',null,btn(busy?'Reading…':'Read the card',readPhoto,{pri:true,cls:'gc-read'})));
+    var chat=h('div',{className:'gc-chat-tip',style:{fontSize:13,color:C.soft,lineHeight:1.6}},'In Chat, say:',h('ul',{style:{margin:'6px 0 0',paddingLeft:18}},
+      ['“Add a $50 Target gift card, number 0412 7789 3301 4417, PIN 8820”','“Add a $10 Starbucks bonus card, use by Dec 11”','“I used $23.40 of the Target card”','“The Macy’s card has $32 left”','“What gift cards do I have for Costco?”'].map(function(x,i){return h('li',{key:i},x);})));
+    var fields=h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,200px),1fr))',gap:10}},
+      h('datalist',{id:'gc-known'},(d.known||[]).map(function(k){return h('option',{key:k,value:k});})),
+      inp('Store','store',{list:'gc-known',full:true,ph:'e.g. Target'}),
+      inp('Kind','kind',{options:(d.kinds||[]).map(function(k){return [k,(GCB_KIND_ICON[k]||'')+' '+k];})}),
+      inp('Balance','balance',{mode:'decimal',ph:'50.00'}),
+      inp('Card number','number',{mode:form.kind==='Prepaid'?'numeric':undefined,ph:form.id?'Leave blank to keep it':'6006 4929 …',full:true}),
+      inp(pinL,'pin',{ph:form.id?'Leave blank to keep it':'Optional'}),
+      inp(form.kind==='Bonus card'?'Use by':'Expires','expires',{type:'date',hint:'Optional. VERA reminds you 30 and 7 days before.'}),
+      inp('Held by','holder',{options:people.map(function(p){return [p,p];}).concat([['To give','🎀 To give (a present)']])}),
+      give?inp('For','forPerson',{ph:'Who is it for?'}):null,
+      give?inp('Occasion','occasion',{ph:'e.g. Birthday'}):null,
+      form.id?inp('Started at','original',{mode:'decimal'}):null,
+      inp('Balance check link','balanceUrl',{ph:'https:// (filled in for well-known stores)',full:true}),
+      inp('Notes','notes',{full:true}));
+    return h('div',{className:'gc-tab gc-form',style:box},
+      sect(form.id?'Edit '+form.store+' card':'Add a gift card'),ways,
+      form.id||way==='type'?fields:way==='photo'?photo:chat,
+      give&&known&&(form.id||way==='type')?h('label',{style:{display:'flex',gap:8,alignItems:'center',fontSize:13,color:C.soft,marginTop:10}},h('input',{type:'checkbox',className:'gc-hide',checked:hideOn,onChange:function(e){var on=e.target.checked;setForm(function(f){return Object.assign({},f,{hideFrom:on?known:''});});}}),'Hide this card from '+known):null,
+      give&&(form.id||way==='type')?h('div',{style:{fontSize:12,color:C.mute,marginTop:6}},'It’s added to People › Gift Ideas for '+(form.forPerson||'them')+'. “Given” marks it given there too.'):null,
+      note?h('div',{role:'alert',style:{color:/copied|read this/i.test(note)?C.ok:C.bad,fontSize:13,marginTop:10}},note):null,
+      h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}},form.id||way==='type'?btn(form.id?'Save':'Save card',save,{pri:true,cls:'gc-save'}):null,btn('Cancel',function(){setForm(null);setNote('');setPics({});},{ghost:true})));}
+  // ---- the page
+  var cards=d.cards||[],give=d.toGive||[],done=d.done||[],byId={};cards.concat(give).forEach(function(c){byId[c.id]=c;});
+  var band=h('div',{className:'gc-band',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,104px),1fr))',gap:1,background:C.br,border:'1px solid '+C.br,borderRadius:14,overflow:'hidden'}},
+    [['On your cards',gcbMoney_(t.balance),(t.count||0)+' card'+(t.count===1?'':'s')+(t.stores?' at '+t.stores+' store'+(t.stores===1?'':'s'):'')+(t.prepaid?' · '+t.prepaid+' prepaid':''),C.gold],
+     ['Ending in 30 days',gcbMoney_(t.expiring||0),t.soonest?t.soonest.store+', '+gcbDay_(t.soonest.expires):'nothing soon',t.expiringCount?C.warn:C.soft],
+     ['To give',gcbMoney_(t.toGive||0),(t.toGiveCount||0)+' card'+(t.toGiveCount===1?'':'s')+' set aside',C.txt]].map(function(x){return h('div',{key:x[0],style:{background:C.card,padding:'12px 14px'}},
+      h('div',{style:{fontSize:11.5,color:C.mute}},x[0]),h('div',{className:'gc-num',style:{fontSize:20,fontWeight:700,color:x[3],fontVariantNumeric:'tabular-nums'}},x[1]),h('div',{style:{fontSize:12,color:C.soft}},x[2]));}));
+  var sevC={red:C.bad,amber:C.warn,blue:C.acc};
+  var act=function(n,a){var c=byId[n.cardId];
+    if(a==='used'&&c)return btn('Mark used up',function(){post({action:'gc_status',id:c.id,status:'Used up'});});
+    if(a==='balance'&&c)return btn('Update balance',function(){setEditBal(c.id);setBalVal(String(c.balance==null?'':c.balance));});
+    if(a==='check'&&c&&c.balanceUrl)return h('a',{href:c.balanceUrl,target:'_blank',rel:'noopener noreferrer',style:{alignSelf:'center',color:C.acc,fontSize:13}},'Check balance ↗');
+    if(a==='add')return btn('Add it',function(){post({action:'gc_found',key:n.foundKey,add:true});},{pri:true,cls:'gc-found-add'});
+    if(a==='notcard')return btn('Not a gift card',function(){post({action:'gc_found',key:n.foundKey,add:false});},{ghost:true});return null;};
+  var needs=d.needs||[];
+  var needBox=needs.length?h('div',{className:'gc-needs',style:box},sect('Needs you · '+needs.length),h('div',{style:{display:'flex',flexDirection:'column',gap:8}},needs.map(function(n){return h('div',{key:n.key,className:'gc-need',style:{display:'flex',gap:10,alignItems:'flex-start',padding:'10px 12px',borderRadius:12,border:'1px solid '+C.line,background:C.deep}},
+      h('div',{'aria-hidden':true,style:{width:28,height:28,borderRadius:8,display:'grid',placeItems:'center',flex:'none',color:sevC[n.sev]||C.acc,border:'1px solid '+(sevC[n.sev]||C.acc)}},n.icon||'•'),
+      h('div',{style:{flex:1,minWidth:0}},h('div',{style:{fontWeight:600,fontSize:14,color:C.txt}},n.title),h('div',{style:{fontSize:12.5,color:C.soft}},n.detail),
+        h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginTop:6}},(n.actions||[]).map(function(a){return h(React.Fragment,{key:a},act(n,a));}),n.foundKey?null:btn('Dismiss',function(){post({action:'gc_dismiss',key:n.key});},{ghost:true}))));}))):null;
+  var balEditor=function(c){return editBal===c.id?h('form',{className:'gc-bal-edit',onSubmit:function(e){e.preventDefault();post({action:'gc_balance',id:c.id,balance:balVal},function(){setEditBal('');});},style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}},
+      h('input',{value:balVal,onChange:function(e){setBalVal(e.target.value);},inputMode:'decimal','aria-label':'New balance for '+c.store,style:{width:110,padding:'6px 8px',minHeight:34,borderRadius:8,border:'1px solid '+C.br,background:C.deep,color:C.txt}}),
+      h('button',{type:'submit',disabled:busy,style:{padding:'6px 12px',minHeight:34,borderRadius:9,border:'1px solid '+C.gold,background:C.gold,color:'#1a1405',fontSize:12.5,fontWeight:600,cursor:'pointer'}},'Save'),
+      btn('Cancel',function(){setEditBal('');},{ghost:true,sm:true}),h('span',{style:{fontSize:12,color:C.mute}},'Type what the store’s site shows. $0 moves it to Used up.')):null;};
+  var secret=function(c){var s=shown[c.id],code={fontFamily:'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',fontWeight:600,fontSize:14,letterSpacing:'.06em',overflowWrap:'anywhere',color:C.txt};
+    return h('div',{className:'gc-secret',style:{display:'grid',gridTemplateColumns:'auto minmax(0,1fr)',gap:'6px 10px',alignItems:'center',background:C.deep,border:'1px solid '+C.line,borderRadius:10,padding:'8px 10px'}},
+      h('span',{style:{fontSize:11,letterSpacing:'.06em',textTransform:'uppercase',color:C.mute}},'Number'),h('code',{className:'gc-number',style:code},s?(s.number||'none'):(c.last4||'none saved')),
+      h('span',{style:{fontSize:11,letterSpacing:'.06em',textTransform:'uppercase',color:C.mute}},c.pinLabel),h('code',{className:'gc-pin',style:code},!c.hasPin?h('span',{style:{fontFamily:'inherit',fontWeight:400,color:C.mute,letterSpacing:0}},'none on this card'):s?s.pin:'••••'),
+      h('div',{style:{gridColumn:'1 / -1',display:'flex',gap:6,flexWrap:'wrap'}},
+        btn(s?'Hide':'Show',function(){if(s)hide(c.id);else reveal(c.id);},{sm:true,free:true,cls:'gc-show',aria:(s?'Hide':'Show')+' the '+c.store+' number'}),
+        c.last4?btn('Copy #',function(){copy(c.id,'number','Number');},{sm:true,ghost:true,free:true,cls:'gc-copy'}):null,
+        c.hasPin?btn('Copy '+c.pinLabel,function(){copy(c.id,'pin',c.pinLabel);},{sm:true,ghost:true,free:true,cls:'gc-copy-pin'}):null));};
+  var cardEl=function(c){var tags=[];
+    if(c.kind!=='Gift card')tags.push(tag((GCB_KIND_ICON[c.kind]||'')+' '+c.kind));
+    if(c.holder==='To give')tags.push(tag('🎀 For '+(c.forPerson||'someone')+(c.occasion?' · '+c.occasion:''),C.acc));else if(c.holder)tags.push(tag(c.holder,C.acc));
+    if(c.hideFrom)tags.push(tag('Hidden from '+c.hideFrom,C.acc));
+    if(c.expires)tags.push(tag(c.expired?'Expired '+gcbDay_(c.expires):(c.daysLeft<=30?'Ends '+gcbDay_(c.expires)+' · '+c.daysLeft+'d':'Use by '+gcbDay_(c.expires)),c.expired?C.bad:c.daysLeft<=30?C.warn:null));
+    if(c.checked)tags.push(tag((c.stale?'⚠ ':'')+'Checked '+gcbDay_(c.checked),c.stale?C.warn:null));
+    return h('div',{key:c.id,className:'gc-card',style:{border:'1px solid '+C.line,borderRadius:12,background:C.card,padding:12,display:'flex',flexDirection:'column',gap:10}},
+      h('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:'4px 12px',alignItems:'start'}},
+        h('div',null,h('div',{style:{fontWeight:700,fontSize:15,color:C.txt}},c.store),h('div',{style:{display:'flex',flexWrap:'wrap',gap:6,marginTop:4}},tags.map(function(x,i){return h(React.Fragment,{key:i},x);}))),
+        h('div',{style:{textAlign:'right'}},h('div',{className:'gc-bal',style:{fontSize:19,fontWeight:700,color:C.txt,fontVariantNumeric:'tabular-nums'}},gcbMoney_(c.balance)),c.original?h('div',{style:{fontSize:11.5,color:C.mute,fontVariantNumeric:'tabular-nums'}},'of '+gcbMoney_(c.original)):null)),
+      c.original?h('div',{role:'img','aria-label':c.usedPct+'% used',style:{height:6,borderRadius:99,background:C.deep,border:'1px solid '+C.line,overflow:'hidden'}},h('i',{style:{display:'block',height:'100%',width:c.usedPct+'%',background:C.gold}})):null,
+      secret(c),balEditor(c),
+      h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}},
+        editBal===c.id?null:btn('Update balance',function(){setEditBal(c.id);setBalVal(String(c.balance==null?'':c.balance));},{sm:true,cls:'gc-update'}),
+        c.balanceUrl?h('a',{href:c.balanceUrl,target:'_blank',rel:'noopener noreferrer',style:{color:C.acc,fontSize:12.5,padding:'0 4px'}},'Check balance ↗'):null,
+        c.holder==='To give'?btn('Given',function(){post({action:'gc_status',id:c.id,status:'Given'});},{sm:true,cls:'gc-given'}):btn('Mark used up',function(){post({action:'gc_status',id:c.id,status:'Used up'});},{sm:true,ghost:true,cls:'gc-usedup'}),
+        btn('Edit',function(){setForm(gcbForm_(c,me));setNote('');},{sm:true,ghost:true,cls:'gc-edit'})));};
+  var holders=[];cards.forEach(function(c){if(c.holder&&holders.indexOf(c.holder)===-1)holders.push(c.holder);});
+  var chips=[['all','All',cards.length]].concat(holders.length>1?holders.map(function(p){return [p,p,gcbFilter_(cards,p).length];}):[]).concat([['expiring','Ending soon',gcbFilter_(cards,'expiring').length]]).filter(function(c){return c[0]==='all'||c[2]>0;});
+  var list=gcbFilter_(cards,filt);
+  var main=h('div',{className:'gc-list'},
+    chips.length>1?h('div',{role:'group','aria-label':'Show',style:{display:'flex',gap:6,flexWrap:'wrap',margin:'2px 0 10px'}},chips.map(function(c){var on=filt===c[0];return h('button',{key:c[0],type:'button','aria-pressed':on,onClick:function(){setFilt(c[0]);},
+      style:{border:'1px solid '+(on?C.gold:C.line),background:on?'rgba(212,179,90,.12)':C.deep,color:on?C.txt:C.soft,borderRadius:99,padding:'4px 11px',minHeight:32,fontSize:12.5,fontWeight:600,cursor:'pointer'}},c[1],' ',h('span',{style:{color:C.mute,fontWeight:500}},c[2]));})):null,
+    cards.length?null:h('div',{style:Object.assign({},box,{color:C.soft,fontSize:13})},'No gift cards yet. Add one, or tell VERA in Chat: “add a $50 Target gift card”.'),
+    h('div',{style:{display:'flex',flexDirection:'column',gap:8}},list.map(cardEl)),
+    done.length?h('div',{className:'gc-done',style:{marginTop:12}},h('button',{type:'button','aria-expanded':showDone,onClick:function(){setShowDone(!showDone);},style:{background:'none',border:0,color:C.soft,fontWeight:600,fontSize:13.5,cursor:'pointer',padding:'6px 0'}},(showDone?'▾ ':'▸ ')+'Used up & given · '+done.length),
+      showDone?h('div',{style:{display:'flex',flexDirection:'column'}},done.map(function(c){return h('div',{key:c.id,style:{display:'flex',justifyContent:'space-between',gap:10,alignItems:'center',padding:'8px 0',borderTop:'1px solid '+C.line,fontSize:13,color:C.soft}},
+        h('span',null,c.store+(c.original?' · '+gcbMoney_(c.original):'')+(c.status==='Given'?' · given'+(c.forPerson?' to '+c.forPerson:''):'')+(c.doneOn?' · '+gcbDay_(c.doneOn):'')),
+        btn('Put back',function(){post({action:'gc_status',id:c.id,status:'Active'});},{sm:true,ghost:true}));})):null):null,
+    h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}},btn('＋ Add a gift card',function(){setForm(gcbForm_(null,me));setWay('type');setNote('');},{pri:true,cls:'gc-add'})));
+  var giveBox=h('div',{className:'gc-give',style:box},sect('To give · '+give.length),give.length?h('div',{style:{display:'flex',flexDirection:'column',gap:8}},give.map(cardEl))
+    :h('div',{style:{fontSize:13,color:C.soft}},'Cards you bought as presents. Add one with “Held by: To give”; it goes on the person’s Gift Ideas too.'));
+  return h('div',{className:'gc-tab',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,340px),1fr))',gap:16,alignItems:'start'}},
+    h('div',{style:{display:'flex',flexDirection:'column',gap:12,minWidth:0}},band,note?h('div',{role:'status',style:{color:/copied/i.test(note)?C.ok:C.bad,fontSize:13}},note):null,needBox,main),
+    h('div',{style:{display:'flex',flexDirection:'column',gap:12,minWidth:0}},giveBox,
+      h('div',{style:Object.assign({},box,{fontSize:12.5,color:C.soft,lineHeight:1.55})},sect('Where VERA reminds you'),'At the store on your shopping list, on a grocery run, and on Shopping › Which card. Balances here never touch the Budget or net worth.')));}
+// ---- /GiftCardsTab ----
 // ---- CoverageTab (Health › Care › Coverage, issue #257) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // Four tabs for looking things up: Cards (who has medical, dental and vision, and each card's numbers,
 // READ from the household cheat sheet; a private number shows on tap, then copies), Covered (from the

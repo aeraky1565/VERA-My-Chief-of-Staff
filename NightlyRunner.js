@@ -140,6 +140,7 @@ function nightlySteps_() {
     S('checkWishListGifts_', 3, function() { checkWishListGifts_(); }),
     S('checkTripDecisions_', 3, function() { checkTripDecisions_(); }),
     S('checkTripDecisionPremises_', 3, function() { checkTripDecisionPremises_(); }),
+    S('checkGiftCards_', 3, function() { checkGiftCards_(); }),   // GiftCards.js: expiry flags, then e-gift cards in Gmail
     // Close last period's lapsed perk flags before raising this period's.
     S('checkSubscriptions_', 3, function() { checkSubscriptions_(); }),   // Subscriptions.js: before the perk check, so credits a subscription used are already marked
     S('closeExpiredPerkFlags_', 3, function() { closeExpiredPerkFlags_(); }),

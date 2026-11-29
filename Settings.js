@@ -186,6 +186,8 @@ var VERA_STATE_BUNDLES_ = {
   LEARN_MEALS:       ['LEARN_MEALS'],
   // Home Front › Subscriptions: dismissed "Needs you" items, credits told to stop reminding, the one-time fill from Bills.
   SUBSCRIPTIONS:     ['SUB_DISMISSED', 'SUB_QUIET', 'SUB_SEEDED'],
+  // Home Front › Savings › Gift cards: dismissed "Needs you" items, e-gift cards found in Gmail, the emails already read.
+  GIFTCARDS:         ['GC_DISMISSED', 'GC_FOUND', 'GC_SEEN'],
   MAIL:              ['MAIL_COUNTER_PIECES', 'MAIL_COUNTER_PACKAGES', 'MAIL_COUNTER_LAST_SCAN',
                       'MAIL_COUNTER_LAST_SCAN_RUN', 'MAIL_COUNTER_LAST_RESET'],
   // Two bundles on purpose: you set the override from chat or Slack while the

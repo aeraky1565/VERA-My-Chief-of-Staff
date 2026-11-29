@@ -15,7 +15,7 @@ const START = '// ---- SubscriptionsTab (Home Front › Savings › Subscription
 const block = s => { const a = s.indexOf(START), b = s.indexOf(END); return a === -1 || b === -1 ? '' : s.slice(a, b + END.length); };
 console.log('\nthe shared block and where it lives');
 check('both dashboards carry it, word for word', block(APP).length > 3000 && block(APP) === block(LITE));
-check('Subscriptions is first in Home Front › Savings, in both', [APP, LITE].every(s => s.indexOf("{id:'savings',label:'Savings',icon:'💰',items:['subscriptions','coupons','resell']}") !== -1));
+check('Subscriptions is first in Home Front › Savings, in both', [APP, LITE].every(s => s.indexOf("{id:'savings',label:'Savings',icon:'💰',items:['subscriptions','coupons','giftcards','resell']}") !== -1));
 check('the full dashboard offers and draws it', /\{id:'subscriptions',label:'📺 Subscriptions'\}/.test(APP) && /sub==='subscriptions'&&React\.createElement\(SubscriptionsTab,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP));
 check('…and the lite one', /\{ id:'subscriptions',\s+label:'📺 Subscriptions'\s+\}/.test(LITE) && /sub === 'subscriptions' && \(\s*<SubscriptionsTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
 

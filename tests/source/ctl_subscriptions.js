@@ -37,7 +37,7 @@ const CONTROLS = [
   ["no nightly step","NightlyRunner.js","    S('checkSubscriptions_', 3, function() { checkSubscriptions_(); }),   // Subscriptions.js: before the perk check, so credits a subscription used are already marked\n",""],
   ["no-card lines one per subscription","Subscriptions.js","  else if (noCard.length > 1) add(","  else if (false) add("],
   ["overlap ignores a claimed benefit","Subscriptions.js","    if (rows.some(function(o) { return o !== r && o.included &&","    if (false && rows.some(function(o) { return o !== r && o.included &&"],
-  ["no chat second pass", "Chat.js", " || x.indexOf('SUBS:') === 0;", ";"],
+  ["no chat second pass", "Chat.js", " || x.indexOf('SUBS:') === 0 || ", " || "],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
 
 let allBit = true;

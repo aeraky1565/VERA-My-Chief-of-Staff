@@ -186,6 +186,8 @@ function doGet(e) {
       case 'bills_schedule':          return jsonOut_(webGetBillsSchedule_()); // BillSchedule.js — tracker amounts + VERA's Bill Schedule
       case 'bills_reconcile':         return jsonOut_(webGetBillsReconcile_(e));
       case 'budget_actuals':          return jsonOut_(webGetBudgetActuals_(e)); // plan vs actual per Budget line, from the uploads
+      case 'gift_cards':              return jsonOut_(webGetGiftCards_());    // GiftCards.js — Home Front › Savings › Gift cards (numbers masked)
+      case 'gc_nudges':               return jsonOut_(webGcNudges_());        // GiftCards.js — balance per store, for the grocery run, the list and Which card
       case 'subscriptions':           return jsonOut_(webGetSubscriptions_()); // Subscriptions.js — Home Front › Subscriptions: costs, card credits, Verizon perks, end dates
       case 'eyes':                    return jsonOut_(webGetEyes_()); // Eyes.js — Health › Care › Eyes: glasses and contacts prescriptions, usual brands, orders, supply
       case 'eye_photo':               return jsonOut_(webEyePhoto_(e));
@@ -777,6 +779,13 @@ function doPost(e) {
       case 'recipe_read':                return jsonOut_(webRecipeRead_(body));   // Recipes.js
       case 'recipe_save':                return jsonOut_(webRecipeSave_(body));
       case 'sub_save':                   return jsonOut_(webSubSave_(body));      // Subscriptions.js
+      case 'gc_save':                    return jsonOut_(webGcSave_(body));       // GiftCards.js
+      case 'gc_reveal':                  return jsonOut_(webGcReveal_(body));
+      case 'gc_balance':                 return jsonOut_(webGcBalance_(body));
+      case 'gc_status':                  return jsonOut_(webGcStatus_(body));
+      case 'gc_dismiss':                 return jsonOut_(webGcDismiss_(body));
+      case 'gc_found':                   return jsonOut_(webGcFound_(body));
+      case 'gc_extract':                 return jsonOut_(webGcExtract_(body));
       case 'sub_end':                    return jsonOut_(webSubEnd_(body));
       case 'sub_archive':                return jsonOut_(webSubArchive_(body));
       case 'sub_dismiss':                return jsonOut_(webSubDismiss_(body));

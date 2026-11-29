@@ -4202,6 +4202,31 @@ The full screen (Home Front › Savings › Coupons) has counters (**Expire this
 | `get_coupons` | `withUsed` (`1` for the full screen) | Coupons with `expired`, `daysLeft`, `removeOn`, `percent`; used ones (`used`, `usedOn`, `saved`) only with `withUsed=1`; `savedThisYear` |
 | `mark_coupon_used` | `id`, `saved` (optional) | Keeps the coupon as Used with today and what it saved |
 
+### Gift cards
+
+**Home Front › Savings › Gift cards** (`GiftCardsTab`, shared by both dashboards; `GiftCards.js`, tab **Gift Cards**) keeps every gift card, bonus card (a promo card with a use-by date), prepaid Visa / Amex card and store credit you and Victoria hold, plus cards bought to give. Balances never touch the Budget or net worth.
+
+- **Numbers stay hidden.** The card number and PIN (CVV on a prepaid card) live only in the sheet. The page gets the last 4 digits; **Show** asks `gc_reveal` (a POST) for that one card and hides it again after 30 seconds; **Copy #** / **Copy PIN** copy without spaces. Chat, flags and the store notes only ever say `••••4417`.
+- **Who sees what.** Both of you see every card, except one whose **Hide From** is the person asking. A card **To give** for someone who signs in (Victoria) is hidden from her by default; untick **Hide this card from Victoria** to share it. Saving a To give card adds it to that person's **People › Gift Ideas** with its price; **Given** marks the idea given there too.
+- **Balance.** Typed after checking the store's site (**Check balance ↗** opens it for well-known stores), or in Chat ("I used $23.40 of the Target card" takes it off; "the Macy's card has $32 left" sets it). At $0 a card moves to **Used up & given** (folded; **Put back** returns it). Nothing is deleted.
+- **Adding.** Type it; a **photo** of the front and back (`gc_extract`, Claude reads the store, number, PIN, value and date; you check before saving; photos aren't kept); **Gmail** (each night the last 3 days of mail are checked for e-gift cards you received: ads and cards you sent don't count; at most 5 are read by Claude a night, each email once; a find waits in Needs you with **Add it** / **Not a gift card**, owner only); or Chat.
+- **Needs you.** A card with money left ending in 30 days (red at 7), a balance last checked over 6 months ago, and Gmail finds. The nightly `checkGiftCards_` raises a `GC|30|<id>` flag 30 days before an expiry and `GC|7|<id>` at 7 (High); used up or given clears it.
+- **At the store.** `gc_nudges` (balances only, no numbers) feeds `GcStoreNote`: the shopping list shows **🎁 $85.00 Costco gift card** next to that store (it opens Gift cards in the full dashboard), the grocery run says **You have a $26.60 Target gift card. Used it?** once the store is picked, and **Shopping › Which card** starts with **Use a gift card first** (each store, plus prepaid cards for anywhere).
+
+| Route | Params | What it does |
+|---|---|---|
+| `gift_cards` (GET) | — | `cards`, `toGive`, `done` (last 4 only), `totals`, `needs`, `people`, `kinds`, `known`, `viewer` |
+| `gc_nudges` (GET) | — | `stores`: `{ store, balance, count, soonest, anyStore }` per store with money left |
+| `gc_save` | `id?`, `store`, `kind`, `number?`, `pin?`, `balance`, `original?`, `expires`, `holder`, `forPerson`, `occasion`, `hideFrom?`, `balanceUrl`, `notes` | Adds or edits; `number` / `pin` left out keep what's there |
+| `gc_reveal` | `id` | `{ number, pin }` for one card the person can see |
+| `gc_balance` | `id`, `balance` or `used` | Sets it, or takes an amount off (never below $0); $0 → Used up |
+| `gc_status` | `id`, `status` (`Active`, `Used up`, `Given`, `Archived`) | Given also marks the Gift Ideas entry given |
+| `gc_dismiss` | `key`, `undo?` | Hides a Needs you line |
+| `gc_found` | `key`, `add` | Adds a Gmail find, or drops it (owner only) |
+| `gc_extract` | `imageBase64`, `imageMimeType`, `backBase64?` | Reads a card from photos |
+
+Chat: `gc_list` (a second pass with the cards, masked), `gc_add`, `gc_used`, `gc_set`. With two cards at one store, Chat asks for the last 4 digits.
+
 ### Tax documents
 
 **Finances › Tax** (`TaxTab`, `Tax.js`): a ring of the documents in for the tax year, **Filing due Apr 15 · N days** (the year after the tax year), per-person chips with what's still not received, and each document with a step row (**Not received → Received → Verified → Uploaded**; tap a step to set it). The first time a document leaves Not received, **`Received On`** (a column after Notes, named on first write) is stamped, so next year's copy (same form, issuer and owner) says **Usually arrives late Jan**; still missing two weeks after that, the nightly `checkTaxLate_` raises a **Medium flag** (`tax_late_<id>`), which closes once it arrives. Once every document is Verified and some aren't uploaded yet, the screen and the full Home's Needs you say **Send the documents to <preparer>** (not after the preparer's status is Filed). The preparer card, copying last year's list and the giving summary stay.
