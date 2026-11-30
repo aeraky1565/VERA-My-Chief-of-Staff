@@ -86,7 +86,8 @@ R = run('DCA', { airport: 'DCA', outDate: '2027-02-13', backDate: '2027-02-15', 
 check('Uber Cash can\'t take the fare below $0', R.uber === 0 && R.cashUsed === 20);
 check('a long trip is listed (already counted)', run('BWI', { airport: 'BWI', outDate: '2026-12-18', backDate: '2026-12-27', backTime: '12:00', days: 9 }, 85, 0).factors.some(f => /long trip/.test(f.text)));
 check('Config overrides the rate and lot', cfg('IAD', { ar_rate_IAD: '23', ar_lot_IAD: 'Garage 2' }).rate === 23 && cfg('IAD', { ar_lot_IAD: 'Garage 2' }).lot === 'Garage 2' && cfg('IAD').rate === 21);
-check('the official links: flydulles for IAD, flyreagan for DCA; BWI has none until you add one', /reserve\.flydulles\.com\/book\/IAD/.test(cfg('IAD').book) && /reserve\.flyreagan\.com\/book\/DCA/.test(cfg('DCA').book) && cfg('BWI').book === '');
+check('the official links: flydulles for IAD, flyreagan for DCA, bwiairport.com for BWI', /reserve\.flydulles\.com\/book\/IAD/.test(cfg('IAD').book) && /reserve\.flyreagan\.com\/book\/DCA/.test(cfg('DCA').book) && cfg('BWI').book === 'https://bwiairport.com/to-from-bwi/parking/');
+check('a blank Config row keeps the built-in link', cfg('BWI', { ar_book_BWI: '' }).book === 'https://bwiairport.com/to-from-bwi/parking/');
 check('a link that isn\'t https in Config is ignored', cfg('IAD', { ar_book_IAD: 'javascript:alert(1)' }).book.indexOf('https://reserve.flydulles.com') === 0);
 
 console.log('\nflags');

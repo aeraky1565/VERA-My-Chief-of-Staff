@@ -36,7 +36,8 @@ var AR_DEFAULTS_ = {
     page: 'https://www.flydulles.com/parking', site: 'reserve.flydulles.com (official IAD booking)' },
   DCA: { rate: 19, lot: 'Economy', fare: 41, city: 'Arlington, VA', book: 'https://reserve.flyreagan.com/book/DCA/Parking?parkingCmd=collectParkingDetails',
     page: 'https://www.flyreagan.com/parking', site: 'reserve.flyreagan.com (official DCA booking)' },
-  BWI: { rate: 16, lot: 'Daily Garage', fare: 85, city: 'Baltimore, MD', book: '', page: 'https://www.bwiairport.com/to-from-bwi/parking', site: '' },
+  BWI: { rate: 16, lot: 'Daily Garage', fare: 85, city: 'Baltimore, MD', book: 'https://bwiairport.com/to-from-bwi/parking/',
+    page: 'https://bwiairport.com/to-from-bwi/parking/', site: 'bwiairport.com (BWI parking)' },
 };
 // Your rides from the new home so far (from the screenshots of the Uber app).
 var AR_SEED_RIDES_ = [{ date: '2026-11-06', airport: 'IAD', fare: 57.95, src: 'Screenshot' }, { date: '2026-09-25', airport: 'DCA', fare: 40.93, src: 'Screenshot' }];

@@ -4220,7 +4220,7 @@ A card in the trip summary (`AirportRide.js`, `TsAirportRide`) for a trip whose 
 - **Parking.** Config `ar_rate_*`, `ar_lot_*` and `ar_book_*`:
   - IAD: Garage 1/2, $21 a day, booked through reserve.flydulles.com.
   - DCA: Economy, $19 a day, booked through reserve.flyreagan.com.
-  - BWI: Daily Garage, $16 a day. There's no booking link until you add one.
+  - BWI: Daily Garage, $16 a day, booked through bwiairport.com/to-from-bwi/parking.
 - **Rates check.** Each night, if a trip leaves within 12 days, VERA reads that airport's rates page once (`ar_rates_page_*`, with defaults for flydulles.com, flyreagan.com and bwiairport.com). Claude picks out the lot's daily rate, and a changed rate updates Config. If the page can't be read, VERA keeps the old rate and the card says so. It reads at most one page a night.
 - **Reservation emails.** Each night, mail from flydulles, flyreagan, MWAA, ParkON and BWI is read for the confirmation number, lot, entry, exit, cancellation terms and price. It's matched to the trip by airport and the day you leave. The price paid per day becomes that airport's rate.
 - **Flags (`AR|`).**
