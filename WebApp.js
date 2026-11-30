@@ -190,6 +190,7 @@ function doGet(e) {
       case 'gc_nudges':               return jsonOut_(webGcNudges_());        // GiftCards.js — balance per store, for the grocery run, the list and Which card
       case 'airport_ride':            return jsonOut_(webAirportRide_(e.parameter));   // AirportRide.js — drive & park, Uber or dropped off, for a trip from a home airport
       case 'drive_check':             return jsonOut_(webDriveCheck_());               // DriveSave.js — can VERA save to its Drive folders? (owner)
+      case 'drive_setup':             return jsonOut_(webDriveSetup_());               // DriveSave.js — make the upload folders (owner)
       case 'ar_spot_photo':           return jsonOut_(webArSpotPhoto_(e.parameter));   // AirportRide.js — the photo of where you parked
       case 'subscriptions':           return jsonOut_(webGetSubscriptions_()); // Subscriptions.js — Home Front › Subscriptions: costs, card credits, Verizon perks, end dates
       case 'eyes':                    return jsonOut_(webGetEyes_()); // Eyes.js — Health › Care › Eyes: glasses and contacts prescriptions, usual brands, orders, supply
@@ -11709,7 +11710,12 @@ function webUpdateNote_(e) {
     if (p.share !== undefined || p.vault !== undefined) fields[NT_COL_.SHARE] = vault ? '' : ntBool_(p.share !== undefined ? p.share : note.share);   // a Vault note is never shared
     if (p.hideLabel !== undefined) fields[NT_COL_.HIDE] = vault ? ntBool_(p.hideLabel) : '';
     if (p.backOn !== undefined) fields[NT_COL_.BACK] = /^\d{4}-\d{2}-\d{2}$/.test(String(p.backOn)) ? p.backOn : '';
-    if (p.clearPicture === 'true' || vault) fields[NT_COL_.PICTURE] = vault ? '' : (p.clearPicture === 'true' ? '' : undefined);
+    if (p.clearPicture === 'true') fields[NT_COL_.PICTURE] = '';
+    // Into or out of the Vault: the picture moves to the matching Drive folder (Docs › Files › Vault or Notes).
+    // A failed move is logged; the note still saves.
+    if (p.vault !== undefined && note.picture && p.clearPicture !== 'true' && !!vault !== !!note.vault) {
+      try { veraDriveMove_(note.picture, vault ? 'vault' : 'notes'); } catch (mvErr) { Logger.log('update_note: picture not moved (non-fatal) — ' + mvErr.message); }
+    }
     if (p.clearLink === 'true') fields[NT_COL_.LINK] = '';
     for (var col in fields) if (fields[col] === undefined) delete fields[col];
     fields[NT_COL_.UPDATED] = ntNow_();

@@ -4208,15 +4208,24 @@ On each person's wish list (People › Wish lists, `WishLists.js` `wishMarkClaim
 
 A ticked checkbox's line-through isn't real strikethrough: Apps Script and the Docs API return a ticked and an unticked item alike. So VERA also reads each doc's Markdown export (Drive `files.export`, `text/markdown`), where a ticked item is `- [x]`, and counts those items, and ticked boxes in the gift table, as crossed out (`wishMdTicks_`, `wishApplyTicks_`). If the export fails, it falls back to strikethrough only.
 
-### Saving files to Drive (note pictures, prescription photos, where you parked)
+### Where uploads go (VERA › Docs › Files)
 
-`DriveSave.js` `veraDriveSave_` saves into folders VERA made itself, using the narrow `drive.file` permission. VERA can *see* all of Drive (`drive.readonly`) but can only *write* where it created things. So it doesn't look folders up by name, which could find a folder of yours that it can't write to. It makes its own folder once and remembers the id (state bundle `DRIVE`). If Drive refuses that folder, VERA makes a fresh one and tries once more.
+`DriveSave.js` `veraDriveSave_(kind, blob)` saves each kind of upload VERA keeps into its folder:
 
-When a save fails, the message says why:
+| Kind | Folder in VERA › Docs › Files | What |
+|---|---|---|
+| `notes` | Notes | A picture attached to a note |
+| `vault` | Vault | A picture attached to a Vault note (shown only once the note is revealed) |
+| `prescriptions` | Prescriptions | Glasses / contacts prescription photos and PDFs (Health › Eyes) |
+| `parking` | Parking Spots | Where you parked (travel-day box) |
+| `check` | _VERA check | The Drive check's test file (saved and removed at once) |
 
-- **"VERA hasn't been given permission to save files in Drive yet"** (Google says "You do not have permission to call drive.files.create. Required permissions: …drive.file", or "insufficient authentication scopes"): the deployment was approved before `drive.file` was added. Open the Apps Script project, pick `veraDriveCheck` in the function list, press Run, and choose Allow (if Google warns "app isn't verified": Advanced → Go to VERA). This is a one-time step. If no approval screen appears, remove VERA at myaccount.google.com → Security → Third-party connections and run it again.
-- **System › Checks › API health › Drive saving › Check** saves and removes a test file, and shows ok or what to do (route `drive_check`, owner only).
-- A prescription is saved even when only its photo fails, and the screen says the photo didn't go to Drive.
+- **Moving a note into the Vault** moves its picture into Vault, and moving it out moves the picture back to Notes. If that move fails, it's logged and the note still saves.
+- **Folder IDs** are built in (`VERA_DRIVE_IDS_`). A Config row `drive_folder_<kind>` (a pasted folder link works) points a kind somewhere else.
+- **A deleted folder** is made again inside Docs › Files (`drive_folder_files` overrides that parent) and remembered (state bundle `DRIVE`).
+- **Permission.** VERA needs full Drive access (`https://www.googleapis.com/auth/drive`) to write into folders it didn't make. Gift card photos, Uber receipts and grocery receipts are read and then dropped, not kept.
+- **System › Checks › API health › Drive saving** has two buttons. **Check** saves and removes a test file and lists the five folders with ✓ in Docs › Files. **Fix folders** makes any missing folder again (routes `drive_check` and `drive_setup`, owner only).
+- **"VERA hasn't been given permission to save files in Drive yet"** means the deployment was approved before full Drive access was asked for. On a computer, open the Apps Script project, run `veraDriveCheck`, tick the Drive box (or Select all), and choose Allow. `veraDriveCheck` asks Google for exactly that permission (`ScriptApp.requireScopes`). A prescription is saved even when only its photo fails.
 
 ### Getting to the airport: drive and park, Uber, or dropped off
 

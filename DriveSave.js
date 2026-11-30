@@ -1,40 +1,92 @@
 // ============================================================
 // VERA — DriveSave.js
-// Saving a file VERA makes (a prescription photo, a note's picture, where you parked) into a folder
-// of its own in Drive. VERA can otherwise only read Drive (drive.readonly), so this uses the Drive
-// service with the narrow "files this app creates" permission (drive.file): VERA writes only into
-// files and folders it made itself, never the rest of your Drive.
+// Saving a file VERA keeps (a note's picture, a Vault note's picture, a prescription photo, where you
+// parked) into its folder in VERA › Docs › Files:
 //
-// WHY THE FOLDER ID IS REMEMBERED. drive.readonly lets VERA *see* every folder, so looking a folder
-// up by name can find one VERA didn't make (yours, a copy, one from an older deployment) and Drive
-// then refuses the upload. So VERA makes its own folder once and remembers its id (state bundle
-// DRIVE). If Drive ever refuses a remembered folder, VERA makes a fresh one and tries once more.
+//   notes → Notes · vault → Vault · prescriptions → Prescriptions · parking → Parking Spots · check → _VERA check
 //
-// WHEN SAVING FAILS WITH "insufficient authentication scopes": the deployment was approved before
-// drive.file was added. Open the Apps Script project, run veraDriveCheck, and approve once.
+// VERA has full Drive access (the "drive" permission) so it writes straight into folders you made.
+// Change a folder by setting Config drive_folder_<kind> to its link; a folder that's gone is made again
+// inside Docs › Files.
+//
+// WHEN SAVING FAILS WITH "Required permissions" / "insufficient authentication scopes": the deployment
+// was approved before full Drive access was asked for. On a computer, open the Apps Script project, run
+// veraDriveCheck, and choose Allow (it asks for exactly that permission).
 // ============================================================
 
 var VERA_DRIVE_FOLDER_MIME_ = 'application/vnd.google-apps.folder';
-var VERA_DRIVE_FILE_SCOPE_ = 'https://www.googleapis.com/auth/drive.file';
+var VERA_DRIVE_FILE_SCOPE_ = 'https://www.googleapis.com/auth/drive';
 // Google's wordings for "the owner hasn't approved drive.file yet" (a new folder can't help).
 var VERA_DRIVE_NEEDS_OK_ = /authentication scopes|authorization is required|authorization-is-required|do not have permission to call|Required permissions|has not granted/i;
+
+// Where each kind of upload goes: folders in VERA › Docs › Files. Each one's id is the Config row
+// drive_folder_<kind> if you set one (a pasted folder link works), else the folder made for it on
+// Nov 30, 2026. VERA has full Drive access (drive), so it writes straight into folders you made.
+// A folder that's gone (deleted, trashed) is made again inside Docs › Files and remembered.
+var VERA_DRIVE_FOLDERS_ = { notes: 'Notes', vault: 'Vault', prescriptions: 'Prescriptions', parking: 'Parking Spots', check: '_VERA check' };
+var VERA_DRIVE_IDS_ = { notes: '1lgn20kmd6fgEewH4pOd-5eT0WSeRNoPw', vault: '1ZK9eCmyNUVH4pGe5wUiIUJ8dz76rj3MF', prescriptions: '1GYDk32oABRM2Ujsk1lpD8CFFOJ6HCV8J',
+  parking: '1AZU93moKOzri0imWughgmrzwru-jFo5K', check: '1JhSGFYqkrswHPrqQli4f5jdopC49KAny' };
+var VERA_DRIVE_FILES_ID_ = '1UJPRuop0ntOakTj72-7WJR7auOoUOadS';   // VERA › Docs › Files (Config drive_folder_files)
+var VERA_DRIVE_HOME_ = ['Files', 'Docs'];
 
 function veraDriveFolders_() {
   try { return JSON.parse(veraStateGet_('DRIVE').DRIVE_FOLDERS || '{}') || {}; } catch (e) { return {}; }
 }
-function veraDriveRemember_(name, id) {
+function veraDriveRemember_(key, id) {
   var m = veraDriveFolders_();
-  if (id) m[name] = id; else delete m[name];
+  if (id) m[key] = id; else delete m[key];
   veraStateSet_('DRIVE', { DRIVE_FOLDERS: JSON.stringify(m) });
 }
+function veraDriveConfigId_(kind) { try { return typeof veraSettingId_ === 'function' ? veraSettingId_('drive_folder_' + kind) : ''; } catch (e) { return ''; } }
 
-/** The id of VERA's own folder by that name: the one it remembers, else a new one it makes and remembers. */
-function veraDriveFolderId_(name) {
-  var known = veraDriveFolders_()[name];
-  if (known) return known;
-  var id = Drive.Files.create({ name: name, mimeType: VERA_DRIVE_FOLDER_MIME_ }, null, { fields: 'id' }).id;
-  veraDriveRemember_(name, id);
+/** The folder for one kind of upload: Config, then one VERA had to make again, then the built-in one. */
+function veraDriveFolderId_(kind) {
+  var name = VERA_DRIVE_FOLDERS_[kind];
+  if (!name) throw new Error('No Drive folder for "' + kind + '"');
+  return veraDriveConfigId_(kind) || veraDriveFolders_()[kind] || VERA_DRIVE_IDS_[kind];
+}
+
+/** Makes a kind's folder again inside Docs › Files (when its folder is gone) and remembers it. */
+function veraDriveRemake_(kind) {
+  var parent = veraDriveConfigId_('files') || VERA_DRIVE_FILES_ID_;
+  var id = Drive.Files.create({ name: VERA_DRIVE_FOLDERS_[kind], mimeType: VERA_DRIVE_FOLDER_MIME_, parents: [parent] }, null, { fields: 'id' }).id;
+  veraDriveRemember_(kind, id);
   return id;
+}
+
+function veraDriveUrl_(id) { return 'https://drive.google.com/drive/folders/' + id; }
+
+/** Run from the editor, or Set up folders in System › Checks: makes again any upload folder that's gone → [{kind, name, id, url}]. */
+function veraDriveSetup() {
+  return Object.keys(VERA_DRIVE_FOLDERS_).map(function(k) {
+    var id = veraDriveFolderId_(k), ok = false;
+    try { var f = Drive.Files.get(id, { fields: 'id,trashed' }); ok = !!f && !f.trashed; } catch (e) { ok = false; }
+    if (!ok) id = veraDriveRemake_(k);
+    return { kind: k, name: VERA_DRIVE_FOLDERS_[k], id: id, url: veraDriveUrl_(id) };
+  });
+}
+
+/** Where each upload folder is now (VERA can read all of Drive) → [{kind, name, url, made, parentName, inPlace}]. */
+function veraDriveWhere_() {
+  var nameOf = function(id) { try { var f = Drive.Files.get(id, { fields: 'name,parents,trashed' }); return f; } catch (e) { return null; } };
+  return Object.keys(VERA_DRIVE_FOLDERS_).map(function(k) {
+    var id = veraDriveFolderId_(k), row = { kind: k, name: VERA_DRIVE_FOLDERS_[k], url: id ? veraDriveUrl_(id) : '', made: !!id, parentName: '', inPlace: false };
+    if (!id) return row;
+    var f = nameOf(id);
+    if (!f || f.trashed) { row.made = false; row.url = ''; return row; }
+    var p = f.parents && f.parents[0] ? nameOf(f.parents[0]) : null, gp = p && p.parents && p.parents[0] ? nameOf(p.parents[0]) : null;
+    row.parentName = (gp ? gp.name + ' › ' : '') + (p ? p.name : 'My Drive');
+    row.inPlace = !!(p && gp && p.name === VERA_DRIVE_HOME_[0] && gp.name === VERA_DRIVE_HOME_[1]);
+    return row;
+  });
+}
+
+/** Moves a file VERA made into its folder for another kind (a note picture into or out of the Vault). */
+function veraDriveMove_(fileId, kind) {
+  var target = veraDriveFolderId_(kind), f = Drive.Files.get(fileId, { fields: 'parents' }), from = (f.parents || []).filter(function(p) { return p !== target; });
+  if (!from.length && (f.parents || []).indexOf(target) !== -1) return fileId;
+  Drive.Files.update({}, fileId, null, { addParents: target, removeParents: from.join(','), fields: 'id' });
+  return fileId;
 }
 
 /** Pure: does Drive's error mean the folder (not the permission grant) is the problem? */
@@ -43,14 +95,16 @@ function veraDriveFolderRefused_(msg) {
   return !VERA_DRIVE_NEEDS_OK_.test(m) && /(insufficient ?permissions?|not have sufficient permissions|file not found|notFound|403|404)/i.test(m);
 }
 
-/** Saves a blob into VERA's folder by that name → the new file's id. Retries once in a fresh folder if Drive refuses the old one. */
-function veraDriveSave_(folderName, blob) {
-  var put = function() { return Drive.Files.create({ name: blob.getName(), parents: [veraDriveFolderId_(folderName)] }, blob, { fields: 'id' }).id; };
+/** Saves a blob into VERA's folder for that kind (notes, vault, prescriptions, parking, check) → the new file's id. Retries once in a fresh folder if Drive refuses the old one. */
+function veraDriveSave_(kind, blob) {
+  if (!VERA_DRIVE_FOLDERS_[kind]) throw new Error('No Drive folder for "' + kind + '"');
+  var folderName = kind;
+  var put = function() { return Drive.Files.create({ name: blob.getName(), parents: [veraDriveFolderId_(kind)] }, blob, { fields: 'id' }).id; };
   try { return put(); }
   catch (e) {
     if (!veraDriveFolderRefused_(e && e.message)) throw e;
-    Logger.log('veraDriveSave_: Drive refused folder "' + folderName + '" (' + e.message + '); making a new one');
-    veraDriveRemember_(folderName, '');
+    Logger.log('veraDriveSave_: Drive refused folder "' + folderName + '" (' + e.message + '); making it again in Docs › Files');
+    veraDriveRemake_(kind);
     return put();
   }
 }
@@ -83,7 +137,7 @@ function veraDriveCheck() {
 
 /** Saves and deletes a tiny test file in VERA's folder → { ok, folder, error, fix }. Never throws. */
 function veraDriveCheckResult_() {
-  var folder = 'VERA checks';
+  var folder = 'check';
   try {
     var id = veraDriveSave_(folder, Utilities.newBlob('VERA can save here. ' + new Date().toISOString(), 'text/plain', 'vera-drive-check.txt'));
     try { Drive.Files.remove(id); } catch (e) { try { Drive.Files.update({ trashed: true }, id); } catch (e2) {} }
@@ -96,5 +150,14 @@ function veraDriveCheckResult_() {
 /** GET drive_check (owner only). */
 function webDriveCheck_() {
   if (typeof peopleOwnerOnly_ === 'function' && peopleOwnerOnly_()) return peopleOwnerOnly_();
-  var r = veraDriveCheckResult_(); r.ok = r.ok === true; return Object.assign({ checked: true }, r);
+  var r = veraDriveCheckResult_(); r.ok = r.ok === true;
+  try { r.folders = veraDriveWhere_(); } catch (e) { r.folders = []; }
+  return Object.assign({ checked: true }, r);
+}
+
+/** POST drive_setup (owner only): make the upload folders → { ok, folders }. */
+function webDriveSetup_() {
+  if (typeof peopleOwnerOnly_ === 'function' && peopleOwnerOnly_()) return peopleOwnerOnly_();
+  try { veraDriveSetup(); return { ok: true, folders: veraDriveWhere_() }; }
+  catch (e) { return { ok: false, error: veraDriveErrorText_(e && e.message), raw: String(e && e.message || e).slice(0, 300) }; }
 }

@@ -21,7 +21,7 @@ var EY_USUAL_TAB_ = 'Eye Usual';
 var EY_USUAL_HEADERS_ = ['ID', 'Person', 'What', 'Brand', 'Pack', 'Days per pack', 'Store', 'Link', 'Price'];
 var EY_ORDER_TAB_ = 'Eye Orders';
 var EY_ORDER_HEADERS_ = ['ID', 'Person', 'Date', 'What', 'Boxes per eye', 'Store', 'Cost', 'Paid with', 'Notes'];
-var EY_FOLDER_ = 'VERA Eye Prescriptions';
+var EY_FOLDER_ = 'prescriptions';   // DriveSave.js kind: Docs › Files › Prescriptions
 var EY_FLAG_PREFIX_ = 'EYES|';
 var EY_EXPIRY_LEAD_DAYS_ = 45, EY_SUPPLY_LEAD_DAYS_ = 21, EY_REORDER_DAYS_ = 14;
 var EY_MAX_B64_ = 14000000;   // ~10 MB

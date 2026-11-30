@@ -120,7 +120,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
       check(L + '…"Bring this back on" can make a Task too', (await page.evaluate(() => window.__gets)).some(g => g.action === 'update_note' && g.backOn === '2026-12-24' && g.backTask === 'true'));
       await page.click('.nq-view .nq-x'); await page.waitForTimeout(40);
       await page.click('#nt .nq-card[data-note="v1"]'); await page.waitForTimeout(60);
-      check(L + 'a Vault note opens hidden until tapped', !/4471/.test(await txt('.nq-view')) && (await page.$('.nq-view .nq-reveal')) !== null && (await page.$('.nq-view .nq-share')) === null && (await page.$('.nq-view .nq-attach')) === null);
+      check(L + 'a Vault note opens hidden until tapped', !/4471/.test(await txt('.nq-view')) && (await page.$('.nq-view .nq-reveal')) !== null && (await page.$('.nq-view .nq-share')) === null && (await page.$('.nq-view .nq-attach')) === null /* a picture can be added once it's shown */);
       await page.click('.nq-view .nq-reveal'); await page.waitForTimeout(40);
       check(L + '…then shows', /4471/.test(await txt('.nq-view')));
       await page.click('.nq-view .nq-x'); await page.waitForTimeout(40);

@@ -123,7 +123,7 @@ check('a made-up mode is refused', !S.webArChoice_({ tripId: 'TR-9', mode: 'heli
 check('a formula in who is refused', !S.webArChoice_({ tripId: 'TR-9', mode: 'dropoff', who: '=HYPERLINK(1)' }).ok);
 check('blank clears it', S.webArChoice_({ tripId: 'TR-9', mode: '' }).ok && !S.arState_().choice['TR-9']);
 r = S.webArSpot_({ tripId: 'TR-9', text: 'Level 3, row F', imageBase64: 'data:image/jpeg;base64,AAAA', mime: 'image/jpeg', back: '2027-02-17' });
-check('where you parked: the photo goes to Drive, the words with it', r.ok && r.spot.photo && r.spot.text === 'Level 3, row F' && DRIVE[0].folder === 'VERA Parking spots', J(r));
+check('where you parked: the photo goes to Drive, the words with it', r.ok && r.spot.photo && r.spot.text === 'Level 3, row F' && DRIVE[0].folder === 'parking', J(r));
 check('…a PDF isn\'t a photo', !S.webArSpot_({ tripId: 'TR-9', imageBase64: 'AAAA', mime: 'application/pdf' }).ok);
 check('…Got the car clears it', S.webArSpotClear_({ tripId: 'TR-9' }).ok && !S.arState_().spot['TR-9']);
 r = S.webArRide_({ date: '2026-11-20', airport: 'bwi', fare: '78.40' });

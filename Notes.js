@@ -26,7 +26,7 @@
 // Cell index of each column (0-based, as DocumentApp counts them).
 var NT_COL_ = { ID: 0, DATE: 1, TITLE: 2, CONTENT: 3, TAGS: 4, RELATED: 5, PINNED: 6, CATEGORY: 7,
                 SHARE: 8, VAULT: 9, HIDE: 10, BACK: 11, PICTURE: 12, LINK: 13, UPDATED: 14 };
-var NT_PICTURES_FOLDER_ = 'VERA Notes';
+var NT_PICTURES_FOLDER_ = 'notes';   // DriveSave.js kinds: Docs › Files › Notes; a Vault note's picture goes to 'vault'
 
 // ---- pure helpers --------------------------------------------------------------
 
@@ -309,13 +309,12 @@ function webNotePicture_(body) {
   var refused = peopleOwnerOnly_(); if (refused) return refused;
   var b = body || {};
   var f = ntFind_(String(b.id || ''));
-  if (f.note.vault) return { ok: false, error: 'The Vault is text only.' };
   var mime = /^image\/(png|jpeg|jpg|webp|heic|gif)$/i.test(String(b.mime || '')) ? b.mime : '';
   if (!mime || !b.imageBase64) return { ok: false, error: 'That isn’t a picture VERA can keep.' };
   var bytes = Utilities.base64Decode(String(b.imageBase64).replace(/^data:[^,]+,/, ''));
   if (bytes.length > 10 * 1024 * 1024) return { ok: false, error: 'That picture is over 10 MB.' };
   var fileId;
-  try { fileId = veraDriveSave_(NT_PICTURES_FOLDER_, Utilities.newBlob(bytes, mime, 'note-' + f.note.id.slice(0, 8) + '-' + Date.now())); }
+  try { fileId = veraDriveSave_(f.note.vault ? 'vault' : NT_PICTURES_FOLDER_, Utilities.newBlob(bytes, mime, 'note-' + f.note.id.slice(0, 8) + '-' + Date.now())); }
   catch (e) { Logger.log('note_picture: ' + e.message); return { ok: false, error: veraDriveErrorText_(e.message) }; }
   var v = {}; v[NT_COL_.PICTURE] = fileId; v[NT_COL_.UPDATED] = ntNow_(); ntSetCells_(f.row, v);
   return { ok: true, picture: fileId };

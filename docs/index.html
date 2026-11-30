@@ -8461,12 +8461,21 @@ function TripGiftsPanel(props){var h=React.createElement;var apiUrl=props.apiUrl
 // ---- Notification Settings (Issue #188) ------------------------------------
 // System (issue #222): reference and admin pages in one tab. Each subtab mounts the panel that was already there.
 // System › Checks › API health: can VERA save to its own Drive folders (note pictures, prescription photos, where you parked)? DriveSave.js veraDriveCheck.
-function SysDriveCheck({apiUrl,apiToken}){var h=React.createElement;var _r=React.useState(null),r=_r[0],setR=_r[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
-  var run=function(){setBusy(true);apiGet(apiUrl,apiToken,{action:'drive_check'}).then(function(x){setBusy(false);setR(x||{ok:false,fix:'No answer.'});}).catch(function(e){setBusy(false);setR({ok:false,fix:e.message});});};
-  return h('div',{className:'sys-drive-check',style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',padding:'10px 12px',margin:'0 0 12px',borderRadius:10,border:'1px solid #2a2f45',background:'#161926',fontSize:13,color:'#dde1f0'}},
-    h('strong',null,'Drive saving'),h('span',{style:{color:'#8a93ad',flex:'1 1 220px'}},'Note pictures, prescription photos and where you parked go to VERA’s own Drive folders.'),
-    h('button',{type:'button',className:'btn',disabled:busy,onClick:run},busy?'Checking…':'Check'),
-    r&&h('span',{role:'status',style:{flexBasis:'100%',color:r.ok?'#8fe0a8':'#f6dc97'}},r.ok?'✓ '+(r.note||'VERA can save to Drive.'):'⚠️ '+(r.fix||r.error||'It didn’t work.')+(r.error&&r.fix?' ('+r.error+')':'')));}
+function SysDriveCheck({apiUrl,apiToken}){var h=React.createElement;var _r=React.useState(null),r=_r[0],setR=_r[1];var _b=React.useState(''),busy=_b[0],setBusy=_b[1];
+  var run=function(action){setBusy(action);apiGet(apiUrl,apiToken,{action:action}).then(function(x){setBusy('');setR(Object.assign({},action==='drive_check'?{}:r||{},x||{ok:false,fix:'No answer.'}));}).catch(function(e){setBusy('');setR({ok:false,fix:e.message});});};
+  var folders=(r&&r.folders)||[];
+  return h('div',{className:'sys-drive-check',style:{display:'flex',flexDirection:'column',gap:8,padding:'10px 12px',margin:'0 0 12px',borderRadius:10,border:'1px solid #2a2f45',background:'#161926',fontSize:13,color:'#dde1f0'}},
+    h('div',{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},
+      h('strong',null,'Drive saving'),h('span',{style:{color:'#8a93ad',flex:'1 1 220px'}},'Note pictures, Vault note pictures, prescription photos and where you parked go to folders in VERA › Docs › Files.'),
+      h('button',{type:'button',className:'btn sys-drive-run',disabled:!!busy,onClick:function(){run('drive_check');}},busy==='drive_check'?'Checking…':'Check'),
+      h('button',{type:'button',className:'btn sys-drive-setup',disabled:!!busy,onClick:function(){run('drive_setup');},title:'Makes again any folder that was deleted'},busy==='drive_setup'?'Checking folders…':'Fix folders')),
+    r&&r.checked&&h('span',{role:'status',style:{color:r.ok?'#8fe0a8':'#f6dc97'}},r.ok?'✓ '+(r.note||'VERA can save to Drive.'):'⚠️ '+(r.fix||r.error||'It didn’t work.')+(r.error&&r.fix?' ('+r.error+')':'')),
+    r&&!r.checked&&r.ok===false&&h('span',{role:'status',style:{color:'#f6dc97'}},'⚠️ '+(r.error||'Couldn’t check the folders.')),
+    folders.length>0&&h('ul',{className:'sys-drive-folders',style:{listStyle:'none',margin:0,padding:0,display:'flex',flexDirection:'column',gap:4}},folders.map(function(f){
+      return h('li',{key:f.kind,style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'baseline'}},
+        h('span',{style:{minWidth:120,fontWeight:600}},f.name),
+        !f.made?h('span',{style:{color:'#f6dc97'}},'missing: tap Fix folders'):h('a',{href:f.url,target:'_blank',rel:'noopener noreferrer',style:{color:'#8ab4f8'}},'open ↗'),
+        f.made&&h('span',{style:{color:f.inPlace?'#8fe0a8':'#f6dc97'}},f.inPlace?'✓ in Docs › Files':'in '+(f.parentName||'My Drive')));})));}
 var SYS_SUBS=[{id:'assistants',label:'🤖 Assistants'},{id:'test',label:'🧪 Test'},{id:'notifications',label:'🔔 Notifications'},{id:'trip_emails',label:'✉️ Trip emails'},{id:'config',label:'⚙️ Config'},{id:'api_health',label:'🩺 API health'},{id:'agent_health',label:'🤖 Agent health'},{id:'learned',label:'🧠 What VERA learned'},{id:'run_log',label:'🗒️ Run log'},{id:'trip_ids',label:'🧳 Trip IDs'},{id:'id_check',label:'🪪 ID check'},{id:'script_props',label:'🔑 Script Properties'},{id:'flags',label:'🚩 Feature Flags'},{id:'feature_map',label:'🕸️ Feature map'},{id:'people',label:'👥 People & access'},{id:'documents',label:'📚 Documents'},{id:'guides',label:'📘 Guides'}];
 // #260: what VERA has learned from what you do with its flags, and the switches to undo it.
 // System › Checks › ID check (IdCheck.js): two rows sharing one ID, in any tab. Fix gives the later
@@ -17836,7 +17845,7 @@ function NqView(p){var h=React.createElement;var n=p.note;var _r=React.useState(
       h('div',{className:'nq-sheet-h'},h('b',{className:'nq-view-t'},(n.vault?'🔒 ':'')+(n.share?'✨ ':'')+(shown||!n.hideLabel?n.title||'Note':'Locked note')),h('button',{type:'button',className:'nq-x','aria-label':'Close',onClick:p.onClose},'✕')),
       !shown?h('button',{type:'button',className:'btn nq-reveal',onClick:function(){setShown(true);}},'🔒 In the Vault · tap to show'):h('div',{className:'nq-view-b'},body,checks.length>0&&h('small',{className:'nq-checkcount'},checks.filter(function(c){return c.done;}).length+' of '+checks.length+' done')),
       shown&&n.link&&n.link.title&&h('a',{className:'nq-link',href:n.link.url,target:'_blank',rel:'noopener noreferrer'},n.link.image&&h('img',{src:n.link.image,alt:'',loading:'lazy'}),h('span',null,h('b',null,n.link.title),n.link.desc&&h('small',null,n.link.desc))),
-      pic&&h('img',{className:'nq-pic',src:pic,alt:'Picture attached to this note'}),
+      pic&&(!n.vault||shown)&&h('img',{className:'nq-pic',src:pic,alt:'Picture attached to this note'}),
       ntTagsOf_(n).length>0&&h('div',{className:'nq-tagrow'},ntTagsOf_(n).map(function(t){return h('span',{key:t,className:'nq-tag',style:{borderColor:'hsl('+ntHue_(t)+',62%,52%)'}},'#'+t);})),
       h('small',{className:'nq-dates'},'Added '+(n.dateAdded||'')+(n.updated?' · changed '+n.updated:'')+(n.relatedTo?' · also on '+n.relatedTo:'')),
       err&&h('div',{className:'nq-err',role:'alert'},err),
@@ -17846,8 +17855,8 @@ function NqView(p){var h=React.createElement;var n=p.note;var _r=React.useState(
         !n.vault&&h('button',{type:'button',className:'btn nq-share','aria-pressed':!!n.share,onClick:function(){upd({share:n.share?'':'true'},'share');}},n.share?'✨ VERA can use · turn off':'✨ Let VERA use'),
         h('button',{type:'button',className:'btn nq-vault',onClick:function(){upd({vault:n.vault?'':'true'},'vault');}},n.vault?'Take out of the Vault':'🔒 Move to the Vault'),
         n.vault&&h('button',{type:'button',className:'btn nq-hide',onClick:function(){upd({hideLabel:n.hideLabel?'':'true'},'hide');}},n.hideLabel?'Show the label':'Hide the label'),
-        !n.vault&&!n.picture&&h('label',{className:'btn nq-attach'},busy==='pic'?'Saving…':'🖼 Attach a picture',h('input',{type:'file',accept:'image/*',onChange:attach,style:{display:'none'}})),
-        !n.vault&&n.picture&&!pic&&h('button',{type:'button',className:'btn nq-showpic',onClick:showPic},busy==='pic'?'Loading…':'🖼 Show the picture'),
+        (!n.vault||shown)&&!n.picture&&h('label',{className:'btn nq-attach'},busy==='pic'?'Saving…':'🖼 Attach a picture',h('input',{type:'file',accept:'image/*',onChange:attach,style:{display:'none'}})),
+        (!n.vault||shown)&&n.picture&&!pic&&h('button',{type:'button',className:'btn nq-showpic',onClick:showPic},busy==='pic'?'Loading…':'🖼 Show the picture'),
         !n.vault&&url&&!n.link&&h('button',{type:'button',className:'btn nq-preview',onClick:preview},busy==='link'?'Fetching…':'🔗 Show a link preview'),
         h('button',{type:'button',className:'btn nq-del',onClick:function(){if(window.confirm('Delete “'+ntLabel_(n)+'”?'))nqGet_(p.apiUrl,p.apiToken,{action:'delete_note',id:n.id}).then(function(){p.onClose();p.onChanged();});}},'🗑 Delete')),
       h('div',{className:'nq-backon'},h('span',null,'Bring this back on'),h('input',{type:'date',value:back,onChange:function(e){setBack(e.target.value);},'aria-label':'Bring this back on',style:Object.assign({},NQ_INP,{width:'auto'})}),

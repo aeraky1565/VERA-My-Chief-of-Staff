@@ -13,11 +13,13 @@ const swap = (src, from, to) => {
 };
 const T = 'test_drivesave.js';
 const CONTROLS = [
-  ["back to the name lookup", "DriveSave.js", "  var known = veraDriveFolders_()[name];\n  if (known) return known;\n", "  var known = veraDriveFolders_()[name];\n  if (known) return known;\n  var found = Drive.Files.list({ q: \"name = '\" + name + \"'\" });\n  if (found && found.files && found.files.length) return found.files[0].id;\n"],
-  ["no retry in a fresh folder", "DriveSave.js", "    veraDriveRemember_(folderName, '');\n    return put();", "    throw e;"],
-  ["Google's 'Required permissions' wording not recognised", "DriveSave.js", "|do not have permission to call|Required permissions", ""],
+  ["a Vault picture lands in Notes", "Notes.js", "veraDriveSave_(f.note.vault ? 'vault' : NT_PICTURES_FOLDER_,", "veraDriveSave_(NT_PICTURES_FOLDER_,"],
+  ["a gone folder isn't made again", "DriveSave.js", "    veraDriveRemake_(kind);\n    return put();", "    throw e;"],
+  ["Fix folders makes every folder again", "DriveSave.js", "    if (!ok) id = veraDriveRemake_(k);", "    id = veraDriveRemake_(k);"],
+  ["moving into the Vault doesn't move the picture", "WebApp.js", "      try { veraDriveMove_(note.picture, vault ? 'vault' : 'notes'); }", "      try { }"],
+  ["a Config row is ignored", "DriveSave.js", "  return veraDriveConfigId_(kind) || veraDriveFolders_()[kind] || VERA_DRIVE_IDS_[kind];", "  return veraDriveFolders_()[kind] || VERA_DRIVE_IDS_[kind];"],
+  ["the editor check doesn't ask for the permission", "DriveSave.js", "  try { if (ScriptApp.requireScopes) ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, [VERA_DRIVE_FILE_SCOPE_]); }\n  catch (e) { console.log('requireScopes: ' + e.message); throw e; }\n", ""],
   ["a failed editor check looks fine", "DriveSave.js", "  if (!r.ok) throw new Error(r.fix + ' — Google said: ' + r.error);\n", ""],
-  ["the editor check doesn't ask for the skipped permission", "DriveSave.js", "  try { if (ScriptApp.requireScopes) ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, [VERA_DRIVE_FILE_SCOPE_]); }\n  catch (e) { console.log('requireScopes: ' + e.message); throw e; }\n", ""],
   ["a photo failure blocks the prescription", "Eyes.js", "photoError = veraDriveErrorText_(e.message); }", "return { ok: false, error: veraDriveErrorText_(e.message) }; }"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
 

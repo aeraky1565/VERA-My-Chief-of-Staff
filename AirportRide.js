@@ -46,7 +46,7 @@ var AR_XL_ = 1.35, AR_LATE_ = 1.12, AR_CLOSE_ = 0.10, AR_LATE_HOUR_ = 22, AR_LON
 var AR_SCAN_MAX_ = 4;
 var AR_SNOW_CODES_ = [71, 73, 75, 77, 85, 86];
 var AR_MODES_ = ['park', 'uber', 'dropoff'];
-var AR_SPOT_FOLDER_ = 'VERA Parking spots';
+var AR_SPOT_FOLDER_ = 'parking';   // DriveSave.js kind: Docs › Files › Parking Spots
 var AR_PHOTO_MIMES_ = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic'];
 var AR_MAX_B64_ = 14000000;
 
