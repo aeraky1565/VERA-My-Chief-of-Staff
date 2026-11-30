@@ -62,11 +62,14 @@ check('anything else is passed on, short', /^Couldn’t save to Drive: Rate limi
 console.log('\nthe check');
 reset();
 S.Drive.Files.create = (meta) => { CALLS.push({ create: meta }); return { id: (meta.mimeType ? 'FOLDER-' : 'FILE-') + (++N) }; };
-let r = S.veraDriveCheck();
+S.console = { log() {} };
+let r = S.veraDriveCheckResult_();
 check('saves a test file and removes it → ok', r.ok === true && CALLS.some(c => c.remove === 'FILE-2'), JSON.stringify(r));
 S.Drive.Files.create = () => { throw scopeErr; };
-r = S.veraDriveCheck();
+r = S.veraDriveCheckResult_();
 check('when it can\'t: ok false, Google\'s error and the fix', r.ok === false && /authentication scopes/.test(r.error) && /veraDriveCheck/.test(r.fix));
+let thrown = ''; try { S.veraDriveCheck(); } catch (e) { thrown = e.message; }
+check('run from the editor, a failed check stops with the error (shows Failed, not a quiet success)', /choose Allow/.test(thrown) && /authentication scopes/.test(thrown), thrown);
 check('it can be run from the editor (no trailing underscore)', /\nfunction veraDriveCheck\(\)/.test(DS));
 
 console.log('\nthe saves that use it');

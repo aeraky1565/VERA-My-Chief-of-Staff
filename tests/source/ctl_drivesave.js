@@ -16,6 +16,7 @@ const CONTROLS = [
   ["back to the name lookup", "DriveSave.js", "  var known = veraDriveFolders_()[name];\n  if (known) return known;\n", "  var known = veraDriveFolders_()[name];\n  if (known) return known;\n  var found = Drive.Files.list({ q: \"name = '\" + name + \"'\" });\n  if (found && found.files && found.files.length) return found.files[0].id;\n"],
   ["no retry in a fresh folder", "DriveSave.js", "    veraDriveRemember_(folderName, '');\n    return put();", "    throw e;"],
   ["Google's 'Required permissions' wording not recognised", "DriveSave.js", "|do not have permission to call|Required permissions", ""],
+  ["a failed editor check looks fine", "DriveSave.js", "  if (!r.ok) throw new Error(r.fix + ' — Google said: ' + r.error);\n", ""],
   ["a photo failure blocks the prescription", "Eyes.js", "photoError = veraDriveErrorText_(e.message); }", "return { ok: false, error: veraDriveErrorText_(e.message) }; }"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
 

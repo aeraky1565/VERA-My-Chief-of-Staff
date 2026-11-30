@@ -64,10 +64,19 @@ function veraDriveErrorText_(msg) {
 }
 
 /**
- * Run from the Apps Script editor (it shows Google's approval screen if a permission is missing),
- * or from System › Checks. Saves and deletes a tiny test file in VERA's folder → { ok, folder, error, fix }.
+ * Run from the Apps Script editor on a computer: it shows Google's approval screen if a permission is
+ * missing (the phone editor often doesn't). The result is logged, and a failed check stops with the
+ * error, so the run shows Failed in Executions instead of looking fine.
  */
 function veraDriveCheck() {
+  var r = veraDriveCheckResult_();
+  console.log(JSON.stringify(r));
+  if (!r.ok) throw new Error(r.fix + ' — Google said: ' + r.error);
+  return r;
+}
+
+/** Saves and deletes a tiny test file in VERA's folder → { ok, folder, error, fix }. Never throws. */
+function veraDriveCheckResult_() {
   var folder = 'VERA checks';
   try {
     var id = veraDriveSave_(folder, Utilities.newBlob('VERA can save here. ' + new Date().toISOString(), 'text/plain', 'vera-drive-check.txt'));
@@ -81,5 +90,5 @@ function veraDriveCheck() {
 /** GET drive_check (owner only). */
 function webDriveCheck_() {
   if (typeof peopleOwnerOnly_ === 'function' && peopleOwnerOnly_()) return peopleOwnerOnly_();
-  var r = veraDriveCheck(); r.ok = r.ok === true; return Object.assign({ checked: true }, r);
+  var r = veraDriveCheckResult_(); r.ok = r.ok === true; return Object.assign({ checked: true }, r);
 }
