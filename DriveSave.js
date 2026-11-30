@@ -15,6 +15,7 @@
 // ============================================================
 
 var VERA_DRIVE_FOLDER_MIME_ = 'application/vnd.google-apps.folder';
+var VERA_DRIVE_FILE_SCOPE_ = 'https://www.googleapis.com/auth/drive.file';
 // Google's wordings for "the owner hasn't approved drive.file yet" (a new folder can't help).
 var VERA_DRIVE_NEEDS_OK_ = /authentication scopes|authorization is required|authorization-is-required|do not have permission to call|Required permissions|has not granted/i;
 
@@ -58,7 +59,7 @@ function veraDriveSave_(folderName, blob) {
 function veraDriveErrorText_(msg) {
   var m = String(msg || '');
   if (VERA_DRIVE_NEEDS_OK_.test(m))
-    return 'VERA hasn’t been given permission to save files in Drive yet. In the Apps Script project, pick veraDriveCheck, press Run and choose Allow. Then press Check again.';
+    return 'VERA hasn’t been given permission to save files in Drive yet. In the Apps Script project on a computer, pick veraDriveCheck, press Run, tick the Drive box (or Select all) and choose Allow. Then press Check again.';
   if (/permission|forbidden|403/i.test(m)) return 'Drive refused the save (permission). Run veraDriveCheck in the Apps Script project to see why.';
   return 'Couldn’t save to Drive: ' + m.slice(0, 160);
 }
@@ -69,6 +70,11 @@ function veraDriveErrorText_(msg) {
  * error, so the run shows Failed in Executions instead of looking fine.
  */
 function veraDriveCheck() {
+  // Google lets you untick single permissions when approving; a skipped one is never asked again on
+  // its own. requireScopes asks for exactly the missing one (in the editor it opens the approval
+  // screen), so running this is enough to fix it.
+  try { if (ScriptApp.requireScopes) ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, [VERA_DRIVE_FILE_SCOPE_]); }
+  catch (e) { console.log('requireScopes: ' + e.message); throw e; }
   var r = veraDriveCheckResult_();
   console.log(JSON.stringify(r));
   if (!r.ok) throw new Error(r.fix + ' — Google said: ' + r.error);

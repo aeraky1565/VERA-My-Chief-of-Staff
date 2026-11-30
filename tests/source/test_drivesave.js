@@ -12,7 +12,9 @@ let pass = 0, fail = 0;
 const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (d !== undefined ? '  — ' + d : '')));
 
 let PROPS, CALLS, REFUSE, N;
+let ASKED = [];
 const S = {
+  ScriptApp: { AuthMode: { FULL: 'FULL' }, requireScopes: (m, sc) => { ASKED.push(sc); } },
   Logger: { log() {} }, JSON, Object, String, Date,
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => PROPS[k] == null ? null : PROPS[k], setProperty: (k, v) => { PROPS[k] = v; }, deleteProperty: k => { delete PROPS[k]; } }) },
   Utilities: { newBlob: (d, m, n) => ({ getName: () => n }) },
@@ -50,10 +52,10 @@ err = ''; try { S.veraDriveSave_('VERA Eyes', blob); } catch (e) { err = e.messa
 check('a missing permission grant isn\'t retried (a new folder wouldn\'t help)', /authentication scopes/.test(err) && CALLS.length === 1);
 
 console.log('\nin plain words');
-check('missing grant → run veraDriveCheck and approve', /pick veraDriveCheck, press Run and choose Allow/.test(S.veraDriveErrorText_('Request had insufficient authentication scopes.')));
+check('missing grant → run veraDriveCheck and approve', /pick veraDriveCheck, press Run, tick the Drive box \(or Select all\) and choose Allow/.test(S.veraDriveErrorText_('Request had insufficient authentication scopes.')));
 check('…also "authorization is required"', /choose Allow/.test(S.veraDriveErrorText_('Authorization is required to perform that action.')));
 const LIVE = 'You do not have permission to call drive.files.create. Required permissions: https://www.googleapis.com/auth/drive.file. For more information, see https://developers.google.com/apps-script/guides/support/troubleshooting#authorization-is-required';
-check('Google\'s actual wording from the live check → the approve-once steps', /pick veraDriveCheck, press Run and choose Allow/.test(S.veraDriveErrorText_(LIVE)), S.veraDriveErrorText_(LIVE));
+check('Google\'s actual wording from the live check → the approve-once steps', /pick veraDriveCheck, press Run, tick the Drive box \(or Select all\) and choose Allow/.test(S.veraDriveErrorText_(LIVE)), S.veraDriveErrorText_(LIVE));
 check('…the same wording without the help link', /choose Allow/.test(S.veraDriveErrorText_('You do not have permission to call drive.files.create. Required permissions: https://www.googleapis.com/auth/drive.file.')));
 check('…and it isn\'t retried in a fresh folder', S.veraDriveFolderRefused_(LIVE) === false);
 check('a permission refusal says so', /refused the save \(permission\)/.test(S.veraDriveErrorText_('The user does not have sufficient permissions for file X.')));
@@ -69,6 +71,7 @@ S.Drive.Files.create = () => { throw scopeErr; };
 r = S.veraDriveCheckResult_();
 check('when it can\'t: ok false, Google\'s error and the fix', r.ok === false && /authentication scopes/.test(r.error) && /veraDriveCheck/.test(r.fix));
 let thrown = ''; try { S.veraDriveCheck(); } catch (e) { thrown = e.message; }
+check('run from the editor, it first asks Google for exactly the Drive permission (opens the approval screen when it was skipped)', ASKED.length === 1 && ASKED[0].join() === 'https://www.googleapis.com/auth/drive.file', JSON.stringify(ASKED));
 check('run from the editor, a failed check stops with the error (shows Failed, not a quiet success)', /choose Allow/.test(thrown) && /authentication scopes/.test(thrown), thrown);
 check('it can be run from the editor (no trailing underscore)', /\nfunction veraDriveCheck\(\)/.test(DS));
 

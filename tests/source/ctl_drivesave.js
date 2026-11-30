@@ -17,6 +17,7 @@ const CONTROLS = [
   ["no retry in a fresh folder", "DriveSave.js", "    veraDriveRemember_(folderName, '');\n    return put();", "    throw e;"],
   ["Google's 'Required permissions' wording not recognised", "DriveSave.js", "|do not have permission to call|Required permissions", ""],
   ["a failed editor check looks fine", "DriveSave.js", "  if (!r.ok) throw new Error(r.fix + ' — Google said: ' + r.error);\n", ""],
+  ["the editor check doesn't ask for the skipped permission", "DriveSave.js", "  try { if (ScriptApp.requireScopes) ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, [VERA_DRIVE_FILE_SCOPE_]); }\n  catch (e) { console.log('requireScopes: ' + e.message); throw e; }\n", ""],
   ["a photo failure blocks the prescription", "Eyes.js", "photoError = veraDriveErrorText_(e.message); }", "return { ok: false, error: veraDriveErrorText_(e.message) }; }"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
 
