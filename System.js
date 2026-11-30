@@ -34,6 +34,7 @@ var SYS_SOURCES_ = {
   'tavily':                    { cad: 'demand', what: 'Web search for Chat', when: 'Chat searches the web' },
   'passport-index':            { cad: 'demand', what: 'Visa rules for trip ideas', when: 'you look at a trip idea’s visa' },
   'googlemaps-distancematrix': { cad: 'demand', what: 'Drive times between trip stops', when: 'you plan a trip’s legs' },
+  'drive:save':                { cad: 'daily',  what: 'Saving uploads to Drive (note and Vault pictures, prescription photos, parking photos)', when: 'every night (a test save) and whenever you add a picture' },
   'open-meteo':                { cad: 'demand', what: 'Weather for trips and packing', when: 'you open a trip’s weather or a packing list' },
   'hoa-website':               { cad: 'weekly', what: 'Your HOA website, checked for news', when: 'once a week (the HOA scan in Feature Flags)' },
   'sheet:JobAgent':            { cad: 'demand', what: 'The Job Agent’s Tracker sheet', when: 'you open Career' },

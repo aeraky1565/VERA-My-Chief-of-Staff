@@ -11,6 +11,7 @@ const DS = read('DriveSave.js'), SET = read('Settings.js'), WEB = read('WebApp.j
 let pass = 0, fail = 0;
 const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (d !== undefined ? '  — ' + d : '')));
 
+let HEALTH = [];
 let PROPS, CALLS, N, GONE, CONFIG, FILESMETA, ASKED;
 const S = {
   Logger: { log() {} }, console: { log() {} }, JSON, Object, String, Date,
@@ -18,6 +19,7 @@ const S = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => PROPS[k] == null ? null : PROPS[k], setProperty: (k, v) => { PROPS[k] = v; }, deleteProperty: k => { delete PROPS[k]; } }) },
   Utilities: { newBlob: (d, m, n) => ({ getName: () => n }) },
   veraSettingId_: k => CONFIG[k] || '',
+  recordApiHealth_: (src, ok, d) => { HEALTH.push({ src, ok, d }); },
   Drive: { Files: {
     create: (meta, blob) => { CALLS.push({ create: meta }); if (meta.parents && GONE.indexOf(meta.parents[0]) !== -1) throw new Error('File not found: ' + meta.parents[0] + '.');
       const id = (meta.mimeType ? 'FOLDER-' : 'FILE-') + (++N); FILESMETA[id] = { name: meta.name, parents: meta.parents || [] }; return { id }; },
@@ -107,11 +109,23 @@ check('note picture: the reason, not a crash', /catch \(e\) \{ Logger\.log\('not
 check('where you parked: into parking, with the reason on failure', /var AR_SPOT_FOLDER_ = 'parking'/.test(AR) && /catch \(e\) \{ Logger\.log\('ar_spot: ' \+ e\.message\); return \{ ok: false, error: veraDriveErrorText_\(e\.message\) \}; \}/.test(AR));
 check('prescription: into prescriptions, saved even when only the photo fails', /var EY_FOLDER_ = 'prescriptions'/.test(EYES) && /photoError = veraDriveErrorText_\(e\.message\); \}/.test(EYES) && /photoError: photoError/.test(EYES));
 
+check('each check lands in API health as drive:save, ok or failing with the fix', HEALTH.some(h => h.src === 'drive:save' && h.ok === true) && HEALTH.some(h => h.src === 'drive:save' && h.ok === false && /choose Allow/.test(h.d)), JSON.stringify(HEALTH));
+check('…listed as a daily source with what it is', /'drive:save':\s+\{ cad: 'daily',\s+what: 'Saving uploads to Drive/.test(read('System.js')));
+
+console.log('\nnightly');
+let fl = S.veraDriveFlags_({ ok: true }, [{ kind: 'notes', name: 'Notes', made: true, inPlace: true }, { kind: 'parking', name: 'Parking Spots', made: true, inPlace: false }]);
+check('all good (a folder moved elsewhere still works): no flags', Object.keys(fl).length === 0, JSON.stringify(fl));
+fl = S.veraDriveFlags_({ ok: false, error: LIVE, fix: S.veraDriveErrorText_(LIVE) }, []);
+check('a test save fails: one High flag with the fix and where to look', fl['DRIVE|SAVE'] && fl['DRIVE|SAVE'].urgency === 'High' && /choose Allow/.test(fl['DRIVE|SAVE'].reason) && /System › Checks › Checks › Drive saving/.test(fl['DRIVE|SAVE'].reason));
+fl = S.veraDriveFlags_({ ok: true }, [{ kind: 'vault', name: 'Vault', made: false }]);
+check('a folder that\'s gone: its own flag, pointing at Fix folders', fl['DRIVE|FOLDER|vault'] && /Fix folders/.test(fl['DRIVE|FOLDER|vault'].reason) && Object.keys(fl).every(k => k.indexOf('DRIVE|') === 0));
+check('the nightly step raises them through the keyed flags (so they clear once fixed)', /upsertKeyedFlags_\(sh, 'DRIVE\|', 'Drive saving', wanted,/.test(DS) && /S\('checkDriveSaving_', 3/.test(read('NightlyRunner.js')) && /prefix: 'DRIVE\|'/.test(read('FlagsTasks.js')));
+
 console.log('\nwiring');
 check('DRIVE bundle declared', /DRIVE:\s*\['DRIVE_FOLDERS'\]/.test(SET));
 check('drive_check and drive_setup routes, owner only', /case 'drive_check':\s+return jsonOut_\(webDriveCheck_\(\)\)/.test(WEB) && /case 'drive_setup':\s+return jsonOut_\(webDriveSetup_\(\)\)/.test(WEB) &&
   (DS.match(/if \(typeof peopleOwnerOnly_ === 'function' && peopleOwnerOnly_\(\)\) return peopleOwnerOnly_\(\);/g) || []).length === 2);
-check('System › Checks › API health lists the folders with Check and Fix folders', /cur==='api_health'&&h\(SysDriveCheck,/.test(APP) && /sys-drive-setup/.test(APP) && /sys-drive-folders/.test(APP));
+check('System › Checks › Checks lists the folders with Check and Fix folders (not on API health)', /cur==='id_check'&&h\(SysDriveCheck,/.test(APP) && !/cur==='api_health'&&h\(SysDriveCheck/.test(APP) && /sys-drive-setup/.test(APP) && /sys-drive-folders/.test(APP));
 check('no name lookup is left in the folder code', !/Drive\.Files\.list/.test(DS));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

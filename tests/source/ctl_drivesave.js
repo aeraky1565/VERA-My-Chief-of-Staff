@@ -20,6 +20,9 @@ const CONTROLS = [
   ["a Config row is ignored", "DriveSave.js", "  return veraDriveConfigId_(kind) || veraDriveFolders_()[kind] || VERA_DRIVE_IDS_[kind];", "  return veraDriveFolders_()[kind] || VERA_DRIVE_IDS_[kind];"],
   ["the editor check doesn't ask for the permission", "DriveSave.js", "  try { if (ScriptApp.requireScopes) ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, [VERA_DRIVE_FILE_SCOPE_]); }\n  catch (e) { console.log('requireScopes: ' + e.message); throw e; }\n", ""],
   ["a failed editor check looks fine", "DriveSave.js", "  if (!r.ok) throw new Error(r.fix + ' — Google said: ' + r.error);\n", ""],
+  ["a failed nightly save raises no flag", "DriveSave.js", "  if (res && res.ok === false) out['DRIVE|SAVE']", "  if (false) out['DRIVE|SAVE']"],
+  ["a gone folder raises no flag", "DriveSave.js", "    if (!f.made) out['DRIVE|FOLDER|' + f.kind]", "    if (false) out['DRIVE|FOLDER|' + f.kind]"],
+  ["a failed check isn't reported to API health", "DriveSave.js", "    veraDriveHealth_(false, veraDriveErrorText_(e && e.message));\n", ""],
   ["a photo failure blocks the prescription", "Eyes.js", "photoError = veraDriveErrorText_(e.message); }", "return { ok: false, error: veraDriveErrorText_(e.message) }; }"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
 

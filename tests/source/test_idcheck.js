@@ -102,7 +102,7 @@ console.log('\nPrevention: every maker uses it');
 console.log('\nWiring');
 check('the nightly step, the routes', /S\('checkDuplicateIds_', 3, function\(\) \{ checkDuplicateIds_\(\); \}\)/.test(NR)
   && /case 'id_check':\s+return jsonOut_\(webIdCheck_\(\)\)/.test(WEB) && /case 'id_fix':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webIdFix_\(e\)\)/.test(WEB));
-check('System › Checks › ID check, after Trip IDs, in both dashboards’ menus', /\{id:'trip_ids',label:'🧳 Trip IDs'\},\{id:'id_check',label:'🪪 ID check'\}/.test(APP) && /cur==='id_check'&&h\(SysIdCheck,/.test(APP)
+check('System › Checks › Checks (the ID check and Drive saving), after Trip IDs, in both dashboards’ menus', /\{id:'trip_ids',label:'🧳 Trip IDs'\},\{id:'id_check',label:'🧪 Checks'\}/.test(APP) && /cur==='id_check'&&h\(SysDriveCheck,\{apiUrl:apiUrl,apiToken:apiToken\}\),cur==='id_check'&&h\(SysIdCheck,/.test(APP)
   && /'trip_ids','id_check','script_props'\]/.test(APP) && /'trip_ids','id_check','script_props'\]/.test(LITE));
 
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();

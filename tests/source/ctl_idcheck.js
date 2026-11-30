@@ -31,7 +31,7 @@ const CONTROLS = [
   ["the tail is the same every time", "IdCheck.js", "  return (sep || '-') + hex.slice(0, 6);", "  return (sep || '-') + '000000';"],
   ["no nightly check", "NightlyRunner.js", "    S('checkDuplicateIds_', 3, function() { checkDuplicateIds_(); }),", ""],
   ["Fix not owner-only", "WebApp.js", "case 'id_fix':          return jsonOut_(peopleOwnerOnly_() || webIdFix_(e));", "case 'id_fix':          return jsonOut_(webIdFix_(e));"],
-  ["no menu entry", "docs/app.js", "{id:'id_check',label:'🪪 ID check'},", ""],
+  ["no menu entry", "docs/app.js", "{id:'id_check',label:'🧪 Checks'},", ""],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
 
 let allBit = true;

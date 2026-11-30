@@ -136,13 +136,18 @@ function veraDriveCheck() {
 }
 
 /** Saves and deletes a tiny test file in VERA's folder → { ok, folder, error, fix }. Never throws. */
+/** API health: one line per save or check (System › Checks › API health › drive:save). Never throws. */
+function veraDriveHealth_(ok, detail) { try { if (typeof recordApiHealth_ === 'function') recordApiHealth_('drive:save', ok, String(detail || '').slice(0, 200)); } catch (e) {} }
+
 function veraDriveCheckResult_() {
   var folder = 'check';
   try {
     var id = veraDriveSave_(folder, Utilities.newBlob('VERA can save here. ' + new Date().toISOString(), 'text/plain', 'vera-drive-check.txt'));
     try { Drive.Files.remove(id); } catch (e) { try { Drive.Files.update({ trashed: true }, id); } catch (e2) {} }
-    return { ok: true, folder: folder, note: 'VERA can save files to its own Drive folders.' };
+    veraDriveHealth_(true, 'test save in _VERA check');
+    return { ok: true, folder: folder, note: 'VERA can save to its folders in Docs › Files.' };
   } catch (e) {
+    veraDriveHealth_(false, veraDriveErrorText_(e && e.message));
     return { ok: false, folder: folder, error: String(e && e.message || e).slice(0, 300), fix: veraDriveErrorText_(e && e.message) };
   }
 }
@@ -160,4 +165,30 @@ function webDriveSetup_() {
   if (typeof peopleOwnerOnly_ === 'function' && peopleOwnerOnly_()) return peopleOwnerOnly_();
   try { veraDriveSetup(); return { ok: true, folders: veraDriveWhere_() }; }
   catch (e) { return { ok: false, error: veraDriveErrorText_(e && e.message), raw: String(e && e.message || e).slice(0, 300) }; }
+}
+
+// ---- nightly -------------------------------------------------------------------------------------
+
+/**
+ * Pure: the flags for a check result and the folder list. DRIVE|SAVE when a test save fails (with
+ * the fix), DRIVE|FOLDER|<kind> for a folder that's gone. A folder outside Docs › Files still works,
+ * so it raises nothing.
+ */
+function veraDriveFlags_(res, folders) {
+  var out = {};
+  if (res && res.ok === false) out['DRIVE|SAVE'] = { flag: 'VERA can’t save files to Drive', reason: (res.fix || 'Saving to Drive failed.') + (res.error ? ' Google said: ' + String(res.error).slice(0, 160) : '') +
+    ' Note pictures, prescription photos and parking photos won’t save until this is fixed (System › Checks › Checks › Drive saving).', urgency: 'High' };
+  (folders || []).forEach(function(f) {
+    if (!f.made) out['DRIVE|FOLDER|' + f.kind] = { flag: 'The ' + f.name + ' folder is gone from Drive', reason: 'Uploads for ' + f.name + ' have nowhere to go. Tap Fix folders in System › Checks › Checks › Drive saving to make it again in Docs › Files.', urgency: 'Medium' };
+  });
+  return out;
+}
+
+/** Nightly: a test save and the folder list; flags when saving breaks, cleared once it works again. */
+function checkDriveSaving_() {
+  var res = veraDriveCheckResult_(), folders = [];
+  try { folders = veraDriveWhere_(); } catch (e) { folders = []; }
+  var wanted = veraDriveFlags_(res, folders), sh = getSpreadsheet().getSheetByName(TABS.FLAGS);
+  if (sh) upsertKeyedFlags_(sh, 'DRIVE|', 'Drive saving', wanted, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'));
+  return { ok: res.ok, flags: Object.keys(wanted).length };
 }

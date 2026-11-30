@@ -116,7 +116,7 @@ console.log('\nmove settings now');
 
 console.log('\nthe panel');
 {
-  check('System › Checks › 🔑 Script Properties, after Trip IDs (and the ID check)', /\{id:'trip_ids',label:'🧳 Trip IDs'\},(\{id:'id_check',label:'🪪 ID check'\},)?\{id:'script_props',label:'🔑 Script Properties'\}/.test(APP) && /cur==='script_props'&&h\(SysScriptProps,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP));
+  check('System › Checks › 🔑 Script Properties, after Trip IDs (and the ID check)', /\{id:'trip_ids',label:'🧳 Trip IDs'\},(\{id:'id_check',label:'🧪 Checks'\},)?\{id:'script_props',label:'🔑 Script Properties'\}/.test(APP) && /cur==='script_props'&&h\(SysScriptProps,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP));
   check('…in the Checks group of both dashboards’ menus (the shared nav block)', /items:\['test','api_health','agent_health','learned','run_log','trip_ids',('id_check',)?'script_props'\]/.test(APP) && /items:\['test','api_health','agent_health','learned','run_log','trip_ids',('id_check',)?'script_props'\]/.test(LITE));
   check('index.html is rebuilt with it', read('docs/index.html').includes('function SysScriptProps('));
   const p = (() => { const a = APP.indexOf('function SysScriptProps('); return APP.slice(a, APP.indexOf('\nfunction SysPeople(', a)); })();

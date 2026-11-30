@@ -4224,7 +4224,9 @@ A ticked checkbox's line-through isn't real strikethrough: Apps Script and the D
 - **Folder IDs** are built in (`VERA_DRIVE_IDS_`). A Config row `drive_folder_<kind>` (a pasted folder link works) points a kind somewhere else.
 - **A deleted folder** is made again inside Docs › Files (`drive_folder_files` overrides that parent) and remembered (state bundle `DRIVE`).
 - **Permission.** VERA needs full Drive access (`https://www.googleapis.com/auth/drive`) to write into folders it didn't make. Gift card photos, Uber receipts and grocery receipts are read and then dropped, not kept.
-- **System › Checks › API health › Drive saving** has two buttons. **Check** saves and removes a test file and lists the five folders with ✓ in Docs › Files. **Fix folders** makes any missing folder again (routes `drive_check` and `drive_setup`, owner only).
+- **API health:** every check, nightly or from the button, also shows in System › Checks › API health as the daily source `drive:save`.
+- **Nightly:** `checkDriveSaving_` makes a test save and checks the folders. It raises `DRIVE|SAVE` (High) when saving fails and `DRIVE|FOLDER|<kind>` when a folder is gone. Both clear once fixed.
+- **System › Checks › Checks › Drive saving** (above the ID check) has two buttons. **Check** saves and removes a test file and lists the five folders with ✓ in Docs › Files. **Fix folders** makes any missing folder again (routes `drive_check` and `drive_setup`, owner only).
 - **"VERA hasn't been given permission to save files in Drive yet"** means the deployment was approved before full Drive access was asked for. On a computer, open the Apps Script project, run `veraDriveCheck`, tick the Drive box (or Select all), and choose Allow. `veraDriveCheck` asks Google for exactly that permission (`ScriptApp.requireScopes`). A prescription is saved even when only its photo fails.
 
 ### Getting to the airport: drive and park, Uber, or dropped off
