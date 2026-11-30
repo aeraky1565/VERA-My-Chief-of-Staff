@@ -371,7 +371,8 @@ function webArSpot_(b) {
   var st = arState_(), cur = st.spot[key] || {}, fileId = cur.fileId || '';
   if (b.imageBase64) {
     var f = arCheckPhoto_(b); if (f.error) return { ok: false, error: f.error };
-    fileId = veraDriveSave_(AR_SPOT_FOLDER_, Utilities.newBlob(Utilities.base64Decode(f.b64), f.mime, 'Parked ' + arToday_() + ' ' + key.replace(/[^\w-]+/g, ' ').slice(0, 40)));
+    try { fileId = veraDriveSave_(AR_SPOT_FOLDER_, Utilities.newBlob(Utilities.base64Decode(f.b64), f.mime, 'Parked ' + arToday_() + ' ' + key.replace(/[^\w-]+/g, ' ').slice(0, 40))); }
+    catch (e) { Logger.log('ar_spot: ' + e.message); return { ok: false, error: veraDriveErrorText_(e.message) }; }
   }
   if (!text && !fileId) return { ok: false, error: 'Add a photo or a few words (like Level 3, row F).' };
   st.spot[key] = { text: text || cur.text || '', fileId: fileId, at: arToday_(), back: arText_(b.back).slice(0, 10) || cur.back || '' };

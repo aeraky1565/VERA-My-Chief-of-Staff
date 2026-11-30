@@ -314,7 +314,9 @@ function webNotePicture_(body) {
   if (!mime || !b.imageBase64) return { ok: false, error: 'That isn’t a picture VERA can keep.' };
   var bytes = Utilities.base64Decode(String(b.imageBase64).replace(/^data:[^,]+,/, ''));
   if (bytes.length > 10 * 1024 * 1024) return { ok: false, error: 'That picture is over 10 MB.' };
-  var fileId = veraDriveSave_(NT_PICTURES_FOLDER_, Utilities.newBlob(bytes, mime, 'note-' + f.note.id.slice(0, 8) + '-' + Date.now()));
+  var fileId;
+  try { fileId = veraDriveSave_(NT_PICTURES_FOLDER_, Utilities.newBlob(bytes, mime, 'note-' + f.note.id.slice(0, 8) + '-' + Date.now())); }
+  catch (e) { Logger.log('note_picture: ' + e.message); return { ok: false, error: veraDriveErrorText_(e.message) }; }
   var v = {}; v[NT_COL_.PICTURE] = fileId; v[NT_COL_.UPDATED] = ntNow_(); ntSetCells_(f.row, v);
   return { ok: true, picture: fileId };
 }

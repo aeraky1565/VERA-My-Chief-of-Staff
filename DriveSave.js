@@ -1,22 +1,83 @@
 // ============================================================
 // VERA — DriveSave.js
-// Saving a file VERA makes (a prescription photo, a note's picture) into a folder of its own in
-// Drive. VERA can otherwise only read Drive (drive.readonly), so this uses the Drive service with
-// the narrow "files this app creates" permission (drive.file): VERA sees and writes only the files
-// and folders it made itself, never the rest of your Drive.
+// Saving a file VERA makes (a prescription photo, a note's picture, where you parked) into a folder
+// of its own in Drive. VERA can otherwise only read Drive (drive.readonly), so this uses the Drive
+// service with the narrow "files this app creates" permission (drive.file): VERA writes only into
+// files and folders it made itself, never the rest of your Drive.
+//
+// WHY THE FOLDER ID IS REMEMBERED. drive.readonly lets VERA *see* every folder, so looking a folder
+// up by name can find one VERA didn't make (yours, a copy, one from an older deployment) and Drive
+// then refuses the upload. So VERA makes its own folder once and remembers its id (state bundle
+// DRIVE). If Drive ever refuses a remembered folder, VERA makes a fresh one and tries once more.
+//
+// WHEN SAVING FAILS WITH "insufficient authentication scopes": the deployment was approved before
+// drive.file was added. Open the Apps Script project, run veraDriveCheck, and approve once.
 // ============================================================
 
 var VERA_DRIVE_FOLDER_MIME_ = 'application/vnd.google-apps.folder';
 
-/** The id of VERA's own folder by that name, made the first time. */
-function veraDriveFolderId_(name) {
-  var safe = String(name).replace(/'/g, "\\'");
-  var found = Drive.Files.list({ q: "name = '" + safe + "' and mimeType = '" + VERA_DRIVE_FOLDER_MIME_ + "' and trashed = false", fields: 'files(id)', pageSize: 1 });
-  if (found && found.files && found.files.length) return found.files[0].id;
-  return Drive.Files.create({ name: name, mimeType: VERA_DRIVE_FOLDER_MIME_ }, null, { fields: 'id' }).id;
+function veraDriveFolders_() {
+  try { return JSON.parse(veraStateGet_('DRIVE').DRIVE_FOLDERS || '{}') || {}; } catch (e) { return {}; }
+}
+function veraDriveRemember_(name, id) {
+  var m = veraDriveFolders_();
+  if (id) m[name] = id; else delete m[name];
+  veraStateSet_('DRIVE', { DRIVE_FOLDERS: JSON.stringify(m) });
 }
 
-/** Saves a blob into VERA's folder by that name → the new file's id. */
+/** The id of VERA's own folder by that name: the one it remembers, else a new one it makes and remembers. */
+function veraDriveFolderId_(name) {
+  var known = veraDriveFolders_()[name];
+  if (known) return known;
+  var id = Drive.Files.create({ name: name, mimeType: VERA_DRIVE_FOLDER_MIME_ }, null, { fields: 'id' }).id;
+  veraDriveRemember_(name, id);
+  return id;
+}
+
+/** Pure: does Drive's error mean the folder (not the permission grant) is the problem? */
+function veraDriveFolderRefused_(msg) {
+  var m = String(msg || '');
+  return !/authentication scopes|authorization is required/i.test(m) && /(insufficient ?permissions?|not have sufficient permissions|file not found|notFound|403|404)/i.test(m);
+}
+
+/** Saves a blob into VERA's folder by that name → the new file's id. Retries once in a fresh folder if Drive refuses the old one. */
 function veraDriveSave_(folderName, blob) {
-  return Drive.Files.create({ name: blob.getName(), parents: [veraDriveFolderId_(folderName)] }, blob, { fields: 'id' }).id;
+  var put = function() { return Drive.Files.create({ name: blob.getName(), parents: [veraDriveFolderId_(folderName)] }, blob, { fields: 'id' }).id; };
+  try { return put(); }
+  catch (e) {
+    if (!veraDriveFolderRefused_(e && e.message)) throw e;
+    Logger.log('veraDriveSave_: Drive refused folder "' + folderName + '" (' + e.message + '); making a new one');
+    veraDriveRemember_(folderName, '');
+    return put();
+  }
+}
+
+/** Pure: Google's error in plain words, with what to do. */
+function veraDriveErrorText_(msg) {
+  var m = String(msg || '');
+  if (/authentication scopes|authorization is required|has not granted|ScriptError.*auth/i.test(m))
+    return 'VERA needs your OK to save files in Drive. Open the Apps Script project, run veraDriveCheck, and approve. Then try again.';
+  if (/permission|forbidden|403/i.test(m)) return 'Drive refused the save (permission). Run veraDriveCheck in the Apps Script project to see why.';
+  return 'Couldn’t save to Drive: ' + m.slice(0, 160);
+}
+
+/**
+ * Run from the Apps Script editor (it shows Google's approval screen if a permission is missing),
+ * or from System › Checks. Saves and deletes a tiny test file in VERA's folder → { ok, folder, error, fix }.
+ */
+function veraDriveCheck() {
+  var folder = 'VERA checks';
+  try {
+    var id = veraDriveSave_(folder, Utilities.newBlob('VERA can save here. ' + new Date().toISOString(), 'text/plain', 'vera-drive-check.txt'));
+    try { Drive.Files.remove(id); } catch (e) { try { Drive.Files.update({ trashed: true }, id); } catch (e2) {} }
+    return { ok: true, folder: folder, note: 'VERA can save files to its own Drive folders.' };
+  } catch (e) {
+    return { ok: false, folder: folder, error: String(e && e.message || e).slice(0, 300), fix: veraDriveErrorText_(e && e.message) };
+  }
+}
+
+/** GET drive_check (owner only). */
+function webDriveCheck_() {
+  if (typeof peopleOwnerOnly_ === 'function' && peopleOwnerOnly_()) return peopleOwnerOnly_();
+  var r = veraDriveCheck(); r.ok = r.ok === true; return Object.assign({ checked: true }, r);
 }

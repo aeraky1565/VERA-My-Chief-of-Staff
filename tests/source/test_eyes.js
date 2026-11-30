@@ -32,6 +32,7 @@ function fakeSheet(name) {
       setFontWeight() { return this; }, setBackground() { return this; }, setFontColor() { return this; }, setNumberFormat() { return this; } }),
     appendRow: row => { grid.push(row.slice()); }, deleteRow: r => { grid.splice(r - 1, 1); }, setFrozenRows() {} };
 }
+const DRIVE_STATE = {};
 const ss = { getSheetByName: n => STORE[n] ? fakeSheet(n) : null, insertSheet: n => { STORE[n] = []; return fakeSheet(n); } };
 const S = {
   getSpreadsheet: () => ss, TABS: { FLAGS: 'Flags' }, CLAUDE_API_URL: 'https://example.test/claude', CLAUDE_MODEL: 'm', getApiKey: () => 'k',
@@ -39,7 +40,7 @@ const S = {
   Session: { getScriptTimeZone: () => 'UTC' },
   Utilities: { getUuid: () => String(Math.random()).slice(2, 10) + '-' + String(Math.random()).slice(2, 10), formatDate: (d, tz, f) => '2026-11-20',
     base64Decode: s => Buffer.from(s, 'base64'), base64Encode: b => Buffer.from(b).toString('base64'), newBlob: (bytes, mime, name) => ({ bytes, mime, name, getName: () => name }) },
-  // The Drive service with "files VERA creates" (DriveSave.js): folders found by name, else made.
+  // The Drive service with "files VERA creates" (DriveSave.js): VERA's own folder, made once and remembered.
   Drive: { Files: {
     list: o => ({ files: FOLDERS.filter(f => o.q.indexOf("name = '" + f.name + "'") !== -1).map(f => ({ id: f.id })) }),
     create: (meta, blob) => { if (!blob) { const f = { id: 'FOLDER' + (FOLDERS.length + 1), name: meta.name }; FOLDERS.push(f); return { id: f.id }; }
@@ -52,6 +53,8 @@ const S = {
   getHealthAppointments_: () => [{ person: 'Sam', type: 'Eye Exam', provider: 'Dr. Iris', lastVisit: '2025-12-01', nextDue: '2026-12-01', daysUntil: 11, scheduledNext: null },
     { person: 'Pat', type: 'Dental', provider: 'Dr. Chu', lastVisit: '2026-05-01', nextDue: '2026-11-01', daysUntil: -19 }],
   upsertKeyedFlags_: (sheet, prefix, source, wanted, day) => { FLAGS.push({ prefix, source, wanted: JSON.parse(J(wanted)), day }); },
+  // DriveSave.js remembers the folders it made (state bundle DRIVE).
+  veraStateGet_: b => Object.assign({}, DRIVE_STATE[b] || {}), veraStateSet_: (b, p) => { DRIVE_STATE[b] = Object.assign({}, DRIVE_STATE[b] || {}, p); },
 };
 vm.createContext(S);
 vm.runInContext(extractFn(CODE, 'ensureSheet'), S);

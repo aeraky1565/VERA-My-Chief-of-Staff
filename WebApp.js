@@ -189,6 +189,7 @@ function doGet(e) {
       case 'gift_cards':              return jsonOut_(webGetGiftCards_());    // GiftCards.js — Home Front › Savings › Gift cards (numbers masked)
       case 'gc_nudges':               return jsonOut_(webGcNudges_());        // GiftCards.js — balance per store, for the grocery run, the list and Which card
       case 'airport_ride':            return jsonOut_(webAirportRide_(e.parameter));   // AirportRide.js — drive & park, Uber or dropped off, for a trip from a home airport
+      case 'drive_check':             return jsonOut_(webDriveCheck_());               // DriveSave.js — can VERA save to its Drive folders? (owner)
       case 'ar_spot_photo':           return jsonOut_(webArSpotPhoto_(e.parameter));   // AirportRide.js — the photo of where you parked
       case 'subscriptions':           return jsonOut_(webGetSubscriptions_()); // Subscriptions.js — Home Front › Subscriptions: costs, card credits, Verizon perks, end dates
       case 'eyes':                    return jsonOut_(webGetEyes_()); // Eyes.js — Health › Care › Eyes: glasses and contacts prescriptions, usual brands, orders, supply

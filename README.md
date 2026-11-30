@@ -4208,6 +4208,16 @@ On each person's wish list (People › Wish lists, `WishLists.js` `wishMarkClaim
 
 A ticked checkbox's line-through isn't real strikethrough: Apps Script and the Docs API return a ticked and an unticked item alike. So VERA also reads each doc's Markdown export (Drive `files.export`, `text/markdown`), where a ticked item is `- [x]`, and counts those items, and ticked boxes in the gift table, as crossed out (`wishMdTicks_`, `wishApplyTicks_`). If the export fails, it falls back to strikethrough only.
 
+### Saving files to Drive (note pictures, prescription photos, where you parked)
+
+`DriveSave.js` `veraDriveSave_` saves into folders VERA made itself, using the narrow `drive.file` permission. VERA can *see* all of Drive (`drive.readonly`) but can only *write* where it created things. So it doesn't look folders up by name, which could find a folder of yours that it can't write to. It makes its own folder once and remembers the id (state bundle `DRIVE`). If Drive refuses that folder, VERA makes a fresh one and tries once more.
+
+When a save fails, the message says why:
+
+- **"VERA needs your OK to save files in Drive":** the deployment was approved before `drive.file` was added. Open the Apps Script project, pick `veraDriveCheck` in the function list and press Run, then approve. This is a one-time step.
+- **System › Checks › API health › Drive saving › Check** saves and removes a test file, and shows ok or what to do (route `drive_check`, owner only).
+- A prescription is saved even when only its photo fails, and the screen says the photo didn't go to Drive.
+
 ### Getting to the airport: drive and park, Uber, or dropped off
 
 A card in the trip summary (`AirportRide.js`, `TsAirportRide`) for a trip whose first flight leaves from, and whose last flight lands at, the same home airport (Config `home_airports`). A trip out of IAD and back into DCA gets no card.

@@ -44,7 +44,7 @@ const CONTROLS = [
   ['an expired prescription is only Medium', srv(EY, "urgency: d < 0 ? 'High' : 'Medium' };", "urgency: 'Medium' };")],
   ['the dentist shows as the eye exam', srv(EY, ".filter(function(a) { return /eye|optom|ophthal/i.test(a.type); })", ".filter(function(a) { return true; })")],
   ['the nightly step is gone', srv('NightlyRunner.js', "    S('checkEyes_', 1, function() { checkEyes_(); }),\n", "")],
-  ['the folder is made every time', srv('DriveSave.js', "if (found && found.files && found.files.length) return found.files[0].id;", "")],
+  ['the folder is made every time', srv('DriveSave.js', "  if (known) return known;\n", "")],
   ['full Drive access is asked for', b => ({ 'appsscript.json': swap(b['appsscript.json'], '"https://www.googleapis.com/auth/drive.file"', '"https://www.googleapis.com/auth/drive"') })],
   ['the household’s names are ignored', srv(EY, "try { cvPeople_((getHouseholdInfoData_() || {}).sections || []).forEach(add); } catch (e) {}", "")],
   ['the “Owner” placeholder shows as a person', srv(EY, "if (on && on !== 'Owner') add(on);", "if (on) add(on);")],

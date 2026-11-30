@@ -13942,7 +13942,7 @@ function EyesTab(props){var h=React.createElement,C=EYC;
   var save=function(withPhoto){var f=form;setBusy(true);
     apiPost(props.apiUrl,props.apiToken,{action:'eye_save',person:who,kind:f.kind,values:f.values,exam:f.exam,expires:f.expires,doctor:f.doctor,lens:f.lens,wear:f.wear,confirmed:true,
       imageBase64:withPhoto&&f.file?f.file.base64:undefined,mime:withPhoto&&f.file?f.file.mime:undefined}).then(function(r){setBusy(false);
-      if(!r||r.ok===false){setF('err',(r&&r.error)||'Not saved.');return;}setForm(null);flash('Saved '+who+'’s '+f.kind+' prescription'+(withPhoto&&f.file?' with the photo.':'.'));load();}).catch(function(e){setBusy(false);setF('err',e.message);});};
+      if(!r||r.ok===false){setF('err',(r&&r.error)||'Not saved.');return;}setForm(null);flash(r.photoError?'Saved '+who+'’s '+f.kind+' prescription, but the photo didn’t go to Drive: '+r.photoError:'Saved '+who+'’s '+f.kind+' prescription'+(withPhoto&&f.file?' with the photo.':'.'));load();}).catch(function(e){setBusy(false);setF('err',e.message);});};
   var formEl=null;
   if(form){var prev=cur(form.kind),cols=EY_GRID[form.kind],diff=prev?['od','os'].reduce(function(a,e){cols.forEach(function(c){var k=e+c[1],x=String(prev[k]||''),y=String(form.values[k]||'');if(y&&x!==y)a.push(e.toUpperCase()+' '+c[0]+' '+(x||'—')+' → '+y);});return a;},[]):[];
     formEl=card('ey-form',[title('New prescription · '+who),

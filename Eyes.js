@@ -237,11 +237,13 @@ function webEyeSave_(body) {
   var clean = eyRxClean_(kind, b.values || {}, []);
   if (!(EY_FIELDS_[kind] || []).some(function(f) { return clean.values[f]; })) return { ok: false, error: 'Add at least the sphere (SPH or PWR) for one eye.' };
   if (clean.unsure.length && !b.confirmed) return { ok: false, unsure: clean.unsure, error: 'Check the marked numbers, then save again.' };
-  var photo = eyText_(b.photo);
+  var photo = eyText_(b.photo), photoError = '';
   if (b.imageBase64) {
     var f = eyCheckFile_(b); if (f.error) return { ok: false, error: f.error };
     var ext = f.mime === 'application/pdf' ? '.pdf' : '';
-    photo = veraDriveSave_(EY_FOLDER_, Utilities.newBlob(Utilities.base64Decode(f.b64), f.mime, person + ' ' + kind + ' ' + (exam || eyToday_()) + ext));
+    // The prescription is saved even when Drive refuses the photo; you're told why.
+    try { photo = veraDriveSave_(EY_FOLDER_, Utilities.newBlob(Utilities.base64Decode(f.b64), f.mime, person + ' ' + kind + ' ' + (exam || eyToday_()) + ext)); }
+    catch (e) { Logger.log('eye_save photo: ' + e.message); photoError = veraDriveErrorText_(e.message); }
   }
   return tiLocked_(function() {
     var sh = eySheet_(EY_RX_TAB_, EY_RX_HEADERS_), id = eyText_(b.id) || tiMintId_('EY-');
@@ -250,7 +252,7 @@ function webEyeSave_(body) {
     row.push(eyText_(b.lens).slice(0, 80), eyText_(b.wear).slice(0, 30), photo, eyText_(b.notes).slice(0, 300), new Date().toISOString());
     var at = tiRowOf_(sh, EY_RX_HEADERS_.length, id);
     sh.getRange(at === -1 ? sh.getLastRow() + 1 : at, 1, 1, EY_RX_HEADERS_.length).setNumberFormat('@').setValues([row]);
-    return { ok: true, id: id, photo: photo, expires: row[4] };
+    return { ok: true, id: id, photo: photo, expires: row[4], photoError: photoError };
   });
 }
 
