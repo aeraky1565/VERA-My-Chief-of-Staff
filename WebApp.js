@@ -182,6 +182,7 @@ function doGet(e) {
       case 'recent_transactions':     return jsonOut_(webGetRecentTransactions_());
       case 'dest_weather':            return jsonOut_(webGetDestWeather_(e));
       case 'get_flight_insights':     return jsonOut_(webGetFlightInsights_(e));
+      case 'airport_countries':       return jsonOut_(webAirportCountries_(e)); // travel card: which legs cross a border
       case 'cashflow':                return jsonOut_(webGetCashflow_(e));
       case 'bills_schedule':          return jsonOut_(webGetBillsSchedule_()); // BillSchedule.js — tracker amounts + VERA's Bill Schedule
       case 'bills_reconcile':         return jsonOut_(webGetBillsReconcile_(e));
@@ -944,6 +945,14 @@ function webGetStatus_() {
         }
       }
     }
+  } catch(e) {}
+  // The card needs to know which airports are home (drive there, customs on the
+  // way back) and the home country (which legs are international).
+  try {
+    var tcCfg = getConfigValues();
+    travelConfig.home_airports = String(tcCfg['home_airports'] || 'IAD, DCA, BWI').toUpperCase()
+      .split(/[^A-Z]+/).filter(function(c) { return /^[A-Z]{3}$/.test(c); });
+    travelConfig.home_country = String(tcCfg['home_country'] || 'United States').trim() || 'United States';
   } catch(e) {}
 
   if (!sheet || sheet.getLastRow() < 2) {
@@ -2934,6 +2943,31 @@ function resolveIataCountry_(iata, cache) {
     if (cache) cache[key] = null;
     return null;
   }
+}
+
+/**
+ * GET ?action=airport_countries&codes=LHR,ORD
+ * The country of each airport, so the travel card knows which legs cross a
+ * border (international check-in time going out, customs coming home).
+ * Cached for six hours per code; an airport that can't be looked up is left out.
+ */
+function webAirportCountries_(e) {
+  var p = (e && e.parameter) || {};
+  var codes = String(p.codes || '').toUpperCase().split(/[^A-Z]+/)
+    .filter(function(c) { return /^[A-Z]{3}$/.test(c); }).slice(0, 12);
+  var out = {}, cache = null, memo = {};
+  try { cache = CacheService.getScriptCache(); } catch (err) {}
+  codes.forEach(function(c) {
+    var hit = null;
+    try { hit = cache && cache.get('iata_country_' + c); } catch (err) {}
+    if (hit) { out[c] = hit; return; }
+    var country = resolveIataCountry_(c, memo);
+    if (country) {
+      out[c] = country;
+      try { if (cache) cache.put('iata_country_' + c, country, 21600); } catch (err) {}
+    }
+  });
+  return { ok: true, countries: out };
 }
 
 /**
