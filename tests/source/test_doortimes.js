@@ -97,7 +97,7 @@ check('home parts name customs', /20 customs/.test(S.travelHomeParts_(T([fl('LHR
 
 [APP, LITE].forEach((s, i) => {
   const w = i ? 'lite' : 'full';
-  check(w + ': card uses the helper, not the old customs-on-departure sum', s.indexOf('var doors=travelDoorTimes_(todayFlights,cfg,airportCountries)') !== -1 && s.indexOf('customsMin(depAirport)') === -1);
+  check(w + ': card uses the helper, not the old customs-on-departure sum', s.indexOf('var doors=travelDoorTimes_(todayFlights,cfg,airportCountries,driveTimes)') !== -1 && s.indexOf('customsMin(depAirport)') === -1);
   check(w + ': asks the server for airport countries', s.indexOf("action:'airport_countries'") !== -1);
   check(w + ': leave-by shows any travel day, not only the first', s.indexOf('doorOutTime=isDepartureDay') === -1);
 });

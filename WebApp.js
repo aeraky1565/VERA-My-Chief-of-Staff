@@ -183,6 +183,7 @@ function doGet(e) {
       case 'dest_weather':            return jsonOut_(webGetDestWeather_(e));
       case 'get_flight_insights':     return jsonOut_(webGetFlightInsights_(e));
       case 'airport_countries':       return jsonOut_(webAirportCountries_(e)); // travel card: which legs cross a border
+      case 'airport_drive':           return jsonOut_(webAirportDrive_(e.parameter)); // AirportDrive.js — typical traffic to/from the airport at that hour
       case 'cashflow':                return jsonOut_(webGetCashflow_(e));
       case 'bills_schedule':          return jsonOut_(webGetBillsSchedule_()); // BillSchedule.js — tracker amounts + VERA's Bill Schedule
       case 'bills_reconcile':         return jsonOut_(webGetBillsReconcile_(e));

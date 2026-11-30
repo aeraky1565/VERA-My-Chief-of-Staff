@@ -4502,6 +4502,14 @@ Add these rows to the `Config` tab (`Setting` | `Value`). All keys are read via 
 | `travel_customs_buffer` | `60` | Travel card | Customs on landing, only when the last leg came from abroad (none after a US preclearance airport such as Toronto or Dublin, where it's counted before you board instead) |
 | `travel_<key>_XXX` | — | Travel card | Any of the above for one airport, home or not (e.g. `travel_transit_buffer_IAD`, `travel_terminal_buffer_LHR`); otherwise the general one |
 
+**Typical traffic to and from the airport (AirportDrive.js).** The "getting there" and "getting home" minutes come from Google's Distance Matrix, using the same Maps key as trip legs (`GOOGLE_STATIC_MAPS_API_KEY`). VERA asks for the typical travel time at the weekday and quarter hour you'd be on the road: `departure_time` plus `traffic_model=best_guess`, which uses Google's historical traffic for that slot. The answer is saved in the TravelLegs tab under a mode such as `driving@Tue-15:30` and reused for that slot.
+- **Going out:** it asks twice, once to place the drive and once at that hour, and uses the slower answer.
+- **Where from:** home (`home_address`) to a home airport, or where you stayed the night before to an airport anywhere else.
+- **Coming home:** from the airport to home, starting after bags and customs. An overnight landing counts as the next day.
+- **How you travel:** the trip's Airport Ride choice. Drive & park adds `travel_park_shuttle[_CODE]` (default 15). Uber adds `travel_uber_wait` (default 10) going out. Dropped off adds nothing.
+- **When there's no choice:** Config `travel_airport_mode` (drive / park / uber / dropoff / transit), or `travel_away_mode` abroad (taxi / transit). Transit uses schedules.
+- **Fallback:** with no key, no address or no answer, the card uses `travel_transit_buffer` plus the weekday rush-hour extra.
+
 **How the travel card works it out.** *Leave by* = first departure − (getting there, + rush-hour extra on a weekday rush-hour drive, + curb to gate + international extra + boarding, domestic or international by the first flight), shown on every day with a flight; customs is never counted going out. *Est. home by* = landing + bags + customs (only from abroad) + getting home, shown only when the day ends at a home airport (Config `home_airports`). The card asks the server (`airport_countries`) which country each away airport is in, compared with Config `home_country`; an airport it can't place counts as domestic.
 
 ---
