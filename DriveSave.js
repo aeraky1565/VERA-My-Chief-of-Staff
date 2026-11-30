@@ -15,6 +15,8 @@
 // ============================================================
 
 var VERA_DRIVE_FOLDER_MIME_ = 'application/vnd.google-apps.folder';
+// Google's wordings for "the owner hasn't approved drive.file yet" (a new folder can't help).
+var VERA_DRIVE_NEEDS_OK_ = /authentication scopes|authorization is required|authorization-is-required|do not have permission to call|Required permissions|has not granted/i;
 
 function veraDriveFolders_() {
   try { return JSON.parse(veraStateGet_('DRIVE').DRIVE_FOLDERS || '{}') || {}; } catch (e) { return {}; }
@@ -37,7 +39,7 @@ function veraDriveFolderId_(name) {
 /** Pure: does Drive's error mean the folder (not the permission grant) is the problem? */
 function veraDriveFolderRefused_(msg) {
   var m = String(msg || '');
-  return !/authentication scopes|authorization is required/i.test(m) && /(insufficient ?permissions?|not have sufficient permissions|file not found|notFound|403|404)/i.test(m);
+  return !VERA_DRIVE_NEEDS_OK_.test(m) && /(insufficient ?permissions?|not have sufficient permissions|file not found|notFound|403|404)/i.test(m);
 }
 
 /** Saves a blob into VERA's folder by that name → the new file's id. Retries once in a fresh folder if Drive refuses the old one. */
@@ -55,8 +57,8 @@ function veraDriveSave_(folderName, blob) {
 /** Pure: Google's error in plain words, with what to do. */
 function veraDriveErrorText_(msg) {
   var m = String(msg || '');
-  if (/authentication scopes|authorization is required|has not granted|ScriptError.*auth/i.test(m))
-    return 'VERA needs your OK to save files in Drive. Open the Apps Script project, run veraDriveCheck, and approve. Then try again.';
+  if (VERA_DRIVE_NEEDS_OK_.test(m))
+    return 'VERA hasn’t been given permission to save files in Drive yet. In the Apps Script project, pick veraDriveCheck, press Run and choose Allow. Then press Check again.';
   if (/permission|forbidden|403/i.test(m)) return 'Drive refused the save (permission). Run veraDriveCheck in the Apps Script project to see why.';
   return 'Couldn’t save to Drive: ' + m.slice(0, 160);
 }

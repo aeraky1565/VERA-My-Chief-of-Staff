@@ -4214,7 +4214,7 @@ A ticked checkbox's line-through isn't real strikethrough: Apps Script and the D
 
 When a save fails, the message says why:
 
-- **"VERA needs your OK to save files in Drive":** the deployment was approved before `drive.file` was added. Open the Apps Script project, pick `veraDriveCheck` in the function list and press Run, then approve. This is a one-time step.
+- **"VERA hasn't been given permission to save files in Drive yet"** (Google says "You do not have permission to call drive.files.create. Required permissions: …drive.file", or "insufficient authentication scopes"): the deployment was approved before `drive.file` was added. Open the Apps Script project, pick `veraDriveCheck` in the function list, press Run, and choose Allow (if Google warns "app isn't verified": Advanced → Go to VERA). This is a one-time step. If no approval screen appears, remove VERA at myaccount.google.com → Security → Third-party connections and run it again.
 - **System › Checks › API health › Drive saving › Check** saves and removes a test file, and shows ok or what to do (route `drive_check`, owner only).
 - A prescription is saved even when only its photo fails, and the screen says the photo didn't go to Drive.
 

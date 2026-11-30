@@ -50,8 +50,12 @@ err = ''; try { S.veraDriveSave_('VERA Eyes', blob); } catch (e) { err = e.messa
 check('a missing permission grant isn\'t retried (a new folder wouldn\'t help)', /authentication scopes/.test(err) && CALLS.length === 1);
 
 console.log('\nin plain words');
-check('missing grant → run veraDriveCheck and approve', /run veraDriveCheck, and approve/.test(S.veraDriveErrorText_('Request had insufficient authentication scopes.')));
-check('…also "authorization is required"', /approve/.test(S.veraDriveErrorText_('Authorization is required to perform that action.')));
+check('missing grant → run veraDriveCheck and approve', /pick veraDriveCheck, press Run and choose Allow/.test(S.veraDriveErrorText_('Request had insufficient authentication scopes.')));
+check('…also "authorization is required"', /choose Allow/.test(S.veraDriveErrorText_('Authorization is required to perform that action.')));
+const LIVE = 'You do not have permission to call drive.files.create. Required permissions: https://www.googleapis.com/auth/drive.file. For more information, see https://developers.google.com/apps-script/guides/support/troubleshooting#authorization-is-required';
+check('Google\'s actual wording from the live check → the approve-once steps', /pick veraDriveCheck, press Run and choose Allow/.test(S.veraDriveErrorText_(LIVE)), S.veraDriveErrorText_(LIVE));
+check('…the same wording without the help link', /choose Allow/.test(S.veraDriveErrorText_('You do not have permission to call drive.files.create. Required permissions: https://www.googleapis.com/auth/drive.file.')));
+check('…and it isn\'t retried in a fresh folder', S.veraDriveFolderRefused_(LIVE) === false);
 check('a permission refusal says so', /refused the save \(permission\)/.test(S.veraDriveErrorText_('The user does not have sufficient permissions for file X.')));
 check('anything else is passed on, short', /^Couldn’t save to Drive: Rate limit/.test(S.veraDriveErrorText_('Rate limit exceeded')) && S.veraDriveErrorText_('x'.repeat(500)).length < 200);
 
