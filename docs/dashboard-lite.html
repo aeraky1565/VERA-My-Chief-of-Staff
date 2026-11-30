@@ -16477,8 +16477,9 @@ var tip=stale&&!terminal?'Status is NOT live — last successful check was '+(ag
 return/*#__PURE__*/React.createElement("span",{title:tip,style:{fontSize:10,fontWeight:700,padding:'2px 7px',borderRadius:10,color:color,background:bg,letterSpacing:0.3,whiteSpace:'nowrap'}},label);}
 
 // Leave-by / home-by for the travel card (pure; tested in test_doortimes.js).
-// Leave by = first departure - (getting there + at the terminal + international
-// check-in extra when any leg today crosses a border). Customs is never counted
+// Leave by = first departure - (getting there + curb to gate + international
+// check-in extra when any leg today crosses a border + boarding: be at the gate
+// when boarding starts, earlier for an international first flight). Customs is never counted
 // going out, except at a US preclearance airport (Canada, Dublin, Abu Dhabi...),
 // where you clear US customs before you board.
 // Home by (only when the day ends at a home airport) = landing + deplane & bags
@@ -16498,14 +16499,15 @@ function travelDoorTimes_(flights,cfg,countries){cfg=cfg||{};countries=countries
   var from=first.from;var fromHome=!!from&&home.indexOf(from)!==-1;
   var oTransit=num('transit_buffer',from,120),oTerminal=num('terminal_buffer',from,0),oIntl=intl?num('intl_extra',from,45):0;
   var oCustoms=(from&&TRAVEL_PRECLEAR_[from]&&country(first.to)===homeCountry&&crosses(first)===true)?num('customs_buffer',from,60):0;
-  var oTotal=oTransit+oTerminal+oIntl+oCustoms;
-  var out={time:travelAddMin_(flights[0].startTime,-oTotal),airport:from,fromHome:fromHome,intl:intl,intlUnknown:unknown,transit:oTransit,terminal:oTerminal,intlExtra:oIntl,customs:oCustoms,total:oTotal};
+  var firstIntl=crosses(first)===true;var oBoard=firstIntl?num('boarding_buffer_intl',from,50):num('boarding_buffer',from,30);
+  var oTotal=oTransit+oTerminal+oIntl+oCustoms+oBoard;
+  var out={time:travelAddMin_(flights[0].startTime,-oTotal),airport:from,fromHome:fromHome,intl:intl,intlUnknown:unknown,transit:oTransit,terminal:oTerminal,intlExtra:oIntl,customs:oCustoms,boarding:oBoard,boardingIntl:firstIntl,total:oTotal};
   var homeBy=null;var to=last.to;
   if(to&&home.indexOf(to)!==-1){var lastIntl=crosses(last)===true&&!TRAVEL_PRECLEAR_[last.from];
     var hBags=num('bags_buffer',to,20),hCustoms=lastIntl?num('customs_buffer',to,60):0,hTransit=num('transit_buffer',to,120);var hTotal=hBags+hCustoms+hTransit;
     homeBy={time:travelAddMin_(flights[flights.length-1].endTime,hTotal),airport:to,intl:lastIntl,preclear:!!(last.from&&TRAVEL_PRECLEAR_[last.from]&&crosses(last)===true),bags:hBags,customs:hCustoms,transit:hTransit,total:hTotal};}
   return{out:out,home:homeBy};}
-function travelOutParts_(o){if(!o)return '';var p=[o.transit+' min '+(o.fromHome?'getting there':'from where you stay'),o.terminal+' at the terminal'];if(o.intlExtra)p.push(o.intlExtra+' international check-in');if(o.customs)p.push(o.customs+' US customs before you board');return p.join(' · ');}
+function travelOutParts_(o){if(!o)return '';var p=[o.transit+' min '+(o.fromHome?'getting there':'from where you stay'),o.terminal+' at the terminal'];if(o.intlExtra)p.push(o.intlExtra+' international check-in');if(o.customs)p.push(o.customs+' US customs before you board');p.push(o.boarding+' boarding ('+(o.boardingIntl?'international':'domestic')+')');return p.join(' · ');}
 function travelHomeParts_(h){if(!h)return '';var p=[h.bags+' min off the plane & bags'];if(h.customs)p.push(h.customs+' customs');else if(h.preclear)p.push('customs done before you boarded');p.push(h.transit+' getting home');return p.join(' · ');}
 function ActiveTravelCard({trip,apiUrl,apiToken,onViewItinerary,travelConfig,departing}){var tripKey=trip.startDate+'|'+trip.label;var _dCard=new Date();var today=_dCard.getFullYear()+'-'+String(_dCard.getMonth()+1).padStart(2,'0')+'-'+String(_dCard.getDate()).padStart(2,'0');var _dCardTmrw=new Date(_dCard);_dCardTmrw.setDate(_dCardTmrw.getDate()+1);var tomorrowStr=_dCardTmrw.getFullYear()+'-'+String(_dCardTmrw.getMonth()+1).padStart(2,'0')+'-'+String(_dCardTmrw.getDate()).padStart(2,'0');// When banner fires "departing tomorrow", shift the display day to tomorrow so
 // flights, hotel and door-out time reflect the actual departure day.

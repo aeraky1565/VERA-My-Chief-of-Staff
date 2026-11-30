@@ -11,7 +11,7 @@ FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); }
 const swap = (src, from, to) => { if (src.indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); return src.split(from).join(to); };
 const T = 'test_doortimes.js';
 const CONTROLS = [
-  ['customs counted going out again', APPF, "var oTotal=oTransit+oTerminal+oIntl+oCustoms;", "var oTotal=oTransit+oTerminal+oIntl+oCustoms+num('customs_buffer',from,60);"],
+  ['customs counted going out again', APPF, "var oTotal=oTransit+oTerminal+oIntl+oCustoms+oBoard;", "var oTotal=oTransit+oTerminal+oIntl+oCustoms+oBoard+num('customs_buffer',from,60);"],
   ['no international check-in extra', APPF, "oIntl=intl?num('intl_extra',from,45):0;", "oIntl=0;"],
   ['only the first leg decides international', APPF, "var intl=legs.some(function(l){return crosses(l)===true;});", "var intl=crosses(first)===true;"],
   ['customs on every landing at home', APPF, "var lastIntl=crosses(last)===true&&!TRAVEL_PRECLEAR_[last.from];", "var lastIntl=true;"],
@@ -20,6 +20,9 @@ const CONTROLS = [
   ['home-by at any airport', APPF, "if(to&&home.indexOf(to)!==-1){", "if(to){"],
   ['per-airport keys ignored', APPF, "function num(k,code,def){var v=code?cfg[k+'_'+code]:null;", "function num(k,code,def){var v=null;"],
   ['leave-by only on the first day', APPF, "var doorOutTime=doorOut&&doorOut.time;", "var doorOutTime=isDepartureDay&&doorOut&&doorOut.time;"],
+  ['boarding left out', APPF, "var oTotal=oTransit+oTerminal+oIntl+oCustoms+oBoard;", "var oTotal=oTransit+oTerminal+oIntl+oCustoms;"],
+  ['international boarding never used', APPF, "var oBoard=firstIntl?num('boarding_buffer_intl',from,50):num('boarding_buffer',from,30);", "var oBoard=num('boarding_buffer',from,30);"],
+  ['boarding by the whole day, not the first flight', APPF, "var firstIntl=crosses(first)===true;", "var firstIntl=intl;"],
   ['countries not cached', WEBF, "if (hit) { out[c] = hit; return; }", ""],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) })]);
 

@@ -4492,13 +4492,15 @@ Add these rows to the `Config` tab (`Setting` | `Value`). All keys are read via 
 | `finance_skip_categories` | (built-in default) | Finance | Comma-separated transaction categories to exclude from spend analysis |
 | `summary_sheet:SourceName` | — | Summaries | External sheet metric hook: `SheetID\|TabName\|CellRef\|metric_name` |
 | `travel_transit_buffer` | `120` | Travel card | Minutes getting to the airport (from home, or from where you stay when flying out of another airport) and getting home after landing |
-| `travel_terminal_buffer` | `0` | Travel card | Minutes from the curb to the gate (security, walking, boarding) |
-| `travel_intl_extra` | `45` | Travel card | Extra minutes going out when any of the day's legs crosses a border (check-in and bag cut-offs, document check) |
+| `travel_terminal_buffer` | `0` | Travel card | Minutes from the curb to the gate (security, walking) |
+| `travel_boarding_buffer` | `30` | Travel card | Be at the gate this long before a domestic first flight (boarding starts) |
+| `travel_boarding_buffer_intl` | `50` | Travel card | Same, when the day's first flight is international (boarding starts earlier) |
+| `travel_intl_extra` | `45` | Travel card | Extra minutes going out when any of the day's legs crosses a border (counter document check, bag cut-off) |
 | `travel_bags_buffer` | `20` | Travel card | Minutes off the plane and at the bag belt, on the way home |
 | `travel_customs_buffer` | `60` | Travel card | Customs on landing, only when the last leg came from abroad (none after a US preclearance airport such as Toronto or Dublin, where it's counted before you board instead) |
 | `travel_<key>_XXX` | — | Travel card | Any of the above for one airport, home or not (e.g. `travel_transit_buffer_IAD`, `travel_terminal_buffer_LHR`); otherwise the general one |
 
-**How the travel card works it out.** *Leave by* = first departure − (getting there + at the terminal + international extra), shown on every day with a flight; customs is never counted going out. *Est. home by* = landing + bags + customs (only from abroad) + getting home, shown only when the day ends at a home airport (Config `home_airports`). The card asks the server (`airport_countries`) which country each away airport is in, compared with Config `home_country`; an airport it can't place counts as domestic.
+**How the travel card works it out.** *Leave by* = first departure − (getting there + curb to gate + international extra + boarding, domestic or international by the first flight), shown on every day with a flight; customs is never counted going out. *Est. home by* = landing + bags + customs (only from abroad) + getting home, shown only when the day ends at a home airport (Config `home_airports`). The card asks the server (`airport_countries`) which country each away airport is in, compared with Config `home_country`; an airport it can't place counts as domestic.
 
 ---
 

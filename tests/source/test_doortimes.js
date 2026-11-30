@@ -20,24 +20,25 @@ const T = (flights, cfg, countries) => S.travelDoorTimes_(flights, cfg, countrie
 
 const CFG = { transit_buffer: 60, transit_buffer_IAD: 40, transit_buffer_DCA: 30, transit_buffer_BWI: 75,
   terminal_buffer: 50, terminal_buffer_IAD: 60, customs_buffer: 20, customs_buffer_IAD: 20,
-  intl_extra: 45, bags_buffer: 20, home_airports: ['IAD', 'DCA', 'BWI'], home_country: 'United States' };
+  intl_extra: 45, bags_buffer: 20, boarding_buffer: 30, boarding_buffer_intl: 50, home_airports: ['IAD', 'DCA', 'BWI'], home_country: 'United States' };
 const C = { LHR: 'United Kingdom', CDG: 'France', ORD: 'United States', YYZ: 'Canada', DUB: 'Ireland', MIA: 'United States' };
 const fl = (loc, s, e) => ({ location: loc, startTime: s, endTime: e, metadata: '' });
 
 let r = T([fl('IAD → ORD', '10:00', '11:30')], CFG, C);
-check('domestic from home: 40 drive + 60 terminal = 100 → 08:20', r.out && r.out.time === '08:20' && r.out.total === 100, JSON.stringify(r.out));
+check('domestic from home: 40 drive + 60 terminal + 30 boarding = 130 → 07:50', r.out && r.out.time === '07:50' && r.out.total === 130 && r.out.boarding === 30, JSON.stringify(r.out));
 check('domestic: no international extra, no customs going out', r.out.intlExtra === 0 && r.out.customs === 0);
 check('landing away: no home-by', r.home === null);
 
 r = T([fl('IAD → LHR', '18:00', '06:30')], CFG, C);
-check('international from home: +45 check-in → 40+60+45 = 145 → 15:35', r.out.time === '15:35' && r.out.intl === true, JSON.stringify(r.out));
+check('international from home: 40+60+45 check-in+50 intl boarding = 195 → 14:45', r.out.time === '14:45' && r.out.intl === true && r.out.boarding === 50, JSON.stringify(r.out));
 check('customs is never counted going out', r.out.customs === 0);
 
 r = T([fl('IAD → ORD', '07:00', '08:30'), fl('ORD → LHR', '10:00', '23:00')], CFG, C);
 check('connecting to an international leg counts as international at the first airport', r.out.intlExtra === 45 && r.out.airport === 'IAD');
+check('…but boarding follows the first flight (domestic)', r.out.boarding === 30 && r.out.boardingIntl === false);
 
 r = T([fl('LHR → IAD', '11:00', '14:00')], CFG, C);
-check('away international departure: general 60 + 50 + 45 → 155 before, from where you stay', r.out.total === 155 && r.out.fromHome === false && r.out.time === '08:25', JSON.stringify(r.out));
+check('away international departure: general 60 + 50 + 45 + 50 boarding → 205 before, from where you stay', r.out.total === 205 && r.out.fromHome === false && r.out.time === '07:35', JSON.stringify(r.out));
 check('home by from abroad: 20 bags + 20 customs (IAD) + 40 drive → 15:20', r.home && r.home.time === '15:20' && r.home.customs === 20 && r.home.intl === true, JSON.stringify(r.home));
 
 r = T([fl('LHR → ORD', '09:00', '12:00'), fl('ORD → IAD', '14:00', '17:00')], CFG, C);
@@ -47,7 +48,7 @@ r = T([fl('CDG → LHR', '09:00', '09:30')], CFG, C);
 check('flight between two foreign countries is international; general keys', r.out.intlExtra === 45 && r.out.transit === 60 && r.out.terminal === 50 && r.home === null);
 
 r = T([fl('YYZ → IAD', '12:00', '13:30')], CFG, C);
-check('preclearance airport: US customs before you board (+20 out)', r.out.customs === 20 && r.out.total === 60 + 50 + 45 + 20, JSON.stringify(r.out));
+check('preclearance airport: US customs before you board (+20 out)', r.out.customs === 20 && r.out.total === 60 + 50 + 45 + 20 + 50, JSON.stringify(r.out));
 check('preclearance: no customs on landing', r.home.customs === 0 && r.home.preclear === true);
 
 r = T([fl('MIA → BWI', '12:00', '14:30')], CFG, C);
@@ -63,9 +64,11 @@ check('codes come from the title when the location has none', r.out.airport === 
 r = T([{ title: '', location: 'Dulles', startTime: '18:00', endTime: '06:00', metadata: JSON.stringify({ origin: 'IAD', dest: 'LHR' }) }], CFG, C);
 check('codes from the flight metadata win', r.out.intl === true);
 check('no flights: nothing', T([], CFG, C).out === null);
-check('wraps past midnight', T([fl('IAD → ORD', '01:00', '02:00')], CFG, C).out.time === '23:20');
+check('wraps past midnight', T([fl('IAD → ORD', '01:00', '02:00')], CFG, C).out.time === '22:50');
+check('boarding per airport wins', T([fl('IAD → ORD', '10:00', '11:00')], Object.assign({}, CFG, { boarding_buffer_IAD: 40 }), C).out.boarding === 40);
+check('boarding defaults: 30 domestic, 50 international', T([fl('IAD → ORD', '10:00', '11:00')], {}, C).out.boarding === 30 && T([fl('IAD → LHR', '10:00', '11:00')], {}, C).out.boarding === 50);
 
-check('parts read in plain words', S.travelOutParts_(T([fl('IAD → LHR', '18:00', '06:30')], CFG, C).out) === '40 min getting there · 60 at the terminal · 45 international check-in');
+check('parts read in plain words', S.travelOutParts_(T([fl('IAD → LHR', '18:00', '06:30')], CFG, C).out) === '40 min getting there · 60 at the terminal · 45 international check-in · 50 boarding (international)');
 check('home parts name customs', /20 customs/.test(S.travelHomeParts_(T([fl('LHR → IAD', '11:00', '14:00')], CFG, C).home)));
 
 [APP, LITE].forEach((s, i) => {
@@ -74,6 +77,7 @@ check('home parts name customs', /20 customs/.test(S.travelHomeParts_(T([fl('LHR
   check(w + ': asks the server for airport countries', s.indexOf("action:'airport_countries'") !== -1);
   check(w + ': leave-by shows any travel day, not only the first', s.indexOf('doorOutTime=isDepartureDay') === -1);
 });
+check('config editor lists boarding', /\['Boarding starts \(domestic\)','travel_boarding_buffer'\]/.test(APP) && /\['Boarding starts \(international\)','travel_boarding_buffer_intl'\]/.test(APP));
 check('config editor lists the new keys', /\['International check-in extra','travel_intl_extra'\]/.test(APP) && /\['Off the plane & bags','travel_bags_buffer'\]/.test(APP));
 check('server: airport_countries route', /case 'airport_countries':\s+return jsonOut_\(webAirportCountries_\(e\)\)/.test(WEB));
 check('server: status sends home airports and home country', /travelConfig\.home_airports = /.test(WEB) && /travelConfig\.home_country = /.test(WEB));
