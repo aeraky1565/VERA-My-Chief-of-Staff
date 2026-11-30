@@ -68,6 +68,30 @@ check('wraps past midnight', T([fl('IAD → ORD', '01:00', '02:00')], CFG, C).ou
 check('boarding per airport wins', T([fl('IAD → ORD', '10:00', '11:00')], Object.assign({}, CFG, { boarding_buffer_IAD: 40 }), C).out.boarding === 40);
 check('boarding defaults: 30 domestic, 50 international', T([fl('IAD → ORD', '10:00', '11:00')], {}, C).out.boarding === 30 && T([fl('IAD → LHR', '10:00', '11:00')], {}, C).out.boarding === 50);
 
+// Weekday rush hour (2026-12-01 is a Tuesday, 2026-12-05 a Saturday)
+const RC = Object.assign({}, CFG, { intl_extra_IAD: 55, rush_extra: 30, rush_extra_IAD: 60, rush_hours: '06:30-09:30, 15:00-19:00' });
+const dfl = (loc, d, s, e) => ({ location: loc, date: d, startTime: s, endTime: e, metadata: '' });
+r = T([dfl('IAD → LHR', '2026-12-01', '13:00', '01:00')], RC, C);
+check('1pm international Tuesday from IAD: 40+60+55+50 = 205, no rush → 09:35', r.out.rush === 0 && r.out.time === '09:35', JSON.stringify(r.out));
+r = T([dfl('IAD → LHR', '2026-12-01', '18:00', '06:00')], RC, C);
+check('6pm international Tuesday: the drive falls in rush hour → +60', r.out.rush === 60 && r.out.total === 265 && r.out.time === '13:35', JSON.stringify(r.out));
+check('…and the breakdown says so', /40 min getting there \+ 60 rush hour/.test(S.travelOutParts_(r.out)));
+r = T([dfl('IAD → LHR', '2026-12-05', '18:00', '06:00')], RC, C);
+check('Saturday: no rush hour', r.out.rush === 0);
+r = T([dfl('LHR → IAD', '2026-12-01', '13:00', '16:00')], RC, C);
+check('drive home in rush hour: 16:00 + 20 + 20 → drive 16:40 → +60', r.home.rush === 60 && r.home.time === '18:20', JSON.stringify(r.home));
+r = T([dfl('LHR → IAD', '2026-12-01', '09:00', '12:00')], RC, C);
+check('drive home at midday: no rush', r.home.rush === 0);
+r = T([dfl('CDG → LHR', '2026-12-01', '19:00', '19:30')], RC, C);
+check('away airport uses the general rush extra', r.out.rush === 30, JSON.stringify(r.out));
+r = T([dfl('IAD → LHR', '2026-12-01', '18:00', '06:00')], Object.assign({}, RC, { rush_hours: '07:00-09:00' }), C);
+check('rush hours come from Config', r.out.rush === 0);
+r = T([dfl('LHR → IAD', '2026-12-04', '22:00', '07:00')], RC, C);
+check('overnight landing counts the next day (Friday night → Saturday morning: no rush)', r.home.rush === 0, JSON.stringify(r.home));
+r = T([dfl('LHR → IAD', '2026-12-06', '22:00', '07:00')], RC, C);
+check('Sunday night → Monday 07:40 drive: rush', r.home.rush === 60, JSON.stringify(r.home));
+check('server passes rush hours as text', /cfgKey === 'travel_rush_hours'\) \{ travelConfig\.rush_hours = /.test(WEB));
+check('config editor: rush extra and rush hours', /\['Rush-hour traffic extra','travel_rush_extra'\]/.test(APP) && /key:'travel_rush_hours'/.test(APP));
 check('parts read in plain words', S.travelOutParts_(T([fl('IAD → LHR', '18:00', '06:30')], CFG, C).out) === '40 min getting there · 60 at the terminal · 45 international check-in · 50 boarding (international)');
 check('home parts name customs', /20 customs/.test(S.travelHomeParts_(T([fl('LHR → IAD', '11:00', '14:00')], CFG, C).home)));
 

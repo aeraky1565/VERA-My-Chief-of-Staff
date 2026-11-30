@@ -938,6 +938,8 @@ function webGetStatus_() {
       var cfgData = cfgSheet.getDataRange().getValues();
       for (var ci = 0; ci < cfgData.length; ci++) {
         var cfgKey = String(cfgData[ci][0]).trim();
+        // Rush hours are text ("06:30-09:30, 15:00-19:00"); parseInt would keep only the 6.
+        if (cfgKey === 'travel_rush_hours') { travelConfig.rush_hours = String(cfgData[ci][1]).trim(); continue; }
         var cfgVal = parseInt(String(cfgData[ci][1]).trim(), 10);
         if (cfgKey.indexOf('travel_') === 0 && !isNaN(cfgVal)) {
           // strip 'travel_' prefix → e.g. 'transit_buffer', 'transit_buffer_IAD'

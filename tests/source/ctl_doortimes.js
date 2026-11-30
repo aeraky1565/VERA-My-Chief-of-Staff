@@ -23,6 +23,11 @@ const CONTROLS = [
   ['boarding left out', APPF, "var oTotal=oTransit+oTerminal+oIntl+oCustoms+oBoard;", "var oTotal=oTransit+oTerminal+oIntl+oCustoms;"],
   ['international boarding never used', APPF, "var oBoard=firstIntl?num('boarding_buffer_intl',from,50):num('boarding_buffer',from,30);", "var oBoard=num('boarding_buffer',from,30);"],
   ['boarding by the whole day, not the first flight', APPF, "var firstIntl=crosses(first)===true;", "var firstIntl=intl;"],
+  ['rush hour never added', APPF, "oTotal+=oRush;", ""],
+  ['rush hour on weekends too', APPF, "if(wd===0||wd===6)return 0;", ""],
+  ['rush ignored on the way home', APPF, "hTotal+=hRush;", ""],
+  ['overnight landing keeps the departure day', APPF, "_land+(_lst!=null&&_land<_lst?1440:0)+hBags", "_land+hBags"],
+  ['rush hours parsed as a number', WEBF, "if (cfgKey === 'travel_rush_hours') { travelConfig.rush_hours = String(cfgData[ci][1]).trim(); continue; }", ""],
   ['countries not cached', WEBF, "if (hit) { out[c] = hit; return; }", ""],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) })]);
 

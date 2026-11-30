@@ -6457,6 +6457,7 @@ var CF_GROUPS=[
   {id:'country',l:'Home country',type:'text',key:'home_country',f:['pretrip_briefing','places_autovisit']},
   {id:'airports',l:'Home airports',type:'chips',key:'home_airports',f:['aria_sync']},
   {id:'buffers',l:'Airport time',type:'buffers',f:['travel_day_briefing'],u:['Leave-by time']},
+  {id:'rush',l:'Rush hours (weekdays)',type:'text',key:'travel_rush_hours',ph:'06:30-09:30, 15:00-19:00',hint:'When a drive to or from the airport falls in these, the rush-hour extra is added.',u:['Leave-by time']},
   {id:'layover',l:'Warn on a short layover',type:'pair',keys:[['layover_domestic_min_hours','Domestic','h'],['layover_intl_min_hours','International','h']],f:['pretrip_briefing','aria_sync']}]},
  {g:'Time off',e:'🏖️',d:'Balances for this PTO year, side by side.',items:[
   {id:'pto',l:'PTO balances',type:'pto',f:['pto_planner'],n:['ptocal','vptocal']}]},
@@ -6480,7 +6481,7 @@ var CF_GROUPS=[
   {id:'sysret',l:'Keep the System Log',type:'num',key:'system_log_retention_days',unit:'days',u:['System Log tab']},
   {id:'quiet',l:'Quiet hours',type:'pair',keys:[['notif_quiet_start','From','(24 h)'],['notif_quiet_end','to','(24 h)']],u:['Notifications']},
   {id:'cap',l:'Pushes a day',type:'num',key:'notif_daily_cap',unit:'at most, then the morning email',u:['Notifications']}]}];
-var CF_BUF=[['Getting there','travel_transit_buffer'],['Curb to gate','travel_terminal_buffer'],['Boarding starts (domestic)','travel_boarding_buffer'],['Boarding starts (international)','travel_boarding_buffer_intl'],['International check-in extra','travel_intl_extra'],['Off the plane & bags','travel_bags_buffer'],['Customs (landing from abroad)','travel_customs_buffer']];
+var CF_BUF=[['Getting there','travel_transit_buffer'],['Curb to gate','travel_terminal_buffer'],['Boarding starts (domestic)','travel_boarding_buffer'],['Boarding starts (international)','travel_boarding_buffer_intl'],['International check-in extra','travel_intl_extra'],['Off the plane & bags','travel_bags_buffer'],['Rush-hour traffic extra','travel_rush_extra'],['Customs (landing from abroad)','travel_customs_buffer']];
 var CF_AIRPORTS=['IAD','DCA','BWI'];
 var CF_PTO=[['Vacation days','vacation_days'],['Personal hours','personal_hours'],['Rolled over','rollover_days'],['Kept in reserve','buffer_days'],['PTO year','year']];
 function cfKeysOf_(i){if(i.key)return [i.key];if(i.keys)return i.keys.map(function(k){return k[0];});if(i.type==='calgrid')return CF_CALCOLS.map(function(c){return c.k;});
@@ -14803,6 +14804,10 @@ var key=String(r.label).toLowerCase().trim();var num=typeof r.value==='number'?r
 var TRAVEL_PRECLEAR_={YYZ:1,YVR:1,YUL:1,YYC:1,YEG:1,YOW:1,YWG:1,YHZ:1,DUB:1,SNN:1,AUH:1,BDA:1,NAS:1,AUA:1};
 function travelLegCodes_(fl){var m={};try{m=JSON.parse((fl&&fl.metadata)||'{}')||{};}catch(e){}var c=String((fl&&fl.location)||'').match(/\b([A-Z]{3})\b/g)||[];if(c.length<2){var t=String((fl&&fl.title)||'').match(/\b([A-Z]{3})\b/g)||[];if(t.length>c.length)c=t;}return{from:m.origin||c[0]||null,to:m.dest||(c.length>1?c[c.length-1]:null)};}
 function travelAddMin_(timeStr,delta){if(!timeStr||!/^\d{1,2}:\d{2}/.test(timeStr))return null;var parts=timeStr.split(':');var total=parseInt(parts[0],10)*60+parseInt(parts[1],10)+delta;total=(total%1440+1440)%1440;return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');}
+function travelMinOf_(t){var m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?parseInt(m[1],10)*60+parseInt(m[2],10):null;}
+// Weekday rush hour: when the drive (start..start+drive, minutes of the day) overlaps a window in
+// Config travel_rush_hours (default 06:30-09:30, 15:00-19:00), add travel_rush_extra[_CODE] minutes.
+function travelRushMin_(cfg,code,date,start,drive,num){if(start==null)return 0;var dm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date||''));if(!dm)return 0;var day=new Date(+dm[1],+dm[2]-1,+dm[3]);while(start>=1440){day.setDate(day.getDate()+1);start-=1440;}while(start<0){day.setDate(day.getDate()-1);start+=1440;}var wd=day.getDay();if(wd===0||wd===6)return 0;var spec=String(cfg.rush_hours||'06:30-09:30,15:00-19:00');var hit=spec.split(',').some(function(w){var p=w.split('-');var a=travelMinOf_((p[0]||'').trim()),b=travelMinOf_((p[1]||'').trim());return a!=null&&b!=null&&start<b&&start+drive>a;});return hit?num('rush_extra',code,30):0;}
 function travelDoorTimes_(flights,cfg,countries){cfg=cfg||{};countries=countries||{};flights=flights||[];if(!flights.length)return{out:null,home:null};
   var home=(cfg.home_airports&&cfg.home_airports.length?cfg.home_airports:['IAD','DCA','BWI']).map(function(c){return String(c).toUpperCase();});
   var homeCountry=String(cfg.home_country||'United States');
@@ -14816,14 +14821,15 @@ function travelDoorTimes_(flights,cfg,countries){cfg=cfg||{};countries=countries
   var oCustoms=(from&&TRAVEL_PRECLEAR_[from]&&country(first.to)===homeCountry&&crosses(first)===true)?num('customs_buffer',from,60):0;
   var firstIntl=crosses(first)===true;var oBoard=firstIntl?num('boarding_buffer_intl',from,50):num('boarding_buffer',from,30);
   var oTotal=oTransit+oTerminal+oIntl+oCustoms+oBoard;
-  var out={time:travelAddMin_(flights[0].startTime,-oTotal),airport:from,fromHome:fromHome,intl:intl,intlUnknown:unknown,transit:oTransit,terminal:oTerminal,intlExtra:oIntl,customs:oCustoms,boarding:oBoard,boardingIntl:firstIntl,total:oTotal};
+  var _dep=travelMinOf_(flights[0].startTime);var oRush=_dep==null?0:travelRushMin_(cfg,from,flights[0].date,_dep-oTotal,oTransit,num);oTotal+=oRush;
+  var out={time:travelAddMin_(flights[0].startTime,-oTotal),airport:from,fromHome:fromHome,intl:intl,intlUnknown:unknown,transit:oTransit,terminal:oTerminal,intlExtra:oIntl,customs:oCustoms,boarding:oBoard,boardingIntl:firstIntl,rush:oRush,total:oTotal};
   var homeBy=null;var to=last.to;
   if(to&&home.indexOf(to)!==-1){var lastIntl=crosses(last)===true&&!TRAVEL_PRECLEAR_[last.from];
-    var hBags=num('bags_buffer',to,20),hCustoms=lastIntl?num('customs_buffer',to,60):0,hTransit=num('transit_buffer',to,120);var hTotal=hBags+hCustoms+hTransit;
-    homeBy={time:travelAddMin_(flights[flights.length-1].endTime,hTotal),airport:to,intl:lastIntl,preclear:!!(last.from&&TRAVEL_PRECLEAR_[last.from]&&crosses(last)===true),bags:hBags,customs:hCustoms,transit:hTransit,total:hTotal};}
+    var hBags=num('bags_buffer',to,20),hCustoms=lastIntl?num('customs_buffer',to,60):0,hTransit=num('transit_buffer',to,120);var hTotal=hBags+hCustoms+hTransit;var _lf=flights[flights.length-1],_land=travelMinOf_(_lf.endTime),_lst=travelMinOf_(_lf.startTime);var hRush=_land==null?0:travelRushMin_(cfg,to,_lf.date,_land+(_lst!=null&&_land<_lst?1440:0)+hBags+hCustoms,hTransit,num);hTotal+=hRush;
+    homeBy={time:travelAddMin_(flights[flights.length-1].endTime,hTotal),airport:to,intl:lastIntl,preclear:!!(last.from&&TRAVEL_PRECLEAR_[last.from]&&crosses(last)===true),bags:hBags,customs:hCustoms,transit:hTransit,rush:hRush,total:hTotal};}
   return{out:out,home:homeBy};}
-function travelOutParts_(o){if(!o)return '';var p=[o.transit+' min '+(o.fromHome?'getting there':'from where you stay'),o.terminal+' at the terminal'];if(o.intlExtra)p.push(o.intlExtra+' international check-in');if(o.customs)p.push(o.customs+' US customs before you board');p.push(o.boarding+' boarding ('+(o.boardingIntl?'international':'domestic')+')');return p.join(' · ');}
-function travelHomeParts_(h){if(!h)return '';var p=[h.bags+' min off the plane & bags'];if(h.customs)p.push(h.customs+' customs');else if(h.preclear)p.push('customs done before you boarded');p.push(h.transit+' getting home');return p.join(' · ');}
+function travelOutParts_(o){if(!o)return '';var p=[o.transit+' min '+(o.fromHome?'getting there':'from where you stay')+(o.rush?' + '+o.rush+' rush hour':''),o.terminal+' at the terminal'];if(o.intlExtra)p.push(o.intlExtra+' international check-in');if(o.customs)p.push(o.customs+' US customs before you board');p.push(o.boarding+' boarding ('+(o.boardingIntl?'international':'domestic')+')');return p.join(' · ');}
+function travelHomeParts_(h){if(!h)return '';var p=[h.bags+' min off the plane & bags'];if(h.customs)p.push(h.customs+' customs');else if(h.preclear)p.push('customs done before you boarded');p.push(h.transit+' getting home'+(h.rush?' + '+h.rush+' rush hour':''));return p.join(' · ');}
 function ActiveTravelCard({trip,apiUrl,apiToken,onViewItinerary,travelConfig,departing}){var tripKey=trip.startDate+'|'+trip.label;var _dCard=new Date();var today=_dCard.getFullYear()+'-'+String(_dCard.getMonth()+1).padStart(2,'0')+'-'+String(_dCard.getDate()).padStart(2,'0');var _dCardTmrw=new Date(_dCard);_dCardTmrw.setDate(_dCardTmrw.getDate()+1);var tomorrowStr=_dCardTmrw.getFullYear()+'-'+String(_dCardTmrw.getMonth()+1).padStart(2,'0')+'-'+String(_dCardTmrw.getDate()).padStart(2,'0');// When banner fires "departing tomorrow", shift the display day to tomorrow so
 // flights, hotel and door-out time reflect the actual departure day.
 var displayDay=departing?tomorrowStr:today;const[items,setItems]=React.useState(null);const itemsRef=React.useRef(null);itemsRef.current=items;const[flightStatuses,setFlightStatuses]=React.useState({});const[loadingItems,setLoadingItems]=React.useState(true);const[destWeather,setDestWeather]=React.useState(null);const[refreshingStatus,setRefreshingStatus]=React.useState(false);const[flightNote,setFlightNote]=React.useState('');const[flightInsights,setFlightInsights]=React.useState(null);const[insightsOpen,setInsightsOpen]=React.useState(false);// Load itinerary on mount

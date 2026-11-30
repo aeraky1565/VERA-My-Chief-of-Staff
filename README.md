@@ -4496,11 +4496,13 @@ Add these rows to the `Config` tab (`Setting` | `Value`). All keys are read via 
 | `travel_boarding_buffer` | `30` | Travel card | Be at the gate this long before a domestic first flight (boarding starts) |
 | `travel_boarding_buffer_intl` | `50` | Travel card | Same, when the day's first flight is international (boarding starts earlier) |
 | `travel_intl_extra` | `45` | Travel card | Extra minutes going out when any of the day's legs crosses a border (counter document check, bag cut-off) |
+| `travel_rush_hours` | `06:30-09:30, 15:00-19:00` | Travel card | Weekday rush hours. When the drive to the airport (or home after landing) overlaps one, the rush-hour extra is added. Weekends never count. |
+| `travel_rush_extra` | `30` | Travel card | Extra drive minutes in weekday rush hour (per airport too, e.g. `travel_rush_extra_IAD`) |
 | `travel_bags_buffer` | `20` | Travel card | Minutes off the plane and at the bag belt, on the way home |
 | `travel_customs_buffer` | `60` | Travel card | Customs on landing, only when the last leg came from abroad (none after a US preclearance airport such as Toronto or Dublin, where it's counted before you board instead) |
 | `travel_<key>_XXX` | — | Travel card | Any of the above for one airport, home or not (e.g. `travel_transit_buffer_IAD`, `travel_terminal_buffer_LHR`); otherwise the general one |
 
-**How the travel card works it out.** *Leave by* = first departure − (getting there + curb to gate + international extra + boarding, domestic or international by the first flight), shown on every day with a flight; customs is never counted going out. *Est. home by* = landing + bags + customs (only from abroad) + getting home, shown only when the day ends at a home airport (Config `home_airports`). The card asks the server (`airport_countries`) which country each away airport is in, compared with Config `home_country`; an airport it can't place counts as domestic.
+**How the travel card works it out.** *Leave by* = first departure − (getting there, + rush-hour extra on a weekday rush-hour drive, + curb to gate + international extra + boarding, domestic or international by the first flight), shown on every day with a flight; customs is never counted going out. *Est. home by* = landing + bags + customs (only from abroad) + getting home, shown only when the day ends at a home airport (Config `home_airports`). The card asks the server (`airport_countries`) which country each away airport is in, compared with Config `home_country`; an airport it can't place counts as domestic.
 
 ---
 
