@@ -4250,9 +4250,12 @@ function sortTabsAlphabetically() {
   var pinned = ['Config', 'Access', 'Flags'].map(function(p) {
     return names.filter(function(n) { return n.toLowerCase() === p.toLowerCase(); })[0];
   }).filter(Boolean);
+  // Grouped by dashboard area (SheetStyle.js: Today, Travel, Money, Home, Health, Career, Life,
+  // Other, then VERA's internal tabs), alphabetical inside each group.
+  var rank   = typeof ssGroupRank_ === 'function' ? ssGroupRank_ : function() { return 0; };
   var rest   = names
     .filter(function(n) { return pinned.indexOf(n) === -1; })
-    .sort(function(a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); });
+    .sort(function(a, b) { return rank(a) - rank(b) || a.toLowerCase().localeCompare(b.toLowerCase()); });
 
   var ordered = pinned.concat(rest);   // now exactly names.length, always
 
@@ -4277,11 +4280,17 @@ function sortTabsAlphabetically() {
     moved++;
   });
 
+  // Any tab with no colour gets the colour of the area it sits under in the dashboard
+  // (SheetStyle.js SS_AREAS_: Eye Rx with the other Health tabs, Subscriptions with Home Front…).
+  var colored = typeof ssColorUncolored_ === 'function' ? ssColorUncolored_(ss) : [];
+
   Logger.log('Tabs sorted — ' + moved + ' moved, ' + skipped + ' already in place' +
              (hidden.length ? ', ' + hidden.length + ' hidden and left alone (' +
                               hidden.join(', ') + ')' : '') + '.');
+  if (colored.length) Logger.log('Coloured ' + colored.length + ' tab' + (colored.length === 1 ? '' : 's') + ' that had none: ' +
+             colored.map(function(c) { return c.name + ' (' + c.area + ')'; }).join(', ') + '.');
   if (moved > 0) Logger.log('Run it again to confirm it settles at 0 moved.');
-  return { moved: moved, skipped: skipped, hidden: hidden };
+  return { moved: moved, skipped: skipped, hidden: hidden, colored: colored };
 }
 
 function addMetricsTab() {

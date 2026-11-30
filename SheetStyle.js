@@ -68,7 +68,7 @@ var SS_AREAS_ = [
     'Health Accounts', 'Contracts', 'Coupons', 'Giving', 'Resell List'],
     prefixes: ['Card ', 'Tax ', 'Budget ', 'Check-in ', 'Phone '] },
   { id: 'home',     color: '#e07b39', tabs: ['HouseholdInfo', 'Home Items', 'Vehicles', 'On Hand', 'Purchase History',
-    'Grocery Runs', 'Meal Plan', 'Recipes'],
+    'Grocery Runs', 'Meal Plan', 'Recipes', 'Subscriptions', 'Gift Cards', 'Home Purchases'],
     prefixes: ['Takeout ', 'NEIGHBORHOOD_'] },
   { id: 'health',   color: '#d9548f', tabs: ['Wellness Log', 'Gym Log', 'Prescriptions', 'Appointment Contacts', 'Eye Rx', 'Eye Usual',
     'Eye Orders', 'Coverage', 'Coverage Questions', 'Perks', 'Perk Log', 'Family Planning', 'Cycle Log', 'Wish List', 'Gatherings'],
@@ -338,6 +338,35 @@ function ssStyleNewTab_(sheet, cols) {
     if (ssGroupOf_(name).id === 'internal' && !sheet.isSheetHidden()) sheet.hideSheet();   // VERA's own tabs start hidden
     if (cols > 8) sheet.setFrozenColumns(1);
   } catch (e) { Logger.log('ssStyleNewTab_: ' + e.message); }
+}
+
+/** Pure: a tab's group position for sorting: the areas in order, Other just before VERA's internal tabs. */
+function ssGroupRank_(name) {
+  var a = ssAreaOf_(name);
+  if (!a) return SS_AREAS_.length - 1.5;
+  return SS_AREAS_.indexOf(a);
+}
+
+/**
+ * Pure: the tabs with no colour, each with its area's colour (the area it sits under in the
+ * dashboard). Config and Access are left alone. tabs: [{ name, color }] → [{ name, color, area }].
+ */
+function ssUncoloredPlan_(tabs) {
+  return (tabs || []).filter(function(t) { return t && !ssSkip_(t.name) && !t.color; })
+    .map(function(t) { var g = ssGroupOf_(t.name); return { name: t.name, color: g.color, area: g.id }; });
+}
+
+/** Colours every tab that has none, by its dashboard area (run by sortTabsAlphabetically). Never throws → [{name, area}]. */
+function ssColorUncolored_(ss) {
+  var done = [];
+  try {
+    var sheets = ss.getSheets(), plan = ssUncoloredPlan_(sheets.map(function(sh) { return { name: sh.getName(), color: sh.getTabColor() }; }));
+    plan.forEach(function(p) {
+      try { ss.getSheetByName(p.name).setTabColor(p.color); done.push({ name: p.name, area: p.area }); }
+      catch (e) { Logger.log('ssColorUncolored_: ' + p.name + ' — ' + e.message); }
+    });
+  } catch (e) { Logger.log('ssColorUncolored_: ' + e.message); }
+  return done;
 }
 
 /**

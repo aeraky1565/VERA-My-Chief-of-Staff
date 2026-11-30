@@ -262,5 +262,58 @@ console.log('\nthe return value');
   check('reports hidden',  r.result && Array.isArray(r.result.hidden), JSON.stringify(r.result));
 }
 
+console.log('\nuncoloured tabs get their dashboard area colour');
+{
+  const SS = fs.readFileSync(ROOT + '/SheetStyle.js', 'utf8');
+  // The live sheet's uncoloured tabs (Nov 30), plus coloured ones that must be left alone.
+  const colors = { 'CONFIG': null, 'Access': null, 'Flags': '#c9a84c', 'Eye Rx': null, 'Eye Usual': null, 'Eye Orders': null, 'Coverage': null,
+    'Coverage Questions': null, 'Perks': null, 'Perk Log': null, 'Appointment Contacts': null, 'Flag Quiet': null, 'Subscriptions': null,
+    'Wellness Log': '#d9548f', 'Mystery Tab': null };
+  const names = Object.keys(colors), set = [];
+  const ss = book(names);
+  const realGet = ss.getSheetByName, realAll = ss.getSheets;
+  const dress = sh => sh && Object.assign(sh, { getTabColor: () => colors[sh.getName()], setTabColor: c => { set.push([sh.getName(), c]); colors[sh.getName()] = c; } });
+  ss.getSheetByName = n => dress(realGet(n));
+  ss.getSheets = () => realAll().map(dress);
+  const logs = [], ctx = { getSpreadsheet: () => ss, Logger: { log: s => logs.push(s) }, Math, String, Number, Array, Object, JSON };
+  vm.createContext(ctx); vm.runInContext(SS, ctx); vm.runInContext(extract(CODE, 'sortTabsAlphabetically'), ctx);
+  const r = ctx.sortTabsAlphabetically();
+  const health = '#d9548f', today = '#c9a84c', home = '#e07b39';
+  const got = Object.fromEntries(set);
+  check('the Eye tabs take the Health colour, like the rest of Health', ['Eye Rx', 'Eye Usual', 'Eye Orders'].every(n => got[n] === health), JSON.stringify(got));
+  check('…as do Coverage, Perks and Appointment Contacts', ['Coverage', 'Coverage Questions', 'Perks', 'Perk Log', 'Appointment Contacts'].every(n => got[n] === health));
+  check('Flag Quiet goes with Today, Subscriptions with Home Front', got['Flag Quiet'] === today && got['Subscriptions'] === home);
+  check('a tab no area names gets the Other colour', got['Mystery Tab'] === '#a3725a');
+  check('coloured tabs and Config / Access are left alone', !('Flags' in got) && !('Wellness Log' in got) && !('CONFIG' in got) && !('Access' in got));
+  check('it says which tabs it coloured, and returns them', r.colored.length === 11 && /Coloured 11 tabs that had none: .*Eye Rx \(health\)/.test(logs.join(' ')), logs.join(' | '));
+  set.length = 0; ctx.sortTabsAlphabetically();
+  check('a second run colours nothing', set.length === 0);
+}
+
+console.log('\neach group\'s tabs sit together');
+{
+  const SS = fs.readFileSync(ROOT + '/SheetStyle.js', 'utf8');
+  const names = ['Wish List', 'Trips', 'Eye Rx', 'Bills', 'CONFIG', 'Subscriptions', 'Tasks', 'Flags', 'Access', 'Career Ladder', 'Goals',
+    'Mystery Tab', 'System Log', 'Coverage', 'Itinerary', 'Coupons', 'Recipes', 'Appointment Contacts', 'Chores'];
+  const ss = book(names);
+  const ctx = { getSpreadsheet: () => ss, Logger: { log() {} }, Math, String, Number, Array, Object, JSON };
+  vm.createContext(ctx); vm.runInContext(SS, ctx); vm.runInContext(extract(CODE, 'sortTabsAlphabetically'), ctx);
+  ctx.sortTabsAlphabetically();
+  const want = ['CONFIG', 'Access', 'Flags',
+    'Chores', 'Tasks',                                   // Today
+    'Itinerary', 'Trips',                                 // Travel
+    'Bills', 'Coupons',                                   // Money
+    'Recipes', 'Subscriptions',                           // Home Front
+    'Appointment Contacts', 'Coverage', 'Eye Rx', 'Wish List',   // Health
+    'Career Ladder',                                      // Career
+    'Goals',                                              // Life
+    'Mystery Tab',                                        // Other
+    'System Log'];                                        // VERA's own
+  check('Config, Access, Flags; then one block per dashboard area, alphabetical inside', JSON.stringify(ss.state.order) === JSON.stringify(want), JSON.stringify(ss.state.order));
+  ss.state.moves = [];
+  ctx.sortTabsAlphabetically();
+  check('…and a second run moves nothing', ss.state.moves.length === 0);
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
