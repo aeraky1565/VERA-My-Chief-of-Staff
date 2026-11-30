@@ -294,7 +294,7 @@ console.log('\neach group\'s tabs sit together');
 {
   const SS = fs.readFileSync(ROOT + '/SheetStyle.js', 'utf8');
   const names = ['Wish List', 'Trips', 'Eye Rx', 'Bills', 'CONFIG', 'Subscriptions', 'Tasks', 'Flags', 'Access', 'Career Ladder', 'Goals',
-    'Mystery Tab', 'System Log', 'Coverage', 'Itinerary', 'Coupons', 'Recipes', 'Appointment Contacts', 'Chores'];
+    'Mystery Tab', 'System Log', 'Coverage', 'Itinerary', 'Coupons', 'Recipes', 'Appointment Contacts', 'Chores', 'Transactions', 'Resell List'];
   const ss = book(names);
   const ctx = { getSpreadsheet: () => ss, Logger: { log() {} }, Math, String, Number, Array, Object, JSON };
   vm.createContext(ctx); vm.runInContext(SS, ctx); vm.runInContext(extract(CODE, 'sortTabsAlphabetically'), ctx);
@@ -302,8 +302,8 @@ console.log('\neach group\'s tabs sit together');
   const want = ['CONFIG', 'Access', 'Flags',
     'Chores', 'Tasks',                                   // Today
     'Itinerary', 'Trips',                                 // Travel
-    'Bills', 'Coupons',                                   // Money
-    'Recipes', 'Subscriptions',                           // Home Front
+    'Bills', 'Transactions',                              // Money
+    'Coupons', 'Recipes', 'Resell List', 'Subscriptions', // Home Front (Savings lives there)
     'Appointment Contacts', 'Coverage', 'Eye Rx', 'Wish List',   // Health
     'Career Ladder',                                      // Career
     'Goals',                                              // Life

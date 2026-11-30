@@ -16,7 +16,8 @@ const CONTROLS = [
   ['sorting colours nothing', MAIN, "var colored = typeof ssColorUncolored_ === 'function' ? ssColorUncolored_(ss) : [];", 'var colored = [];'],
   ['already-coloured tabs are recoloured', STYLE, '!ssSkip_(t.name) && !t.color;', '!ssSkip_(t.name);'],
   ['Config and Access are coloured too', STYLE, 'return t && !ssSkip_(t.name) && !t.color;', 'return t && !t.color;'],
-  ["Subscriptions isn't with Home Front", STYLE, "'Recipes', 'Subscriptions', 'Gift Cards', 'Home Purchases'],", "'Recipes', 'Gift Cards', 'Home Purchases'],"],
+  ["Subscriptions isn't with Home Front", STYLE, "'Recipes', 'Subscriptions', 'Gift Cards', 'Home Purchases', 'Coupons', 'Resell List'],", "'Recipes', 'Gift Cards', 'Home Purchases', 'Coupons', 'Resell List'],"],
+  ['Coupons and Resell List back under Money', STYLE, "'Health Accounts', 'Contracts', 'Giving'],", "'Health Accounts', 'Contracts', 'Coupons', 'Giving', 'Resell List'],"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) })]);
 
 let allBit = true;
