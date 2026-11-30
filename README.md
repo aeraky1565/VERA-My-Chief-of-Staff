@@ -4208,6 +4208,44 @@ On each person's wish list (People › Wish lists, `WishLists.js` `wishMarkClaim
 
 A ticked checkbox's line-through isn't real strikethrough: Apps Script and the Docs API return a ticked and an unticked item alike. So VERA also reads each doc's Markdown export (Drive `files.export`, `text/markdown`), where a ticked item is `- [x]`, and counts those items, and ticked boxes in the gift table, as crossed out (`wishMdTicks_`, `wishApplyTicks_`). If the export fails, it falls back to strikethrough only.
 
+### Getting to the airport: drive and park, Uber, or dropped off
+
+A card in the trip summary (`AirportRide.js`, `TsAirportRide`) for a trip whose first flight leaves from, and whose last flight lands at, the same home airport (Config `home_airports`). A trip out of IAD and back into DCA gets no card.
+
+- **The sums.** Parking is days × the lot's daily rate. Uber is a fare there plus the same fare back: about 12% more when you land after 10pm, and ×1.35 (UberXL) when TripMeta says two of you are travelling. Unused Uber Cash that month is taken off: the Card Perks rows named Uber Cash (Amex Gold $10, Platinum $15), read with `cardPerkIsUsed_` for the trip's month or months.
+- **The verdict.** Within 10% it's a close call. A late landing leans park, and snow on the day back (Open-Meteo, inside 14 days) leans Uber. A lean only settles a close call; it never overrides a clear answer.
+- **Break-even.** "Take the Uber only if each leg is under $X", where X = (parking + Uber Cash) ÷ 2.
+- **Fares.** The median of your Uber rides to or from that airport since `ar_fares_since` (2026-05-01, the move; older rides came from the old address). They come from screenshots or PDFs you add with **＋ Add Uber receipt**, from Uber receipt emails each night, and from Chat ("the Uber to Dulles was $62", `ar_fare`). It starts with IAD $57.95 (Nov 6) and DCA $40.93 (Sep 25). With no rides yet, the defaults are IAD $58, DCA $41 and BWI $85.
+- **Your choice.** Drive & park, Uber, or Dropped off (with an optional who), saved per trip. Tap the chosen one again to clear it.
+- **Parking.** Config `ar_rate_*`, `ar_lot_*` and `ar_book_*`:
+  - IAD: Garage 1/2, $21 a day, booked through reserve.flydulles.com.
+  - DCA: Economy, $19 a day, booked through reserve.flyreagan.com.
+  - BWI: Daily Garage, $16 a day. There's no booking link until you add one.
+- **Rates check.** Each night, if a trip leaves within 12 days, VERA reads that airport's rates page once (`ar_rates_page_*`, with defaults for flydulles.com, flyreagan.com and bwiairport.com). Claude picks out the lot's daily rate, and a changed rate updates Config. If the page can't be read, VERA keeps the old rate and the card says so. It reads at most one page a night.
+- **Reservation emails.** Each night, mail from flydulles, flyreagan, MWAA, ParkON and BWI is read for the confirmation number, lot, entry, exit, cancellation terms and price. It's matched to the trip by airport and the day you leave. The price paid per day becomes that airport's rate.
+- **Flags (`AR|`).**
+  - `AR|RESERVE|<trip>`: from 7 days out, when you chose to park (or haven't chosen and parking wins) and no reservation is in. It clears when the confirmation arrives or you choose otherwise. The same line appears in the trip's Needs attention.
+  - `AR|MOVED|<trip>`: a flight no longer matches the reservation. It includes the cancellation terms.
+- **Travel-day box** (`ArTravelDay`):
+  - On the day you leave, the reservation comes first.
+  - On the day you're back, **Where you parked** (a photo and "Level 3, row F") comes first and is highlighted.
+  - Where you parked works on any trip, a rental car too. The photo goes to Drive (`VERA Parking spots`), and **Got the car** clears it.
+- **State.** Bundle `AIRPORTRIDE`:
+  - `AR_RIDES`;
+  - `AR_SEEN`;
+  - `AR_CHOICE`, `AR_RES` and `AR_SPOT`, keyed by Trip ID and pruned two weeks after the trip;
+  - `AR_RATECHK`, per airport.
+- **Nightly step.** `checkAirportRide_`, group 3.
+
+| Route | Params | What it does |
+|---|---|---|
+| `airport_ride` (GET) | `tripKey`, `tripId`, `startDate`, `endDate` | The card: `applies`, `legs`, `cfg`, `result` (verdict, sums, break-even, factors), `fareSource`, `choice`, `res`, `spot`, `rateCheck`, `reserveBy`, `moved` |
+| `ar_spot_photo` (GET) | `tripKey`, `tripId` | The photo of where you parked, as a data URL |
+| `ar_choice` (POST) | `tripKey`, `tripId`, `mode` (`park`/`uber`/`dropoff`/blank), `who`, `back` | Saves or clears the choice |
+| `ar_ride` (POST) | `date`, `airport`, `fare` | Adds a typed fare |
+| `ar_read_receipt` (POST) | `imageBase64`, `imageMimeType` | Reads Uber receipts or the app's ride list (a picture or PDF) and keeps the airport rides since the move |
+| `ar_spot` / `ar_spot_clear` (POST) | `tripKey`, `tripId`, `text`, `imageBase64`, `mime`, `back` | Where you parked / Got the car |
+
 ### Gift cards
 
 **Home Front › Savings › Gift cards** (`GiftCardsTab`, shared by both dashboards; `GiftCards.js`, tab **Gift Cards**) keeps every gift card, bonus card (a promo card with a use-by date), prepaid Visa / Amex card and store credit you and Victoria hold, plus cards bought to give. Balances never touch the Budget or net worth.

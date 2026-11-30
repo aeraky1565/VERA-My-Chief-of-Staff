@@ -997,6 +997,7 @@ function buildChatSystemPrompt_(context) {
     'ACTION:gc_add|{store}|{balance}|{card number or blank}|{PIN or CVV or blank}|{Gift card, Bonus card, Prepaid or Store credit}|{use-by date YYYY-MM-DD or blank}|{me, a person\'s name, or to give: person}  \u2014 add a gift card.\n' +
     'ACTION:gc_used|{store}|{amount spent}|{last 4 digits or blank}  \u2014 take an amount off a gift card ("I used $23.40 of the Target card").\n' +
     'ACTION:gc_set|{store}|{new balance}|{last 4 digits or blank}  \u2014 set a gift card\'s balance ("the Macy\'s card has $32 left").\n' +
+    'ACTION:ar_fare|{IAD, DCA or BWI}|{fare paid}|{date YYYY-MM-DD or blank for today}  \u2014 an Uber fare to or from a home airport ("the Uber to Dulles was $62"), learned for the drive-or-Uber advice in the trip summary.\n' +
     'ACTION:eye_rx|{person or blank}  \u2014 the current glasses and contacts prescriptions (Health \u203a Care \u203a Eyes). Use it when asked for an eye, glasses or contacts prescription.\n' +
     'ACTION:fsa_check|{item}  \u2014 is an item or service FSA / HSA eligible? Answers from the FSA documents in Resources (Coverage.js). Use it whenever asked whether something is FSA, HSA or HCSA eligible.\n' +
     'ACTION:read_resource|{resource_name_or_id}  \u2014 fetch and read the full content of a reference document. Only use when Ahmed specifically asks about the contents of a document or policy.\n' +
@@ -2694,6 +2695,9 @@ function executeActions_(rawText) {
       }
       else if (type === 'gc_set') {
         executed.push('gc_set (' + gcChatSet_((args[0] || '').trim(), (args[1] || '').trim(), (args[2] || '').trim()) + ')');
+      }
+      else if (type === 'ar_fare') {
+        executed.push('ar_fare (' + arChatFare_((args[0] || '').trim(), (args[1] || '').trim(), (args[2] || '').trim()) + ')');
       }
       else if (type === 'eye_rx') {
         executed.push('EYE_RX:' + eyChatText_((args[0] || '').trim()));

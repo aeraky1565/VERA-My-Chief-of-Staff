@@ -188,6 +188,8 @@ var VERA_STATE_BUNDLES_ = {
   SUBSCRIPTIONS:     ['SUB_DISMISSED', 'SUB_QUIET', 'SUB_SEEDED'],
   // Home Front › Savings › Gift cards: dismissed "Needs you" items, e-gift cards found in Gmail, the emails already read.
   GIFTCARDS:         ['GC_DISMISSED', 'GC_FOUND', 'GC_SEEN'],
+  // Getting to the airport (AirportRide.js): your Uber rides, emails read, the choice / parking reservation / where you parked per trip, the last rates check per airport.
+  AIRPORTRIDE:       ['AR_RIDES', 'AR_SEEN', 'AR_CHOICE', 'AR_RES', 'AR_SPOT', 'AR_RATECHK'],
   MAIL:              ['MAIL_COUNTER_PIECES', 'MAIL_COUNTER_PACKAGES', 'MAIL_COUNTER_LAST_SCAN',
                       'MAIL_COUNTER_LAST_SCAN_RUN', 'MAIL_COUNTER_LAST_RESET'],
   // Two bundles on purpose: you set the override from chat or Slack while the

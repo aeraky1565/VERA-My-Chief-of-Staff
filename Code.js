@@ -496,6 +496,11 @@ function createSheetTabs(ss) {
     ['active_sources',         'Calendar,Tasks,Summaries'],
     ['skip_calendars',         'Holidays in United States'],
     ['dates_calendar_lead_days', '60'],  // how far ahead VERA places an Important Date on a calendar
+    // Getting to the airport (AirportRide.js): parking per home airport. The rate updates itself from the rates page and what you paid.
+    ['ar_rate_IAD', '21'], ['ar_lot_IAD', 'Garage 1/2'], ['ar_book_IAD', 'https://reserve.flydulles.com/book/IAD/Parking?parkingCmd=collectParkingDetails'],
+    ['ar_rate_DCA', '19'], ['ar_lot_DCA', 'Economy'], ['ar_book_DCA', 'https://reserve.flyreagan.com/book/DCA/Parking?parkingCmd=collectParkingDetails'],
+    ['ar_rate_BWI', '16'], ['ar_lot_BWI', 'Daily Garage'], ['ar_book_BWI', ''],
+    ['ar_fares_since', '2026-05-01'],  // Uber rides before this (your old address) are ignored
     // Add rows like: calendar_label:Eraky Family | family (shared, not Ahmed's direct obligations)
     // Add rows like: calendar_label:Ahmed         | personal
     // Add rows like: calendar_label:Victoria       | household partner

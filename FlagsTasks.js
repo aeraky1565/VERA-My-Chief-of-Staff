@@ -53,6 +53,7 @@ var AUTO_FLAG_KINDS_ = [
   { prefix: 'TECH|',             clears: 'Clears once the date is updated on the item in Home Front › Warranties & Service, or has passed.' },
   { prefix: 'EYES|',             clears: 'Clears once a new prescription or a contacts order is saved in Health › Care › Eyes.' },
   { prefix: 'GC|',               clears: 'Clears once the card is used up, given, its balance or date changes, or the date passes (Home Front › Savings › Gift cards).' },
+  { prefix: 'AR|',               clears: 'Clears once the parking confirmation email arrives, you choose Uber or Dropped off, or the flight and the reservation match again (trip summary › Getting to the airport).' },
   { prefix: 'SUB|',              clears: 'Clears once the date passes, or the subscription is changed in Home Front › Subscriptions.' },
   { prefix: 'IDCHECK|',          clears: 'Clears once the tab has no duplicate IDs (Fix in System › Checks › ID check).' },
   { prefix: 'tax_late_',         clears: 'Clears once the document is marked received in Finances › Tax.' },
