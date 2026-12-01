@@ -73,6 +73,7 @@ function toggleShoppingItem_(tabId, idx) { TOGGLES.push(tabId + ':' + idx); retu
 var CLAUDE_API_URL = 'x', CLAUDE_MODEL = 'm'; function getApiKey() { return 'k'; }
 var REPLY = ${JSON.stringify(typeof RECEIPTS[which] === 'string' ? RECEIPTS[which] : JSON.stringify(RECEIPTS[which]))};
 window.CLAUDE = 0;
+function veraAiFetch_(task, o) { return fetchTracked_('anthropic', CLAUDE_API_URL, o); }   // the AI gateway, forwarded to this fake
 function fetchTracked_() { CLAUDE++; return { getResponseCode: function() { return 200; }, getContentText: function() { return JSON.stringify({ content: [{ text: REPLY }] }); } }; }
 ${PERISH}
 ${SRV}
