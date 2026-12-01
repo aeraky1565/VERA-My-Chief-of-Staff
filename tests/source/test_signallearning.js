@@ -92,7 +92,7 @@ console.log('\nsoft quiet');
   check('…but aren’t hard-suppressed: every check still raises them', J(c.getSuppressedKeyPatterns_()) === J(['old']));
   check('a key is quiet by its pattern', c.slIsQuietKey_('pto_burn_behind', ['pto_burn']) && !c.slIsQuietKey_('cd_maturity_action', ['pto_burn']));
   const k = c.webSignalKeep_({ parameter: { pattern: 'pto_burn' } });
-  check('Keep showing these: Kept for 60 days, count reset', k.ok && k.state === 'Kept' && /^2027-01-2\d$/.test(c.sheet.data[1][11]) && c.sheet.data[1][9] === 0, J(c.sheet.data[1]));
+  check('Keep showing these: Kept for 60 days, count reset', k.ok && k.state === 'Kept' && (() => { const got = new Date(c.sheet.data[1][11] + 'T12:00:00Z').getTime(), want = Date.now() + 60 * 864e5; return Math.abs(got - want) <= 2 * 864e5; })() && c.sheet.data[1][9] === 0, J(c.sheet.data[1]));
   check('…and it’s no longer quiet', J(c.getQuietPatterns_()) === J([]));
   const a = c.webSignalAuto_({ parameter: { pattern: 'pto_burn' } });
   check('Let VERA decide again clears Kept', a.ok && c.sheet.data[1][11] === '' && a.state !== 'Kept', J(a));

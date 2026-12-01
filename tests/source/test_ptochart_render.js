@@ -128,13 +128,13 @@ function check(name, cond, detail) {
     check('Feb fills 5/6 of the track', Math.abs(m.febFillPct - 5/6) < 0.01, m.febFillPct);
     check('footer has two lines, one per pool', m.footLines.length === 2, m.footLines.length);
     check('vacation line still reads 8 days unplaced', /8 days still unplaced/.test(m.vacText), m.vacText);
-    check('vacation line keeps its months-left clause', /months left to place them/.test(m.vacText), m.vacText);
+    check('vacation line keeps its months-left clause', /\d+ months? left to place them/.test(m.vacText), m.vacText);
     check('vacation figure is gold', m.vacColor === 'rgb(201, 168, 76)', m.vacColor);
     check('personal line names 7 hrs', /7 hrs personal time/.test(m.persText), m.persText);
     check('personal line says unplaced', /still unplaced/.test(m.persText), m.persText);
     check('personal figure is blue', m.persColor === 'rgb(92, 158, 255)', m.persColor);
     check('personal line does NOT repeat the months-left clause',
-          !/months left/.test(m.persText), m.persText);
+          !/months? left/.test(m.persText), m.persText);
     check('no sideways scroll', m.docScrollW <= m.docClientW && m.probeScrollW <= m.probeClientW,
           m.docScrollW + '/' + m.docClientW);
 
