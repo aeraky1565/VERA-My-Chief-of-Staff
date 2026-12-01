@@ -32,7 +32,7 @@ const DATA = mode => ({ ok: true, phaseShipped: 4, partsShipped: ['5a'], next: '
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof SysAiPanel === 'function', null, { timeout: 15000 }).catch(() => {});
-    const mount = mode => page.evaluate(({ D }) => {
+    const mount = (mode, extra) => page.evaluate(({ D }) => {
       window.__posts = []; window.__D = D; window.__busy = { ok: true, running: [], soon: [] };
       window.fetch = (url, opt) => { const u = new URL(url), a = u.searchParams.get('action');
         if (opt && opt.method === 'POST') { const b = JSON.parse(opt.body); window.__posts.push(b);
@@ -53,13 +53,16 @@ const DATA = mode => ({ ok: true, phaseShipped: 4, partsShipped: ['5a'], next: '
       document.querySelectorAll('#aiprobe').forEach(n => n.remove());
       const host = document.createElement('div'); host.id = 'aiprobe'; host.style.padding = '0 12px'; document.body.prepend(host);
       ReactDOM.createRoot(host).render(React.createElement(SysAiPanel, { apiUrl: 'https://vera.test/exec', apiToken: 't' }));
-    }, { D: DATA(mode) });
+    }, { D: Object.assign(DATA(mode), extra || {}) });
     await mount('on'); await wait(400);
     const txt = sel => page.$eval('#aiprobe ' + sel, n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
     check(L + ': says only you see it and it applies to everyone', /Only you see this page\. What you set here applies to everyone, Victoria included\./.test(await txt('.sys-ai')));
     const status = await txt('.ai-status');
     check(L + ': status line: AI on with the models, and readiness', /AI on: Claude Sonnet 4\.6, backup Gemini Flash \(latest\)/.test(status) && /Ready without AI: 6 of 12 features$/.test(status.split('\n').find(x => /Ready without AI/.test(x)) || ''), status);
     check(L + ': readiness bar: 6 of 12, next 5b, 4 phases full and templates a third', /6 of 12 features work without AI · Next: phase 5b/.test(await txt('.ai-ready')) && J(await page.$$eval('#aiprobe .ai-ready div[style*="height: 8px"]', ns => ns.map(n => n.style.background.indexOf('gradient') !== -1 ? 'part' : n.style.background.indexOf('74, 222, 128') !== -1 ? 'full' : 'none'))) === J(['full', 'full', 'full', 'full', 'part']), await txt('.ai-ready'));
+    await mount('on', { phaseShipped: 5, partsShipped: ['5a', '5b', '5c'], next: '' }); await wait(400);
+    check(L + ': once every phase has shipped, the readiness box is gone and the status line stays', !(await page.$('#aiprobe .ai-ready')) && /Ready without AI/.test(await txt('.ai-status')) && !!(await page.$('#aiprobe .ai-mode-card')));
+    await mount('on'); await wait(400);
     check(L + ': flags and briefings say what they do without AI', /plain flags for overdue and due tasks/.test(await txt('.ai-row-flags')) && /Plain summaries from your own data/.test(await txt('.ai-row-brief')));
     check(L + ': Chat runs on Claude Sonnet (blue)', /Claude Sonnet 4\.6/.test(await txt('.ai-row-chat')) && await page.$eval('#aiprobe .ai-row-chat td:nth-child(2) span', n => n.style.color) === 'rgb(138, 180, 248)');
     check(L + ': photos use the fast model', /Claude Haiku 4\.5/.test(await txt('.ai-row-photos')));
