@@ -2087,7 +2087,7 @@ function getDaySequencingAnalysis_(todayEvents, freeWindows, weekLoad, weatherSu
     '"weekNote":"string or null",' +
     '"taskSuggestions":[{"task":"task name","window":"10:30–11:00 AM"}] or null}';
 
-  var response = fetchTracked_('anthropic', CLAUDE_API_URL, {
+  var response = veraAiFetch_('day_plan', {
     method:      'post',
     contentType: 'application/json',
     headers: {
@@ -3475,7 +3475,7 @@ function checkCardPerksActive_() {
     var verdict = 'UNKNOWN';
     try {
       var payload = { model: CLAUDE_MODEL, max_tokens: 10, messages: [{ role: 'user', content: prompt }] };
-      var resp = fetchTracked_('anthropic', CLAUDE_API_URL, {
+      var resp = veraAiFetch_('perk_check', {
         method: 'post', contentType: 'application/json', muteHttpExceptions: true,
         headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
         payload: JSON.stringify(payload),

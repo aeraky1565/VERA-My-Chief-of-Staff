@@ -399,7 +399,7 @@ function webGcExtract_(body) {
     'store (the brand, e.g. "Target"), kind ("Gift card" | "Bonus card" | "Prepaid" | "Store credit"; Prepaid for Visa/Mastercard/Amex gift cards), ' +
     'number (the card number exactly as printed, with its spaces), pin (PIN, access code or security code; for a prepaid card the 3-digit CVV; "" if none), ' +
     'balance (a number if a value is printed, else ""), expires (YYYY-MM-DD if a use-by or valid-thru date is printed, else ""; for MM/YY use the last day of that month).' });
-  var resp = fetchTracked_('anthropic', CLAUDE_API_URL, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+  var resp = veraAiFetch_('gift_card_read', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
     payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 400, messages: [{ role: 'user', content: content }] }) });
   if (resp.getResponseCode() !== 200) return { ok: false, error: 'VERA couldn’t read it (' + resp.getResponseCode() + '). Type it in instead.' };

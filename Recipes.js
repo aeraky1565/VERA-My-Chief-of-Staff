@@ -175,7 +175,7 @@ var RC_PROMPT_ = 'Return ONLY JSON (no markdown): {"name","servings","prep","coo
 
 /** Claude reads a photo, PDF or page text → {got} or {error}. */
 function rcAsk_(content) {
-  var resp = fetchTracked_('anthropic', CLAUDE_API_URL, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+  var resp = veraAiFetch_('recipes', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
     payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 4000, messages: [{ role: 'user', content: content }] }) });
   if (resp.getResponseCode() !== 200) return { error: 'Couldn’t read it right now (HTTP ' + resp.getResponseCode() + '). You can type it in instead.' };

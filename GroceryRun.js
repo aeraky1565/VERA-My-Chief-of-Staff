@@ -131,7 +131,7 @@ function gqRead_(imageB64, mime, names) {
     '"match": the exact text of the matching entry from MY LISTS below, or "" if none matches}]}.\n' +
     'Skip totals, tax, discounts, bag fees and payment lines in items.\n' +
     'MY LISTS: ' + JSON.stringify(names.slice(0, 150));
-  var resp = fetchTracked_('anthropic', CLAUDE_API_URL, {
+  var resp = veraAiFetch_('grocery_read', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
     payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 3000, messages: [{ role: 'user', content: [

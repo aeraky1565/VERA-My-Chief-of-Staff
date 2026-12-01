@@ -419,13 +419,13 @@ function suggestWeekMeals_(weekStart) {
     '[{"day":"Mon","meal":"Pasta Carbonara","type":"Home Cooked"},{"day":"Tue",...}]';
 
   var apiKey  = getApiKey();
-  var response = fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', {
+  var response = veraAiFetch_('meal_plan', {
     method:      'post',
     contentType: 'application/json',
     headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
     muteHttpExceptions: true,
     payload: JSON.stringify({
-      model:    'claude-sonnet-4-6',
+      model:    CLAUDE_MODEL,
       max_tokens: 512,
       messages: [{ role: 'user', content: prompt }],
     }),

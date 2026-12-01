@@ -52,6 +52,7 @@ const S = vm.createContext({ console, Math, JSON, Date, Object, String, Number, 
   },
   LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
 });
+S.veraAiFetch_ = (task, o) => S.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
 S.__today = TODAY;
 vm.runInContext(constLine(CODE, 'ON_HAND_HEADERS') + constLine(CODE, 'MEAL_PLAN_HEADERS') + constLine(CODE, 'PURCHASE_HISTORY_HEADERS') + constLine(CODE, 'RECIPE_HEADERS') + constLine(CODE, 'FLAG_HEADERS'), S);
 vm.runInContext("var TABS = { ON_HAND: 'On Hand', MEAL_PLAN: 'Meal Plan', PURCHASE_HISTORY: 'Purchase History', RECIPES: 'Recipes', FLAGS: 'Flags' };", S);

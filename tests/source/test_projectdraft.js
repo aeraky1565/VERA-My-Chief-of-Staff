@@ -169,6 +169,7 @@ function ctxFor(sheet, claude) {
     },
   };
   vm.createContext(ctx);
+  ctx.veraAiFetch_ = (task, o) => ctx.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
   vm.runInContext(PRELUDE, ctx);
   ctx.__calls = calls;
   return ctx;

@@ -28,6 +28,7 @@ var SYS_SOURCES_ = {
   'mail:send':                 { cad: 'daily',  what: 'Emails VERA sends you', when: 'every day (the morning email)' },
   'mail:quota':                { cad: 'daily',  what: 'Gmail’s daily sending allowance', when: 'before each email' },
   'googlecalendar-advanced':   { cad: 'daily',  what: 'Your Google Calendar', when: 'every day' },
+  'gemini':                    { cad: 'demand', what: 'Gemini, the backup AI (AI page)', when: 'Claude is failing, the spend cap is reached, or Gemini is chosen' },
   'aviationstack':             { cad: 'demand', what: 'Live flight status', when: 'around your flights' },
   'airportgap':                { cad: 'demand', what: 'Airport details for travel-day briefings', when: 'when a trip is close or you open its briefing' },
   'serper':                    { cad: 'demand', what: 'Web search for Chat', when: 'Chat searches the web' },

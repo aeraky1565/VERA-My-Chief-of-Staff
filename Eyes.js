@@ -215,7 +215,7 @@ function webEyeRead_(body) {
     'Return ONLY JSON (no markdown): {"odSph","odCyl","odAxis",' + (kind === 'glasses' ? '"odAdd",' : '') + '"osSph","osCyl","osAxis",' + (kind === 'glasses' ? '"osAdd","pd",' : '"bc","dia","lens","wear",') +
     '"exam":"yyyy-mm-dd or empty","expires":"yyyy-mm-dd or empty","doctor":"name and practice or empty","unsure":[names of any field you could not read with confidence]}.\n' +
     'OD is the right eye, OS the left. Keep signs on powers (e.g. "-2.25", "+0.50"); use "" for anything not written. Do not guess: if a digit is unclear, give your best reading and list the field in unsure.';
-  var resp = fetchTracked_('anthropic', CLAUDE_API_URL, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+  var resp = veraAiFetch_('eye_read', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
     payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 800, messages: [{ role: 'user', content: [eyBlock_(f.b64, f.mime), { type: 'text', text: prompt }] }] }) });
   if (resp.getResponseCode() !== 200) return { ok: false, error: 'Couldn’t read it right now (HTTP ' + resp.getResponseCode() + '). You can type the numbers instead.' };

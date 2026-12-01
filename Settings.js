@@ -191,6 +191,8 @@ var VERA_STATE_BUNDLES_ = {
   // Getting to the airport (AirportRide.js): your Uber rides, emails read, the choice / parking reservation / where you parked per trip, the last rates check per airport.
   // Drive folders VERA made itself (DriveSave.js): {name: id}, so a folder of yours with the same name is never used.
   DRIVE:             ['DRIVE_FOLDERS'],
+  // The AI gateway (AiGateway.js, #260): calls, tokens and estimated cost per provider per day.
+  AI:                ['AI_USAGE'],
   AIRPORTRIDE:       ['AR_RIDES', 'AR_SEEN', 'AR_CHOICE', 'AR_RES', 'AR_SPOT', 'AR_RATECHK'],
   MAIL:              ['MAIL_COUNTER_PIECES', 'MAIL_COUNTER_PACKAGES', 'MAIL_COUNTER_LAST_SCAN',
                       'MAIL_COUNTER_LAST_SCAN_RUN', 'MAIL_COUNTER_LAST_RESET'],

@@ -391,7 +391,7 @@ function readReceipt_(imageB64, mime, listNames) {
     '"match": the exact text of the matching entry from MY LIST below, or "" if none matches}.\n' +
     'Skip totals, tax, discounts, bag fees and payment lines.\n' +
     'MY LIST: ' + JSON.stringify(names);
-  var resp = fetchTracked_('anthropic', CLAUDE_API_URL, {
+  var resp = veraAiFetch_('receipt_read', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
     payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 2048, messages: [{ role: 'user', content: [

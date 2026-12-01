@@ -170,6 +170,7 @@ function doGet(e) {
       case 'trip_id_check':         return jsonOut_(webTripIdCheck_());   // TripIds.js (#239): read only
       case 'trip_orphans':          return jsonOut_(webTripOrphans_());   // TripIds.js: keys that name no trip, read only
       case 'script_props':          return jsonOut_(webScriptProps_());   // ScriptProps.js: names only, owner
+      case 'ai_settings':           return jsonOut_(webAiSettings_());    // AiGateway.js: System › AI (owner)
       case 'set_trip_working':      return jsonOut_(webSetTripWorking_(e.parameter));   // WorkTrips.js: who works on a Working/Business Trip
       case 'update_tracker_entry':  return jsonOut_(webUpdateTrackerEntry_(e));
       case 'bills':                 return jsonOut_(webGetBills_());
@@ -681,6 +682,8 @@ function doPost(e) {
       case 'settings_move':              return jsonOut_(webSettingsMove_());
       case 'script_props_clean':         return jsonOut_(webScriptPropsClean_());
       case 'script_props_move_notes':    return jsonOut_(webScriptPropsMoveNotes_());   // ScriptProps.js: running notes to the VERA State tab
+      case 'ai_settings_set':            return jsonOut_(webAiSettingsSet_(body));     // AiGateway.js (owner)
+      case 'ai_test':                    return jsonOut_(webAiTest_(body));            // AiGateway.js (owner): one tiny call to a provider
       // System › Checks › Trip IDs (TripIds.js): owner only, checked inside.
       case 'trip_orphan_fix':            return jsonOut_(webTripOrphanFix_(body));
       case 'trip_meta_repair':           return jsonOut_(webTripMetaRepair_(body));
@@ -1899,7 +1902,7 @@ function webDraftProjectTasks_(e) {
   // thirty tasks carrying priority and phase do not reliably fit in that.
   var parsed;
   try {
-    var response = fetchTracked_('anthropic', CLAUDE_API_URL, {
+    var response = veraAiFetch_('project_tasks', {
       method:  'post',
       headers: {
         'Content-Type':      'application/json',
@@ -6203,7 +6206,7 @@ function webGeneratePacking_(e) {
     payload:            JSON.stringify(requestBody),
     muteHttpExceptions: true,
   };
-  const response = fetchTracked_('anthropic', CLAUDE_API_URL, fetchOptions);
+  const response = veraAiFetch_('packing', fetchOptions);
   const json     = JSON.parse(response.getContentText());
   if (!json.content || !json.content[0]) throw new Error('Claude API returned unexpected response');
   const rawText = json.content[0].text || '';
@@ -6902,7 +6905,7 @@ function webGenerateRecommendations_(e) {
     };
     if (tools.length) requestBody.tools = tools;
 
-    const response     = fetchTracked_('anthropic', CLAUDE_API_URL, {
+    const response     = veraAiFetch_('recommendations', {
       method:  'post',
       headers: {
         'Content-Type':      'application/json',
@@ -11838,7 +11841,7 @@ function webExtractCoupon_(body) {
     }]
   };
 
-  var resp = fetchTracked_('anthropic', CLAUDE_API_URL, {
+  var resp = veraAiFetch_('coupon_read', {
     method: 'post',
     contentType: 'application/json',
     muteHttpExceptions: true,

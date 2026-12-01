@@ -57,6 +57,7 @@ const S = {
   veraStateGet_: b => Object.assign({}, DRIVE_STATE[b] || {}), veraStateSet_: (b, p) => { DRIVE_STATE[b] = Object.assign({}, DRIVE_STATE[b] || {}, p); },
 };
 vm.createContext(S);
+S.veraAiFetch_ = (task, o) => S.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
 vm.runInContext(extractFn(CODE, 'ensureSheet'), S);
 ['tiSchema_', 'tiRows_', 'tiRowOf_', 'tiMintId_', 'tiLocked_'].forEach(n => vm.runInContext(extractFn(TI, n), S));
 vm.runInContext(EY, S); vm.runInContext(DS, S);

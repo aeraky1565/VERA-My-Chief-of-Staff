@@ -530,14 +530,14 @@ function sendWeeklyTrendReview_() {
         'Write exactly 3 sentences for Ahmed\'s weekly trend digest: ' +
         '(1) What improved this week? (2) What regressed or needs attention? (3) One concrete suggestion for next week. ' +
         'Be specific, data-driven, and direct. No filler. No headers.';
-      var resp = fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', {
+      var resp = veraAiFetch_('memory_map', {
         method:  'post',
         headers: {
-          'x-api-key':         PropertiesService.getScriptProperties().getProperty('CLAUDE_API_KEY') || '',
+          'x-api-key':         '',   // the gateway (AiGateway.js) supplies the key
           'anthropic-version': '2023-06-01',
           'content-type':      'application/json',
         },
-        payload:             JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 200, messages: [{ role: 'user', content: reviewPrompt }] }),
+        payload:             JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 200, messages: [{ role: 'user', content: reviewPrompt }] }),
         muteHttpExceptions:  true,
       });
       if (resp.getResponseCode() === 200) {

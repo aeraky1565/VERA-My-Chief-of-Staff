@@ -340,7 +340,7 @@ function generateMonthlyInsight_(reviewText) {
     'Reply with only the sentence, no prefix or explanation.\n\n' +
     reviewText;
 
-  var response = fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', {
+  var response = veraAiFetch_('monthly_review', {
     method:      'post',
     contentType: 'application/json',
     headers: {
@@ -349,7 +349,7 @@ function generateMonthlyInsight_(reviewText) {
     },
     muteHttpExceptions: true,
     payload: JSON.stringify({
-      model:      'claude-sonnet-4-6',
+      model:      CLAUDE_MODEL,
       max_tokens: 200,
       messages:   [{ role: 'user', content: prompt }],
     }),

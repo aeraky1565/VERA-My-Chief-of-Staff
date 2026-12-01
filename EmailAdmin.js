@@ -352,7 +352,7 @@ function classifyEmailsWithClaude_(candidates, tone) {
       muteHttpExceptions: true
     };
 
-    var response     = fetchTracked_('anthropic', CLAUDE_API_URL, options);
+    var response     = veraAiFetch_('inbox_sort', options);
     var responseCode = response.getResponseCode();
     var responseText = response.getContentText();
 

@@ -236,7 +236,8 @@ function sendHealthPerformanceInsightMonthly_() {
   var narrative = '';
   try {
     var apiKey = PropertiesService.getScriptProperties().getProperty('CLAUDE_API_KEY') || '';
-    if (apiKey) {
+    // Any AI key will do: the gateway (AiGateway.js) picks the provider.
+    if (apiKey || (typeof aiKey_ === 'function' && aiKey_('gemini'))) {
       var monthName = Utilities.formatDate(now, tz, 'MMMM yyyy');
       var prompt =
         'You are VERA, Ahmed\'s Chief of Staff. Here is week-by-week health and performance data for the past month:\n\n' +
@@ -247,12 +248,12 @@ function sendHealthPerformanceInsightMonthly_() {
         'gym frequency and habits, low-wellness weeks vs. performance dips). Then give 1 concrete recommendation. ' +
         'Be direct and specific. No filler. No markdown headers. Keep it under 120 words.';
 
-      var resp = fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', {
+      var resp = veraAiFetch_('wellness', {
         method:      'post',
         contentType: 'application/json',
         headers:     { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
         payload:     JSON.stringify({
-          model:      'claude-haiku-4-5-20251001',
+          model:      CLAUDE_MODEL,   // the gateway picks the real model (AI page)
           max_tokens: 300,
           messages:   [{ role: 'user', content: prompt }],
         }),

@@ -188,6 +188,8 @@ function harness(opts) {
     },
     _calls: calls, _logs: logs, _prompts: prompts,
   };
+  // The AI gateway (AiGateway.js), forwarded to this test's fake.
+  ctx.veraAiFetch_ = (task, o) => ctx.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);
   if (opts.override) opts.override(ctx, calls);
 
   vm.createContext(ctx); loadSettings_(ctx);

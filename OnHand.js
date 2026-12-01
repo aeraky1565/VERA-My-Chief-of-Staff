@@ -307,7 +307,7 @@ function mpSuggestWeek_(weekStart) {
     'Avoid these recent dinners: ' + (recent.join(', ') || 'none') + '. Household recipes you may use: ' + (recipes.slice(0, 30).join(', ') || 'none saved') + '.\n' +
     'Reply ONLY with JSON (no fences): {"days":[{"day":"Tue","meal":"…","type":"Home Cooked|Leftovers|Takeout|Eating Out","why":"one short reason from the week or on hand","uses":["exact ON HAND names used"]}],' +
     '"stillToBuy":["ingredients these dinners need that are not on hand, plain names"]}';
-  var resp = fetchTracked_('anthropic', CLAUDE_API_URL, {
+  var resp = veraAiFetch_('meal_plan', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
     payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1500, messages: [{ role: 'user', content: prompt }] }),

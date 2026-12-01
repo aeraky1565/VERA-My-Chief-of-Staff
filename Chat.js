@@ -130,7 +130,7 @@ function callClaudeWithWebSearch_(systemPrompt, userPrompt, maxTokens) {
     if (systemPrompt)  requestBody.system = systemPrompt;
     if (tools.length)  requestBody.tools  = tools;
 
-    var response = fetchTracked_('anthropic', CLAUDE_API_URL, {
+    var response = veraAiFetch_('web_answer', {
       method:  'post',
       headers: {
         'Content-Type':      'application/json',
@@ -1622,7 +1622,7 @@ function callClaudeChat_(userMessage, history, systemPrompt, imageBase64, imageM
       muteHttpExceptions: true,
     };
 
-    var response = fetchTracked_('anthropic', CLAUDE_API_URL, fetchOptions);
+    var response = veraAiFetch_('chat', fetchOptions);
     var httpCode = response.getResponseCode();
     var bodyText = response.getContentText();
 

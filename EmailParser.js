@@ -161,7 +161,7 @@ function callClaudeBatch_(candidates) {
   };
 
   try {
-    const response = fetchTracked_('anthropic', CLAUDE_API_URL, {
+    const response = veraAiFetch_('email_parse', {
       method:  'post',
       headers: {
         'Content-Type':      'application/json',
@@ -504,7 +504,7 @@ function callClaudeJsonDetailed_(prompt, opts) {
   var maxTokens = (opts && Number(opts.maxTokens) > 0) ? Math.floor(Number(opts.maxTokens)) : 1024;
   var response;
   try {
-    response = fetchTracked_('anthropic', CLAUDE_API_URL, {
+    response = veraAiFetch_((opts && opts.task) || 'general', {
       method:  'post',
       headers: {
         'Content-Type':      'application/json',

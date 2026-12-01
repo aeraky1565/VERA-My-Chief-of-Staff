@@ -118,6 +118,7 @@ function ctxFor(opts) {
   ctx.logs = logs;
   ctx.claudeCalls = claudeCalls;
   vm.createContext(ctx);
+  ctx.veraAiFetch_ = (task, o) => ctx.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
 
   ['LOUNGE_PROGRAM_PATTERNS_', 'LOUNGE_GENERIC_WORDS_', 'LOUNGE_CAVEAT_'].forEach(n => {
     new vm.Script(extractVar(TDB, n)).runInContext(ctx);
@@ -381,6 +382,7 @@ console.log('\nThe shared Claude helper stays compatible');
         return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ content: [{ text: '{"ok":1}' }] }) };
       },
     });
+    ctx.veraAiFetch_ = (task, o) => ctx.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
     new vm.Script(fn).runInContext(ctx);
     ctx.callClaudeJson_('p', null, opts);
     return body;

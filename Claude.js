@@ -18,6 +18,10 @@ const CLAUDE_MODEL   = 'claude-sonnet-4-6';
  */
 function getApiKey() {
   const key = PropertiesService.getScriptProperties().getProperty('CLAUDE_API_KEY');
+  // Every AI call goes through the gateway (AiGateway.js), which supplies its own keys; this
+  // only answers "can AI be reached at all?". With no Claude key but a Gemini key, the gateway
+  // can still answer, so callers carry on (the header value is ignored).
+  if ((!key || key.trim() === '') && typeof aiKey_ === 'function' && aiKey_('gemini')) return '';
   if (!key || key.trim() === '') {
     throw new Error(
       'CLAUDE_API_KEY is not set. ' +
@@ -782,7 +786,7 @@ function generateFlags(events, tasks, summaries, ptoStats, ledger, suppressedPat
 
   Logger.log('Calling Claude API (' + CLAUDE_MODEL + ')...');
 
-  const response     = fetchTracked_('anthropic', CLAUDE_API_URL, fetchOptions);
+  const response     = veraAiFetch_('flags', fetchOptions);
   const responseCode = response.getResponseCode();
   const responseText = response.getContentText();
 

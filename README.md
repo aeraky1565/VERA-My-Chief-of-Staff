@@ -148,6 +148,43 @@ Two dashboards share one backend: the full dashboard (`docs/index.html`, built f
 
 ---
 
+## AI gateway and the AI page (#260)
+
+Every AI request in VERA goes through one function, `veraAiFetch_(task, options)` in `AiGateway.js`.
+- **Request and reply look the same as before.** Each call site builds the same Claude Messages request it always did and gets back the same response object (`getResponseCode()`, `getContentText()` holding Claude-shaped JSON), whichever provider answered.
+- **Each call site names a task.** For example `chat`, `receipt_read` or `flags`. The task sets the tier (Fast or Smart) and the feature row on the AI page. `AI_TASKS_` lists them all.
+- **When nothing can be sent** (AI off, no key, both providers down), the gateway answers **503** with `{"type":"error","error":{"type":"vera_ai_off","message":…}}`. Callers already treat a non-200 as "AI failed", so the feature pauses exactly as it does when Claude is unreachable.
+
+**What the gateway decides**
+
+| | |
+|---|---|
+| Mode | `ai_mode`: **on** (primary, then backup, then no-AI), **backup** (backup only), **off** (nothing is sent). |
+| Providers | `ai_primary` / `ai_backup`: `claude` or `gemini`. Gemini requests and replies are translated to and from the Claude shape in the gateway only: text, images, PDFs, tools, tool results and stop reasons. Gemini Flash runs with thinking off, so it doesn't eat the output budget. |
+| Models | `ai_model_<provider>_<fast\|smart>`. The defaults keep today's behaviour: Claude Sonnet 4.6 for both tiers, and Gemini 2.5 Flash. The picker offers Claude Sonnet 4.6, Haiku 4.5 and Opus 4.6, the models that accept VERA's current request shape. The 5.x models think by default and reply with extra blocks, so moving to them is a separate change. |
+| Failover | After `ai_fail_count` (3) failures in `ai_fail_window_min` (10) minutes, a provider is skipped for `ai_retry_min` (15) minutes, and Slack is told unless `ai_notify` is `no`. These count as failures: network errors, 401/403/408/429 and 5xx. A 400 is the caller's mistake, so it's returned as-is with no failover. |
+| Spend cap | `ai_daily_cap` (default $0.25). When it's reached, `ai_cap_action` decides: `backup` (default) or `noai`. |
+| Never AI | `ai_never_<feature>` = `yes`. This holds only once that feature's no-AI version has shipped (`AI_FEATURES_[].phase` ≤ `AI_PHASE_SHIPPED_`). Before that it's ignored, and the page greys the option out. |
+| Usage | Calls, tokens and estimated cost per provider per day, kept 62 days, in VERA State › `AI.AI_USAGE`, using the list prices in `AI_MODELS_`. Requests kept from going out are counted as `noai`. |
+
+**Keys** stay in Script Properties: `CLAUDE_API_KEY` and `GEMINI_API_KEY` (use a **paid** Gemini key, because on the free tier Google may use what's sent to improve its products). VERA never moves or stores keys. With only a Gemini key, `getApiKey()` lets callers through, and the gateway supplies the keys. Gemini calls show in API health as `gemini`.
+
+**System › Settings › 🧠 AI** (owner only: `ai_settings`, `ai_settings_set`, `ai_test`):
+- a status line and an "Air-gap readiness" bar for the five phases;
+- the mode switch: AI off asks first when features would pause;
+- the full air-gap checklist, with links to revoke each key and a live "Keys in VERA" line;
+- presets with estimated monthly cost: Best, Balanced, Budget, Off;
+- a Fast and a Smart model per provider, with Test and Swap;
+- the features table: Model, Use AI, Learned from AI, Without AI;
+- spend per provider, in Claude blue and Gemini gold, against the daily cap;
+- the failover rules.
+
+Settings apply to the whole household. Victoria doesn't see the page.
+
+**Phase 1** ships the gateway and the page. No feature has a no-AI version yet, so with AI off every AI feature pauses, except nightly flags, whose rule checks already run without AI. Photos (phase 2), Chat (3), booking emails and inbox sorting (4), and templates for flags, briefings, packing, meals, trip ideas, gifts and web checks (5) follow.
+
+**Tests:** `test_aigateway.js` (with `ctl_aigateway.js`) and `test_aipanel_ui.js`. The **gate** in `test_aigateway.js` fails the build if any other file calls an AI provider directly or names a Claude or Gemini model. Older tests that fake `fetchTracked_('anthropic', …)` forward `veraAiFetch_` to that fake.
+
 ## Chat Interface
 
 VERA's chat backend (`Chat.js`) is a single Claude-powered conversational engine shared across three surfaces:

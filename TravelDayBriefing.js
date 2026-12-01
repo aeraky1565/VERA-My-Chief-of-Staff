@@ -2278,7 +2278,7 @@ function verifyLoungeProgramAtAirport_(program, code) {
 
     // Raw text, not callClaudeJson_: the answer is one word, not an object.
     var payload = { model: CLAUDE_MODEL, max_tokens: 10, messages: [{ role: 'user', content: prompt }] };
-    var resp = fetchTracked_('anthropic', CLAUDE_API_URL, {
+    var resp = veraAiFetch_('lounge_check', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
       payload: JSON.stringify(payload),

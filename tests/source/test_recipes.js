@@ -120,7 +120,7 @@ console.log('\nrecipe_read and recipe_save');
     getSpreadsheet: () => ({ getSheetByName: n => n === 'Recipes' ? sh : null }),
     UrlFetchApp: { fetch: () => ({ getResponseCode: () => page === 403 ? 403 : 200, getContentText: () => page }) },
     fetchTracked_: (s, u, o) => { claude = JSON.parse(o.payload); return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ content: [{ text: '{"name":"Card soup","servings":"2","ingredients":["1 onion"],"directions":["Cook it"],"unsure":["servings"]}' }] }) }; } };
-  vm.createContext(W); vm.runInContext(RC + '\n' + read('Eyes.js').match(/var EY_MIMES_[^\n]*\n/)[0] + (read('Eyes.js').match(/var EY_MAX_B64_[^\n]*\n/) || [''])[0] + fnSrc(read('Eyes.js'), 'eyBlock_') + fnSrc(read('Eyes.js'), 'eyCheckFile_') + fnSrc(WEB, 'webGetRecipes_'), W);
+  vm.createContext(W); W.veraAiFetch_ = (task, o) => W.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o); vm.runInContext(RC + '\n' + read('Eyes.js').match(/var EY_MIMES_[^\n]*\n/)[0] + (read('Eyes.js').match(/var EY_MAX_B64_[^\n]*\n/) || [''])[0] + fnSrc(read('Eyes.js'), 'eyBlock_') + fnSrc(read('Eyes.js'), 'eyCheckFile_') + fnSrc(WEB, 'webGetRecipes_'), W);
   page = '<script type="application/ld+json">{"@type":"Recipe","name":"Site stew","recipeIngredient":["1 carrot"],"recipeInstructions":"Simmer."}</script>';
   let r = W.webRecipeRead_({ url: 'https://site.example.test/stew' });
   check('a recipe site is read from its own recipe data, with no Claude call', r.ok && r.from === 'site' && r.recipe.name === 'Site stew' && claude === null, J(r));

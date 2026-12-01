@@ -91,6 +91,7 @@ function ctxFor(opts) {
   ctx.logs = logs; ctx.searches = searches; ctx.claudeCalls = claudeCalls;
   ctx.verifyCalls = verifyCalls; ctx.cacheStore = cacheStore;
   vm.createContext(ctx);
+  ctx.veraAiFetch_ = (task, o) => ctx.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
   VARS.forEach(n => new vm.Script(extractVar(TDB, n)).runInContext(ctx));
   FNS.forEach(n => new vm.Script(extractFn(TDB, n)).runInContext(ctx));
   return ctx;

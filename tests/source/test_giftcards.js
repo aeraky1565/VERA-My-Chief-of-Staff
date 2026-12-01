@@ -75,6 +75,7 @@ const S = {
 };
 Object.defineProperty(S, '_veraWho_', { get: () => WHO, configurable: true });
 vm.createContext(S);
+S.veraAiFetch_ = (task, o) => S.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
 vm.runInContext(extractFn(CODE, 'ensureSheet'), S);
 ['tiSchema_', 'tiRows_', 'tiRowOf_', 'tiLocked_'].forEach(n => vm.runInContext(extractFn(TI, n), S));
 vm.runInContext(GC, S);

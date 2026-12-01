@@ -41,6 +41,7 @@ const S = vm.createContext({
   Logger: { log: () => {} },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
 });
+S.veraAiFetch_ = (task, o) => S.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
 S.sheets = { 'Trip Ideas': fakeSheet(S.TRIP_IDEAS_HEADERS), 'Trip Idea Options': fakeSheet(S.TRIP_IDEA_OPTIONS_HEADERS) };
 S.getSpreadsheet = () => ({});
 S.ensureSheet = (ss, name) => S.sheets[name];
@@ -425,6 +426,7 @@ console.log('\nthe shared block');
 check('both dashboards carry it', A.length > 1000 && L.length > 1000);
 check('…word for word', A === L);
 const C = vm.createContext({ console, React: { createElement: () => null, useState: v => [typeof v === 'function' ? v() : v, () => {}], useEffect: () => {} } });
+C.veraAiFetch_ = (task, o) => C.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
 vm.runInContext(A, C);
 const cr = code => vm.runInContext(code, C);
 {
@@ -604,6 +606,7 @@ console.log('\nthe AI call says what went wrong');
 {
   const EP = fs.readFileSync(path.join(ROOT, 'EmailParser.js'), 'utf8');
   const C = vm.createContext({ Logger: { log() {} }, CLAUDE_API_URL: 'u', CLAUDE_MODEL: 'm', getApiKey: () => 'k' });
+  C.veraAiFetch_ = (task, o) => C.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
   vm.runInContext(EP, C);
   const say = (code, body, stop) => { C.fetchTracked_ = (svc, url, o) => { C.sent = JSON.parse(o.payload);
     return { getResponseCode: () => code, getContentText: () => JSON.stringify({ stop_reason: stop || 'end_turn', content: [{ type: 'text', text: body }] }) }; }; };

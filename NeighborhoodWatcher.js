@@ -80,7 +80,7 @@ function scanHoaWebsite_() {
       messages:   [{ role: 'user', content: claudePrompt }]
     };
 
-    var claudeResp = fetchTracked_('anthropic', CLAUDE_API_URL, {
+    var claudeResp = veraAiFetch_('hoa_scan', {
       method:          'post',
       contentType:     'application/json',
       muteHttpExceptions: true,
@@ -205,7 +205,7 @@ function webExtractFlyer_(body) {
     }]
   };
 
-  var resp   = fetchTracked_('anthropic', CLAUDE_API_URL, {
+  var resp   = veraAiFetch_('flyer_read', {
     method:          'post',
     contentType:     'application/json',
     muteHttpExceptions: true,
