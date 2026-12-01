@@ -40,6 +40,7 @@ function ctx(o) {
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
   });
   S.veraAiFetch_ = (task, o) => S.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
+  S.prRead_ = (task, o) => { const r = o.ai(), c = r.getResponseCode(); let t = ''; try { t = JSON.parse(r.getContentText()).content[0].text || ''; } catch (e) {} return c === 200 ? { ok: true, source: 'ai', text: t, code: 200 } : { ok: false, code: c, error: 'AI is off' }; };   // PhotoRead.js with no OCR text: the AI path, as before
   vm.runInContext(PANTRY.match(/var PANTRY_AISLES_ = \[[\s\S]*?\]\];\n/)[0] + extract(PANTRY, 'pantryAisle_'), S);
   vm.runInContext(constLine(CODE, 'PURCHASE_HISTORY_HEADERS') + varLine(PANTRY, 'RECEIPT_MAX_B64_') + varLine(PANTRY, 'RECEIPT_MIMES_') + varLine(ONHAND, 'OH_PERISHABLE_') + varLine(GR, 'GR_NOT_STORES_'), S);
   ['normalizeItemName_', 'logPurchaseItems_', 'receiptClean_', 'receiptLog_'].forEach(n => vm.runInContext(extract(PANTRY, n), S));

@@ -1,4 +1,4 @@
-// System › Settings › 🧠 AI (#260 phase 1) in the full dashboard at phone and desktop width, on
+// System › Settings › 🧠 AI (#260, phase 2 live: photos read without AI) in the full dashboard at phone and desktop width, on
 // invented data: the status line and readiness bar, phase-1 "Paused" features, Never AI greyed
 // out until a feature's phase, AI off asking first when features would pause, presets and models
 // saving through ai_settings_set, Test, colours (Claude blue, Gemini gold), and the key checklist.
@@ -12,8 +12,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 const FEATURES = [['chat', 'Chat', 3], ['flags', 'Nightly flags', 5, true], ['photos', 'Photos', 2], ['emails', 'Booking emails', 4], ['inbox', 'Inbox sorting', 4],
   ['brief', 'Briefings and reviews', 5], ['packing', 'Packing', 5], ['meals', 'Meals', 5], ['tripideas', 'Trip ideas', 5], ['gifts', 'Gifts', 5], ['ideas', 'Suggestions', 99], ['web', 'Web checks', 5]]
-  .map(f => ({ id: f[0], n: f[1], d: 'about ' + f[1], phase: f[2], partial: !!f[3], ready: f[2] <= 1 }));
-const DATA = mode => ({ ok: true, phaseShipped: 1, spentToday: 0.03,
+  .map(f => ({ id: f[0], n: f[1], d: 'about ' + f[1], phase: f[2], partial: !!f[3], ready: f[2] <= 2 }));
+const DATA = mode => ({ ok: true, phaseShipped: 2, spentToday: 0.03, learned: { photos: { stores: 2, lines: 14, fields: 1, active: 16, review: 1 } },
   settings: { mode, primary: 'claude', backup: 'gemini', models: { claude: { fast: 'claude-haiku-4-5', smart: 'claude-sonnet-4-6' }, gemini: { fast: 'gemini-2.5-flash-lite', smart: 'gemini-2.5-flash' } },
     cap: 0.25, capAction: 'backup', failN: 3, failWindowMin: 10, retryMin: 15, notify: true, never: {} },
   models: { claude: [{ id: 'claude-sonnet-4-6', n: 'Claude Sonnet 4.6', in: 3, out: 15 }, { id: 'claude-haiku-4-5', n: 'Claude Haiku 4.5', in: 1, out: 5 }],
@@ -48,12 +48,13 @@ const DATA = mode => ({ ok: true, phaseShipped: 1, spentToday: 0.03,
     const txt = sel => page.$eval('#aiprobe ' + sel, n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
     check(L + ': says only you see it and it applies to everyone', /Only you see this page\. What you set here applies to everyone, Victoria included\./.test(await txt('.sys-ai')));
     const status = await txt('.ai-status');
-    check(L + ': status line: AI on with the models, and readiness', /AI on: Claude Sonnet 4\.6, backup Gemini 2\.5 Flash/.test(status) && /Ready without AI: 0 of 12 features \(plus nightly flags, partly\)/.test(status), status);
-    check(L + ': readiness bar shows phase 1 of 5', /0 of 12 features work without AI.*Next: phase 2/.test(await txt('.ai-ready')) && (await page.$$eval('#aiprobe .ai-ready div[style*="height: 8px"]', ns => ns.filter(n => n.style.background.indexOf('74, 222, 128') !== -1).length)) === 1);
+    check(L + ': status line: AI on with the models, and readiness', /AI on: Claude Sonnet 4\.6, backup Gemini 2\.5 Flash/.test(status) && /Ready without AI: 1 of 12 features \(plus nightly flags, partly\)/.test(status), status);
+    check(L + ': readiness bar shows phase 2 of 5', /1 of 12 features work without AI.*Next: phase 3/.test(await txt('.ai-ready')) && (await page.$$eval('#aiprobe .ai-ready div[style*="height: 8px"]', ns => ns.filter(n => n.style.background.indexOf('74, 222, 128') !== -1).length)) === 2, await txt('.ai-ready'));
     check(L + ': Chat runs on Claude Sonnet (blue)', /Claude Sonnet 4\.6/.test(await txt('.ai-row-chat')) && await page.$eval('#aiprobe .ai-row-chat td:nth-child(2) span', n => n.style.color) === 'rgb(138, 180, 248)');
     check(L + ': photos use the fast model', /Claude Haiku 4\.5/.test(await txt('.ai-row-photos')));
-    check(L + ': not-ready features say when their no-AI version comes', /Pauses without AI\. No-AI version comes in phase 2\./.test(await txt('.ai-row-photos')) && /Rule checks only\. Written notes come in phase 5\./.test(await txt('.ai-row-flags')) && /Needs AI\./.test(await txt('.ai-row-ideas')));
-    check(L + ': Never AI is greyed out until the phase', await page.$eval('#ai-never-photos option[value="never"]', o => o.disabled && /from phase 2/.test(o.textContent)));
+    check(L + ': photos say how they read without AI, and what was learned', /Reads the text with Google Drive, then your learned rules/.test(await txt('.ai-row-photos')) && /2 stores, 14 item lines, 1 label · 1 to review/.test(await txt('.ai-learned-photos')) && (await txt('.ai-learned-chat')) === '—');
+    check(L + ': not-ready features say when their no-AI version comes', /Pauses without AI\. No-AI version comes in phase 3\./.test(await txt('.ai-row-chat')) && /Rule checks only\. Written notes come in phase 5\./.test(await txt('.ai-row-flags')) && /Needs AI\./.test(await txt('.ai-row-ideas')));
+    check(L + ': Never AI is greyed out until the phase, and open for Photos', await page.$eval('#ai-never-chat option[value="never"]', o => o.disabled && /from phase 3/.test(o.textContent)) && await page.$eval('#ai-never-photos option[value="never"]', o => !o.disabled));
     check(L + ': Claude spend in blue, Gemini in gold', await page.$eval('#aiprobe .ai-spend-claude div:nth-child(2)', n => n.style.color) === 'rgb(138, 180, 248)' && await page.$eval('#aiprobe .ai-spend-gemini div:nth-child(2)', n => n.style.color) === 'rgb(232, 180, 74)');
     check(L + ': requests kept from going out are counted', /Without AI this month 4/i.test(await txt('.ai-spend')));
     check(L + ': Balanced is the selected preset (blue), Budget is gold', await page.$eval('#aiprobe .ai-preset-balanced', n => n.style.borderColor) === 'rgb(138, 180, 248)' && await page.$eval('#aiprobe .ai-preset-budget div', n => n.style.color) === 'rgb(232, 180, 74)');
@@ -62,10 +63,10 @@ const DATA = mode => ({ ok: true, phaseShipped: 1, spentToday: 0.03,
     // AI off asks first while features would pause
     await page.click('#aiprobe .ai-mode-off'); await wait(150);
     const ask = await txt('.ai-off-ask');
-    check(L + ': AI off asks first and lists what will pause', /10 features will pause until their phase ships/.test(ask) && /Photos \(phase 2\)/.test(ask) && (await page.evaluate(() => window.__posts.length)) === 0, ask);
+    check(L + ': AI off asks first and lists what will pause', /9 features will pause until their phase ships/.test(ask) && /Chat \(phase 3\)/.test(ask) && !/Photos \(phase/.test(ask) && (await page.evaluate(() => window.__posts.length)) === 0, ask);
     await page.click('#aiprobe .ai-off-yes'); await wait(300);
     check(L + ': …confirming saves ai_mode off', JSON.stringify(await page.evaluate(() => window.__posts[0])) === JSON.stringify({ action: 'ai_settings_set', changes: { ai_mode: 'off' } }));
-    check(L + ': …and the status says what is paused', /AI off: 10 features paused until their phase ships/.test(await txt('.ai-status')) && /Paused/.test(await txt('.ai-row-chat')));
+    check(L + ': …and the status says what is paused', /AI off: 9 features paused until their phase ships/.test(await txt('.ai-status')) && /Paused/.test(await txt('.ai-row-chat')));
     // presets and models
     await page.click('#aiprobe .ai-preset-budget'); await wait(300);
     const pb = await page.evaluate(() => window.__posts[window.__posts.length - 1]);

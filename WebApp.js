@@ -1642,7 +1642,8 @@ function webReceiptScan_(body) {
   var b = body || {};
   var s = shopStoreOf_(b.tabId);
   var names = s.items.map(function(i) { return String(i.text || '').replace(/^🤖\s*/, '').replace(/\s*\(est\..*?\)$/, '').trim(); }).filter(String);
-  return { ok: true, store: s.storeName, items: readReceipt_(b.image, b.mime, names) };
+  var items = readReceipt_(b.image, b.mime, names);
+  return { ok: true, store: s.storeName, items: items, source: items.source || 'ai' };
 }
 
 function webReceiptLog_(body) {
@@ -1651,6 +1652,7 @@ function webReceiptLog_(body) {
   if (!Array.isArray(b.items) || !b.items.length) return { ok: false, error: 'No items picked.' };
   var r = receiptLog_(s.storeName, b.items.slice(0, 100));
   if (r && r.ok && typeof rlNoteLines_ === 'function') r.learned = rlNoteLines_(b.items.slice(0, 100));   // Learning.js
+  if (r && r.ok && typeof prNoteSaved_ === 'function') prNoteSaved_(b.items.slice(0, 100));                // PhotoRead.js: lines read without AI
   return r;
 }
 
@@ -11812,12 +11814,10 @@ function webPinNote_(e) {
  * Body: { action, imageBase64, imageMimeType }
  */
 function webExtractCoupon_(body) {
-  var b    = body || {};
-  var b64  = b.imageBase64;
-  var mime = b.imageMimeType || 'image/jpeg';
-  if (!b64) return { ok: false, error: 'imageBase64 required' };
-
-  var apiKey = getApiKey();
+  var b = body || {};
+  // The same file checks as gift cards: a photo or PDF, under 10 MB.
+  var f = gcFileBlock_(b.imageBase64, b.imageMimeType);
+  if (f.error) return { ok: false, error: f.error };
   var prompt =
     'Extract coupon/deal details from this image. ' +
     'Return ONLY a valid JSON object (no markdown fences) with these exact keys:\n' +
@@ -11828,32 +11828,27 @@ function webExtractCoupon_(body) {
     'expires (YYYY-MM-DD if visible, else ""), ' +
     'channel ("In-Store" | "Online" | "Both" | ""), ' +
     'addressedTo (name printed on coupon if personalised, else "").';
-
-  var payload = {
-    model: CLAUDE_MODEL,
-    max_tokens: 512,
-    messages: [{
-      role: 'user',
-      content: [
-        { type: 'image', source: { type: 'base64', media_type: mime, data: b64 } },
-        { type: 'text',  text: prompt }
-      ]
-    }]
-  };
-
-  var resp = veraAiFetch_('coupon_read', {
-    method: 'post',
-    contentType: 'application/json',
-    muteHttpExceptions: true,
-    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-    payload: JSON.stringify(payload)
+  // #260 phase 2 (PhotoRead.js): OCR, then AI; without AI the coupon is read from the OCR text.
+  var pr = prRead_('coupon_read', {
+    files: [{ b64: f.block.source.data, mime: f.block.source.media_type }],
+    ai: function() {
+      return veraAiFetch_('coupon_read', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
+        payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 512, messages: [{ role: 'user', content: [f.block, { type: 'text', text: prompt }] }] })
+      });
+    },
+    read: function(ocr, rules) { return prCoupon_(ocr, rules, { today: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') }); },
+    learn: function(ocr, text, rules) {
+      var y = prAiJson_(text); if (!y || !String(y.store || '').trim()) return [];
+      return prLearnStore_(ocr, String(y.store).trim(), rules).concat(prLearnFields_(ocr, String(y.store).trim(), { offerCode: String(y.offerCode || '') }, { offerCode: PR_CODE_RE_ }));
+    }
   });
-  var result = JSON.parse(resp.getContentText());
-  var text   = (result.content && result.content[0] && result.content[0].text) || '';
-  // Strip any markdown fences Claude might add
-  text = text.replace(/^```[a-z]*\n?/, '').replace(/\n?```$/, '').trim();
-  var extracted = JSON.parse(text);
-  return { ok: true, extracted: extracted };
+  if (!pr.ok) return { ok: false, error: pr.code === 503 ? pr.error : 'VERA couldn’t read the coupon (' + pr.code + '). Type it in instead.' };
+  if (pr.source !== 'ai') return { ok: true, extracted: pr.obj, source: pr.source, unsure: pr.unsure || [] };
+  var extracted = prAiJson_(pr.text);
+  if (!extracted || typeof extracted !== 'object' || Array.isArray(extracted)) return { ok: false, error: 'VERA couldn’t make out a coupon in that. Try a sharper photo, or type it in.' };
+  return { ok: true, extracted: extracted, source: 'ai' };
 }
 
 // ---- Chores For Others (Issue #180) -----------------------------------------

@@ -58,7 +58,7 @@ var AI_FEATURES_ = [
   { id: 'ideas',     n: 'Suggestions',           phase: 99, d: 'Career and other suggestions' },
   { id: 'web',       n: 'Web checks',            phase: 5,  d: 'Card perks, lounges, parking rates, HOA site' }
 ];
-var AI_PHASE_SHIPPED_ = 1;   // the newest #260 phase that is live
+var AI_PHASE_SHIPPED_ = 2;   // the newest #260 phase that is live (2: photos read without AI, PhotoRead.js)
 
 // Every task name a call site may use: its tier (fast | smart) and the feature row it belongs to.
 var AI_TASKS_ = {
@@ -386,7 +386,14 @@ function webAiSettings_() {
   AI_PROVIDERS_.forEach(function(p) { try { health[p] = getApiHealth_(p === 'claude' ? 'anthropic' : 'gemini'); } catch (e) { health[p] = {}; } });
   return { ok: true, settings: s, models: AI_MODELS_, tasks: AI_TASKS_, phaseShipped: AI_PHASE_SHIPPED_,
     features: AI_FEATURES_.map(function(f) { return { id: f.id, n: f.n, d: f.d, phase: f.phase, partial: !!f.partial, ready: aiFeatureReady_(f) }; }),
-    keys: keys, downUntil: down, health: health, usage: u, spentToday: aiSpentToday_() };
+    keys: keys, downUntil: down, health: health, usage: u, spentToday: aiSpentToday_(), learned: aiLearned_() };
+}
+
+/** What VERA has learned from AI so far, per feature row (phase 2: Photos, from the VERA Rules tab). Never throws. */
+function aiLearned_() {
+  var out = {};
+  try { if (typeof prRules_ === 'function') out.photos = prRulesCounts_(prRules_()); } catch (e) {}
+  return out;
 }
 
 var AI_SETTING_KEYS_ = ['ai_mode', 'ai_primary', 'ai_backup', 'ai_model_claude_fast', 'ai_model_claude_smart', 'ai_model_gemini_fast',

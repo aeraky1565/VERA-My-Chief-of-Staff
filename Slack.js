@@ -1487,7 +1487,7 @@ function processSlackSchedulerPhoto_(event) {
     var cfg  = readSchedulerConfig_();
     var cals = cfg.schedulerCalendars;
 
-    var lines = ['📅 Found ' + events.length + ' event' + (events.length > 1 ? 's' : '') + ':\n'];
+    var lines = ['📅 Found ' + events.length + ' event' + (events.length > 1 ? 's' : '') + (events.source && events.source !== 'ai' ? ' (read without AI, check the dates)' : '') + ':\n'];
     events.forEach(function(ev, idx) {
       lines.push((idx + 1) + '. ' + ev.title + ' — ' + ev.date + (ev.allDay === false ? '' : ' (all day)'));
     });

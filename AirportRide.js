@@ -338,20 +338,28 @@ function webArReadReceipt_(b) {
   var f = gcFileBlock_(b.imageBase64, b.imageMimeType);
   if (f.error) return { ok: false, error: f.error };
   var cfg = arCfg_(getConfigValues() || {}, 'IAD');
-  var resp = veraAiFetch_('parking_read', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
-    payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 900, messages: [{ role: 'user', content: [f.block, { type: 'text', text:
-      'This is an Uber receipt, or the Uber app\'s list of past rides. List every ride. Return ONLY JSON: {"rides":[{"date":"YYYY-MM-DD","pickup":"","dropoff":"","total":number}]}. ' +
-      'Use the year shown; if none is shown, assume the most recent date not after ' + arToday_() + '. total is what was paid, in dollars.' }] }] }) });
-  if (resp.getResponseCode() !== 200) return { ok: false, error: 'VERA couldn’t read it (' + resp.getResponseCode() + '). Type the fare instead.' };
+  // #260 phase 2 (PhotoRead.js): OCR, then AI; without AI the rides are read from the OCR text.
+  var pr = prRead_('parking_read', {
+    files: [{ b64: f.block.source.data, mime: f.block.source.media_type }],
+    ai: function() {
+      return veraAiFetch_('parking_read', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
+        payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 900, messages: [{ role: 'user', content: [f.block, { type: 'text', text:
+          'This is an Uber receipt, or the Uber app\'s list of past rides. List every ride. Return ONLY JSON: {"rides":[{"date":"YYYY-MM-DD","pickup":"","dropoff":"","total":number}]}. ' +
+          'Use the year shown; if none is shown, assume the most recent date not after ' + arToday_() + '. total is what was paid, in dollars.' }] }] }) });
+    },
+    read: function(ocr) { return prParking_(ocr, arToday_()); }
+  });
+  if (!pr.ok) return { ok: false, error: pr.code === 503 ? pr.error : 'VERA couldn’t read it (' + pr.code + '). Type the fare instead.' };
   var x = null;
-  try { var text = ((JSON.parse(resp.getContentText()).content || [])[0] || {}).text || ''; x = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch (e) { x = null; }
+  if (pr.source === 'ai') { try { var text = pr.text; x = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch (e) { x = null; } }
+  else x = pr.obj;
   if (!x || !Array.isArray(x.rides)) return { ok: false, error: 'VERA couldn’t find rides in that. Try a screenshot of the receipt.' };
   var rides = arCleanRides_(x.rides, cfg.since, 'Screenshot');
   var st = arState_(), before = st.rides.length; st.rides = arMergeRides_(st.rides, rides);
   arSave_({ AR_RIDES: st.rides });
   return { ok: true, read: x.rides.length, added: st.rides.length - before, skipped: x.rides.length - rides.length,
-    note: x.rides.length - rides.length ? 'Rides before ' + arShort_(cfg.since) + ' or not to an airport were left out.' : '' };
+    note: x.rides.length - rides.length ? 'Rides before ' + arShort_(cfg.since) + ' or not to an airport were left out.' : '', source: pr.source };
 }
 
 function arCheckPhoto_(b) {

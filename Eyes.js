@@ -215,16 +215,26 @@ function webEyeRead_(body) {
     'Return ONLY JSON (no markdown): {"odSph","odCyl","odAxis",' + (kind === 'glasses' ? '"odAdd",' : '') + '"osSph","osCyl","osAxis",' + (kind === 'glasses' ? '"osAdd","pd",' : '"bc","dia","lens","wear",') +
     '"exam":"yyyy-mm-dd or empty","expires":"yyyy-mm-dd or empty","doctor":"name and practice or empty","unsure":[names of any field you could not read with confidence]}.\n' +
     'OD is the right eye, OS the left. Keep signs on powers (e.g. "-2.25", "+0.50"); use "" for anything not written. Do not guess: if a digit is unclear, give your best reading and list the field in unsure.';
-  var resp = veraAiFetch_('eye_read', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
-    payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 800, messages: [{ role: 'user', content: [eyBlock_(f.b64, f.mime), { type: 'text', text: prompt }] }] }) });
-  if (resp.getResponseCode() !== 200) return { ok: false, error: 'Couldn’t read it right now (HTTP ' + resp.getResponseCode() + '). You can type the numbers instead.' };
-  var text = ''; try { var j = JSON.parse(resp.getContentText()); text = (j.content && j.content[0] && j.content[0].text) || ''; } catch (e) {}
-  var m = text.match(/\{[\s\S]*\}/), got = null; try { got = m ? JSON.parse(m[0]) : null; } catch (e) {}
+  // #260 phase 2 (PhotoRead.js): OCR, then AI; without AI the numbers are read from the OCR text.
+  var pr = prRead_('eye_read', {
+    files: [{ b64: f.b64, mime: f.mime }],
+    ai: function() {
+      return veraAiFetch_('eye_read', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
+        payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 800, messages: [{ role: 'user', content: [eyBlock_(f.b64, f.mime), { type: 'text', text: prompt }] }] }) });
+    },
+    read: function(ocr) { return prEyeRx_(ocr, kind); }
+  });
+  if (!pr.ok) return { ok: false, error: pr.code === 503 ? pr.error : 'Couldn’t read it right now (HTTP ' + pr.code + '). You can type the numbers instead.' };
+  var got = null;
+  if (pr.source === 'ai') { var m = pr.text.match(/\{[\s\S]*\}/); try { got = m ? JSON.parse(m[0]) : null; } catch (e) {} }
+  else got = pr.obj;
   if (!got) return { ok: false, error: 'VERA couldn’t make out a prescription in that. Try a closer photo, or type the numbers.' };
-  var clean = eyRxClean_(kind, got, Array.isArray(got.unsure) ? got.unsure : []);
+  // Read without AI, every number is marked for you to check against the paper before saving.
+  var marks = pr.source === 'ai' ? (Array.isArray(got.unsure) ? got.unsure : []) : (EY_FIELDS_[kind] || []).filter(function(k) { return eyText_(got[k]); }).concat(pr.unsure || []);
+  var clean = eyRxClean_(kind, got, marks);
   return { ok: true, kind: kind, values: clean.values, unsure: clean.unsure, exam: eyYmd_(got.exam), expires: eyYmd_(got.expires), doctor: eyText_(got.doctor).slice(0, 80),
-    lens: eyText_(got.lens).slice(0, 80), wear: eyText_(got.wear).slice(0, 30) };
+    lens: eyText_(got.lens).slice(0, 80), wear: eyText_(got.wear).slice(0, 30), source: pr.source };
 }
 
 /** POST eye_save { id?, person, kind, values, exam, expires, doctor, lens, wear, notes, imageBase64?, mime? } */

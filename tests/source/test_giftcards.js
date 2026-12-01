@@ -76,6 +76,7 @@ const S = {
 Object.defineProperty(S, '_veraWho_', { get: () => WHO, configurable: true });
 vm.createContext(S);
 S.veraAiFetch_ = (task, o) => S.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
+S.prRead_ = (task, o) => { const r = o.ai(), c = r.getResponseCode(); let t = ''; try { t = JSON.parse(r.getContentText()).content[0].text || ''; } catch (e) {} return c === 200 ? { ok: true, source: 'ai', text: t, code: 200 } : { ok: false, code: c, error: 'AI is off' }; };   // PhotoRead.js with no OCR text: the AI path, as before
 vm.runInContext(extractFn(CODE, 'ensureSheet'), S);
 ['tiSchema_', 'tiRows_', 'tiRowOf_', 'tiLocked_'].forEach(n => vm.runInContext(extractFn(TI, n), S));
 vm.runInContext(GC, S);

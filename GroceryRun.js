@@ -117,7 +117,7 @@ function gqStoreNames_(tabs) {
 function gqToday_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
 
 /** One Claude vision call: the store, the date, the total and the lines. */
-function gqRead_(imageB64, mime, names) {
+function gqRead_(imageB64, mime, names, stores) {
   var b64 = String(imageB64 || '');
   if (!b64) throw new Error('No photo came through.');
   if (b64.length > RECEIPT_MAX_B64_) throw new Error('That photo is too large — try again closer to the receipt.');
@@ -131,16 +131,26 @@ function gqRead_(imageB64, mime, names) {
     '"match": the exact text of the matching entry from MY LISTS below, or "" if none matches}]}.\n' +
     'Skip totals, tax, discounts, bag fees and payment lines in items.\n' +
     'MY LISTS: ' + JSON.stringify(names.slice(0, 150));
-  var resp = veraAiFetch_('grocery_read', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
-    payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 3000, messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: mime, data: b64 } },
-      { type: 'text', text: prompt }] }] }),
+  // #260 phase 2 (PhotoRead.js): OCR, then AI; without AI the OCR text is read by rules.
+  var r = prRead_('grocery_read', {
+    files: [{ b64: b64, mime: mime }],
+    ai: function() {
+      return veraAiFetch_('grocery_read', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
+        payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 3000, messages: [{ role: 'user', content: [
+          { type: 'image', source: { type: 'base64', media_type: mime, data: b64 } },
+          { type: 'text', text: prompt }] }] }),
+      });
+    },
+    read: function(ocr, rules) {
+      var x = prReceipt_(ocr, rules, { list: names, stores: stores || [], today: gqToday_() });
+      return x.obj.items.length || x.obj.total != null ? x : null;
+    },
+    learn: function(ocr, text, rules) { return prLearnReceipt_(ocr, prAiJson_(text), rules); }
   });
-  if (resp.getResponseCode() !== 200) throw new Error('Couldn’t read the receipt right now (HTTP ' + resp.getResponseCode() + ').');
-  var json = JSON.parse(resp.getContentText());
-  return (json.content && json.content[0] && json.content[0].text) || '';
+  if (!r.ok) throw new Error(r.code === 503 ? r.error : 'Couldn’t read the receipt right now (HTTP ' + r.code + ').');
+  return r.source === 'ai' ? { text: r.text, source: 'ai' } : { text: JSON.stringify(r.obj), source: r.source, unsure: r.unsure, lines: r.obj.items };
 }
 
 // ---- routes -----------------------------------------------------------------------
@@ -153,8 +163,11 @@ function webGqScan_(body) {
   var open = gqOpenItems_(stores, typeof GR_NOT_STORES_ !== 'undefined' ? GR_NOT_STORES_ : []);
   var storeNames = gqStoreNames_(stores);
   var names = []; open.forEach(function(o) { if (names.indexOf(o.text) === -1) names.push(o.text); });
-  var r = gqClean_(gqRead_(body.image, body.mime, names), open, storeNames, gqToday_());
+  var read = gqRead_(body.image, body.mime, names, storeNames);
+  var r = gqClean_(read.text, open, storeNames, gqToday_());
   if (!r.items.length && r.total == null) return { ok: false, error: 'Couldn’t read that receipt. Retake the photo flat and in good light, or just log the total.' };
+  r.source = read.source; r.unsure = read.unsure || [];
+  if (read.lines) r.items.forEach(function(x, i) { x.rk = (read.lines[i] && read.lines[i].rk) || ''; });
   var setup = webGrocerySetup_({ store: r.store });
   r.ok = true; r.stores = storeNames; r.setup = setup;
   return r;
@@ -191,6 +204,7 @@ function webGqLog_(body) {
     if (!r.ok) return r;
     out.added = r.added; out.filled = r.filled;
     if (typeof rlNoteLines_ === 'function') out.learned = rlNoteLines_(items);   // a group you changed is learned (Learning.js)
+    if (typeof prNoteSaved_ === 'function') prNoteSaved_(items);                 // lines read without AI teach their rules (PhotoRead.js)
     var per = typeof OH_PERISHABLE_ !== 'undefined' ? OH_PERISHABLE_ : null;
     items.forEach(function(x) { if (x.food !== false && per && per.test(normalizeItemName_(x.name))) out.useSoon.push(String(x.name)); });
   }

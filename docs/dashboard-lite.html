@@ -744,7 +744,7 @@ function ShopDoneSheet(props){var h=React.createElement,store=props.store;
     grLog('receipt').then(function(r){logged=r;if(!chosen.length){setMsg(loggedNote().trim());setStep('saved');return 'done';}}).then(function(stop){if(stop==='done')return;
     var listed=chosen.filter(function(x){return x.kind==='list';});
     var tick=listed.reduce(function(p,x){return p.then(function(){return props.onToggle(x.index,false);});},Promise.resolve());
-    return tick.then(function(){return props.onSave(chosen.map(function(x){return {name:x.match||x.name,qty:x.qty,price:x.price,food:x.food!==false,kind:kinds[lines.indexOf(x)]||rcKind_(x)};}));})
+    return tick.then(function(){return props.onSave(chosen.map(function(x){return {name:x.match||x.name,qty:x.qty,price:x.price,food:x.food!==false,kind:kinds[lines.indexOf(x)]||rcKind_(x),rk:x.rk||''};}));})
     .then(function(r){var m=chosen.filter(function(x){return x.kind==='match';}).length,parts=[];
       if(m)parts.push('prices added to '+m+' you checked off');if(listed.length)parts.push(listed.length+' more checked off on the list');
       var nw=chosen.length-m-listed.length;if(nw)parts.push(nw+' new item'+(nw===1?'':'s')+' logged from the receipt');
@@ -773,6 +773,7 @@ function ShopDoneSheet(props){var h=React.createElement,store=props.store;
         h('span',{style:{fontSize:12,color:'#6f7fa6'}},'Checked items stay crossed out on the list.')),
       (step==='review'||step==='saving')&&h(React.Fragment,null,
         h('span',{style:{fontSize:12,color:'#8a9abf'}},'VERA read '+lines.length+' item'+(lines.length===1?'':'s')+' · the photo isn’t kept'),
+        photoSrcChip_(h,(lines[0]&&lines[0].source)||'ai'),
         h('span',{className:'shop-onhand-note',style:{fontSize:12,color:'#cfe0ff'}},'Food you pick also goes to this week’s On hand in Meal Plan.'),
         h('span',{style:{fontSize:12,color:'#8a9abf',lineHeight:1.5}},'Tap a chip to change its group: 🥕 Grocery and 🧻 Supply go to the pantry; 🎄 Home (decor, seasonal things, furniture) has its own budget line and stays out of the pantry.'),
         h('div',{style:{display:'flex',flexDirection:'column',borderRadius:12,background:'#080f1e',border:'1px solid #1c2a48'}},lines.map(function(x,i){var kd=kinds[i]||rcKind_(x),home=kd==='home',on=picks[i]&&!home,name=x.match||x.name;
@@ -3010,7 +3011,9 @@ function CouponsLiteTab({ apiUrl, apiToken }) {
     try {
       const { base64, mimeType } = await resizeImage(file, 1600);
       const data = await apiPost(apiUrl, apiToken, { action: 'extract_coupon', imageBase64: base64, imageMimeType: mimeType });
+      if (!data || data.ok === false) throw new Error((data && data.error) || 'VERA couldn’t read the coupon.');
       const ex = data.extracted || {};
+      if (data.source && data.source !== 'ai') alert(photoSrcLabel_(data.source) + '. Check the details before saving.');
       setConfirmForm({
         store: ex.store || '', offer: ex.offer || '', discount: ex.discount || '',
         minSpend: ex.minSpend || '', offerCode: ex.offerCode || '',
@@ -5191,6 +5194,8 @@ function NeighborhoodWatchView({ apiUrl, apiToken }) {
       var body = { action: 'extract_flyer', imageBase64: res.base64, imageMimeType: res.mimeType };
       return apiPost(apiUrl, apiToken, body);
     }).then(function(result) {
+      if (!result || result.ok === false) throw new Error((result && result.error) || 'VERA couldn’t read it.');
+      if (result.source && result.source !== 'ai') showToast(photoSrcLabel_(result.source) + '. Check the details before saving.');
       var f = result.flyer || {};
       setEditDraft({
         title:       f.title       || '',
@@ -9133,7 +9138,7 @@ function TsAirportRide(props){var h=React.createElement;var ar=props.data,C=AR_C
   var choose=function(m){post({action:'ar_choice',mode:m===mode?'':m,who:m==='dropoff'?(who!=null?who:(ar.choice&&ar.choice.who)||''):'',back:L.backDate});};
   var onFile=function(e){var f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;setBusy('ar_read_receipt');setMsg('');
     arFileB64_(f).then(function(img){return apiPost(props.apiUrl,props.apiToken,{action:'ar_read_receipt',imageBase64:img.base64,imageMimeType:img.mimeType});})
-      .then(function(x){setBusy('');if(!x||!x.ok){setMsg((x&&x.error)||'Couldn’t read it.');return;}setMsg(x.added?'Learned '+x.added+' ride'+(x.added===1?'':'s')+'. '+(x.note||''):'No new airport rides in that. '+(x.note||''));if(props.reload)props.reload();})
+      .then(function(x){setBusy('');if(!x||!x.ok){setMsg((x&&x.error)||'Couldn’t read it.');return;}var rs=x.source&&x.source!=='ai'?photoSrcLabel_(x.source)+'. ':'';setMsg(rs+(x.added?'Learned '+x.added+' ride'+(x.added===1?'':'s')+'. '+(x.note||''):'No new airport rides in that. '+(x.note||'')));if(props.reload)props.reload();})
       .catch(function(err){setBusy('');setMsg(err.message||'Couldn’t read it.');});};
   var max=Math.max(r.park,r.uberList,1);
   var bar=function(cls,label,total,net,color,math){var w=Math.round(total/max*100),nw=Math.round(net/max*100);
@@ -11637,6 +11642,9 @@ var GQ_C={card:'#0d1526',deep:'#0a1220',line:'#1e2a44',edge:'#2a3f6f',text:'#dde
 var GQ_INPUT={minHeight:44,borderRadius:10,background:'#0a1220',border:'1px solid #2a3f6f',color:'#dde1f0',padding:'0 10px',fontSize:14,boxSizing:'border-box',width:'100%',minWidth:0};
 var GQ_BTN={minHeight:44,padding:'0 14px',borderRadius:10,fontSize:13,cursor:'pointer'};
 var GQ_PEOPLE=['Ahmed','Victoria'];
+// #260 phase 2: how a photo was read (PhotoRead.js): by AI, or without AI from the OCR text and learned rules.
+function photoSrcLabel_(src){return src==='learned'?'Read without AI · learned':src==='rules'?'Read without AI · check each field':src==='ai'?'Read by AI':'';}
+function photoSrcChip_(h,src){var t=photoSrcLabel_(src);if(!t)return null;var ai=src==='ai';return h('span',{className:'photo-src photo-src-'+src,role:'note',style:{display:'inline-flex',alignSelf:'flex-start',fontSize:11.5,lineHeight:1.4,padding:'3px 9px',borderRadius:999,border:'1px solid '+(ai?'#2a3a5c':'#7a5a1a'),background:ai?'transparent':'#2a1f08',color:ai?'#8a9abf':'#f5c96a'}},t);}
 // Receipt lines come in three kinds (HomePurchases.js): grocery and supply go to the pantry and the
 // Groceries line; home (decor, seasonal things, furniture) never goes in the pantry and counts on
 // its own Home & seasonal line. Shared by Done shopping and Log a grocery run.
@@ -11726,7 +11734,7 @@ function GroceryRunSheet(props){var h=React.createElement,C=GQ_C;
     if(f.counted!=='none'&&!(total>0)&&!(homeAmt>0)){setErr('Enter the total paid, or pick “Not this one”.');return;}
     setStep('saving');
     apiPost(props.apiUrl,props.apiToken,{action:'gq_log',store:f.store.trim(),date:f.date,always:f.always,left:lines.length-picked.length-homes.length,
-      items:picked.map(function(x){return {name:x.match||x.name,qty:x.qty,price:x.price,food:x.food,kind:f.kinds[lines.indexOf(x)]};}),
+      items:picked.map(function(x){return {name:x.match||x.name,qty:x.qty,price:x.price,food:x.food,kind:f.kinds[lines.indexOf(x)],rk:x.rk||''};}),
       ticks:lines.map(function(x,i){return f.ticks[i]&&x.tabId?{tabId:x.tabId,index:x.index,item:x.match}:null;}).filter(Boolean),
       run:{who:f.who,card:f.card,total:groceryAmt,counted:f.counted,itemsTotal:lines.length?linesSum:'',homeTotal:homeAmt||'',home:homes}})
       .then(function(r){setRes(r);setStep('saved');if(props.onDone)props.onDone(r);}).catch(function(x){setErr(x.message);setStep('review');});};
@@ -11752,6 +11760,7 @@ function GroceryRunSheet(props){var h=React.createElement,C=GQ_C;
     h('button',{type:'button',className:'gq-done',onClick:props.onClose,style:Object.assign({},GQ_BTN,{alignSelf:'flex-start',background:'transparent',border:'1px solid #1f5a3a',color:'#bbf7d0'})},'Done'))];
   else{var stores=d.stores||[];var known=stores.indexOf(f.store)!==-1;var showCount=f.counts!==true;
     body=[
+      f.mode==='scan'?h('div',{key:'src'},photoSrcChip_(h,d.source||'ai')):null,
       h('section',{key:'sd',className:'gq-head','aria-label':'Store and date',style:Object.assign({},card,{display:'grid',gridTemplateColumns:'repeat(2, minmax(0, 1fr))'})},
         f.other||!stores.length?h('label',{style:lab},f.mode==='scan'?'Store (from the receipt)':'Store',h('input',{className:'gq-store-text',value:f.store,placeholder:'e.g. Corner Market',onChange:function(e){set('store',e.target.value);},onBlur:function(){refreshStore(f.store);},style:GQ_INPUT}))
           :h('label',{style:lab},f.mode==='scan'?'Store (from the receipt)':'Store',h('select',{className:'gq-store',value:known?f.store:'',onChange:function(e){if(e.target.value==='__other'){setF(Object.assign({},f,{other:true,store:''}));return;}set('store',e.target.value);refreshStore(e.target.value);},style:GQ_INPUT},
@@ -13605,7 +13614,7 @@ function GiftCardsTab(props){var h=React.createElement,C=GCB;
     var readPhoto=function(){var one=pics.file||pics.front;if(!one)return;setBusy(true);setNote('');var both=[gcbFileB64_(one)].concat(!pics.file&&pics.back?[gcbFileB64_(pics.back)]:[]);
       Promise.all(both).then(function(imgs){return apiPost(props.apiUrl,props.apiToken,{action:'gc_extract',imageBase64:imgs[0].base64,imageMimeType:imgs[0].mimeType,backBase64:imgs[1]?imgs[1].base64:undefined,backMimeType:imgs[1]?imgs[1].mimeType:undefined});})
         .then(function(r){setBusy(false);if(!r||!r.ok){setNote((r&&r.error)||'VERA couldn’t read the card. Type it in.');return;}var x=r.extracted||{};
-          setForm(function(f){return Object.assign({},f,{store:x.store||f.store,kind:x.kind||f.kind,number:x.number||f.number,pin:x.pin||f.pin,balance:x.balance!==''&&x.balance!=null?String(x.balance):f.balance,expires:x.expires||f.expires,source:'Photo'});});setWay('type');setNote('VERA read this from the '+(pics.file?'file':'photo')+'. Check it before saving.');})
+          setForm(function(f){return Object.assign({},f,{store:x.store||f.store,kind:x.kind||f.kind,number:x.number||f.number,pin:x.pin||f.pin,balance:x.balance!==''&&x.balance!=null?String(x.balance):f.balance,expires:x.expires||f.expires,source:'Photo'});});setWay('type');setNote((r.source&&r.source!=='ai'?photoSrcLabel_(r.source)+'. ':'')+'VERA read this from the '+(pics.file?'file':'photo')+'. Check it before saving.');})
         .catch(function(e){setBusy(false);setNote(e.message||'VERA couldn’t read the card. Type it in.');});};
     var ways=form.id?null:h('div',{role:'group','aria-label':'How to add it',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,110px),1fr))',gap:6,marginBottom:12}},
       [['photo','📷 Photo or file'],['type','⌨️ Type it'],['chat','💬 In Chat']].map(function(w){var on=way===w[0];return h('button',{key:w[0],type:'button','aria-pressed':on,className:'gc-way gc-way-'+w[0],onClick:function(){setWay(w[0]);},style:{border:'1px solid '+(on?C.gold:C.line),background:on?'rgba(212,179,90,.12)':C.deep,color:on?C.txt:C.soft,borderRadius:10,padding:'8px 4px',minHeight:42,fontSize:12.5,fontWeight:600,cursor:'pointer'}},w[1]);}));
@@ -13936,7 +13945,7 @@ function EyesTab(props){var h=React.createElement,C=EYC;
     eyReadFile_(file).then(function(x){setForm(function(f){return Object.assign({},f,{file:x});});
       return apiPost(props.apiUrl,props.apiToken,{action:'eye_read',kind:form.kind,imageBase64:x.base64,mime:x.mime});})
       .then(function(r){setForm(function(f){if(!r||r.ok===false)return Object.assign({},f,{reading:false,err:(r&&r.error)||'Couldn’t read it. Type the numbers instead.'});
-        return Object.assign({},f,{reading:false,values:r.values||{},unsure:r.unsure||[],exam:r.exam||f.exam,expires:r.expires||f.expires,doctor:r.doctor||f.doctor,lens:r.lens||f.lens,wear:r.wear||f.wear});});})
+        return Object.assign({},f,{reading:false,source:r.source||'ai',values:r.values||{},unsure:r.unsure||[],exam:r.exam||f.exam,expires:r.expires||f.expires,doctor:r.doctor||f.doctor,lens:r.lens||f.lens,wear:r.wear||f.wear});});})
       .catch(function(e){setForm(function(f){return Object.assign({},f,{reading:false,err:e.message});});});};
   // Save with the photo (kept with the prescription) or without it (the photo only filled the numbers).
   var save=function(withPhoto){var f=form;setBusy(true);
@@ -13952,6 +13961,7 @@ function EyesTab(props){var h=React.createElement,C=EYC;
         h('label',{style:Object.assign(btn(false),{display:'inline-flex',alignItems:'center'})},'Upload a file',h('input',{type:'file',accept:'image/*,application/pdf',className:'ey-file',onChange:pick,style:{display:'none'}})),
         h('span',{style:{fontSize:12,color:C.mute,flex:'1 1 200px'}},form.reading?'VERA is reading it…':form.file?'Save it with the photo, or save just the numbers.':'A photo of the paper, or the PDF from the eye doctor. Or type the numbers.')),
       form.file&&form.file.preview?h('img',{key:'pv',src:form.file.preview,alt:'The photo',style:{maxWidth:'100%',maxHeight:260,objectFit:'contain',borderRadius:10,border:'1px solid '+C.br}}):null,
+      form.source?h('div',{key:'src'},photoSrcChip_(h,form.source)):null,
       form.unsure.length?h('span',{key:'un',className:'ey-unsure-note',style:{fontSize:13,color:C.warn}},'Check the marked '+(form.unsure.length===1?'number':'numbers')+' against the photo: VERA wasn’t sure.'):null,
       h('div',{key:'g',className:'ey-grid',style:{display:'grid',gridTemplateColumns:'34px repeat('+cols.length+',minmax(0,1fr))',gap:6,alignItems:'end'}},
         [h('span',{key:'h'})].concat(cols.map(function(c){return h('span',{key:'h'+c[0],style:{fontSize:11,color:C.mute,textAlign:'center'}},c[0]);}),

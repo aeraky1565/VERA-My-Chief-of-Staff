@@ -181,9 +181,48 @@ Every AI request in VERA goes through one function, `veraAiFetch_(task, options)
 
 Settings apply to the whole household. Victoria doesn't see the page.
 
-**Phase 1** ships the gateway and the page. No feature has a no-AI version yet, so with AI off every AI feature pauses, except nightly flags, whose rule checks already run without AI. Photos (phase 2), Chat (3), booking emails and inbox sorting (4), and templates for flags, briefings, packing, meals, trip ideas, gifts and web checks (5) follow.
+**Phase 1** ships the gateway and the page. **Phase 2** (live) makes photos work without AI (below). With AI off, the other AI features pause, except nightly flags, whose rule checks already run without AI. Chat (phase 3), booking emails and inbox sorting (4), and templates for flags, briefings, packing, meals, trip ideas, gifts and web checks (5) follow.
 
-**Tests:** `test_aigateway.js` (with `ctl_aigateway.js`) and `test_aipanel_ui.js`. The **gate** in `test_aigateway.js` fails the build if any other file calls an AI provider directly or names a Claude or Gemini model. Older tests that fake `fetchTracked_('anthropic', …)` forward `veraAiFetch_` to that fake.
+### Photos without AI (#260 phase 2)
+
+Eight photo readers go through one flow, `prRead_` in `PhotoRead.js`:
+
+| Photo | Where | Read without AI |
+|---|---|---|
+| Receipt ("Done shopping") | Shopping list | store, date, total, item lines |
+| Grocery run receipt | Grocery Run | the same, matched to your lists |
+| Uber receipt or ride list | Airport ride | date, total, airport |
+| Glasses or contacts prescription | Health › Eyes | OD/OS SPH, CYL, AXIS, ADD, PD, BC, DIA, exam, expiry, doctor |
+| Gift card (front, back or PDF) | Savings › Gift cards | store, number, PIN, balance, expiry |
+| Coupon | Savings › Coupons | store, discount, minimum, code, expiry, online or in-store |
+| Schedule (sent on Slack) | Slack | one all-day event per dated line |
+| Flyer | Home Front › Neighborhood | title, date, time, place |
+
+How each photo is read:
+
+1. **OCR.** Google Drive reads the text in the photo or PDF, for free and without AI. VERA uploads it into the "_VERA check" folder as a Google Doc, reads the text, then **always deletes the copy**, even when reading fails. Each read shows in API health as `drive:ocr`. It adds about 2–4 seconds and uses the Drive and Docs access VERA already has.
+2. **AI**, exactly as before.
+3. **Learning.** When AI answers and OCR found text, VERA pairs them and keeps reusable rules in the hidden **VERA Rules** tab:
+   - `store`: a receipt or card header, mapped to the store (for example "WHOLEFDS MKT" → Whole Foods);
+   - `line`: an item line's letters, mapped to the item's name, food and group;
+   - `field`: the label printed before a store's card number, PIN or offer code.
+
+   A rule is kept only if reading the same text with it gives back AI's answer. The same line text named two different ways is never learned.
+4. **Without AI.** When AI is off, failing, over the spend cap, or Photos is set to **Never AI**, the answer comes from the OCR text: the learned rules first, then plain patterns. If OCR found nothing either, the screen says so and you type it in. Nothing is made up.
+
+**What the screens show.** Each result says **Read by AI**, **Read without AI · learned**, or **Read without AI · check each field**. A prescription read without AI marks every number to check against the paper. On Slack, a schedule says "(read without AI, check the dates)".
+
+**The Rules tab.** Columns: Kind | Key | Rule | Source | Used | Right | Corrected | Last used | Status.
+- **Source** is claude, gemini or you.
+- **What's stored.** Results and fingerprints only (an item line's letters, no prices or codes). No photo and no full receipt text is kept.
+- **Your saves teach it.** When you save receipt lines that were read without AI, the name you kept becomes the rule (Source: you).
+- **Counts.** A rule applied without AI counts as Used. When AI or your save gives the same answer, it counts as Right. When they give a different answer, the rule is replaced and counts as Corrected.
+- **Status.** Corrected once, a rule's status is `check`. Corrected twice in a row, it's `review` and isn't applied, until an AI read or your save agrees with it again.
+- **Speed.** Rules are cached for 6 hours, and every write clears the cache. A year should need well under 100 rows.
+
+The AI page's **Learned from AI** column shows the Photos counts (stores, item lines, labels, how many need review). Coupon and flyer reads now get the same file checks as gift cards (a photo or PDF under 10 MB) and a clean error instead of a crash.
+
+**Tests:** `test_aigateway.js` (with `ctl_aigateway.js`), `test_photoread.js` (with `ctl_photoread.js`: OCR, every reader on sample text, learning, the flow, each reader wired) and `test_aipanel_ui.js`. The **gate** in `test_aigateway.js` fails the build if any other file calls an AI provider directly or names a Claude or Gemini model. Older tests that fake `fetchTracked_('anthropic', …)` forward `veraAiFetch_` to that fake.
 
 ## Chat Interface
 

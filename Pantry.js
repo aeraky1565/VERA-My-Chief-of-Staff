@@ -391,19 +391,28 @@ function readReceipt_(imageB64, mime, listNames) {
     '"match": the exact text of the matching entry from MY LIST below, or "" if none matches}.\n' +
     'Skip totals, tax, discounts, bag fees and payment lines.\n' +
     'MY LIST: ' + JSON.stringify(names);
-  var resp = veraAiFetch_('receipt_read', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
-    payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 2048, messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: mime, data: b64 } },
-      { type: 'text', text: prompt }] }] }),
+  // #260 phase 2 (PhotoRead.js): OCR, then AI; without AI the OCR text is read by rules.
+  var r = prRead_('receipt_read', {
+    files: [{ b64: b64, mime: mime }],
+    ai: function() {
+      return veraAiFetch_('receipt_read', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
+        payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 2048, messages: [{ role: 'user', content: [
+          { type: 'image', source: { type: 'base64', media_type: mime, data: b64 } },
+          { type: 'text', text: prompt }] }] }),
+      });
+    },
+    read: function(ocr, rules) { var x = prReceipt_(ocr, rules, { list: names }); return x.obj.items.length ? { obj: x.obj.items, unsure: x.unsure, learned: x.learned, used: x.used } : null; },
+    learn: function(ocr, text, rules) { return prLearnReceipt_(ocr, prAiJson_(text), rules); }
   });
-  if (resp.getResponseCode() !== 200) throw new Error('Couldn’t read the receipt right now (HTTP ' + resp.getResponseCode() + ').');
-  var json = JSON.parse(resp.getContentText());
-  var text = (json.content && json.content[0] && json.content[0].text) || '';
-  var lines = receiptClean_(text, names);
+  if (!r.ok) throw new Error(r.code === 503 ? r.error : 'Couldn’t read the receipt right now (HTTP ' + r.code + ').');
+  var lines = receiptClean_(r.source === 'ai' ? r.text : JSON.stringify(r.obj), names);
+  if (r.source !== 'ai') lines.forEach(function(l, i) { l.rk = r.obj[i] && r.obj[i].rk || ''; l.source = r.source; });
   // What you taught VERA on earlier receipts (Learning.js): the group, and a season per line.
-  return typeof rlScanLines_ === 'function' ? rlScanLines_(lines) : lines;
+  lines = typeof rlScanLines_ === 'function' ? rlScanLines_(lines) : lines;
+  lines.source = r.source;
+  return lines;
 }
 
 /**

@@ -31,7 +31,7 @@ const CONTROLS = [
   ['pacing back on Script Properties', b => ({ 'Pacing.js': swap(b['Pacing.js'], "  var ss    = getSpreadsheet();\n  var props = veraStateProps_('PACING');\n  var tz    = Session.getScriptTimeZone();", "  var ss    = getSpreadsheet();\n  var props = PropertiesService.getScriptProperties();\n  var tz    = Session.getScriptTimeZone();") })],
   ['the weekend history back on its property', b => ({ 'WeekendPlanner.js': swap(b['WeekendPlanner.js'], "    veraStoreSet_('WKND_PLAN_HISTORY', JSON.stringify(updated));", "    PropertiesService.getScriptProperties().setProperty('WKND_PLAN_HISTORY', JSON.stringify(updated));") })],
   ['the watchdog stamp moved into the bundle', b => ({ 'MailCounter.js': swap(b['MailCounter.js'], "    props.setProperty('USPS_SCAN_START', new Date().toISOString());", "    mail.setProperty('USPS_SCAN_START', new Date().toISOString());") })],
-  ['the tab left out of the styling', b => ({ 'SheetStyle.js': swap(b['SheetStyle.js'], ", 'Reminders Memory', 'VERA State'],", ", 'Reminders Memory'],") })],
+  ['the tab left out of the styling', b => ({ 'SheetStyle.js': swap(b['SheetStyle.js'], ", 'Reminders Memory', 'VERA State', 'VERA Rules'],", ", 'Reminders Memory', 'VERA Rules'],") })],
   ['the styling moves a hand-hidden tab', b => ({ 'SheetStyle.js': swap(b['SheetStyle.js'], "        if (hidden && !internal) return;\n", "") })],
 ];
 let allBit = true;

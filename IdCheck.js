@@ -18,7 +18,7 @@
  */
 
 var IDC_PRIMARY_ = ['id', 'trip id', 'idea id', 'option id', 'request id'];
-var IDC_SKIP_ = ['Projects', 'SignalLearning', 'System Log', 'Memory Log', 'Processed Emails', 'CONFIG', 'VERA State'];   // a repeated first column by design, or not a record
+var IDC_SKIP_ = ['Projects', 'SignalLearning', 'System Log', 'Memory Log', 'Processed Emails', 'CONFIG', 'VERA State', 'VERA Rules'];   // a repeated first column by design, or not a record
 var IDC_FLAG_PREFIX_ = 'IDCHECK|', IDC_FLAG_SOURCE_ = 'ID check';
 
 /** A fresh ID: <prefix>-<yyyyMMdd>-<8 hex>. */

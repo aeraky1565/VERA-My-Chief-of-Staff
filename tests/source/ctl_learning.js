@@ -44,7 +44,7 @@ const CONTROLS = [
   ["Forget does nothing", "Learning.js", "delete m[key]; rlItemsSave_(m); }", "rlItemsSave_(m); }"],
   ["the grocery scan ignores it", "GroceryRun.js", "  if (typeof rlScanLines_ === 'function') lines = rlScanLines_(lines);", ""],
   ["the season isn't sent", "GroceryRun.js", "season: l.season || '', learned: !!l.learned, ", ""],
-  ["Done shopping scan ignores it", "Pantry.js", "return typeof rlScanLines_ === 'function' ? rlScanLines_(lines) : lines;", "return lines;"],
+  ["Done shopping scan ignores it", "Pantry.js", "lines = typeof rlScanLines_ === 'function' ? rlScanLines_(lines) : lines;", ""],
   ["the run's card isn't noted", "Groceries.js", "    if (typeof rlNoteCard_ === 'function') rlNoteCard_(x.store, x.who, x.card);\n", ""],
   ["the learned card isn't suggested", "Groceries.js", "suggested: used || grBestCard_(", "suggested: grBestCard_("],
   ["no forget route", "WebApp.js", "      case 'learn_forget':    return jsonOut_(webLearnForget_(e));", ""],

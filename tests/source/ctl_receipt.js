@@ -21,7 +21,7 @@ const CONTROLS = [
   ['a made-up match is kept', one(P, "var match = allowed[String(x.match || '').trim().toLowerCase()] || '';", "var match = String(x.match || '').trim();")],
   ['a huge photo is sent anyway', one(P, "  if (b64.length > RECEIPT_MAX_B64_) throw new Error('That photo is too large — try again closer to the receipt.');\n", "")],
   ['any file type is sent', one(P, "  if (RECEIPT_MIMES_.indexOf(mime) === -1) throw new Error('That file isn’t a photo.');\n", "")],
-  ['a failed call is read as empty', one(P, "  if (resp.getResponseCode() !== 200) throw new Error('Couldn’t read the receipt right now (HTTP ' + resp.getResponseCode() + ').');\n", "")],
+  ['a failed call is read as empty', one(P, "  if (!r.ok) throw new Error(r.code === 503 ? r.error : 'Couldn’t read the receipt right now (HTTP ' + r.code + ').');\n", "")],
   ['another store\'s check-off is filled', one(P, " && String(c[7] || '').trim() === store\n            && String(c[9]", "\n            && String(c[9]")],
   ['last week\'s check-off is filled', one(P, "if (day === today && String(c[2] || '').trim() === x.norm", "if (String(c[2] || '').trim() === x.norm")],
   ['a priced row is overwritten', one(P, " && (c[8] === '' || c[8] === null)) {", ") {")],

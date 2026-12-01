@@ -33,6 +33,7 @@ const S = vm.createContext({ console, Math, JSON, Date, Object, String, Number, 
   Utilities: { formatDate: d => (d instanceof Date && !isNaN(d) ? (Math.abs(Date.now() - d.getTime()) < 5000 ? TODAY : d.toISOString().slice(0, 10)) : '') },
 });
 S.veraAiFetch_ = (task, o) => S.fetchTracked_('anthropic', 'https://api.anthropic.com/v1/messages', o);   // the AI gateway (AiGateway.js), forwarded to this test's fake
+S.prRead_ = (task, o) => { const r = o.ai(), c = r.getResponseCode(); let t = ''; try { t = JSON.parse(r.getContentText()).content[0].text || ''; } catch (e) {} return c === 200 ? { ok: true, source: 'ai', text: t, code: 200 } : { ok: false, code: c, error: 'AI is off' }; };   // PhotoRead.js with no OCR text: the AI path, as before
 S.locks = 0; S.lockFree = true;
 S.LockService = { getScriptLock: () => ({ tryLock: () => { if (!S.lockFree) return false; S.locks++; return true; }, releaseLock: () => { S.locks--; } }) };
 vm.runInContext(PANTRY.match(/var PANTRY_AISLES_ = \[[\s\S]*?\]\];\n/)[0] + extract(PANTRY, 'pantryAisle_'), S);

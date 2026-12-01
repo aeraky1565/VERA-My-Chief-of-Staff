@@ -76,7 +76,7 @@ var SS_AREAS_ = [
   { id: 'career',   color: '#7b5cd6', tabs: [], prefixes: ['Career '] },
   { id: 'life',     color: '#1f9e9e', tabs: ['Goals', 'Habits', 'HabitLog', 'Books', 'Courses', 'Skills', 'Shared Interests', 'Resources'],
     prefixes: ['Experiment'] },
-  { id: 'internal', color: '#8a94a6', tabs: ['System Log', 'Run Log', 'Processed Emails', 'SignalLearning', 'Generation Inputs', 'Reminders Memory', 'VERA State'],
+  { id: 'internal', color: '#8a94a6', tabs: ['System Log', 'Run Log', 'Processed Emails', 'SignalLearning', 'Generation Inputs', 'Reminders Memory', 'VERA State', 'VERA Rules'],
     prefixes: ['Memory '] },
 ];
 

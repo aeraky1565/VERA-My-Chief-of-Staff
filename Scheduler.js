@@ -94,22 +94,27 @@ function extractEventsFromImage_(base64, mimeType) {
   };
 
   try {
-    var response = veraAiFetch_('schedule_read', fetchOptions);
-    if (response.getResponseCode() !== 200) {
-      Logger.log('Scheduler: Claude vision error (' + response.getResponseCode() + '): ' +
-                 response.getContentText().substring(0, 300));
+    // #260 phase 2 (PhotoRead.js): OCR, then AI; without AI each dated line becomes an event.
+    var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    var pr = prRead_('schedule_read', {
+      files: [{ b64: base64, mime: mimeType }],
+      ai: function() { return veraAiFetch_('schedule_read', fetchOptions); },
+      read: function(ocr) { return prSchedule_(ocr, today); }
+    });
+    if (!pr.ok) {
+      Logger.log('Scheduler: no read (' + pr.code + ')');
       return [];
     }
-
-    var json = JSON.parse(response.getContentText());
-    var raw  = (json.content && json.content[0]) ? json.content[0].text : '';
-
-    // Strip markdown fences defensively (same pattern as parseFlags in Claude.js)
-    raw = raw.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
-
-    var events = JSON.parse(raw);
+    var events = pr.obj;
+    if (pr.source === 'ai') {
+      // Strip markdown fences defensively (same pattern as parseFlags in Claude.js)
+      var raw = String(pr.text || '').replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+      events = JSON.parse(raw);
+    }
     if (!Array.isArray(events)) return [];
-    return events.filter(function(e) { return e.title && e.date; });
+    var out = events.filter(function(e) { return e.title && e.date; });
+    out.source = pr.source;
+    return out;
 
   } catch (e) {
     Logger.log('Scheduler: extractEventsFromImage_ error: ' + e.message);

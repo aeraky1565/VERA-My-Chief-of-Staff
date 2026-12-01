@@ -174,13 +174,10 @@ function scanHoaWebsite_() {
  *                        or { ok: false, error }
  */
 function webExtractFlyer_(body) {
-  var b    = body || {};
-  var b64  = b.imageBase64;
-  var mime = b.imageMimeType || 'image/jpeg';
-  if (!b64) return { ok: false, error: 'imageBase64 required' };
-
-  var apiKey = getApiKey();
-
+  var b = body || {};
+  // The same file checks as gift cards: a photo or PDF, under 10 MB.
+  var f = gcFileBlock_(b.imageBase64, b.imageMimeType);
+  if (f.error) return { ok: false, error: f.error };
   var prompt =
     'Extract neighborhood event details from this flyer image. ' +
     'Return ONLY a valid JSON object (no markdown fences) with these exact keys:\n' +
@@ -192,35 +189,21 @@ function webExtractFlyer_(body) {
     'description (1-2 sentence summary of what this is about), ' +
     'recurring (true if this is a recurring event like "every Saturday", false otherwise), ' +
     'tags (JSON array of short keyword strings, e.g. ["farmers market","food","community"]).';
-
-  var payload = {
-    model:      CLAUDE_MODEL,
-    max_tokens: 512,
-    messages:   [{
-      role:    'user',
-      content: [
-        { type: 'image', source: { type: 'base64', media_type: mime, data: b64 } },
-        { type: 'text',  text: prompt }
-      ]
-    }]
-  };
-
-  var resp   = veraAiFetch_('flyer_read', {
-    method:          'post',
-    contentType:     'application/json',
-    muteHttpExceptions: true,
-    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-    payload: JSON.stringify(payload)
+  // #260 phase 2 (PhotoRead.js): OCR, then AI; without AI the flyer is read from the OCR text.
+  var pr = prRead_('flyer_read', {
+    files: [{ b64: f.block.source.data, mime: f.block.source.media_type }],
+    ai: function() {
+      return veraAiFetch_('flyer_read', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
+        payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 512, messages: [{ role: 'user', content: [f.block, { type: 'text', text: prompt }] }] })
+      });
+    },
+    read: function(ocr) { return prFlyer_(ocr, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')); }
   });
-  var result = JSON.parse(resp.getContentText());
-  var text   = (result.content && result.content[0] && result.content[0].text) || '';
-  // Strip markdown fences
-  text = text.replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/i, '').trim();
-
-  try {
-    var flyer = JSON.parse(text);
-    return { ok: true, flyer: flyer };
-  } catch (ex) {
-    return { ok: false, error: 'Parse failed', raw: text };
-  }
+  if (!pr.ok) return { ok: false, error: pr.code === 503 ? pr.error : 'VERA couldn’t read the flyer (' + pr.code + '). Type it in instead.' };
+  if (pr.source !== 'ai') return { ok: true, flyer: pr.obj, source: pr.source, unsure: pr.unsure || [] };
+  var flyer = prAiJson_(pr.text);
+  if (!flyer || typeof flyer !== 'object' || Array.isArray(flyer)) return { ok: false, error: 'Parse failed', raw: String(pr.text).slice(0, 500) };
+  return { ok: true, flyer: flyer, source: 'ai' };
 }

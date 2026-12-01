@@ -399,17 +399,34 @@ function webGcExtract_(body) {
     'store (the brand, e.g. "Target"), kind ("Gift card" | "Bonus card" | "Prepaid" | "Store credit"; Prepaid for Visa/Mastercard/Amex gift cards), ' +
     'number (the card number exactly as printed, with its spaces), pin (PIN, access code or security code; for a prepaid card the 3-digit CVV; "" if none), ' +
     'balance (a number if a value is printed, else ""), expires (YYYY-MM-DD if a use-by or valid-thru date is printed, else ""; for MM/YY use the last day of that month).' });
-  var resp = veraAiFetch_('gift_card_read', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
-    payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 400, messages: [{ role: 'user', content: content }] }) });
-  if (resp.getResponseCode() !== 200) return { ok: false, error: 'VERA couldn’t read it (' + resp.getResponseCode() + '). Type it in instead.' };
+  // #260 phase 2 (PhotoRead.js): OCR, then AI; without AI the card is read from the OCR text.
+  var files = content.filter(function(c) { return c.source; }).map(function(c) { return { b64: c.source.data, mime: c.source.media_type }; });
+  var pr = prRead_('gift_card_read', {
+    files: files,
+    ai: function() {
+      return veraAiFetch_('gift_card_read', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
+        payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 400, messages: [{ role: 'user', content: content }] }) });
+    },
+    read: function(ocr, rules) { return prGiftCard_(ocr, rules, { stores: gcKnownStores_() }); },
+    learn: function(ocr, text, rules) {
+      var y = prAiJson_(text); if (!y || !gcText_(y.store)) return [];
+      return prLearnStore_(ocr, gcText_(y.store), rules).concat(prLearnFields_(ocr, gcText_(y.store), { number: gcText_(y.number), pin: gcText_(y.pin) }, { number: PR_CARDNUM_RE_, pin: PR_PIN_RE_ }));
+    }
+  });
+  if (!pr.ok) return { ok: false, error: pr.code === 503 ? pr.error : 'VERA couldn’t read it (' + pr.code + '). Type it in instead.' };
   try {
-    var text = ((JSON.parse(resp.getContentText()).content || [])[0] || {}).text || '';
-    var s = text.indexOf('{'), e = text.lastIndexOf('}');
-    var x = JSON.parse(text.slice(s, e + 1));
-    return { ok: true, extracted: { store: gcText_(x.store), kind: GC_KINDS_.indexOf(gcText_(x.kind)) !== -1 ? gcText_(x.kind) : 'Gift card', number: gcText_(x.number), pin: gcText_(x.pin),
+    var x;
+    if (pr.source === 'ai') { var text = pr.text, s = text.indexOf('{'), e = text.lastIndexOf('}'); x = JSON.parse(text.slice(s, e + 1)); }
+    else x = pr.obj;
+    return { ok: true, source: pr.source, unsure: pr.unsure || [], extracted: { store: gcText_(x.store), kind: GC_KINDS_.indexOf(gcText_(x.kind)) !== -1 ? gcText_(x.kind) : 'Gift card', number: gcText_(x.number), pin: gcText_(x.pin),
       balance: gcNum_(x.balance) == null ? '' : gcNum_(x.balance), expires: /^\d{4}-\d{2}-\d{2}$/.test(gcText_(x.expires)) ? gcText_(x.expires) : '' } };
   } catch (err) { return { ok: false, error: 'VERA couldn’t read the card. Try a sharper photo, or type it in.' }; }
+}
+
+/** The stores on your gift cards, for reading a card without AI. Never throws. */
+function gcKnownStores_() {
+  try { var out = []; gcRows_().forEach(function(r) { var s = gcText_(r.store); if (s && out.indexOf(s) === -1) out.push(s); }); return out.slice(0, 80); } catch (e) { return []; }
 }
 
 // ---- nightly -----------------------------------------------------------------------------------
