@@ -14,10 +14,10 @@ const FEATURES = [['chat', 'Chat', 3], ['flags', 'Nightly flags', 5, true], ['ph
   ['brief', 'Briefings and reviews', 5], ['packing', 'Packing', 5], ['meals', 'Meals', 5], ['tripideas', 'Trip ideas', 5], ['gifts', 'Gifts', 5], ['ideas', 'Suggestions', 99], ['web', 'Web checks', 5]]
   .map(f => ({ id: f[0], n: f[1], d: 'about ' + f[1], phase: f[2], partial: !!f[3], ready: f[2] <= 3 }));
 const DATA = mode => ({ ok: true, phaseShipped: 3, spentToday: 0.03, learned: { photos: { stores: 2, lines: 14, fields: 1, active: 16, review: 1 }, chat: { stores: 0, lines: 0, fields: 0, phrases: 5, active: 5, review: 0 } },
-  settings: { mode, primary: 'claude', backup: 'gemini', models: { claude: { fast: 'claude-haiku-4-5', smart: 'claude-sonnet-4-6' }, gemini: { fast: 'gemini-2.5-flash-lite', smart: 'gemini-2.5-flash' } },
+  settings: { mode, primary: 'claude', backup: 'gemini', models: { claude: { fast: 'claude-haiku-4-5', smart: 'claude-sonnet-4-6' }, gemini: { fast: 'gemini-flash-lite-latest', smart: 'gemini-flash-latest' } },
     cap: 0.25, capAction: 'backup', failN: 3, failWindowMin: 10, retryMin: 15, notify: true, never: {} },
   models: { claude: [{ id: 'claude-sonnet-4-6', n: 'Claude Sonnet 4.6', in: 3, out: 15 }, { id: 'claude-haiku-4-5', n: 'Claude Haiku 4.5', in: 1, out: 5 }],
-    gemini: [{ id: 'gemini-2.5-flash', n: 'Gemini 2.5 Flash', in: 0.3, out: 2.5 }, { id: 'gemini-2.5-flash-lite', n: 'Gemini 2.5 Flash-Lite', in: 0.1, out: 0.4 }] },
+    gemini: [{ id: 'gemini-flash-latest', n: 'Gemini Flash (latest)', in: 4, out: 20, est: true }, { id: 'gemini-flash-lite-latest', n: 'Gemini Flash-Lite (latest)', in: 4, out: 20, est: true }, { id: 'gemini-2.5-flash', n: 'Gemini 2.5 Flash', in: 0.3, out: 2.5, unavailable: true }] },
   tasks: { chat: { tier: 'smart', f: 'chat' }, receipt_read: { tier: 'fast', f: 'photos' }, flags: { tier: 'smart', f: 'flags' } },
   features: FEATURES, keys: { claude: true, gemini: true }, downUntil: { claude: 0, gemini: 0 }, health: { claude: { lastSuccess: 1 }, gemini: {} },
   usage: { today: {}, month: { claude: { c: 40, i: 200000, o: 30000, usd: 1.05 }, gemini: { c: 2, i: 1000, o: 100, usd: 0.001 } }, noaiMonth: 4 } });
@@ -35,7 +35,7 @@ const DATA = mode => ({ ok: true, phaseShipped: 3, spentToday: 0.03, learned: { 
       window.__posts = []; window.__D = D; window.__busy = { ok: true, running: [], soon: [] };
       window.fetch = (url, opt) => { const u = new URL(url), a = u.searchParams.get('action');
         if (opt && opt.method === 'POST') { const b = JSON.parse(opt.body); window.__posts.push(b);
-          if (b.action === 'ai_test') return Promise.resolve({ json: () => Promise.resolve(b.provider === 'claude' ? { ok: false, error: 'Claude: HTTP 401 · invalid x-api-key' } : { ok: true, provider: b.provider, model: 'gemini-2.5-flash', ms: 800 }) });
+          if (b.action === 'ai_test') return Promise.resolve({ json: () => Promise.resolve(b.provider === 'claude' ? { ok: false, error: 'Claude: HTTP 401 · invalid x-api-key' } : { ok: true, provider: b.provider, model: 'gemini-flash-latest', ms: 800 }) });
           const d = JSON.parse(JSON.stringify(window.__D)); d.switch = {};
           if (b.action === 'ai_settings_set' && b.changes) {
             const sw = (b.changes.ai_mode && b.changes.ai_mode !== d.settings.mode) ? { from: { on: 'AI on', backup: 'Backup only', off: 'AI off' }[d.settings.mode], to: { on: 'AI on', backup: 'Backup only', off: 'AI off' }[b.changes.ai_mode] } : null;
@@ -57,7 +57,7 @@ const DATA = mode => ({ ok: true, phaseShipped: 3, spentToday: 0.03, learned: { 
     const txt = sel => page.$eval('#aiprobe ' + sel, n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
     check(L + ': says only you see it and it applies to everyone', /Only you see this page\. What you set here applies to everyone, Victoria included\./.test(await txt('.sys-ai')));
     const status = await txt('.ai-status');
-    check(L + ': status line: AI on with the models, and readiness', /AI on: Claude Sonnet 4\.6, backup Gemini 2\.5 Flash/.test(status) && /Ready without AI: 2 of 12 features \(plus nightly flags, partly\)/.test(status), status);
+    check(L + ': status line: AI on with the models, and readiness', /AI on: Claude Sonnet 4\.6, backup Gemini Flash \(latest\)/.test(status) && /Ready without AI: 2 of 12 features \(plus nightly flags, partly\)/.test(status), status);
     check(L + ': readiness bar shows phase 3 of 5', /2 of 12 features work without AI.*Next: phase 4/.test(await txt('.ai-ready')) && (await page.$$eval('#aiprobe .ai-ready div[style*="height: 8px"]', ns => ns.filter(n => n.style.background.indexOf('74, 222, 128') !== -1).length)) === 3, await txt('.ai-ready'));
     check(L + ': Chat runs on Claude Sonnet (blue)', /Claude Sonnet 4\.6/.test(await txt('.ai-row-chat')) && await page.$eval('#aiprobe .ai-row-chat td:nth-child(2) span', n => n.style.color) === 'rgb(138, 180, 248)');
     check(L + ': photos use the fast model', /Claude Haiku 4\.5/.test(await txt('.ai-row-photos')));
@@ -102,14 +102,14 @@ const DATA = mode => ({ ok: true, phaseShipped: 3, spentToday: 0.03, learned: { 
     check(L + ': a preset that changes the primary needs its word (GEMINI)', /Type GEMINI to confirm/.test(await txt('.ai-pop')));
     await page.fill('#aiprobe .ai-pop-type', 'gemini'); await page.click('#aiprobe .ai-pop-go'); await wait(400);
     const pb = await last();
-    check(L + ': a preset saves its models and turns AI on', pb.changes.ai_mode === 'on' && pb.changes.ai_primary === 'gemini' && pb.changes.ai_model_gemini_smart === 'gemini-2.5-flash' && pb.typed === 'gemini');
+    check(L + ': a preset saves its models and turns AI on', pb.changes.ai_mode === 'on' && pb.changes.ai_primary === 'gemini' && pb.changes.ai_model_gemini_smart === 'gemini-flash-latest' && pb.typed === 'gemini');
     await page.selectOption('#ai-claude-smart', 'claude-haiku-4-5'); await wait(300);
     check(L + ': a model change is one tap: Save, nothing to type', !(await page.$('#aiprobe .ai-pop-type')) && /Save/.test(await txt('.ai-pop-go')) && (await goOn()));
     await page.click('#aiprobe .ai-pop-go'); await wait(400);
     check(L + ': changing a model saves just that', JSON.stringify((await last()).changes) === JSON.stringify({ ai_model_claude_smart: 'claude-haiku-4-5' }));
     await page.click('#aiprobe .ai-test-gemini'); await wait(300);
     check(L + ': the result shows beside the Test button, not at the top', (await txt('.ai-said')) === '' && await page.$eval('#aiprobe .ai-test-result-gemini', n => { const b = n.parentElement.querySelector('button').getBoundingClientRect(), r = n.getBoundingClientRect(); return n.parentElement.classList.contains('ai-test-row') && Math.abs(r.top - b.top) < 40; }));
-    check(L + ': …right under that Test button, in green', /✓ Gemini: replied in 0\.8s \(Gemini 2\.5 Flash\)/.test(await txt('.ai-test-result-gemini')) && await page.$eval('#aiprobe .ai-test-result-gemini', n => n.style.color) === 'rgb(74, 222, 128)');
+    check(L + ': …right under that Test button, in green', /✓ Gemini: replied in 0\.8s \(Gemini Flash \(latest\)\)/.test(await txt('.ai-test-result-gemini')) && await page.$eval('#aiprobe .ai-test-result-gemini', n => n.style.color) === 'rgb(74, 222, 128)');
     await page.click('#aiprobe .ai-test-claude'); await wait(400);
     check(L + ': a failed test says why under its button, in red', /✗ Claude: HTTP 401 · invalid x-api-key/.test(await txt('.ai-test-result-claude')) && await page.$eval('#aiprobe .ai-test-result-claude', n => n.style.color) === 'rgb(248, 113, 113)');
     check(L + ': …and the Gemini result stays', /Gemini: replied/.test(await txt('.ai-test-result-gemini')));

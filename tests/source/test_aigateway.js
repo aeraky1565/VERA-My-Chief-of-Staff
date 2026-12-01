@@ -73,7 +73,7 @@ check('a fast task uses the fast model', CALLS[0].body.model === 'claude-haiku-4
 reset(); REPLY = (src) => src === 'anthropic' ? [529, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }] : [200, { candidates: [{ content: { parts: [{ text: 'from gemini' }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 } }];
 r = call('chat');
 check('Claude overloaded: Gemini answers, in Claude shape', r.code === 200 && r.body.content[0].text === 'from gemini' && CALLS.map(c => c.src).join() === 'anthropic,gemini', J(r));
-check('…with the Gemini key and URL', /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-2\.5-flash:generateContent/.test(CALLS[1].url) && CALLS[1].opt.headers['x-goog-api-key'] === 'SECRET-GM');
+check('…with the Gemini key and URL', /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-flash-latest:generateContent/.test(CALLS[1].url) && CALLS[1].opt.headers['x-goog-api-key'] === 'SECRET-GM');
 call('chat'); call('chat');
 check('three failures in the window: Claude is skipped, Slack is told', !!CACHE.ai_down_claude && SLACK.length === 1 && /Claude failed 3 times/.test(SLACK[0]), J(SLACK));
 CALLS = []; call('chat');
@@ -188,6 +188,8 @@ check('a model that refuses the thinking setting is asked once more without it',
 gCalls = []; S.fetchTracked_ = (src, url, opt) => { gCalls.push(1); return { getResponseCode: () => 404, getContentText: () => J({ error: { status: 'NOT_FOUND', message: 'This model models/gemini-2.5-flash is no longer available to new users.' } }) }; };
 gr = S.aiCallGemini_({ max_tokens: 100, messages: [{ role: 'user', content: 'x' }] }, 'gemini-2.5-flash', 'k');
 check('any other error isn’t retried, and Google’s message comes through for Test', gr.code === 404 && gCalls.length === 1 && /no longer available to new users/.test(gr.body.error.message));
+check('Gemini defaults to Google’s current Flash alias (2.5 is closed to new keys)', S.aiSettingsFrom_({}).models.gemini.fast === 'gemini-flash-latest' && S.aiSettingsFrom_({}).models.gemini.smart === 'gemini-flash-latest');
+check('the alias has no fixed price: counted at the safe high price, marked est', (() => { const m = S.aiModelInfo_('gemini', 'gemini-flash-latest'); return m.est === true && m.in === 4 && m.out === 20 && m.n === 'Gemini Flash (latest)'; })());
 check('the AI page gets the key’s Gemini list', /models: \{ claude: AI_MODELS_\.claude, gemini: aiGeminiChoices_\(offered\) \}/.test(GW));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

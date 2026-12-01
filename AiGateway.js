@@ -36,6 +36,11 @@ var AI_MODELS_ = {
     { id: 'claude-opus-4-6',   n: 'Claude Opus 4.6',   in: 5,    out: 25 }
   ],
   gemini: [
+    // Google's "latest" aliases: always its current Flash / Flash-Lite, and what new keys can use (the
+    // 2.5 models answer 404 to keys made after they were retired). Their price moves with the model, so
+    // it isn't known here: counted at the safe high price (AI_UNKNOWN_PRICE_) toward the daily cap.
+    { id: 'gemini-flash-latest',      n: 'Gemini Flash (latest)',      in: 4, out: 20, est: true },
+    { id: 'gemini-flash-lite-latest', n: 'Gemini Flash-Lite (latest)', in: 4, out: 20, est: true },
     { id: 'gemini-2.5-flash',      n: 'Gemini 2.5 Flash',      in: 0.3,  out: 2.5 },
     { id: 'gemini-2.5-flash-lite', n: 'Gemini 2.5 Flash-Lite', in: 0.1,  out: 0.4 },
     { id: 'gemini-2.5-pro',        n: 'Gemini 2.5 Pro',        in: 1.25, out: 10 }
@@ -110,7 +115,7 @@ function aiSettingsFrom_(cfg) {
     mode: mode, primary: primary, backup: backup,
     models: {
       claude: { fast: s('ai_model_claude_fast', 'claude-sonnet-4-6'), smart: s('ai_model_claude_smart', 'claude-sonnet-4-6') },
-      gemini: { fast: s('ai_model_gemini_fast', 'gemini-2.5-flash'),  smart: s('ai_model_gemini_smart', 'gemini-2.5-flash') }
+      gemini: { fast: s('ai_model_gemini_fast', 'gemini-flash-latest'),  smart: s('ai_model_gemini_smart', 'gemini-flash-latest') }
     },
     cap: n('ai_daily_cap', 0.25), capAction: s('ai_cap_action', 'backup') === 'noai' ? 'noai' : 'backup',
     failN: Math.max(1, Math.round(n('ai_fail_count', 3))), failWindowMin: Math.max(1, n('ai_fail_window_min', 10)),
@@ -424,7 +429,7 @@ function aiGeminiTextModels_(models) {
 function aiGeminiChoices_(offered) {
   if (!offered) return AI_MODELS_.gemini.slice();
   var ids = offered.map(function(m) { return m.id; });
-  return offered.map(function(m) { var k = aiModelInfo_('gemini', m.id); return { id: m.id, n: k.est ? m.n : k.n, in: k.in, out: k.out, est: !!k.est }; })
+  return offered.map(function(m) { var k = aiModelInfo_('gemini', m.id); return { id: m.id, n: k.n === m.id || aiModelName_(m.id) === k.n ? m.n : k.n, in: k.in, out: k.out, est: !!k.est }; })
     .concat(AI_MODELS_.gemini.filter(function(m) { return ids.indexOf(m.id) === -1; }).map(function(m) { return { id: m.id, n: m.n, in: m.in, out: m.out, unavailable: true }; }));
 }
 
