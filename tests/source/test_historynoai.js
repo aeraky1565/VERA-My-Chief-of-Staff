@@ -81,7 +81,7 @@ check('date gifts wired: when AI gives nothing back', /\} else if \(typeof hnDat
 
 // ---- the rest ----
 check('place facts and recipe photos say AI is off instead of "try again"', /AI is off, so VERA can’t look up the best months and flight times/.test(BP) && /AI is off, so VERA can only read recipe sites that publish their recipe data/.test(RC));
-check('5b is live in the gateway', /var AI_PARTS_SHIPPED_ = \['5a', '5b'\];/.test(GW));
+check('5b is live in the gateway', /var AI_PARTS_SHIPPED_ = \[[^\]]*'5b'[^\]]*\];/.test(GW));
 check('AI page: packing, meals, trip ideas, gifts say what they do without AI', /f\.id==='packing'&&f\.ready\?'Offers the closest past trip’s list to copy/.test(APP) && /f\.id==='meals'&&f\.ready\?/.test(APP) && /f\.id==='tripideas'&&f\.ready\?/.test(APP) && /f\.id==='gifts'&&f\.ready\?/.test(APP));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -31,7 +31,7 @@ const CONTROLS = [
   ['inbox: window jumps past unsorted mail', EA, "  return ds.length ? new Date(Math.min.apply(null, ds) - 1000) : now;", "  return now;"],
   ['inbox: drafts written without AI', EA, "      if (!noAi) createEmailDraft_(msgId, draftBody);", "      createEmailDraft_(msgId, draftBody);"],
   ['inbox: AI sorts teach nothing', EA, "    try { prRulesSave_(enSortLearn_(batchPayload, classifications)); } catch (lErr) {}", ""],
-  ['phase still 3', GW, "var AI_PHASE_SHIPPED_ = 4;", "var AI_PHASE_SHIPPED_ = 3;"],
+  ['phase still 3', GW, "var AI_PHASE_SHIPPED_ = 5;", "var AI_PHASE_SHIPPED_ = 3;"],
   ['sender rules not kept', P, "'phrase', 'email', 'sender'];", "'phrase', 'email'];"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) })]);
 let allBit = true;

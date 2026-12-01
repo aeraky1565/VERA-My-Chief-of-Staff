@@ -514,10 +514,13 @@ function arRateChecks_(trips, today) {
       var x = callClaudeJson_('From this airport parking page, what is the daily rate (one day, 24 hours) at "' + t.cfg.lot + '"? Return ONLY JSON {"found":true|false,"lot":"","daily":number}.\n\n' +
         arPageText_(resp.getContentText(), t.cfg.lot), null, { maxTokens: 150, task: 'parking_rate' });
       var daily = x && x.found ? arNum_(x.daily) : null;
+      // AI off or down (no answer at all): the "$NN per day" next to the lot's name, else the saved rate stays (#260 phase 5c).
+      if (x == null && typeof wnDailyRate_ === 'function') { daily = wnDailyRate_(wnText_(resp.getContentText()), t.cfg.lot); if (daily != null) rec.noAi = true; }
       if (daily == null || daily <= 0 || daily > 200) throw new Error('no rate on the page');
       rec.ok = true; rec.rate = daily;
       if (Math.abs(daily - t.cfg.rate) >= 0.5) { veraSetSetting_('ar_rate_' + t.legs.airport, String(daily)); rec.note = 'Rate changed: ' + arMoney_(t.cfg.rate) + ' → ' + arMoney_(daily) + '/day.'; }
       else rec.note = 'Rate unchanged at ' + arMoney_(daily) + '/day.';
+      if (rec.noAi) rec.note += ' (Read without AI.)';
     } catch (e) { rec.note = 'Couldn’t read the rates page (' + e.message + '); kept ' + arMoney_(t.cfg.rate) + '/day.'; }
     st.ratechk[t.legs.airport] = rec;
   });

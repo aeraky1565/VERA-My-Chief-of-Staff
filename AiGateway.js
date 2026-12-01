@@ -63,8 +63,8 @@ var AI_FEATURES_ = [
   { id: 'ideas',     n: 'Suggestions',           phase: 99, d: 'Career and other suggestions' },
   { id: 'web',       n: 'Web checks',            phase: 5, part: '5c',  d: 'Card perks, lounges, parking rates, HOA site' }
 ];
-var AI_PHASE_SHIPPED_ = 4;
-var AI_PARTS_SHIPPED_ = ['5a', '5b'];   // phase 5 ships in parts: 5a flags + briefings, 5b packing, meals, trip ideas, gifts, 5c web checks   // the newest #260 phase that is live (2: photos, PhotoRead.js · 3: chat, ChatNoAi.js · 4: emails, EmailNoAi.js)
+var AI_PHASE_SHIPPED_ = 5;
+var AI_PARTS_SHIPPED_ = ['5a', '5b', '5c'];   // phase 5 ships in parts: 5a flags + briefings, 5b packing, meals, trip ideas, gifts, 5c web checks   // the newest #260 phase that is live (2: photos, PhotoRead.js · 3: chat, ChatNoAi.js · 4: emails, EmailNoAi.js)
 
 // Every task name a call site may use: its tier (fast | smart) and the feature row it belongs to.
 var AI_TASKS_ = {
@@ -486,7 +486,7 @@ function aiCheckSetting_(key, value) {
   var m = /^ai_never_([a-z]+)$/.exec(key);
   if (m) {
     var f = aiFeature_(m[1]); if (!f) return 'Unknown feature.';
-    if (v === 'yes' && !aiFeatureReady_(f)) return f.n + ' can’t run without AI until phase ' + aiPhaseLabel_(f) + '.';
+    if (v === 'yes' && !aiFeatureReady_(f)) return f.phase >= 99 ? f.n + ' needs AI: there’s no version of it without AI.' : f.n + ' can’t run without AI until phase ' + aiPhaseLabel_(f) + '.';
     return v === 'yes' || v === '' ? '' : 'Use yes or blank.';
   }
   if (AI_SETTING_KEYS_.indexOf(key) === -1) return 'Not an AI setting.';

@@ -32,7 +32,7 @@ const CONTROLS = [
   ['a pending yes goes to AI', C, "  if (typeof cnaPendGet_ === 'function' && cnaPendGet_(sessionId)) {", "  if (false) {"],
   ['AI chats never teach', C, "typeof cnaNoteAiTurn_ === 'function') cnaNoteAiTurn_(trimmedMsg, rawReply);", "false) cnaNoteAiTurn_(trimmedMsg, rawReply);"],
   ['note shortcut loses ok', C, "    return { ok: true, reply: 'Saved to your Notes", "    return { reply: 'Saved to your Notes"],
-  ['phase still 2', GW, "var AI_PHASE_SHIPPED_ = 4;", "var AI_PHASE_SHIPPED_ = 2;"],
+  ['phase still 2', GW, "var AI_PHASE_SHIPPED_ = 5;", "var AI_PHASE_SHIPPED_ = 2;"],
   ['Slack drops the suggestions', SL, "return String(result.reply || '') + '\\n\\n_Without AI' + (sug.length ? ' · try: ' + sug.join(' · ') : '') + '_';", "return String(result.reply || '');"],
   ['no chips in the full dashboard', 'docs/app.js', "m.noAi&&chatNoAiFoot_(React.createElement,m,", "false&&chatNoAiFoot_(React.createElement,m,"],
   ['lite ignores noAi', 'docs/dashboard-lite.html', "      if (data.noAi) { veraMsg.noAi = true; veraMsg.suggestions = data.suggestions || []; }", ""],

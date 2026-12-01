@@ -1081,6 +1081,16 @@ function buildTravelItemDetailsData_(row, dayCtx) {
     'Set found=false if you genuinely cannot find useful details for this item.';
 
   var rawText = callClaudeWithWebSearch_(sysprompt, userprompt, 512);
+  if (!rawText && typeof wnDetails_ === 'function') {
+    // No answer (AI off or down): a phone and street address from search results that name the place;
+    // anything already on the itinerary is kept (#260 phase 5c).
+    try {
+      var wn = wnDetails_(doWebSearch_(title + ' ' + (loc || '') + ' address phone', 5) || [], title);
+      if (!details.address && wn.address) details.address = wn.address;
+      if (!details.contactPhone && wn.contactPhone) details.contactPhone = wn.contactPhone;
+      if (wn.address || wn.contactPhone) details.noAi = true;
+    } catch (wnErr) { Logger.log('TravelDayBriefing details: plain search failed — ' + wnErr.message); }
+  }
   if (!rawText) {
     details.notFound = !hasAnyDetails_(details);
     return details;
@@ -2285,9 +2295,14 @@ function verifyLoungeProgramAtAirport_(program, code) {
       headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
       payload: JSON.stringify(payload),
     });
+    if (resp.getResponseCode() !== 200 && typeof wnLoungeVerdict_ === 'function') {
+      // AI off or down: confirmed only when one result names the programme, a lounge and this airport (#260 phase 5c).
+      verdict = wnLoungeVerdict_(results, prog, ap);
+    } else {
     var text = JSON.parse(resp.getContentText()).content[0].text.trim().toUpperCase();
     if (text.indexOf('NOT_FOUND') !== -1 || text.indexOf('NOT FOUND') !== -1) verdict = 'NOT_FOUND';
     else if (text.indexOf('CONFIRMED') !== -1) verdict = 'CONFIRMED';
+    }
   } catch (err) {
     Logger.log('verifyLoungeProgramAtAirport_(' + prog + ', ' + ap + ') — ' + err.message);
     verdict = 'UNKNOWN';
@@ -2517,6 +2532,11 @@ function buildTravelLoungeData_(airports, loungePerks) {
   // inside callClaudeJson_, returns the fallback, and is indistinguishable from
   // "no lounges found" — gate 5 wearing gate 4's clothes.
   var result = callClaudeJson_(prompt, null, { maxTokens: 3000, task: 'lounge_check' });
+  if ((!result || typeof result !== 'object') && typeof wnLounges_ === 'function') {
+    // No answer (AI off or down): lounge names read straight from the results, then the same grounding below (#260 phase 5c).
+    var read = wnLounges_(candidates, airports);
+    if (read.length) { result = { lounges: read, tip: '', noAi: true }; Logger.log('LOUNGE: read ' + read.length + ' name(s) without AI.'); }
+  }
   if (!result || typeof result !== 'object') {
     Logger.log('LOUNGE: gate 5 — no parseable reply from Claude (empty, error, or a ' +
                'reply too long for the token budget). Falling back to programs held.');

@@ -88,14 +88,21 @@ function scanHoaWebsite_() {
       payload: JSON.stringify(payload)
     });
 
+    var items = [];
+    if (claudeResp.getResponseCode() !== 200 && typeof wnHoaItems_ === 'function') {
+      // AI off or down: dated notices, meetings and warnings read straight off the page (#260 phase 5c).
+      // Nothing readable → no flags this run; last scan's flags stay as they were.
+      items = wnHoaItems_(wnText_(html), Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'));
+      Logger.log('🏘 HOA read without AI: ' + items.length + ' item(s)');
+    } else {
     var rawText = JSON.parse(claudeResp.getContentText()).content[0].text.trim();
     // Defensive: strip markdown fences Claude might add
     rawText = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '');
 
-    var items = [];
     try { items = JSON.parse(rawText); } catch (parseErr) {
       Logger.log('🏘 HOA parse error (Claude response was not valid JSON): ' + parseErr.message);
       items = [];
+    }
     }
 
     // Check Signal Learning suppressed patterns before writing flags

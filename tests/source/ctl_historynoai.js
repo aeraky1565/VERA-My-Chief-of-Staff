@@ -32,7 +32,7 @@ const CONTROLS = [
   ['bought wish-list items suggested', N, "return x.item && x.status !== 'Purchased';", "return x.item;"],
   ['date gifts blank without AI', ID, "reason += hnDateGifts_(wishItems, interests);", ""],
   ['trip gifts fail without AI', TG, "if (past.length) return { ok: true, place: place, ideas: past", "if (false) return { ok: true, place: place, ideas: past"],
-  ['5b not live', GW, "var AI_PARTS_SHIPPED_ = ['5a', '5b'];", "var AI_PARTS_SHIPPED_ = ['5a'];"],
+  ['5b not live', GW, "var AI_PARTS_SHIPPED_ = ['5a', '5b', '5c'];", "var AI_PARTS_SHIPPED_ = ['5a', '5c'];"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) })]);
 let allBit = true;
 CONTROLS.forEach(function(c) {

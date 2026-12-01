@@ -3487,9 +3487,14 @@ function checkCardPerksActive_() {
         headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
         payload: JSON.stringify(payload),
       });
+      if (resp.getResponseCode() !== 200 && typeof wnPerkVerdict_ === 'function') {
+        // AI off or down: flagged only when a result names the perk and says it ended or changed (#260 phase 5c).
+        verdict = wnPerkVerdict_(results, perkName);
+      } else {
       var text = JSON.parse(resp.getContentText()).content[0].text.trim().toUpperCase();
       if (text.indexOf('CHANGED') !== -1)      verdict = 'CHANGED';
       else if (text.indexOf('CURRENT') !== -1) verdict = 'CURRENT';
+      }
     } catch (claudeErr) {
       Logger.log('checkCardPerksActive_: Claude error for ' + id + ' — ' + claudeErr.message);
       return;

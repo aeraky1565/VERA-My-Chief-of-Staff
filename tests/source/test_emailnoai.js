@@ -135,7 +135,7 @@ check('inbox: each AI sort feeds the sender rules', /prRulesSave_\(enSortLearn_\
 check('booking scan: AI down goes to the no-AI reader, not dropped', /if \(!results\.length && _epAiCode_ !== 200 && typeof enRead_ === 'function'\) \{\s*epNoAiBatch_\(batch\);/.test(EP) && /_epAiCode_ = response\.getResponseCode\(\);/.test(EP));
 
 // ---- gateway, page ----
-check('phase 4 is live; the AI page gets the emails and inbox counts', /var AI_PHASE_SHIPPED_ = 4;/.test(GW) && /out\.emails = prRulesCounts_\(\{ email: r\.email \}\);/.test(GW) && /out\.inbox = prRulesCounts_\(\{ sender: r\.sender \}\);/.test(GW));
+check('phase 4 or later is live; the AI page gets the emails and inbox counts', Number((GW.match(/var AI_PHASE_SHIPPED_ = (\d+);/) || [])[1]) >= 4 && /out\.emails = prRulesCounts_\(\{ email: r\.email \}\);/.test(GW) && /out\.inbox = prRulesCounts_\(\{ sender: r\.sender \}\);/.test(GW));
 check('rule kinds email and sender are kept and counted', J(S.prRulesCounts_({ email: { a: { status: 'active' } }, sender: { b: { status: 'review' } } })) === J({ stores: 0, lines: 0, fields: 0, phrases: 0, emails: 1, senders: 1, active: 1, review: 1 }));
 check('AI page: emails and inbox say how they work without AI', /Reads the booking data airlines and hotels put in their emails/.test(APP) && /Labels senders it learned from AI/.test(APP));
 check('both email jobs stay off by default (left to you)', /if \(String\(enabled \|\| ''\)\.trim\(\)\.toLowerCase\(\) !== 'true'\)/.test(EP) && /if \(enabled !== 'true'\)/.test(EA));

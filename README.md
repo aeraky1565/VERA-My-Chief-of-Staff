@@ -187,8 +187,21 @@ Settings apply to the whole household. Victoria doesn't see the page.
 - **Phase 4:** booking emails and inbox sorting.
 - **Phase 5a:** nightly flags and briefings.
 - **Phase 5b:** packing, meals, trip ideas and gifts, from your history.
+- **Phase 5c:** web checks.
 
-All are described below. With AI off, the other AI features pause. Phase 5c adds web checks.
+All are described below. Every feature now has a version without AI except Suggestions, which needs AI (its "Never AI" setting says so).
+
+### Web checks without AI (#260 phase 5c)
+
+When AI is off or down, each web check reads the page or the search results with plain patterns, in `WebNoAi.js`. When that reading isn't sure, it keeps what it had: a wrong answer costs more than none.
+
+| Check | Without AI | When unsure |
+|---|---|---|
+| HOA site | Lines with a notice, meeting, warning or event word and an upcoming date become flags, marked "Read without AI". | No flags that run. |
+| Parking rate | A "$NN per day" (or "daily … $NN") next to your lot's name, up to $200. | The saved rate stays. |
+| Card perks | Flagged only when one search result names the perk and says it was discontinued, ended or removed. | The perk stays as tracked. |
+| Lounge at an airport | Confirmed only when one result names the programme, a lounge and that airport's code. Lounge names are read from that airport's results, then pass the same grounding check as before. | The programmes you hold are listed instead. |
+| Travel-day details | A phone number and street address from search results about that place, filling blanks only. | The itinerary's own details. |
 
 ### Packing, meals, trip ideas and gifts without AI (#260 phase 5b)
 
