@@ -1743,6 +1743,13 @@ degradation that is error-driven into degradation that is time-driven.
 
 ### API health: what belongs in the "SOME DATA IS NOT LIVE" banner
 
+**Every known service stays listed in System › Checks › API health.** `pruneApiHealthState_` drops an entry nothing has touched for 14 days. An on-demand service such as live flight status (`aviationstack`, called only around your flights) used to vanish from the page between trips because of this. The page now adds back every service in `SYS_SOURCES_` that has no entry (`sysWithKnown_`, System.js):
+- an on-demand service shows **Idle · No call in the last 14 days**;
+- a daily or weekly one shows **Slow · No call on record**, which is worth a look;
+- retired services are not added back.
+
+The banner itself is unchanged.
+
 The banner's job is to say *do not trust this data*, and it loses that authority the
 moment it reports things that are fine. Three rules keep it honest:
 
@@ -3469,6 +3476,13 @@ degradation that is error-driven into degradation that is time-driven.
 > for a caller that must re-read structure it just changed.
 
 ### API health: what belongs in the "SOME DATA IS NOT LIVE" banner
+
+**Every known service stays listed in System › Checks › API health.** `pruneApiHealthState_` drops an entry nothing has touched for 14 days. An on-demand service such as live flight status (`aviationstack`, called only around your flights) used to vanish from the page between trips because of this. The page now adds back every service in `SYS_SOURCES_` that has no entry (`sysWithKnown_`, System.js):
+- an on-demand service shows **Idle · No call in the last 14 days**;
+- a daily or weekly one shows **Slow · No call on record**, which is worth a look;
+- retired services are not added back.
+
+The banner itself is unchanged.
 
 The banner's job is to say *do not trust this data*, and it loses that authority the
 moment it reports things that are fine. Three rules keep it honest:

@@ -93,7 +93,17 @@ function sysApiHealth_(state, nowMs) {
     var e = state[source] || {}, status = 'ok', why = '', explain = '', info = sysSourceInfo_(source);
     var quiet = !e.lastSuccess ? Infinity : now - e.lastSuccess;
     var noGood = e.lastSuccess ? 'No good call in ' + formatAge_(now - e.lastSuccess) : 'No good call on record';
-    if (e.consecutiveFailures > 0) {
+    if (e.unseen) {
+      // A known source with no entry: nothing called it in the last 14 days (pruneApiHealthState_
+      // drops entries that quiet), or it has never been called.
+      if (info.cad === 'demand') {
+        status = 'idle'; why = 'No call in the last 14 days';
+        explain = 'Only called when ' + info.when + ', so it can go weeks without a call. It isn’t failing; it turns red only if a call fails.';
+      } else {
+        status = 'slow'; why = 'No call on record';
+        explain = 'VERA should call this ' + info.when + ' but has no call on record. Check its key or settings.';
+      }
+    } else if (e.consecutiveFailures > 0) {
       status = 'failing';
       why = (e.consecutiveFailures === 1 ? '1 failed call' : e.consecutiveFailures + ' failed calls in a row') + (e.lastError ? ' · ' + e.lastError : '');
     } else if (e.lastRateLimited && now - e.lastRateLimited < SYS_SLOW_AFTER_MS_) {
@@ -134,7 +144,21 @@ function webSystemDocuments_() {
 }
 
 /** GET system_api_health */
+/**
+ * Pure: the health map plus every known source (SYS_SOURCES_) that has no entry, marked unseen,
+ * so on-demand services such as live flight status stay listed between uses instead of vanishing
+ * when pruneApiHealthState_ drops them after 14 quiet days. Retired sources are not added back.
+ */
+function sysWithKnown_(state) {
+  var out = {};
+  Object.keys(state || {}).forEach(function(k) { out[k] = state[k]; });
+  Object.keys(SYS_SOURCES_).forEach(function(k) {
+    if (!out[k] && SYS_SOURCES_[k].cad !== 'retired') out[k] = { unseen: true };
+  });
+  return out;
+}
+
 function webSystemApiHealth_() {
-  var h = sysApiHealth_(getApiHealthState_(), Date.now());
+  var h = sysApiHealth_(sysWithKnown_(getApiHealthState_()), Date.now());
   return { ok: true, sources: h.sources, counts: h.counts };
 }

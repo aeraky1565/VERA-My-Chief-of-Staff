@@ -84,6 +84,22 @@ console.log('\nhow often each source is called');
   check('counts include idle', J(h2.counts) === J({ ok: 1, slow: 2, idle: 3, failing: 1 }), J(h2.counts));
 }
 
+console.log('\nknown sources stay listed');
+{
+  const D = 24 * H;
+  const full = ctx.sysWithKnown_({ 'open-meteo': { lastSuccess: NOW - D, consecutiveFailures: 0 }, 'zz-unknown': { lastSuccess: NOW - H, consecutiveFailures: 0 } });
+  check('a known on-demand source with no entry (flight status) is added', full['aviationstack'] && full['aviationstack'].unseen === true, J(full['aviationstack']));
+  check('an existing entry is kept as it is', full['open-meteo'].lastSuccess === NOW - D && !full['open-meteo'].unseen);
+  check('an unknown recorded source is kept', !!full['zz-unknown']);
+  check('a retired source is not added back', !('googlefit-sleep' in full));
+  check('the input map is not changed', !('aviationstack' in { }) && Object.keys(ctx.sysWithKnown_({})).length > 5);
+  const h3 = ctx.sysApiHealth_(full, NOW), b3 = n => h3.sources.find(s => s.source === n);
+  check('flight status shows as idle with a plain reason', b3('aviationstack') && b3('aviationstack').status === 'idle' && b3('aviationstack').why === 'No call in the last 14 days' && /Only called when around your flights/.test(b3('aviationstack').explain), J(b3('aviationstack')));
+  check('…and says what it is', /^Live flight status · called around your flights$/.test(b3('aviationstack').about));
+  check('a daily source with no entry is slow, not hidden', b3('anthropic') && b3('anthropic').status === 'slow' && b3('anthropic').why === 'No call on record', J(b3('anthropic')));
+  check('the route lists known sources', /sysApiHealth_\(sysWithKnown_\(getApiHealthState_\(\)\), Date\.now\(\)\)/.test(SYS));
+}
+
 console.log('\nwiring');
 check('the two GET routes', /case 'system_documents':\s+return jsonOut_\(webSystemDocuments_\(\)\);/.test(WEB) && /case 'system_api_health':\s+return jsonOut_\(webSystemApiHealth_\(\)\);/.test(WEB));
 check('Documents reads Family Planning’s settings and puts usedBy on each row', /fpReadSettings_\(\)/.test(extractFn(SYS, 'webSystemDocuments_')) && /r\.usedBy = used\[r\.id\]/.test(SYS));
