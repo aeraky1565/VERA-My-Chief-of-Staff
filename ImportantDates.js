@@ -658,7 +658,7 @@ function checkImportantDates_() {
             .slice(0, 15);
 
           // Also pull wish list items for this person (Issue #131)
-          var wishListContext = '';
+          var wishListContext = '', wishItems = [];
           try {
             var wlSheet = getSpreadsheet().getSheetByName(TABS.WISH_LIST);
             if (wlSheet && wlSheet.getLastRow() >= 2) {
@@ -677,6 +677,10 @@ function checkImportantDates_() {
               if (wlItems.length) {
                 wishListContext = '\nTheir wish list items:\n' + wlItems.join('\n');
               }
+              wishItems = wlRows.filter(function(r) {
+                var rp = String(r[1] || '').toLowerCase();
+                return String(r[0]).trim() && String(r[8] || '').trim() !== 'Purchased' && (rp === personLower || rp === 'both');
+              }).map(function(r) { return { item: String(r[3] || '').trim(), price: r[6] || '', priority: String(r[7] || 'Medium'), status: String(r[8] || '') }; });
             }
           } catch (wlErr) {
             Logger.log('ImportantDates: wish list lookup error: ' + wlErr.message);
@@ -705,6 +709,8 @@ function checkImportantDates_() {
                   return (i + 1) + '. ' + s.idea +
                          (s.estimated_cost ? ' (~' + s.estimated_cost + ')' : '');
                 }).join('; ') + '.';
+            } else if (typeof hnDateGifts_ === 'function') {
+              reason += hnDateGifts_(wishItems, interests);   // AI off or down: the wish list, else interests (#260 5b)
             }
           }
         } catch (cErr) {

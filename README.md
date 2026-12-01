@@ -186,8 +186,24 @@ Settings apply to the whole household. Victoria doesn't see the page.
 - **Phase 3:** Chat.
 - **Phase 4:** booking emails and inbox sorting.
 - **Phase 5a:** nightly flags and briefings.
+- **Phase 5b:** packing, meals, trip ideas and gifts, from your history.
 
-All are described below. With AI off, the other AI features pause. Phase 5b adds packing, meals, trip ideas and gifts from your history, for you to review; phase 5c adds web checks.
+All are described below. With AI off, the other AI features pause. Phase 5c adds web checks.
+
+### Packing, meals, trip ideas and gifts without AI (#260 phase 5b)
+
+When AI is off or down, these suggest from what you already did, in `HistoryNoAi.js`. Nothing is written as a final answer: each suggestion lands where you review it first.
+
+| Feature | Without AI | Where you review it |
+|---|---|---|
+| Packing list | Names the closest past trip to copy (same place, time of year, length, trip type). | Start from a past trip › Copy. Staples and clothes counts are added as usual. |
+| Outfits by day | One look a day for the forecast, a travel outfit on travel days, an evening look where there's a dress code. | The outfit plan; nothing reaches the list until you press Add. |
+| Meal picks | Dinners you'd have again, your recipes and past weeks, avoiding recent ones and Skip ones. A busy evening gets a recipe of 30 minutes or less, or takeout; a day away gets Away; a gathering keeps its name. | Suggested for the rest of the week: keep or untick each. Chat's "suggest meals" lists them without saving. |
+| Trip recommendations | What you added on earlier trips to the same place, and bucket-list places in the same country. | Saved as pending, marked `history`; add or dismiss. The next run clears waiting ones, never ones you added. |
+| Trip gifts | What you bought on earlier trips there, and ideas saved for the same place. | Shown, not saved, so the next ask with AI fills the place properly. |
+| Birthday and anniversary flags | The person's wish list by priority (bought items left out), else their interests. | The flag. |
+
+Place facts (best months, flight times) and recipe photos say AI is off instead of "try again". Recipe sites that publish their recipe data are still read without AI.
 
 ### Flags and briefings without AI (#260 phase 5a)
 

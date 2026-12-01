@@ -3822,7 +3822,8 @@ function webUpdateMealStatus_(e) {
 function webSuggestMeals_(e) {
   var weekStart   = ((e && e.parameter && e.parameter.weekStart) || getCurrentWeekStart_()).trim();
   var suggestions = suggestWeekMeals_(weekStart);
-  return { ok: true, weekStart: weekStart, suggestions: suggestions };
+  var noAi = suggestions.some(function(s) { return s.noAi; });   // #260 5b: from history, not saved
+  return { ok: true, weekStart: weekStart, suggestions: suggestions, noAi: noAi, saved: !noAi };
 }
 
 // ---- Favorite Takeouts (Issue #112) ----------------------------------------
@@ -6212,6 +6213,12 @@ function webGeneratePacking_(e) {
     muteHttpExceptions: true,
   };
   const response = veraAiFetch_('packing', fetchOptions);
+  if (response.getResponseCode() !== 200 && typeof hnPackingWords_ === 'function') {
+    // AI off or down: nothing is written; the closest past trip's list is offered to copy (#260 phase 5b).
+    var sim = [];
+    try { sim = (webPkSimilar_({ tripKey: tripKey, startDate: startDate || '', endDate: endDate || '' }).trips || []); } catch (simErr) {}
+    throw new Error(hnPackingWords_(sim, /vera_ai_off/.test(response.getContentText())));
+  }
   const json     = JSON.parse(response.getContentText());
   if (!json.content || !json.content[0]) throw new Error('Claude API returned unexpected response');
   const rawText = json.content[0].text || '';
@@ -6901,6 +6908,7 @@ function webGenerateRecommendations_(e) {
   // Claude call with optional tool-use loop (mirrors callClaudeChat_ pattern)
   let messages = [{ role: 'user', content: userMsg }];
   let rawText  = '';
+  let noAiRecs = null;   // #260 5b: from your history when AI is off or down
   for (let iter = 0; iter < 4; iter++) {
     const requestBody = {
       model:      CLAUDE_MODEL,
@@ -6920,6 +6928,12 @@ function webGenerateRecommendations_(e) {
       payload:            JSON.stringify(requestBody),
       muteHttpExceptions: true,
     });
+    if (response.getResponseCode() !== 200 && typeof hnRecsFromHistory_ === 'function') {
+      noAiRecs = hnRecsFromHistory_(tripKey, [destination, tripLabel].join(' '));
+      if (!noAiRecs.length) throw new Error((/vera_ai_off/.test(response.getContentText()) ? 'AI is off' : 'AI isn’t answering right now') +
+        ', and there’s nothing from earlier trips to this place or your bucket list to suggest yet. Try again once AI is back.');
+      break;
+    }
     const json = JSON.parse(response.getContentText());
     if (response.getResponseCode() !== 200) {
       throw new Error('Claude API error ' + response.getResponseCode() + ': ' + response.getContentText().substring(0, 200));
@@ -6948,7 +6962,7 @@ function webGenerateRecommendations_(e) {
   }
 
   // Parse JSON array from response
-  const recsData = parseRecsResponse_(rawText);
+  const recsData = noAiRecs || parseRecsResponse_(rawText);
 
   // Clear existing AI recs for this trip
   const recSheet = ensureTripRecsSchema_(ss.getSheetByName(TABS.TRIP_RECOMMENDATIONS));
@@ -6957,7 +6971,9 @@ function webGenerateRecommendations_(e) {
     const allRows = recSheet.getRange(2, 1, recSheet.getLastRow() - 1, TRIP_RECS_HEADERS.length).getValues();
     const toDelete = [];
     for (let i = 0; i < allRows.length; i++) {
-      if (tripKeyMatches_(allRows[i][1], tripKey) && String(allRows[i][10]).trim() === 'ai') {
+      var recSrc = String(allRows[i][10]).trim();
+      // The last AI batch, and any history suggestions still waiting (#260 5b); ones you added stay.
+      if (tripKeyMatches_(allRows[i][1], tripKey) && (recSrc === 'ai' || (recSrc === 'history' && String(allRows[i][9]).trim() === 'pending'))) {
         toDelete.push(i + 2);
       }
     }
@@ -6996,7 +7012,7 @@ function webGenerateRecommendations_(e) {
       rec.priceRange  || '',
       rec.link        || '',
       'pending',
-      'ai',
+      noAiRecs ? 'history' : 'ai',
       generatedAt,
       rec.address     || '',
       recTripId,                  // Trip ID (#239)

@@ -432,6 +432,12 @@ function suggestWeekMeals_(weekStart) {
   });
 
   if (response.getResponseCode() !== 200) {
+    // AI off or down: picks from your history, NOT written to the plan; you keep them from Meal Plan (#260 phase 5b).
+    if (typeof hnMeals_ === 'function' && typeof mpPastMeals_ === 'function') {
+      var nh = hnMeals_({ open: MEAL_PLAN_DAYS_.slice(), sched: {}, onHand: [], ratings: mpTry_(mpRatings_, { again: [], skip: [] }), recent: recentMeals,
+        recipes: mpTry_(mpReadRecipes_, []), past: mpTry_(function() { return mpPastMeals_(12); }, []) });
+      return nh.days.map(function(d) { return { day: d.day, meal: d.meal, type: d.type, why: d.why, noAi: true }; });
+    }
     throw new Error('Claude API error: ' + response.getResponseCode());
   }
 

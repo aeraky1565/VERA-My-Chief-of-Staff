@@ -64,7 +64,7 @@ var AI_FEATURES_ = [
   { id: 'web',       n: 'Web checks',            phase: 5, part: '5c',  d: 'Card perks, lounges, parking rates, HOA site' }
 ];
 var AI_PHASE_SHIPPED_ = 4;
-var AI_PARTS_SHIPPED_ = ['5a'];   // phase 5 ships in parts: 5a flags + briefings, 5b packing, meals, trip ideas, gifts, 5c web checks   // the newest #260 phase that is live (2: photos, PhotoRead.js · 3: chat, ChatNoAi.js · 4: emails, EmailNoAi.js)
+var AI_PARTS_SHIPPED_ = ['5a', '5b'];   // phase 5 ships in parts: 5a flags + briefings, 5b packing, meals, trip ideas, gifts, 5c web checks   // the newest #260 phase that is live (2: photos, PhotoRead.js · 3: chat, ChatNoAi.js · 4: emails, EmailNoAi.js)
 
 // Every task name a call site may use: its tier (fast | smart) and the feature row it belongs to.
 var AI_TASKS_ = {

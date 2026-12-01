@@ -427,7 +427,24 @@ function webPkOutfits_(p) {
   var tripKey = pkStr_(p && p.tripKey, 200);
   if (!tripKey) return { ok: false, error: 'tripKey required' };
   var o = pkOutfitsFor_(tripKey);
-  return { ok: true, has: !!o, updated: o ? o.updated : '', people: o ? pkWithPieces_(o.plan).people : [] };
+  return { ok: true, has: !!o, updated: o ? o.updated : '', people: o ? pkWithPieces_(o.plan).people : [], noAi: !!(o && o.plan.noAi) };
+}
+
+/** Pure: each trip day for the no-AI outfit plan: its first item as the label, a dress code, travel days (flights, first and last day). */
+function pkOutfitDays_(items, startDate, endDate) {
+  var out = [], d = String(startDate || ''), end = String(endDate || startDate || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return out;
+  for (var n = 0; n < 31 && d <= end; n++) {
+    var today = (items || []).filter(function(it) { return String(it.date) === d; }), dress = '', flight = false;
+    today.forEach(function(it) {
+      var m = {}; try { m = JSON.parse(it.metadata || '{}') || {}; } catch (e) {}
+      if (m.dresscode && !dress) dress = String(m.dresscode);
+      if (/flight/i.test(String(it.type))) flight = true;
+    });
+    out.push({ date: d, label: today.length ? String(today[0].title || '') : '', dress: dress, travel: flight || d === startDate || d === end });
+    var nx = new Date(d + 'T12:00:00Z'); nx.setUTCDate(nx.getUTCDate() + 1); d = nx.toISOString().slice(0, 10);
+  }
+  return out;
 }
 
 /** POST pk_outfits_make {tripKey, startDate, endDate}: one Claude call from the itinerary and the forecast. */
@@ -449,14 +466,19 @@ function webPkOutfitsMake_(body) {
     'Re-wear pieces where it makes sense (trousers, shoes, sweaters). Put the heaviest shoes and layers on travel days. Follow any dress code.\n' +
     'Answer with JSON only: {"people":[{"name":"<traveller>","days":[{"date":"YYYY-MM-DD","label":"short day name, e.g. Sintra day trip","weather":"about 75° / 62°F","looks":[{"when":"Day|Evening|Flight|Dinner at <place>","pieces":["short piece names"],"note":"under 12 words, or empty"}]}]}]}';
   var r = callClaudeJsonDetailed_(prompt, { maxTokens: 3500, task: 'outfits' });
-  if (r.json == null) return { ok: false, error: 'Couldn’t plan the outfits right now. Try again in a minute.' };
-  var plan = pkCleanOutfits_(r.json, travellers);
+  var noAi = r.json == null && (r.kind === 'http' || r.kind === 'network') && typeof hnOutfits_ === 'function';
+  if (r.json == null && !noAi) return { ok: false, error: 'Couldn’t plan the outfits right now. Try again in a minute.' };
+  // AI off or down: a plain plan by day from the forecast and the itinerary (#260 phase 5b). It's a plan to look over;
+  // nothing reaches the packing list until you press Add.
+  var plan = noAi ? hnOutfits_({ travellers: travellers, days: pkOutfitDays_(items, startDate, endDate), loF: temps.loF, hiF: temps.hiF })
+                  : pkCleanOutfits_(r.json, travellers);
+  if (noAi) plan.noAi = true;
   if (!plan.people.length) return { ok: false, error: 'The plan came back empty. Try again in a minute.' };
   pkLocked_(function() {
     var have = pkOutfitsFor_(tripKey), sh = pkOutfitSheet_(), row = [tripKey, JSON.stringify(plan), pkStamp_(), (typeof tripIdCell_ === 'function' ? tripIdCell_(tripKey) : '')];
     if (have) sh.getRange(have._row, 1, 1, TRIP_OUTFIT_HEADERS.length).setValues([row]); else sh.appendRow(row);
   });
-  return { ok: true, has: true, updated: pkStamp_(), people: pkWithPieces_(plan).people };
+  return { ok: true, has: true, updated: pkStamp_(), people: pkWithPieces_(plan).people, noAi: !!plan.noAi };
 }
 
 /** POST pk_outfits_add {tripKey, person}: the outfit pieces onto the list, with counts. Ticked items keep their tick. */

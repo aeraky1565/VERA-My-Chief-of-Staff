@@ -200,6 +200,7 @@ function webBucketFacts_(p) {
       ' "flights": [one entry for each of these airports with a regular nonstop flight to ' + place + ' or its main airport: ' + homes.join(', ') +
       ', as {"from": "IATA", "minutes": typical scheduled nonstop flight time, "seasonal": true if it only runs part of the year}]}. Leave out airports with no nonstop flight.';
     var r = callClaudeJsonDetailed_(prompt, { maxTokens: 400, task: 'place_facts' });
+    if ((!r || !r.json) && r && r.aiOff && !f) return { ok: false, error: 'AI is off, so VERA can’t look up the best months and flight times. Add them yourself, or ask again once AI is back.' };
     if (!r || !r.json) return f ? { ok: true, facts: f, bestMonths: bpMonths_(b['Best Months']), saved: true, note: 'Couldn’t ask again; showing what was saved.' } : { ok: false, error: 'Couldn’t look that up right now. Try again later.' };
     f = bpCleanFacts_(r.json, homes);
     plLocked_(function() { bpFactsWrite_(key, f, false); });

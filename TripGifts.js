@@ -413,6 +413,14 @@ function webTripGiftIdeas_(e) {
     'Think of what the place is known for, that can be packed and carried home' + (us ? ' to the United States (no meat products of any kind)' : '') + '. ' +
     'Answer with JSON only: {"ideas":[{"item":"short name","kind":"souvenir","packsAs":"fragile|liquid|food|none","note":"under 12 words"}]}, 6 to 8 ideas.';
   var r = callClaudeJsonDetailed_(prompt, { maxTokens: 700, task: 'gift_ideas' });
+  if (r.json == null && (r.kind === 'http' || r.kind === 'network') && typeof hnGiftsFromHistory_ === 'function') {
+    // AI off or down: what you bought on earlier trips there, and ideas saved for places like it. Not saved,
+    // so the next ask with AI on fills this place properly (#260 phase 5b).
+    var past = tgCleanIdeas_(hnGiftsFromHistory_(place), us);
+    if (at !== -1) { var kept = []; try { kept = JSON.parse(rows[at][1] || '[]'); } catch (x) {} return { ok: true, place: place, ideas: tgCleanIdeas_(kept, us), saved: true, note: 'Couldn’t ask again without AI; showing what was saved.' }; }
+    if (past.length) return { ok: true, place: place, ideas: past, saved: false, noAi: true, note: 'AI is off, so these come from your earlier trips.' };
+    return { ok: false, error: (r.aiOff ? 'AI is off' : 'AI isn’t answering right now') + ', and there are no gifts from earlier trips there yet. Add your own, or ask again once AI is back.' };
+  }
   if (r.json == null) return { ok: false, error: 'Could not get ideas right now. Try again in a minute.' };
   var ideas = tgCleanIdeas_(r.json, us);
   tgLocked_(function() {

@@ -178,6 +178,7 @@ function rcAsk_(content) {
   var resp = veraAiFetch_('recipes', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
     payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 4000, messages: [{ role: 'user', content: content }] }) });
+  if (/vera_ai_off/.test(resp.getContentText())) return { error: 'AI is off, so VERA can only read recipe sites that publish their recipe data. Type this one in, or try again once AI is back.' };
   if (resp.getResponseCode() !== 200) return { error: 'Couldn’t read it right now (HTTP ' + resp.getResponseCode() + '). You can type it in instead.' };
   var text = ''; try { var j = JSON.parse(resp.getContentText()); text = (j.content && j.content[0] && j.content[0].text) || ''; } catch (e) {}
   var m = text.match(/\{[\s\S]*\}/), got = null; try { got = m ? JSON.parse(m[0]) : null; } catch (e) {}

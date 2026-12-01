@@ -312,11 +312,32 @@ function mpSuggestWeek_(weekStart) {
     headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
     payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1500, messages: [{ role: 'user', content: prompt }] }),
   });
-  if (resp.getResponseCode() !== 200) throw new Error('Couldn’t get suggestions right now (HTTP ' + resp.getResponseCode() + ').');
+  if (resp.getResponseCode() !== 200) {
+    // AI off or down: dinners from your history instead, still only picks to keep or skip (#260 phase 5b).
+    if (typeof hnMeals_ === 'function') {
+      var past = mpTry_(function() { return mpPastMeals_(12); }, []);
+      var nh = hnMeals_({ open: open, sched: sched, onHand: onHand, ratings: ratings, recent: recent,
+        recipes: mpTry_(mpReadRecipes_, []), past: past });
+      nh.open = open;
+      return nh;
+    }
+    throw new Error('Couldn’t get suggestions right now (HTTP ' + resp.getResponseCode() + ').');
+  }
   var json = JSON.parse(resp.getContentText());
   var out = mpCleanSuggest_((json.content && json.content[0] && json.content[0].text) || '', open, onHand.map(function(x) { return x.item; }), ratings.skip);
   out.open = open;
   return out;
+}
+
+/** Dinners from the last nWeeks of the plan, most often first. */
+function mpPastMeals_(nWeeks) {
+  var n = {}, name = {};
+  getMealPlanHistory_(nWeeks).forEach(function(r) {
+    var k = String(r.mealName || '').trim().toLowerCase();
+    if (!k) return;
+    n[k] = (n[k] || 0) + 1; name[k] = String(r.mealName).trim();
+  });
+  return Object.keys(n).sort(function(a, b) { return n[b] - n[a]; }).map(function(k) { return name[k]; });
 }
 
 /** What the model wrote, made safe: open days only, one per day, known types, on-hand names only, no Skip dinners. */
@@ -344,7 +365,7 @@ function mpCleanSuggest_(text, open, onHandNames, skip) {
 function webSuggestWeek_(e) {
   var weekStart = String((e && e.parameter && e.parameter.weekStart) || getCurrentWeekStart_()).trim();
   var r = mpSuggestWeek_(weekStart);
-  return { ok: true, weekStart: weekStart, days: r.days, stillToBuy: r.stillToBuy, open: r.open };
+  return { ok: true, weekStart: weekStart, days: r.days, stillToBuy: r.stillToBuy, open: r.open, noAi: !!r.noAi };
 }
 
 /**

@@ -4485,11 +4485,11 @@ function MpSuggestSheet(props){var h=React.createElement;
   var _e=React.useState(''),err=_e[0],setErr=_e[1];
   var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
   var _t=React.useState(0),tries=_t[0],setTries=_t[1];
-  React.useEffect(function(){setRes(null);setErr('');Promise.resolve(props.call('suggest_week',{weekStart:props.weekStart})).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'No suggestions came back.');setRes({days:r.days||[],stillToBuy:r.stillToBuy||[]});setOff({});}).catch(function(e){setErr(e.message||String(e));});},[tries]);
+  React.useEffect(function(){setRes(null);setErr('');Promise.resolve(props.call('suggest_week',{weekStart:props.weekStart})).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'No suggestions came back.');setRes({days:r.days||[],stillToBuy:r.stillToBuy||[],noAi:!!r.noAi});setOff({});}).catch(function(e){setErr(e.message||String(e));});},[tries]);
   var kept=res?res.days.filter(function(d){return !off[d.day];}):[];
   function save(){if(!kept.length)return;setBusy(true);setErr('');Promise.resolve(props.post({action:'meal_apply',weekStart:props.weekStart,picks:kept})).then(function(){props.reload();props.onClose();}).catch(function(e){setErr('Couldn’t save: '+(e.message||e));setBusy(false);});}
   return h(MpSheet,{title:'Suggested for the rest of the week',onClose:props.onClose,locked:busy},
-    h('span',{style:{fontSize:13,color:'#aab6d6',lineHeight:1.45}},'Built around what’s on hand and your week. Dinners you planned stay as they are.'),
+    h('span',{style:{fontSize:13,color:'#aab6d6',lineHeight:1.45}},res&&res.noAi?'AI is off, so these come from your history: dinners you’d have again, your recipes and past weeks. Keep the ones you want.':'Built around what’s on hand and your week. Dinners you planned stay as they are.'),
     err?h('div',{className:'mp-sheet-err',role:'status',style:{fontSize:13,color:'#ffb3c0'}},err):null,
     !res&&!err?h('span',{className:'mp-sheet-wait',style:{fontSize:13,color:'#8a9abf'}},'Thinking about your week…'):null,
     res&&!res.days.length?h('span',{style:{fontSize:13,color:'#8a9abf'}},'Every night left this week already has a dinner.'):null,
@@ -12500,7 +12500,7 @@ function PkOutfits(props){var h=React.createElement,C=LU_C;var b=props.base;
   var addAll=function(){setMsg('');apiPost(props.apiUrl,props.apiToken,{action:'pk_outfits_add',tripKey:b.tripKey,person:cur.name}).then(function(r){setMsg('Added '+r.added+(r.updated?', raised the count on '+r.updated:'')+'.');props.onChanged();}).catch(function(e){setMsg(e.message);});};
   return h('div',{className:'pk-outfits',style:{display:'flex',flexDirection:'column',gap:12}},
     h('div',{style:{display:'flex',flexDirection:'column',gap:4}},h('h2',{style:{margin:0,fontSize:18,fontWeight:700,color:C.text}},'Outfits by day'),
-      h('span',{style:{fontSize:13,color:C.mute,lineHeight:1.5}},'From the itinerary and the forecast, re-wearing where it makes sense. Add the pieces to the list and the counts follow.')),
+      h('span',{style:{fontSize:13,color:C.mute,lineHeight:1.5}},d.noAi?'Made without AI: one look a day for the forecast, a travel outfit on travel days, and an evening look where there’s a dress code. Look it over, then add the pieces.':'From the itinerary and the forecast, re-wearing where it makes sense. Add the pieces to the list and the counts follow.')),
     msg?h('span',{role:'status',className:'pk-outfits-msg',style:{fontSize:13,color:/^Added/.test(msg)?C.green:C.red}},msg):null,
     !d.has?h('span',{className:'pk-outfits-none',style:{fontSize:13,color:C.mute}},'No outfit plan for this trip yet.'):null,
     ppl.length>1?h('div',{role:'group','aria-label':'Whose outfits',style:{display:'flex',gap:6}},ppl.map(function(p){return h(LuChip,{key:p.name,className:'pk-outfit-person',v:p.name,on:p===cur,onClick:function(){setPerson(p.name);}},luName_(p.name,props.who));})):null,

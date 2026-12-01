@@ -1910,7 +1910,8 @@ function executeActions_(rawText) {
         var smWeek = getCurrentWeekStart_();
         var smSuggestions = suggestWeekMeals_(smWeek);
         var smLines = smSuggestions.map(function(s) { return s.day + ': ' + s.meal + ' (' + s.type + ')'; });
-        executed.push('suggest_meals_week → ' + smLines.join(', '));
+        executed.push('suggest_meals_week → ' + smLines.join(', ') +
+          (smSuggestions.some(function(s) { return s.noAi; }) ? ' (from your history without AI, not saved: keep the ones you want in Meal Plan)' : ''));
       }
       else if (type === 'set_meal') {
         var smDay  = (args[0] || '').trim();
