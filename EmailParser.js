@@ -591,7 +591,11 @@ function callClaudeJsonDetailed_(prompt, opts) {
     });
   } catch (err) { out.kind = 'network'; out.error = 'request failed: ' + err.message; return out; }
   out.code = response.getResponseCode();
-  if (out.code !== 200) { out.kind = 'http'; out.error = 'API error ' + out.code; return out; }
+  if (out.code !== 200) {
+    out.kind = 'http'; out.error = 'API error ' + out.code;
+    try { out.aiOff = /vera_ai_off/.test(response.getContentText()); } catch (e) {}   // AI is off or Never AI (AiGateway.js), not a busy service
+    return out;
+  }
   try {
     var json = JSON.parse(response.getContentText());
     out.stopReason = json.stop_reason || '';

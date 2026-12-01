@@ -459,7 +459,7 @@ function gcScanGmail_() {
       var x = callClaudeJson_('This email may deliver a gift card, e-gift card or store credit that the reader received and can spend. Ads to BUY a gift card, ' +
         'or gift cards the reader sent to someone else, do not count. Return ONLY JSON: {"isCard": true|false, "store": "", "kind": "Gift card|Bonus card|Prepaid|Store credit", ' +
         '"amount": number or null, "number": "card number or claim code, exactly", "pin": "PIN or \\"\\"", "from": "who sent it, first name or company", "expires": "YYYY-MM-DD or \\"\\""}.\n\n' +
-        'Subject: ' + subject.slice(0, 200) + '\nFrom: ' + String(m.getFrom() || '').replace(/<[^>]*>/g, '').trim().slice(0, 80) + '\n\n' + body.slice(0, 3500), null, { maxTokens: 300 });
+        'Subject: ' + subject.slice(0, 200) + '\nFrom: ' + String(m.getFrom() || '').replace(/<[^>]*>/g, '').trim().slice(0, 80) + '\n\n' + body.slice(0, 3500), null, { maxTokens: 300, task: 'email_parse' });
       if (!x || !x.isCard || !gcText_(x.store)) return;
       var num = gcText_(x.number);
       if (num && have.indexOf(gcDigits_(num)) !== -1) return;   // already on the list

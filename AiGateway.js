@@ -51,19 +51,20 @@ var AI_MODELS_ = {
 // partial = it already works partly without AI (nightly flags: the rule checks exist today).
 var AI_FEATURES_ = [
   { id: 'chat',      n: 'Chat',                  phase: 3,  d: 'Questions, actions, photos in chat' },
-  { id: 'flags',     n: 'Nightly flags',         phase: 5,  partial: true, d: 'What needs your attention' },
+  { id: 'flags',     n: 'Nightly flags',         phase: 5, part: '5a',  partial: true, d: 'What needs your attention' },
   { id: 'photos',    n: 'Photos',                phase: 2,  d: 'Receipts, prescriptions, gift cards, coupons, schedules, flyers' },
   { id: 'emails',    n: 'Booking emails',        phase: 4,  d: 'Flights, hotels, cars into the itinerary' },
   { id: 'inbox',     n: 'Inbox sorting',         phase: 4,  d: 'Email admin labels' },
-  { id: 'brief',     n: 'Briefings and reviews', phase: 5,  d: 'Day plan, trip briefings, monthly review, wellness' },
-  { id: 'packing',   n: 'Packing',               phase: 5,  d: 'Trip packing list and outfits by day' },
-  { id: 'meals',     n: 'Meals',                 phase: 5,  d: 'Weekly dinner plan and recipes' },
-  { id: 'tripideas', n: 'Trip ideas',            phase: 5,  d: 'Ideas and options for trips' },
-  { id: 'gifts',     n: 'Gifts',                 phase: 5,  d: 'Gift ideas for people and occasions' },
+  { id: 'brief',     n: 'Briefings and reviews', phase: 5, part: '5a',  d: 'Day plan, trip briefings, monthly review, wellness' },
+  { id: 'packing',   n: 'Packing',               phase: 5, part: '5b',  d: 'Trip packing list and outfits by day' },
+  { id: 'meals',     n: 'Meals',                 phase: 5, part: '5b',  d: 'Weekly dinner plan and recipes' },
+  { id: 'tripideas', n: 'Trip ideas',            phase: 5, part: '5b',  d: 'Ideas and options for trips' },
+  { id: 'gifts',     n: 'Gifts',                 phase: 5, part: '5b',  d: 'Gift ideas for people and occasions' },
   { id: 'ideas',     n: 'Suggestions',           phase: 99, d: 'Career and other suggestions' },
-  { id: 'web',       n: 'Web checks',            phase: 5,  d: 'Card perks, lounges, parking rates, HOA site' }
+  { id: 'web',       n: 'Web checks',            phase: 5, part: '5c',  d: 'Card perks, lounges, parking rates, HOA site' }
 ];
-var AI_PHASE_SHIPPED_ = 4;   // the newest #260 phase that is live (2: photos, PhotoRead.js · 3: chat, ChatNoAi.js · 4: emails, EmailNoAi.js)
+var AI_PHASE_SHIPPED_ = 4;
+var AI_PARTS_SHIPPED_ = ['5a'];   // phase 5 ships in parts: 5a flags + briefings, 5b packing, meals, trip ideas, gifts, 5c web checks   // the newest #260 phase that is live (2: photos, PhotoRead.js · 3: chat, ChatNoAi.js · 4: emails, EmailNoAi.js)
 
 // Every task name a call site may use: its tier (fast | smart) and the feature row it belongs to.
 var AI_TASKS_ = {
@@ -94,7 +95,15 @@ var AI_TASKS_ = {
   project_tasks:   { tier: 'smart', f: 'ideas' },
   packing:         { tier: 'smart', f: 'packing' },
   recommendations: { tier: 'smart', f: 'tripideas' },
-  general:         { tier: 'smart', f: 'ideas' }
+  general:         { tier: 'smart', f: 'ideas' },
+  // Calls that used to go out as 'general' (#260 phase 5a), so Never AI for their feature covers them.
+  trip_brief:      { tier: 'smart', f: 'brief' },      // pre-trip, night-before, recap, travel-day text, trip health
+  weekend_memo:    { tier: 'smart', f: 'brief' },
+  outfits:         { tier: 'smart', f: 'packing' },
+  trip_options:    { tier: 'smart', f: 'tripideas' },
+  place_facts:     { tier: 'fast',  f: 'tripideas' },
+  gift_ideas:      { tier: 'smart', f: 'gifts' },
+  parking_rate:    { tier: 'fast',  f: 'web' }
 };
 
 // ---- settings ------------------------------------------------------------------------
@@ -131,7 +140,11 @@ function aiKey_(p) {
 }
 function aiFeature_(id) { for (var i = 0; i < AI_FEATURES_.length; i++) if (AI_FEATURES_[i].id === id) return AI_FEATURES_[i]; return null; }
 /** Pure: does this feature have a no-AI version yet (so "Never AI" may be chosen)? */
-function aiFeatureReady_(f, shipped) { return !!f && f.phase <= (shipped || AI_PHASE_SHIPPED_); }
+function aiFeatureReady_(f, shipped, parts) { return !!f && (f.phase <= (shipped || AI_PHASE_SHIPPED_) || (!!f.part && (parts || AI_PARTS_SHIPPED_).indexOf(f.part) !== -1)); }
+/** Pure: the phase label a feature waits for ('5b', or the number). */
+function aiPhaseLabel_(f) { return f.part || String(f.phase); }
+/** Pure: the next part or phase to ship, for the readiness bar. */
+function aiNextLabel_(shipped, parts) { var p = ['5a', '5b', '5c'].filter(function(x) { return (parts || AI_PARTS_SHIPPED_).indexOf(x) === -1; })[0]; return (shipped || AI_PHASE_SHIPPED_) < 4 ? String((shipped || AI_PHASE_SHIPPED_) + 1) : p || ''; }
 // A model VERA has no price for (one Google offers your key that isn't in AI_MODELS_) is counted at
 // this high price, so the daily cap errs on the safe side instead of seeing it as free.
 var AI_UNKNOWN_PRICE_ = { in: 4, out: 20 };
@@ -442,7 +455,8 @@ function webAiSettings_() {
   AI_PROVIDERS_.forEach(function(p) { try { health[p] = getApiHealth_(p === 'claude' ? 'anthropic' : 'gemini'); } catch (e) { health[p] = {}; } });
   var offered = keys.gemini ? aiGeminiOffered_(false) : null;
   return { ok: true, settings: s, models: { claude: AI_MODELS_.claude, gemini: aiGeminiChoices_(offered) }, geminiListed: !!offered, unknownPrice: AI_UNKNOWN_PRICE_, tasks: AI_TASKS_, phaseShipped: AI_PHASE_SHIPPED_,
-    features: AI_FEATURES_.map(function(f) { return { id: f.id, n: f.n, d: f.d, phase: f.phase, partial: !!f.partial, ready: aiFeatureReady_(f) }; }),
+    features: AI_FEATURES_.map(function(f) { return { id: f.id, n: f.n, d: f.d, phase: f.phase, pl: aiPhaseLabel_(f), partial: !!f.partial, ready: aiFeatureReady_(f) }; }),
+    partsShipped: AI_PARTS_SHIPPED_, next: aiNextLabel_(),
     keys: keys, downUntil: down, health: health, usage: u, spentToday: aiSpentToday_(), learned: aiLearned_(),
     busy: typeof aiBusy_ === 'function' ? aiBusy_() : { running: [], soon: [] },
     switch: typeof aiSwitchView_ === 'function' ? aiSwitchView_(aiSwitchState_(), Date.now()) : {} };
@@ -472,7 +486,7 @@ function aiCheckSetting_(key, value) {
   var m = /^ai_never_([a-z]+)$/.exec(key);
   if (m) {
     var f = aiFeature_(m[1]); if (!f) return 'Unknown feature.';
-    if (v === 'yes' && !aiFeatureReady_(f)) return f.n + ' can’t run without AI until phase ' + f.phase + '.';
+    if (v === 'yes' && !aiFeatureReady_(f)) return f.n + ' can’t run without AI until phase ' + aiPhaseLabel_(f) + '.';
     return v === 'yes' || v === '' ? '' : 'Use yes or blank.';
   }
   if (AI_SETTING_KEYS_.indexOf(key) === -1) return 'Not an AI setting.';

@@ -758,7 +758,7 @@ function buildPrompt(events, tasks, summaries, ptoStats, ledger, suppressedPatte
  * @param {Array}  ledger    - From getSharedInterestLedger_() (optional)
  * @returns {Array} Parsed and validated array of flag objects
  */
-function generateFlags(events, tasks, summaries, ptoStats, ledger, suppressedPatterns, financialGoals) {
+function generateFlags(events, tasks, summaries, ptoStats, ledger, suppressedPatterns, financialGoals, rawEvents) {
   const apiKey = getApiKey();
   const prompt = buildPrompt(events, tasks, summaries, ptoStats, ledger, suppressedPatterns || [], financialGoals || []);
 
@@ -790,6 +790,11 @@ function generateFlags(events, tasks, summaries, ptoStats, ledger, suppressedPat
   const responseCode = response.getResponseCode();
   const responseText = response.getContentText();
 
+  // AI off or failing (#260 phase 5a): the plain flags from tasks and invitations (BriefNoAi.js).
+  if (responseCode !== 200 && typeof bnFlags_ === 'function' && (responseCode === 0 || responseCode === 408 || responseCode === 429 || responseCode >= 500)) {
+    Logger.log('generateFlags: AI unavailable (HTTP ' + responseCode + '), writing flags without AI');
+    return bnFlags_(rawEvents || events, tasks);
+  }
   if (responseCode !== 200) {
     Logger.log('Claude API HTTP ' + responseCode + ': ' + responseText);
     // Issue #158: Alert #vera-logs on Claude API failures (systematic issues)

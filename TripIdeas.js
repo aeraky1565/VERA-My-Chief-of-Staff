@@ -552,6 +552,8 @@ function tiSalvageOptions_(text) {
  */
 function tiAskFailWords_(r, raw) {
   r = r || {};
+  // AI switched off (or Never AI for Trip ideas): say so, not "busy" (#260 phase 5a).
+  if (r.aiOff) return { code: 'ai_off', text: 'AI is off, so Ask VERA can’t plan options right now. You can paste options from another chat below, or ask again once AI is back on.' };
   if (r.kind === 'network') return { code: 'timeout', text: 'VERA’s request to the AI timed out: this brief asks for a long answer. Try again; adding a few pieces or fewer months makes the answer shorter.' };
   if (r.kind === 'http' && (r.code === 401 || r.code === 403)) return { code: 'key', text: 'The AI service refused VERA’s key (HTTP ' + r.code + '). Check the Anthropic key in Script Properties.' };
   if (r.kind === 'http' && TI_ASK_RETRY_CODES_.indexOf(r.code) !== -1) return { code: 'busy', text: 'The AI service is busy right now (HTTP ' + r.code + '), even after a second try. Try again in a few minutes.' };
@@ -606,9 +608,9 @@ function tiAsk_(body) {
   var home = String(getConfigValues()['weather_location'] || '').trim();
   var measured = existing.length ? tiMeasuredFares_(existing, tiAriaFares_()) : [];
   var started = Date.now(), prompt = tiAskPrompt_(idea, existing, home, focus, measured);
-  var r = callClaudeJsonDetailed_(prompt, { maxTokens: 8000 });
+  var r = callClaudeJsonDetailed_(prompt, { maxTokens: 8000, task: 'trip_options' });
   // Busy or briefly down: one more try after a pause.
-  if (r.kind === 'http' && TI_ASK_RETRY_CODES_.indexOf(r.code) !== -1) { Utilities.sleep(2500); r = callClaudeJsonDetailed_(prompt, { maxTokens: 8000 }); }
+  if (r.kind === 'http' && !r.aiOff && TI_ASK_RETRY_CODES_.indexOf(r.code) !== -1) { Utilities.sleep(2500); r = callClaudeJsonDetailed_(prompt, { maxTokens: 8000, task: 'trip_options' }); }
   // Cut off, or not quite JSON: keep every option that came through whole.
   var raw = r.json || (r.raw ? { options: tiSalvageOptions_(r.raw), alsoPossible: [] } : null);
   var got = tiAskResult_(raw, id);
@@ -946,7 +948,7 @@ function webParseTripIdeaOptions_(body) {
   var how = 'format', options = tiPasteResult_(tiParseV1_(text), id, source);
   if (!options.length) {
     how = 'vera';
-    var raw = callClaudeJson_(tiPastePrompt_(idea, text), null, { maxTokens: 6000 });
+    var raw = callClaudeJson_(tiPastePrompt_(idea, text), null, { maxTokens: 6000, task: 'trip_options' });
     options = tiPasteResult_(raw && raw.options, id, source);
   }
   Logger.log('trip_option_parse: ' + options.length + ' options (' + how + ')');

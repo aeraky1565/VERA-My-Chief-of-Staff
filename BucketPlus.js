@@ -199,7 +199,7 @@ function webBucketFacts_(p) {
     var prompt = 'For a trip to ' + place + ', reply with JSON only: {"bestMonths": [the 3 to 6 months (1-12) when it is at its best for a visit, weather and crowds together],' +
       ' "flights": [one entry for each of these airports with a regular nonstop flight to ' + place + ' or its main airport: ' + homes.join(', ') +
       ', as {"from": "IATA", "minutes": typical scheduled nonstop flight time, "seasonal": true if it only runs part of the year}]}. Leave out airports with no nonstop flight.';
-    var r = callClaudeJsonDetailed_(prompt, { maxTokens: 400 });
+    var r = callClaudeJsonDetailed_(prompt, { maxTokens: 400, task: 'place_facts' });
     if (!r || !r.json) return f ? { ok: true, facts: f, bestMonths: bpMonths_(b['Best Months']), saved: true, note: 'Couldn’t ask again; showing what was saved.' } : { ok: false, error: 'Couldn’t look that up right now. Try again later.' };
     f = bpCleanFacts_(r.json, homes);
     plLocked_(function() { bpFactsWrite_(key, f, false); });

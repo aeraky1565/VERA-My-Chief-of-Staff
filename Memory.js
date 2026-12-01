@@ -547,6 +547,8 @@ function sendWeeklyTrendReview_() {
     } catch (aiErr) {
       Logger.log('sendWeeklyTrendReview_ Claude error (non-fatal): ' + aiErr.message);
     }
+    // Without AI (#260 phase 5a): what improved, what slipped, one thing for next week (BriefNoAi.js).
+    if (!narrative && typeof bnTrend_ === 'function') narrative = bnTrend_(curr, prev, LABELS);
 
     // Build message
     var tz       = Session.getScriptTimeZone();

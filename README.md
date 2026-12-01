@@ -185,8 +185,30 @@ Settings apply to the whole household. Victoria doesn't see the page.
 - **Phase 2:** photos.
 - **Phase 3:** Chat.
 - **Phase 4:** booking emails and inbox sorting.
+- **Phase 5a:** nightly flags and briefings.
 
-All three are described below. With AI off, the other AI features pause, except nightly flags, whose rule checks already run without AI. Phase 5 adds templates for flags, briefings, packing, meals, trip ideas, gifts and web checks.
+All are described below. With AI off, the other AI features pause. Phase 5b adds packing, meals, trip ideas and gifts from your history, for you to review; phase 5c adds web checks.
+
+### Flags and briefings without AI (#260 phase 5a)
+
+When AI is off or down, these are written from plain templates over your own data, in `BriefNoAi.js`. Each says "Written without AI".
+
+| Where | Without AI |
+|---|---|
+| Nightly flags | Overdue tasks (High after a week), tasks due today or tomorrow, untouched tasks, and invitations you haven't answered within the week (High within 2 days). At most 10, on top of the rule checks. |
+| Day plan (calendar email) | Today's events in order, with overlaps, back-to-back meetings and under 30 minutes between places called out; a heavy day later in the week; one task for the first free window, unless the day is busy. |
+| Weekly trend | What got better, what needs attention, and one step for next week. |
+| Monthly review | Overdue tasks first, else the oldest open flag, else leave days left. |
+| Health | Each measure's direction, the gym range, and one tip. |
+| Travel day | The day in order, a tip, and flight tips from the time-zone change (west: bed later before, stay up on arrival; east: the reverse). |
+| Weekend memo | The weekend, what's planned and your wishes; no invented activities. |
+
+Three fixes ship with it:
+- Last night's flags are cleared before tonight's call, so a failed night can't write them again.
+- The weekend memo is sent without AI instead of dropped.
+- Ask VERA in Trip ideas says AI is off (and doesn't retry) instead of "busy".
+
+Every AI call now names its task, so Never AI covers it: trip briefings, outfits, trip options, place facts, gift ideas, the parking-rate page and gift-card emails.
 
 ### Emails without AI (#260 phase 4)
 

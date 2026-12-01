@@ -124,6 +124,7 @@ function buildMonthlyReview_(label, priorMonth, ptoStats) {
   } catch (e) {
     Logger.log('checkMonthlyReview_: Claude insight failed (non-fatal): ' + e.message);
   }
+  if (!insight && typeof bnMonthly_ === 'function') insight = bnMonthly_(bodyText);   // without AI (#260 phase 5a)
   if (insight) bodyText += '\n💡 One thing to carry forward\n   ' + insight;
 
   return bodyText;

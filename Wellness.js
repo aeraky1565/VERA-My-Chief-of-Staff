@@ -267,6 +267,8 @@ function sendHealthPerformanceInsightMonthly_() {
   } catch (aiErr) {
     Logger.log('sendHealthPerformanceInsightMonthly_ Claude error: ' + aiErr.message);
   }
+  // Without AI (#260 phase 5a): the month's direction from the same numbers, oldest week first (BriefNoAi.js).
+  if (!narrative && typeof bnWellness_ === 'function') narrative = bnWellness_(weekRows.slice().reverse().map(function(wr) { return wr.data; }));
 
   var monthLabel = Utilities.formatDate(now, tz, 'MMMM yyyy');
   var message =

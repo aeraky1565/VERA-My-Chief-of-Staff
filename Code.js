@@ -2105,6 +2105,12 @@ function getDaySequencingAnalysis_(todayEvents, freeWindows, weekLoad, weatherSu
   if (response.getResponseCode() !== 200) {
     Logger.log('getDaySequencingAnalysis_: Claude returned ' + response.getResponseCode() +
                ' — ' + response.getContentText().substring(0, 200));
+    // AI off or failing (#260 phase 5a): the day in order, from the calendar alone (BriefNoAi.js).
+    if (typeof bnDayPlan_ === 'function') {
+      var dayNames = {};
+      Object.keys(weekLoad).forEach(function(d) { dayNames[d] = Utilities.formatDate(new Date(today.getTime() + parseInt(d, 10) * 86400000), tz, 'EEEE'); });
+      return bnDayPlan_(todayEvents, freeWindows.length ? Utilities.formatDate(freeWindows[0], tz, 'HH:mm') : '', weekLoad, dayNames, tasks, capMode);
+    }
     return null;
   }
 
@@ -2164,7 +2170,8 @@ function buildCalPlanHtml_(analysis) {
   }
 
   html += '<p style="margin:14px 0 0;font-size:12px;color:#aaaaaa;font-style:italic;">' +
-          'Reply to VERA to apply this plan to your calendar</p>';
+          (analysis.noAi ? 'Written without AI: your day in order, from the calendar.'   // #260 phase 5a
+                         : 'Reply to VERA to apply this plan to your calendar') + '</p>';
   html += '</div>';
   return html;
 }

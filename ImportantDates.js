@@ -698,7 +698,7 @@ function checkImportantDates_() {
               'prioritise them as gift ideas. Return a JSON array of objects: ' +
               '[{"idea":"...","reason":"...","estimated_cost":"..."}]';
 
-            var suggestions = callClaudeJson_(claudePrompt, []);
+            var suggestions = callClaudeJson_(claudePrompt, [], { task: 'gift_ideas' });
             if (suggestions && suggestions.length) {
               reason += ' Personalised ideas based on interests: ' +
                 suggestions.slice(0, 3).map(function(s, i) {

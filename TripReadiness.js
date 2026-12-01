@@ -232,7 +232,7 @@ function trdHealthFor_(country, allergies) {
     '{"vaccines": [up to 6 short names of vaccines or medicines travel clinics commonly recommend for ' + country + ', most important first],' +
     ' "phrase": ' + (allergies.length ? '{"language": "the main local language", "text": "a short sentence in that language saying: I have a serious allergy to ' + allergies.join(', ') + '. Please make sure my food contains none.", "english": "the English"}' : 'null') + '}.' +
     ' Do not include routine childhood vaccines unless they are specifically advised for ' + country + '.';
-  var r = callClaudeJsonDetailed_(prompt, { maxTokens: 500 });
+  var r = callClaudeJsonDetailed_(prompt, { maxTokens: 500, task: 'trip_brief' });
   if (!r || !r.json) return null;
   var clean = trdCleanHealth_(r.json);
   tpLocked_(function() { sh.appendRow([key, JSON.stringify(clean), new Date().toISOString()]); });

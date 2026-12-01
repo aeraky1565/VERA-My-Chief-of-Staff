@@ -541,7 +541,7 @@ function sendPreTripEmail_48h_(trip, opts) {
     '}';
 
   var claudeResult = callClaudeJson_(claudePrompt,
-    { tagline: '✈️ ' + trip.tripLabel, opener: 'Your trip is just ' + hoursN + ' hours away. Here\'s a look at what\'s ahead.' });
+    { tagline: '✈️ ' + trip.tripLabel, opener: 'Your trip is just ' + hoursN + ' hours away. Here\'s a look at what\'s ahead.' }, { task: 'trip_brief' });
   var tagline = String(claudeResult.tagline || '').trim();
   var opener  = String(claudeResult.opener  || '').trim();
 
@@ -797,7 +797,7 @@ function sendPreTripEmail_NightBefore_(trip, opts) {
     '}';
 
   var claudeResult = callClaudeJson_(claudePrompt,
-    { checklist_note: 'You depart tomorrow — a few things to confirm tonight.', tip: 'Set two alarms.' });
+    { checklist_note: 'You depart tomorrow — a few things to confirm tonight.', tip: 'Set two alarms.' }, { task: 'trip_brief' });
   var checklistNote = String(claudeResult.checklist_note || '').trim();
   var tip           = String(claudeResult.tip           || '').trim();
 

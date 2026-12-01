@@ -236,6 +236,12 @@ function runWeekendPlanner_(opts) {
   });
 
   var claudeResult = callClaudeWeekendPlanner_(prompt);
+  if (!claudeResult && typeof bnWeekendMemo_ === 'function') {
+    // AI off or failing (#260 phase 5a): a plain memo from what was gathered, instead of no memo at all.
+    Logger.log('runWeekendPlanner_: no AI result, sending the memo without AI');
+    claudeResult = bnWeekendMemo_({ weekendCapacity: weekendCapacity, events: narrativeEvents, localEvents: localEventCandidates,
+      weekendWishes: (function() { try { return lfWeekendWishLines_(); } catch (e) { return []; } })() });
+  }
   if (!claudeResult) {
     Logger.log('runWeekendPlanner_: no result returned from Claude, aborting');
     veraLog_('runWeekendPlanner', 'Planning', 'Failed', 'No result returned from Claude', Date.now() - _wpStart);
@@ -945,7 +951,7 @@ function buildWeekendPlannerPrompt_(ctx) {
  * @returns {{ memo: string, activities: string[], localEvents: Array }|null}
  */
 function callClaudeWeekendPlanner_(prompt) {
-  var result = callClaudeJson_(prompt, null);
+  var result = callClaudeJson_(prompt, null, { task: 'weekend_memo' });
   if (!result || typeof result !== 'object' || !result.memo) return null;
   if (!Array.isArray(result.activities)) result.activities = [];
   result.localEvents = sanitizeCuratedLocalEvents_(result.localEvents);

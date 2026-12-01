@@ -448,7 +448,7 @@ function webPkOutfitsMake_(body) {
     'Itinerary:\n' + (lines.join('\n') || '(nothing yet: plan by day)') + '\n' +
     'Re-wear pieces where it makes sense (trousers, shoes, sweaters). Put the heaviest shoes and layers on travel days. Follow any dress code.\n' +
     'Answer with JSON only: {"people":[{"name":"<traveller>","days":[{"date":"YYYY-MM-DD","label":"short day name, e.g. Sintra day trip","weather":"about 75° / 62°F","looks":[{"when":"Day|Evening|Flight|Dinner at <place>","pieces":["short piece names"],"note":"under 12 words, or empty"}]}]}]}';
-  var r = callClaudeJsonDetailed_(prompt, { maxTokens: 3500 });
+  var r = callClaudeJsonDetailed_(prompt, { maxTokens: 3500, task: 'outfits' });
   if (r.json == null) return { ok: false, error: 'Couldn’t plan the outfits right now. Try again in a minute.' };
   var plan = pkCleanOutfits_(r.json, travellers);
   if (!plan.people.length) return { ok: false, error: 'The plan came back empty. Try again in a minute.' };

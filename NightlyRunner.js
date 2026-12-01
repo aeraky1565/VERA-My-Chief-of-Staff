@@ -86,7 +86,9 @@ function nightlySteps_() {
         Logger.log('nightly: no events, tasks, or summaries tonight — skipping Claude call.');
         st.vars.noData = true; nightlyStash_('NIGHTLY_FLAGS', []); return;
       }
-      var flags = generateFlags(events, tasks, summaries, nightlyUnstash_('NIGHTLY_PTO_STATS'), ledger, st.vars.suppressed || []) || [];
+      // Cleared first: if the call below throws, the next step must not re-write last night's flags.
+      nightlyStash_('NIGHTLY_FLAGS', []);
+      var flags = generateFlags(events, tasks, summaries, nightlyUnstash_('NIGHTLY_PTO_STATS'), ledger, st.vars.suppressed || [], undefined, events) || [];
       nightlyStash_('NIGHTLY_FLAGS', flags);
       st.vars.generated = flags.length;
     }),

@@ -55,7 +55,10 @@ check('both down: nothing reachable', /reachable/.test(R('chat', {}, { down: { c
 check('cap reached: the backup', J(R('chat', {}, { capped: true }).order) === J(['gemini']));
 check('cap reached with no-AI chosen: nothing', R('chat', { ai_cap_action: 'noai' }, { capped: true }).order.length === 0);
 check('phase 4 is live (photos, chat and emails without AI)', S.AI_PHASE_SHIPPED_ === 4);
-check('Never AI on a feature that isn’t ready yet is ignored (briefings ship in phase 5)', J(R('day_plan', { ai_never_brief: 'yes' }).order) === J(['claude', 'gemini']));
+check('Never AI on a feature that isn’t ready yet is ignored (packing ships in phase 5b)', J(R('packing', { ai_never_packing: 'yes' }).order) === J(['claude', 'gemini']));
+check('phase 5a shipped: Never AI holds for flags and briefings', R('flags', { ai_never_flags: 'yes' }).order.length === 0 && R('day_plan', { ai_never_brief: 'yes' }).order.length === 0 && R('trip_brief', { ai_never_brief: 'yes' }).order.length === 0);
+check('parts: 5a ready, 5b and 5c not; labels and next', S.aiFeatureReady_(S.aiFeature_('brief')) && !S.aiFeatureReady_(S.aiFeature_('meals')) && !S.aiFeatureReady_(S.aiFeature_('web')) && S.aiPhaseLabel_(S.aiFeature_('web')) === '5c' && S.aiNextLabel_() === '5b');
+check('calls that used to go out as general now name their feature', ['trip_brief', 'weekend_memo', 'outfits', 'trip_options', 'place_facts', 'gift_ideas', 'parking_rate'].every(t => S.AI_TASKS_[t] && S.AI_TASKS_[t].f !== 'ideas'));
 check('emails and inbox shipped: Never AI holds', R('email_parse', { ai_never_emails: 'yes' }).order.length === 0 && R('inbox_sort', { ai_never_inbox: 'yes' }).order.length === 0);
 check('chat shipped: Never AI holds', R('chat', { ai_never_chat: 'yes' }).order.length === 0);
 check('photos shipped: Never AI holds', R('receipt_read', { ai_never_photos: 'yes' }).order.length === 0 && /never use AI/.test(R('receipt_read', { ai_never_photos: 'yes' }).why));
@@ -133,7 +136,7 @@ check('which HTTP codes mean the provider is in trouble', [0, 401, 403, 408, 429
 console.log('\nroutes (owner only)');
 reset();
 let w = S.webAiSettings_();
-check('settings: modes, models, features with readiness, keys present (never values)', w.ok && w.features.length === 12 && w.features.find(f => f.id === 'photos').ready === true && w.features.find(f => f.id === 'chat').ready === true && w.features.find(f => f.id === 'emails').ready === true && w.features.find(f => f.id === 'brief').ready === false && w.keys.claude === true && !/SECRET/.test(J(w)), J(w).slice(0, 200));
+check('settings: modes, models, features with readiness, keys present (never values)', w.ok && w.features.length === 12 && w.features.find(f => f.id === 'photos').ready === true && w.features.find(f => f.id === 'chat').ready === true && w.features.find(f => f.id === 'emails').ready === true && w.features.find(f => f.id === 'brief').ready === true && w.features.find(f => f.id === 'packing').ready === false && w.features.find(f => f.id === 'packing').pl === '5b' && w.next === '5b' && w.keys.claude === true && !/SECRET/.test(J(w)), J(w).slice(0, 200));
 check('nightly flags are partial in phase 1', w.features.find(f => f.id === 'flags').partial === true);
 OWNER = false;
 check('not the owner: refused (read and write and test)', S.webAiSettings_().ok === false && S.webAiSettingsSet_({ changes: { ai_mode: 'off' } }).ok === false && S.webAiTest_({ provider: 'claude' }).ok === false && SAVED.length === 0);
@@ -142,7 +145,7 @@ check('a good change is saved to Config', S.webAiSettingsSet_({ changes: { ai_mo
 SAVED = [];
 check('a bad value is refused and nothing is saved', S.webAiSettingsSet_({ changes: { ai_mode: 'backup', ai_primary: 'openai' } }).ok === false && SAVED.length === 0);
 check('only AI settings can be written', S.webAiSettingsSet_({ changes: { home_address: 'x' } }).ok === false && S.webAiSettingsSet_({ changes: { calendar_days_ahead: '5' } }).ok === false && SAVED.length === 0);
-check('Never AI can’t be set before the feature’s phase', /phase 5/.test(S.webAiSettingsSet_({ changes: { ai_never_brief: 'yes' } }).error || ''));
+check('Never AI can’t be set before the feature’s phase', /phase 5b/.test(S.webAiSettingsSet_({ changes: { ai_never_packing: 'yes' } }).error || ''));
 check('Never AI can be set for Photos now (phase 2)', S.aiCheckSetting_('ai_never_photos', 'yes') === '');
 check('a model name must look like one', S.aiCheckSetting_('ai_model_claude_fast', 'rm -rf /') !== '' && S.aiCheckSetting_('ai_model_gemini_smart', 'gemini-3-flash') === '');
 reset();

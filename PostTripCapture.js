@@ -457,7 +457,7 @@ function sendPostTripRecapEmail_(trip, opts) {
   }
 
   var claudeResult = callClaudeJson_(claudePrompt,
-    { tagline: trip.tripLabel + ' — wrapped up', narrative: 'What a trip. ' + trip.tripLabel + ' is now part of your story.' });
+    { tagline: trip.tripLabel + ' — wrapped up', narrative: 'What a trip. ' + trip.tripLabel + ' is now part of your story.' }, { task: 'trip_brief' });
   var tagline   = String(claudeResult.tagline   || '').trim();
   var narrative = String(claudeResult.narrative || '').trim();
 

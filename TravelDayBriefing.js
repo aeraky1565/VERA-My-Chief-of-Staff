@@ -1758,8 +1758,10 @@ function buildTravelFlightInsightsData_(sortedItems, homeCity) {
       '  "daynight_pct_day": integer 0-100 (% of flight time in daylight based on route and departure time)\n' +
       '}';
 
-    var result = callClaudeJson_(prompt, null) || {};
+    var result = callClaudeJson_(prompt, null, { task: 'trip_brief' }) || {};
     if (typeof result !== 'object') result = {};
+    // Without AI (#260 phase 5a): the tips follow from the measured time-zone change (BriefNoAi.js).
+    if (!result.arrival_tip && typeof bnFlightTips_ === 'function') { var bt = bnFlightTips_(offsetHrs); if (bt.arrival_tip) { result.pre_trip_tip = bt.pre_trip_tip; result.arrival_tip = bt.arrival_tip; } }
 
     // ---- Overwrite every measured field ------------------------------------
     //
@@ -2514,7 +2516,7 @@ function buildTravelLoungeData_(airports, loungePerks) {
   // across several airports can outrun it, and a truncated reply fails JSON.parse
   // inside callClaudeJson_, returns the fallback, and is indistinguishable from
   // "no lounges found" — gate 5 wearing gate 4's clothes.
-  var result = callClaudeJson_(prompt, null, { maxTokens: 3000 });
+  var result = callClaudeJson_(prompt, null, { maxTokens: 3000, task: 'lounge_check' });
   if (!result || typeof result !== 'object') {
     Logger.log('LOUNGE: gate 5 — no parseable reply from Claude (empty, error, or a ' +
                'reply too long for the token budget). Falling back to programs held.');
@@ -2963,8 +2965,9 @@ function buildTravelDayNarrativeData_(sortedItems, tripLabel, insights, toneMode
       '  "tip": "One sentence: a practical heads-up or encouragement specific to today, true to where today sits in the trip."\n' +
       '}';
 
-    var result = callClaudeJson_(prompt, null);
-    if (!result || typeof result !== 'object') return null;
+    var result = callClaudeJson_(prompt, null, { task: 'trip_brief' });
+    // Without AI (#260 phase 5a): the day in order, a tagline and a tip (BriefNoAi.js).
+    if (!result || typeof result !== 'object') return typeof bnTravelDay_ === 'function' ? bnTravelDay_(sortedItems, tripLabel, dayCtx) : null;
     return {
       tagline:   String(result.tagline   || '').trim(),
       narrative: String(result.narrative || '').trim(),

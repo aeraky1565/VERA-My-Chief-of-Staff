@@ -449,7 +449,7 @@ function arScanUber_(cfg) {
       if (!/(trip|ride|receipt)/i.test(subject) || !arAirportOf_(body.slice(0, 6000))) return;
       asked++;
       var x = callClaudeJson_('This is an Uber email. If it is the receipt for a ride, return ONLY JSON {"rides":[{"date":"YYYY-MM-DD","pickup":"","dropoff":"","total":number}]}, else {"rides":[]}.\n\nSubject: ' +
-        subject.slice(0, 200) + '\n\n' + body.slice(0, 3500), null, { maxTokens: 300 });
+        subject.slice(0, 200) + '\n\n' + body.slice(0, 3500), null, { maxTokens: 300, task: 'email_parse' });
       add = add.concat(arCleanRides_((x && x.rides) || [], since, 'Email'));
     });
   });
@@ -473,7 +473,7 @@ function arScanParking_(trips, cfg) {
       asked++;
       var x = callClaudeJson_('This email may confirm an airport parking reservation. Return ONLY JSON: {"isParking":true|false,"airport":"IAD|DCA|BWI","lot":"","conf":"confirmation number",' +
         '"entry":"YYYY-MM-DD HH:mm","exit":"YYYY-MM-DD HH:mm","cancel":"the cancellation or change terms, one short sentence","paid":number or null}. A cancellation email is isParking false.\n\nSubject: ' +
-        subject.slice(0, 200) + '\nFrom: ' + from.replace(/<[^>]*>/g, '').trim().slice(0, 80) + '\n\n' + body.slice(0, 4000), null, { maxTokens: 350 });
+        subject.slice(0, 200) + '\nFrom: ' + from.replace(/<[^>]*>/g, '').trim().slice(0, 80) + '\n\n' + body.slice(0, 4000), null, { maxTokens: 350, task: 'email_parse' });
       if (!x || !x.isParking) return;
       var air = arText_(x.airport).toUpperCase(), entry = arText_(x.entry).slice(0, 16), day = entry.slice(0, 10);
       var trip = trips.filter(function(tr) { return tr.legs.airport === air && /^\d{4}-\d{2}-\d{2}$/.test(day) && Math.abs(arDayDiff_(tr.legs.outDate, day)) <= 1; })[0];
@@ -512,7 +512,7 @@ function arRateChecks_(trips, today) {
       var resp = UrlFetchApp.fetch(t.cfg.page, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; VERA parking rates)' } });
       if (resp.getResponseCode() >= 400) throw new Error('HTTP ' + resp.getResponseCode());
       var x = callClaudeJson_('From this airport parking page, what is the daily rate (one day, 24 hours) at "' + t.cfg.lot + '"? Return ONLY JSON {"found":true|false,"lot":"","daily":number}.\n\n' +
-        arPageText_(resp.getContentText(), t.cfg.lot), null, { maxTokens: 150 });
+        arPageText_(resp.getContentText(), t.cfg.lot), null, { maxTokens: 150, task: 'parking_rate' });
       var daily = x && x.found ? arNum_(x.daily) : null;
       if (daily == null || daily <= 0 || daily > 200) throw new Error('no rate on the page');
       rec.ok = true; rec.rate = daily;

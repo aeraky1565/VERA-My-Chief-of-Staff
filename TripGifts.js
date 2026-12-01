@@ -412,7 +412,7 @@ function webTripGiftIdeas_(e) {
   var prompt = 'List what a traveller would bring home as gifts or souvenirs from this trip: "' + place + '". ' +
     'Think of what the place is known for, that can be packed and carried home' + (us ? ' to the United States (no meat products of any kind)' : '') + '. ' +
     'Answer with JSON only: {"ideas":[{"item":"short name","kind":"souvenir","packsAs":"fragile|liquid|food|none","note":"under 12 words"}]}, 6 to 8 ideas.';
-  var r = callClaudeJsonDetailed_(prompt, { maxTokens: 700 });
+  var r = callClaudeJsonDetailed_(prompt, { maxTokens: 700, task: 'gift_ideas' });
   if (r.json == null) return { ok: false, error: 'Could not get ideas right now. Try again in a minute.' };
   var ideas = tgCleanIdeas_(r.json, us);
   tgLocked_(function() {
