@@ -166,7 +166,7 @@ r = S.prReceipt_(TJ, idx, { stores: [], today: '2026-12-01' });
 check('rules: a learned line gives the AI’s name and marks the read as learned', r.obj.items[0].name === 'bananas' && r.learned === true && r.used.some(u => u.key === 'bananas organic'));
 r = S.prReceipt_('WHOLEFDS MKT 10245\n1/2 GAL MILK 4.29', idx, { stores: [] });
 check('rules: a learned store header gives the store', r.obj.store === 'Whole Foods' && r.used.some(u => u.kind === 'store'));
-check('counts: the AI page’s Learned numbers', J(S.prRulesCounts_(idx)) === J({ stores: 1, lines: 1, fields: 0, active: 2, review: 0 }));
+check('counts: the AI page’s Learned numbers', J(S.prRulesCounts_(idx)) === J({ stores: 1, lines: 1, fields: 0, phrases: 0, active: 2, review: 0 }));
 // your save teaches the lines read without AI
 reset();
 let saved = S.prSavedLines_([{ name: 'Bananas', rk: 'bananas organic', food: true, kind: 'grocery' }, { name: 'x', rk: 'NOT A KEY 12' }, { name: 'y' }]);
@@ -270,7 +270,7 @@ check('Uber receipts read through the flow with the ride reader', /prRead_\('par
 check('your saves teach the rules (Pantry and Grocery Run)', /prNoteSaved_\(b\.items/.test(WEB) && /prNoteSaved_\(items\)/.test(GQ));
 check('every photo task goes through prRead_', ['receipt_read', 'grocery_read', 'parking_read', 'eye_read', 'gift_card_read', 'coupon_read', 'schedule_read', 'flyer_read'].every(t => new RegExp("prRead_\\('" + t + "'").test([PANTRY, GQ, AR, EY, GC, WEB, NW, SCH].join('\n'))));
 const GW = read('AiGateway.js'), SYS = read('System.js'), APP = read('docs/app.js'), LITE = read('docs/dashboard-lite.html');
-check('phase 2 is live, and the AI page gets the Learned counts', /var AI_PHASE_SHIPPED_ = 2;/.test(GW) && /learned: aiLearned_\(\)/.test(GW) && /prRulesCounts_\(prRules_\(\)\)/.test(GW));
+check('photos are live (phase 2 or later), and the AI page gets the Learned counts', Number((GW.match(/var AI_PHASE_SHIPPED_ = (\d+);/) || [])[1]) >= 2 && /learned: aiLearned_\(\)/.test(GW) && /out\.photos = prRulesCounts_\(\{ store: r\.store, line: r\.line, field: r\.field \}\)/.test(GW));
 check('API health knows drive:ocr (on demand)', /'drive:ocr':\s*\{ cad: 'demand'/.test(SYS));
 check('VERA Rules is one of VERA’s own (hidden) tabs, skipped by the ID check', /'VERA State', 'VERA Rules'\]/.test(read('SheetStyle.js')) && /'VERA State', 'VERA Rules'\]/.test(read('IdCheck.js')));
 check('dashboards: the label on receipt, grocery run, eyes, gift card, coupon, parking and flyer screens', ['full', 'lite'].every(k => { const t = k === 'full' ? APP : LITE; return /function photoSrcChip_\(/.test(t) && (t.match(/photoSrcChip_\(h,/g) || []).length >= 3 && (t.match(/photoSrcLabel_\((r|x|res|result|data)\.source\)/g) || []).length >= 3; }));

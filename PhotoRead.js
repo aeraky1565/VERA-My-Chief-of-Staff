@@ -26,7 +26,7 @@
 
 var PR_RULES_TAB_ = 'VERA Rules';
 var PR_HEADERS_ = ['Kind', 'Key', 'Rule', 'Source', 'Used', 'Right', 'Corrected', 'Last used', 'Status'];
-var PR_KINDS_ = ['store', 'line', 'field'];
+var PR_KINDS_ = ['store', 'line', 'field', 'phrase'];   // phrase: Chat without AI (ChatNoAi.js, phase 3)
 var PR_MAX_RULES_ = 3000;                 // a safety stop; a year is expected to need under 100
 var PR_CACHE_KEY_ = 'PR_RULES_V1';
 var PR_CACHE_SECS_ = 6 * 3600;
@@ -164,7 +164,7 @@ function prMatch_(name, list) {
 
 /** Pure: Rules tab rows → { store: {key: entry}, line: {}, field: {} }; entry = {rule, source, used, right, corrected, last, status, row}. */
 function prRulesIndex_(rows) {
-  var out = { store: {}, line: {}, field: {} };
+  var out = { store: {}, line: {}, field: {}, phrase: {} };
   (rows || []).forEach(function(r, i) {
     var kind = String(r[0] || '').trim(), key = String(r[1] || '').trim();
     if (PR_KINDS_.indexOf(kind) === -1 || !key) return;
@@ -195,11 +195,12 @@ function prSameRule_(a, b) {
  */
 function prRuleMerge_(cur, up, today) {
   if (!cur) {
-    if (up.ev === 'used' || !up.rule) return null;
+    if (up.ev === 'used' || up.ev === 'wrong' || !up.rule) return null;
     return { rule: up.rule, source: up.source || '', used: 0, right: 0, corrected: 0, last: today, status: 'active' };
   }
   var o = { rule: cur.rule, source: cur.source, used: cur.used || 0, right: cur.right || 0, corrected: cur.corrected || 0, last: today, status: cur.status || 'active' };
   if (up.ev === 'used') { o.used++; return o; }
+  if (up.ev === 'wrong') { o.used++; o.corrected++; o.status = o.status === 'active' ? 'check' : 'review'; return o; }   // applied and turned down
   if (prSameRule_(cur.rule, up.rule)) { o.right++; o.status = 'active'; return o; }
   o.rule = up.rule; o.source = up.source || o.source; o.corrected++;
   o.status = o.status === 'active' ? 'check' : 'review';
@@ -265,10 +266,10 @@ function prRulesSave_(ups) {
 
 /** Pure: how much has been learned, for the AI page: { stores, lines, fields, active, review }. */
 function prRulesCounts_(rules) {
-  var out = { stores: 0, lines: 0, fields: 0, active: 0, review: 0 };
+  var out = { stores: 0, lines: 0, fields: 0, phrases: 0, active: 0, review: 0 };
   PR_KINDS_.forEach(function(k) {
     Object.keys((rules || {})[k] || {}).forEach(function(key) {
-      out[k === 'store' ? 'stores' : k === 'line' ? 'lines' : 'fields']++;
+      out[k === 'store' ? 'stores' : k === 'line' ? 'lines' : k === 'field' ? 'fields' : 'phrases']++;
       if (rules[k][key].status === 'review') out.review++; else out.active++;
     });
   });
@@ -514,7 +515,7 @@ function prAiJson_(text) {
 
 /** Pure: a copy of the rules with extra ones added (for checking a rule reproduces the answer). */
 function prWith_(rules, kind, key, rule) {
-  var out = { store: Object.assign({}, (rules || {}).store), line: Object.assign({}, (rules || {}).line), field: Object.assign({}, (rules || {}).field) };
+  var out = { store: Object.assign({}, (rules || {}).store), line: Object.assign({}, (rules || {}).line), field: Object.assign({}, (rules || {}).field), phrase: Object.assign({}, (rules || {}).phrase) };
   out[kind][key] = { rule: rule, status: 'active' };
   return out;
 }

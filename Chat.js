@@ -3014,31 +3014,53 @@ function processChat_(userMessage, sessionId, imageBase64, imageMimeType) {
       ntAdd_({ title: noteParts.title, content: noteParts.content });
     } catch (noteErr) {
       Logger.log('Note capture error: ' + noteErr.message);
-      return { reply: 'I couldn’t save that note: ' + noteErr.message };
+      return { ok: true, reply: 'I couldn’t save that note: ' + noteErr.message };
     }
-    return { reply: 'Saved to your Notes, private: *' + noteParts.title + '*. Mark it ✨ in Notes if you want me to use it.' };
+    return { ok: true, reply: 'Saved to your Notes, private: *' + noteParts.title + '*. Mark it ✨ in Notes if you want me to use it.' };
   }
 
   // ── A typed answer to tonight's evening check-in ("Gym, 45 min legs"): logged, no AI ──
   try {
     var moveAnswer = typeof eveningTypedAnswer_ === 'function' ? eveningTypedAnswer_(trimmedMsg, new Date()) : null;
-    if (moveAnswer) return { reply: moveAnswer };
+    if (moveAnswer) return { ok: true, reply: moveAnswer };
   } catch (moveErr) { Logger.log('evening typed answer (non-fatal, goes to chat): ' + moveErr.message); }
 
   var history   = loadChatHistory_(sessionId);
   var context   = buildChatContext_();
+  var historyText = trimmedMsg;
+  if (imageBase64) historyText = (historyText ? historyText + ' ' : '') + '[Image attached]';
+  // #260 phase 3 (ChatNoAi.js): a "yes" or a pick answering a question Chat asked without AI goes
+  // back to that reader, even if AI has come back on since.
+  if (typeof cnaPendGet_ === 'function' && cnaPendGet_(sessionId)) {
+    var pendOut = cnaRoute_(trimmedMsg, sessionId, context);
+    saveChatHistory_(sessionId, historyText, pendOut.reply);
+    return pendOut;
+  }
   var sysPrompt = buildChatSystemPrompt_(context);
-  var callResult = callClaudeChat_(
-    trimmedMsg, history, sysPrompt,
-    imageBase64   || null,
-    imageMimeType || null
-  );
+  var callResult;
+  try {
+    callResult = callClaudeChat_(
+      trimmedMsg, history, sysPrompt,
+      imageBase64   || null,
+      imageMimeType || null
+    );
+  } catch (aiErr) {
+    // AI is off, failing, over the cap, or Never AI is set for Chat: answer without AI.
+    if (typeof cnaIsAiDown_ !== 'function' || !cnaIsAiDown_(aiErr)) throw aiErr;
+    Logger.log('processChat_: no AI (' + String(aiErr.message).slice(0, 120) + '), answering with ChatNoAi');
+    var noAi = imageBase64 && !trimmedMsg ? { ok: true, noAi: true, source: 'rules', suggestions: CNA_SUGGEST_.slice(), actions: [],
+      reply: 'AI is off, so I can’t read pictures in Chat. Use the photo buttons (receipts, gift cards, coupons…), they work without AI.' } : cnaRoute_(trimmedMsg, sessionId, context);
+    saveChatHistory_(sessionId, historyText, noAi.reply);
+    return noAi;
+  }
   var rawReply = callResult.text;
   var sources  = callResult.sources || [];
   Logger.log('VERA raw reply:\n' + rawReply); // visible in Apps Script Execution Log
 
   // Execute any actions Claude embedded
   var actionResult = executeActions_(rawReply);
+  // Learn the phrasing for Chat without AI when it can be reused (ChatNoAi.js). Never throws.
+  if (!imageBase64 && actionResult.executed.length && !actionResult.errors.length && typeof cnaNoteAiTurn_ === 'function') cnaNoteAiTurn_(trimmedMsg, rawReply);
 
   // Strip ACTION lines before returning to user
   var cleanReply = stripActions_(rawReply);
@@ -3050,16 +3072,26 @@ function processChat_(userMessage, sessionId, imageBase64, imageMimeType) {
   if (resourceContents.length > 0) {
     var resourceMsg = 'The following document content was retrieved:\n\n' + resourceContents.join('\n\n') +
                       '\n\nPlease now answer the user\'s question using this content. Be specific and cite relevant sections.';
-    var secondResult = callClaudeChat_(
-      resourceMsg,
-      history.concat([
-        { role: 'user',      content: trimmedMsg },
-        { role: 'assistant', content: rawReply   }
-      ]),
-      sysPrompt, null, null
-    );
-    cleanReply = stripActions_(secondResult.text);
-    sources = (secondResult.sources || []).concat(sources);
+    var secondResult = null;
+    try {
+      secondResult = callClaudeChat_(
+        resourceMsg,
+        history.concat([
+          { role: 'user',      content: trimmedMsg },
+          { role: 'assistant', content: rawReply   }
+        ]),
+        sysPrompt, null, null
+      );
+    } catch (secondErr) {
+      // AI went down between the two passes: show what was looked up, as is (ChatNoAi.js).
+      if (typeof cnaIsAiDown_ !== 'function' || !cnaIsAiDown_(secondErr)) throw secondErr;
+    }
+    if (secondResult) {
+      cleanReply = stripActions_(secondResult.text);
+      sources = (secondResult.sources || []).concat(sources);
+    } else {
+      cleanReply = (cleanReply ? cleanReply + '\n\n' : '') + cnaExecutedText_(resourceContents);
+    }
   }
 
   // Surface any action failures so the user knows something went wrong
@@ -3072,8 +3104,6 @@ function processChat_(userMessage, sessionId, imageBase64, imageMimeType) {
 
   // Persist this exchange — store [Image attached] placeholder, NEVER raw base64
   // (Script Properties have a 9 KB-per-property limit; base64 images are 100 KB+)
-  var historyText = trimmedMsg;
-  if (imageBase64) historyText = (historyText ? historyText + ' ' : '') + '[Image attached]';
   saveChatHistory_(sessionId, historyText, cleanReply);
 
   return { ok: true, reply: cleanReply, sources: sources };

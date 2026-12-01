@@ -470,6 +470,9 @@ function SettingsModal({ initial, onSave, onClose }) {
 
 // ---- Chat tab ---------------------------------------------------------------
 
+// #260 phase 3: a reply given without AI (ChatNoAi.js): a small note, and on the latest reply the
+// suggestions as chips that send that text (Yes / Cancel when VERA asked to confirm).
+function chatNoAiFoot_(h,m,live,send){return h('div',{className:'chat-noai',style:{marginTop:8,display:'flex',flexDirection:'column',gap:6}},h('span',{className:'chat-noai-note',style:{fontSize:11.5,color:'#f5c96a'}},'Without AI'),live&&(m.suggestions||[]).length?h('div',{className:'chat-noai-chips',style:{display:'flex',flexWrap:'wrap',gap:6}},m.suggestions.map(function(t){return h('button',{key:t,type:'button',className:'chat-noai-chip',onClick:function(){send(t);},style:{minHeight:32,padding:'4px 12px',borderRadius:999,border:'1px solid #2a3a5c',background:'#0b1630',color:'#cfe0ff',fontSize:12.5,cursor:'pointer'}},t);})):null);}
 function ChatLiteView({ apiUrl, apiToken }) {
   const [messages, setMessages] = useState(function() {
     try {
@@ -513,6 +516,7 @@ function ChatLiteView({ apiUrl, apiToken }) {
       }
       var veraMsg = { role: 'vera', text: data.reply };
       if (data.sources && data.sources.length > 0) veraMsg.sources = data.sources;
+      if (data.noAi) { veraMsg.noAi = true; veraMsg.suggestions = data.suggestions || []; }
       setMessages(function(prev) { return [...prev, veraMsg]; });
     } catch(e) {
       setMessages(function(prev) { return [...prev, { role: 'vera', text: '\u26a0 Error: ' + e.message }]; });
@@ -572,6 +576,7 @@ function ChatLiteView({ apiUrl, apiToken }) {
             <div key={i} className={'chat-msg ' + m.role}>
               {m.image && <img src={m.image} className="chat-msg-img" alt="attachment" />}
               {m.text && <span>{m.text}</span>}
+              {m.noAi && chatNoAiFoot_(React.createElement, m, i === messages.length - 1 && !loading, function(t) { sendWithText(t, null); })}
               {m.sources && m.sources.length > 0 && (
                 <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid #1e2d42', fontSize: 12 }}>
                   <div style={{ color: '#6b7fa8', fontWeight: 600, marginBottom: 5 }}>🌐 Web Sources</div>

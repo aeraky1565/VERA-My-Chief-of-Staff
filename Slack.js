@@ -729,6 +729,7 @@ function processSlackMessage_(event) {
     var sessionKey = 'slack_' + userId;
     var result     = processChat_(text, sessionKey);
     var reply      = (result && result.reply) ? result.reply : 'Sorry, something went wrong.';
+    if (result && result.noAi) reply = slackNoAiReply_(result);   // #260 phase 3: answered without AI
 
     if (thinkingTs) deleteSlackMessage_(channel, thinkingTs);
     sendSlackMessage_(channel, reply);
@@ -1393,6 +1394,7 @@ function processSlackVoiceMessage_(event) {
     var sessionKey = 'slack_' + userId;
     var result     = processChat_(transcript, sessionKey);
     var reply      = (result && result.reply) ? result.reply : 'Sorry, something went wrong.';
+    if (result && result.noAi) reply = slackNoAiReply_(result);   // #260 phase 3: answered without AI
 
     if (thinkingTs) deleteSlackMessage_(channel, thinkingTs);
     sendSlackMessage_(channel, '\uD83C\uDFA4 _\u201c' + transcript + '\u201d_\n\n' + reply);
@@ -1539,4 +1541,10 @@ function verifySlackSetup() {
   sendSlackMessage_(getSlackChannelId_('notifications'), ':white_check_mark: VERA connected to #vera-notifications');
   sendSlackMessage_(getSlackChannelId_('logs'),          ':white_check_mark: VERA connected to #vera-logs');
   Logger.log('Verification messages sent. Check your Slack channels.');
+}
+
+/** Pure: a reply Chat gave without AI (ChatNoAi.js), with its suggestions as a line to copy. */
+function slackNoAiReply_(result) {
+  var sug = (result.suggestions || []).slice(0, 6);
+  return String(result.reply || '') + '\n\n_Without AI' + (sug.length ? ' · try: ' + sug.join(' · ') : '') + '_';
 }

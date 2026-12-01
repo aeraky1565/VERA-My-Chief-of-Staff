@@ -146,7 +146,7 @@ console.log('\nWhat VERA reads, and what never goes to the AI or Memory');
   check('chat context reads ntForVera_, not pinned notes', /pinnedNotes = ntForVera_\(15\)/.test(CHAT) && !/\.filter\(function\(n\) \{ return n\.pinned; \}\)/.test(CHAT));
   check('…and tells the AI the rest are private', /NOTES SHARED WITH VERA/.test(CHAT));
   const nm = CHAT.slice(CHAT.indexOf('// ── Note capture shortcut'), CHAT.indexOf('var history   = loadChatHistory_'));
-  check('"note: …" in chat saves straight to Notes and returns before the AI is called', /ntAdd_\(\{ title: noteParts\.title/.test(nm) && /return \{ reply: 'Saved to your Notes, private/.test(nm) && !/callClaude/.test(nm) && !/appendMemory|Memory_\(/.test(nm));
+  check('"note: …" in chat saves straight to Notes and returns before the AI is called', /ntAdd_\(\{ title: noteParts\.title/.test(nm) && /return \{ ok: true, reply: 'Saved to your Notes, private/.test(nm) && !/callClaude/.test(nm) && !/appendMemory|Memory_\(/.test(nm));
   const qc = QC.slice(QC.indexOf('function webLifeQuickCapture_'));
   check('Quick capture: a "note:" or #tagged line is saved without asking the AI', qc.indexOf('ntParseTags_(text).length') !== -1 && qc.indexOf('ntParseTags_(text).length') < qc.indexOf('callClaudeJsonDetailed_'));
   check('readAllNotes_ reads the #252 columns', /var extra = ntExtras_\(row\);/.test(CODE) && /'Share', 'Vault', 'Hide Label', 'Back On', 'Picture', 'Link', 'Updated'/.test(CODE));

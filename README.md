@@ -181,7 +181,7 @@ Every AI request in VERA goes through one function, `veraAiFetch_(task, options)
 
 Settings apply to the whole household. Victoria doesn't see the page.
 
-**Phase 1** ships the gateway and the page. **Phase 2** (live) makes photos work without AI (below). With AI off, the other AI features pause, except nightly flags, whose rule checks already run without AI. Chat (phase 3), booking emails and inbox sorting (4), and templates for flags, briefings, packing, meals, trip ideas, gifts and web checks (5) follow.
+**Phase 1** ships the gateway and the page. **Phase 2** makes photos work without AI, and **phase 3** makes Chat work without AI (both below). With AI off, the other AI features pause, except nightly flags, whose rule checks already run without AI. Booking emails and inbox sorting (4), and templates for flags, briefings, packing, meals, trip ideas, gifts and web checks (5) follow.
 
 ### Photos without AI (#260 phase 2)
 
@@ -222,7 +222,41 @@ How each photo is read:
 
 The AI page's **Learned from AI** column shows the Photos counts (stores, item lines, labels, how many need review). Coupon and flyer reads now get the same file checks as gift cards (a photo or PDF under 10 MB) and a clean error instead of a crash.
 
-**Tests:** `test_aigateway.js` (with `ctl_aigateway.js`), `test_photoread.js` (with `ctl_photoread.js`: OCR, every reader on sample text, learning, the flow, each reader wired) and `test_aipanel_ui.js`. The **gate** in `test_aigateway.js` fails the build if any other file calls an AI provider directly or names a Claude or Gemini model. Older tests that fake `fetchTracked_('anthropic', …)` forward `veraAiFetch_` to that fake.
+### Chat without AI (#260 phase 3)
+
+When AI is off, failing, over the spend cap, or Chat is set to **Never AI**, Chat answers through `cnaRoute_` in `ChatNoAi.js` instead of showing an error. Before this, the web showed a raw "HTTP 503" error and Slack said "something went wrong".
+
+The reader turns plain messages into the same `ACTION:` lines AI writes, and runs them through Chat's own `executeActions_`. Everything an action does stays in one place.
+
+**What it understands** (say **help** for the list):
+
+| You say | It does |
+|---|---|
+| Today · Tasks · Flags · Bills · Next trip · Shopping Costco | answers from your data |
+| Add oat milk to Costco · Got paper towels | adds to a list, ticks an item |
+| Remind me to call Sam friday · Done call Sam · Move passport to monday · Delete task passport | tasks (today, tomorrow, in 3 days, weekdays, 12/24) |
+| Ack / Snooze … 3 days / Resolve *flag* | flags |
+| Event dinner with Sam friday at 7pm | calendar |
+| Paid electric · Idea: … · Date: Mom birthday 5/12 · Used $20 on Target | bills, ideas, important dates, gift cards |
+| Pack sunscreen · Packed charger | the next trip's packing list |
+| Gift cards · Subscriptions · My prescription · Is sunscreen FSA eligible · When is my next dentist | the existing read actions |
+| note: … | your Notes, as before |
+
+**How it behaves**
+- **Names are matched to what you have:** your open tasks, flags, stores, bills, gift cards and packing items. One match acts. Several matches ask "Which one? 1. … 2. …", and you reply with the number. No match says so. It never guesses.
+- **Deletes ask first.** So do resolving a flag, cancelling a subscription, archiving an idea and finishing a trip debrief: "Delete the task 'Renew passport'? Reply yes to confirm." The question lasts 10 minutes for that chat. A "yes" (or a number) goes back to it even if AI has come back on.
+- **On screen:** replies say **Without AI**. The latest one shows its suggestions as tappable chips, with **Yes** and **Cancel** when it is asking to confirm. This works on the full and lite dashboards.
+- **On Slack:** the reply ends with "_Without AI · try: …_".
+- **Pictures:** a picture sent to Chat with AI off points you to the photo buttons, which work without AI (phase 2).
+- **The note and evening check-in shortcuts** now answer `ok: true`. Before, the web showed their replies as an error.
+
+**Learning from AI chats.** When an AI reply runs exactly one action, and every value in it is written in your message, VERA keeps the message as a pattern with those values blanked. For example, "put {2} on the {1} list" → `add_shopping_item|{1}|{2}`. It goes in the VERA Rules tab as kind `phrase`.
+- **When a pattern is kept:** only if matching it against the same message gives the identical action back. A value that isn't in the message, such as a task ID or a worked-out date, means nothing is learned. So do two actions in one reply, or a message that is all one value.
+- **Privacy:** only the pattern is stored, never your message or the values in it.
+- **Counting:** a learned phrasing that runs counts as Used. One you turn down counts as Corrected. Turned down twice in a row, it goes to `review` and stops being used.
+- **AI page:** the "Learned from AI" column shows how many phrasings Chat has.
+
+**Tests:** `test_aigateway.js` (with `ctl_aigateway.js`), `test_chatnoai.js` (with `ctl_chatnoai.js`: every phrasing through the real dispatcher, reads, names, confirm, learning, `processChat_` with AI off) and `test_chatnoai_ui.js`, `test_photoread.js` (with `ctl_photoread.js`: OCR, every reader on sample text, learning, the flow, each reader wired) and `test_aipanel_ui.js`. The **gate** in `test_aigateway.js` fails the build if any other file calls an AI provider directly or names a Claude or Gemini model. Older tests that fake `fetchTracked_('anthropic', …)` forward `veraAiFetch_` to that fake.
 
 ## Chat Interface
 

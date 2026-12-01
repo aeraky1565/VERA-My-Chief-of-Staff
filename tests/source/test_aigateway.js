@@ -54,8 +54,9 @@ check('no keys at all: nothing, names the keys', /CLAUDE_API_KEY/.test(R('chat',
 check('both down: nothing reachable', /reachable/.test(R('chat', {}, { down: { claude: true, gemini: true } }).why));
 check('cap reached: the backup', J(R('chat', {}, { capped: true }).order) === J(['gemini']));
 check('cap reached with no-AI chosen: nothing', R('chat', { ai_cap_action: 'noai' }, { capped: true }).order.length === 0);
-check('phase 2 is live (photos without AI, PhotoRead.js)', S.AI_PHASE_SHIPPED_ === 2);
-check('Never AI on a feature that isn’t ready yet is ignored (chat ships in phase 3)', J(R('chat', { ai_never_chat: 'yes' }).order) === J(['claude', 'gemini']));
+check('phase 3 is live (photos and chat without AI)', S.AI_PHASE_SHIPPED_ === 3);
+check('Never AI on a feature that isn’t ready yet is ignored (booking emails ship in phase 4)', J(R('email_parse', { ai_never_emails: 'yes' }).order) === J(['claude', 'gemini']));
+check('chat shipped: Never AI holds', R('chat', { ai_never_chat: 'yes' }).order.length === 0);
 check('photos shipped: Never AI holds', R('receipt_read', { ai_never_photos: 'yes' }).order.length === 0 && /never use AI/.test(R('receipt_read', { ai_never_photos: 'yes' }).why));
 check('an unknown task routes like general', J(R('nope').order) === J(['claude', 'gemini']));
 check('every task names a real feature and tier', Object.keys(S.AI_TASKS_).every(k => S.aiFeature_(S.AI_TASKS_[k].f) && /^(fast|smart)$/.test(S.AI_TASKS_[k].tier)));
@@ -131,7 +132,7 @@ check('which HTTP codes mean the provider is in trouble', [0, 401, 403, 408, 429
 console.log('\nroutes (owner only)');
 reset();
 let w = S.webAiSettings_();
-check('settings: modes, models, features with readiness, keys present (never values)', w.ok && w.features.length === 12 && w.features.find(f => f.id === 'photos').ready === true && w.features.find(f => f.id === 'chat').ready === false && w.keys.claude === true && !/SECRET/.test(J(w)), J(w).slice(0, 200));
+check('settings: modes, models, features with readiness, keys present (never values)', w.ok && w.features.length === 12 && w.features.find(f => f.id === 'photos').ready === true && w.features.find(f => f.id === 'chat').ready === true && w.features.find(f => f.id === 'emails').ready === false && w.keys.claude === true && !/SECRET/.test(J(w)), J(w).slice(0, 200));
 check('nightly flags are partial in phase 1', w.features.find(f => f.id === 'flags').partial === true);
 OWNER = false;
 check('not the owner: refused (read and write and test)', S.webAiSettings_().ok === false && S.webAiSettingsSet_({ changes: { ai_mode: 'off' } }).ok === false && S.webAiTest_({ provider: 'claude' }).ok === false && SAVED.length === 0);
@@ -140,7 +141,7 @@ check('a good change is saved to Config', S.webAiSettingsSet_({ changes: { ai_mo
 SAVED = [];
 check('a bad value is refused and nothing is saved', S.webAiSettingsSet_({ changes: { ai_mode: 'backup', ai_primary: 'openai' } }).ok === false && SAVED.length === 0);
 check('only AI settings can be written', S.webAiSettingsSet_({ changes: { home_address: 'x' } }).ok === false && S.webAiSettingsSet_({ changes: { calendar_days_ahead: '5' } }).ok === false && SAVED.length === 0);
-check('Never AI can’t be set before the feature’s phase', /phase 3/.test(S.webAiSettingsSet_({ changes: { ai_never_chat: 'yes' } }).error || ''));
+check('Never AI can’t be set before the feature’s phase', /phase 4/.test(S.webAiSettingsSet_({ changes: { ai_never_emails: 'yes' } }).error || ''));
 check('Never AI can be set for Photos now (phase 2)', S.aiCheckSetting_('ai_never_photos', 'yes') === '');
 check('a model name must look like one', S.aiCheckSetting_('ai_model_claude_fast', 'rm -rf /') !== '' && S.aiCheckSetting_('ai_model_gemini_smart', 'gemini-3-flash') === '');
 reset();

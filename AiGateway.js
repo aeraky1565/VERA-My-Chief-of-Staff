@@ -58,7 +58,7 @@ var AI_FEATURES_ = [
   { id: 'ideas',     n: 'Suggestions',           phase: 99, d: 'Career and other suggestions' },
   { id: 'web',       n: 'Web checks',            phase: 5,  d: 'Card perks, lounges, parking rates, HOA site' }
 ];
-var AI_PHASE_SHIPPED_ = 2;   // the newest #260 phase that is live (2: photos read without AI, PhotoRead.js)
+var AI_PHASE_SHIPPED_ = 3;   // the newest #260 phase that is live (2: photos, PhotoRead.js · 3: chat, ChatNoAi.js)
 
 // Every task name a call site may use: its tier (fast | smart) and the feature row it belongs to.
 var AI_TASKS_ = {
@@ -389,10 +389,16 @@ function webAiSettings_() {
     keys: keys, downUntil: down, health: health, usage: u, spentToday: aiSpentToday_(), learned: aiLearned_() };
 }
 
-/** What VERA has learned from AI so far, per feature row (phase 2: Photos, from the VERA Rules tab). Never throws. */
+/** What VERA has learned from AI so far, per feature row, from the VERA Rules tab: Photos (phase 2), Chat phrasings (phase 3). Never throws. */
 function aiLearned_() {
   var out = {};
-  try { if (typeof prRules_ === 'function') out.photos = prRulesCounts_(prRules_()); } catch (e) {}
+  try {
+    if (typeof prRules_ === 'function') {
+      var r = prRules_();
+      out.photos = prRulesCounts_({ store: r.store, line: r.line, field: r.field });
+      out.chat = prRulesCounts_({ phrase: r.phrase });
+    }
+  } catch (e) {}
   return out;
 }
 
