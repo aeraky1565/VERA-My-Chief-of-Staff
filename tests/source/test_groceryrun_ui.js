@@ -74,6 +74,7 @@ var CLAUDE_API_URL = 'x', CLAUDE_MODEL = 'm'; function getApiKey() { return 'k';
 var REPLY = ${JSON.stringify(typeof RECEIPTS[which] === 'string' ? RECEIPTS[which] : JSON.stringify(RECEIPTS[which]))};
 window.CLAUDE = 0;
 function veraAiFetch_(task, o) { return fetchTracked_('anthropic', CLAUDE_API_URL, o); }   // the AI gateway, forwarded to this fake
+function prRead_(task, o) { var r = o.ai(), c = r.getResponseCode(), t = ''; try { t = JSON.parse(r.getContentText()).content[0].text || ''; } catch (e) {} return c === 200 ? { ok: true, source: 'ai', text: t, code: 200 } : { ok: false, code: c, error: 'AI is off' }; }   // PhotoRead.js with no OCR text: the AI path
 function fetchTracked_() { CLAUDE++; return { getResponseCode: function() { return 200; }, getContentText: function() { return JSON.stringify({ content: [{ text: REPLY }] }); } }; }
 ${PERISH}
 ${SRV}

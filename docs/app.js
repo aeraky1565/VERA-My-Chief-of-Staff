@@ -4797,6 +4797,9 @@ var GQ_C={card:'#0d1526',deep:'#0a1220',line:'#1e2a44',edge:'#2a3f6f',text:'#dde
 var GQ_INPUT={minHeight:44,borderRadius:10,background:'#0a1220',border:'1px solid #2a3f6f',color:'#dde1f0',padding:'0 10px',fontSize:14,boxSizing:'border-box',width:'100%',minWidth:0};
 var GQ_BTN={minHeight:44,padding:'0 14px',borderRadius:10,fontSize:13,cursor:'pointer'};
 var GQ_PEOPLE=['Ahmed','Victoria'];
+// #260 phase 2: how a photo was read (PhotoRead.js): by AI, or without AI from the OCR text and learned rules.
+function photoSrcLabel_(src){return src==='learned'?'Read without AI · learned':src==='rules'?'Read without AI · check each field':src==='ai'?'Read by AI':'';}
+function photoSrcChip_(h,src){var t=photoSrcLabel_(src);if(!t)return null;var ai=src==='ai';return h('span',{className:'photo-src photo-src-'+src,role:'note',style:{display:'inline-flex',alignSelf:'flex-start',fontSize:11.5,lineHeight:1.4,padding:'3px 9px',borderRadius:999,border:'1px solid '+(ai?'#2a3a5c':'#7a5a1a'),background:ai?'transparent':'#2a1f08',color:ai?'#8a9abf':'#f5c96a'}},t);}
 // Receipt lines come in three kinds (HomePurchases.js): grocery and supply go to the pantry and the
 // Groceries line; home (decor, seasonal things, furniture) never goes in the pantry and counts on
 // its own Home & seasonal line. Shared by Done shopping and Log a grocery run.
@@ -6203,9 +6206,6 @@ for(var i=0;i<order.length;i++){var p=order[i];if(d.keys[p]&&!(d.downUntil[p]>no
 return{kind:'none',why:'No AI provider is reachable'};}
 function aiEst_(d,set,s){var u=d.usage.month,I=0,O=0;['claude','gemini'].forEach(function(p){I+=u[p].i;O+=u[p].o;});var p=set.ai_primary||s.primary;var m=aiModel_(d,p,set['ai_model_'+p+'_smart']||s.models[p].smart);return(I*m.in+O*m.out)/1e6;}
 function aiMoney_(x){return '$'+(x<10?x.toFixed(2):Math.round(x));}
-// #260 phase 2: how a photo was read (PhotoRead.js): by AI, or without AI from the OCR text and learned rules.
-function photoSrcLabel_(src){return src==='learned'?'Read without AI · learned':src==='rules'?'Read without AI · check each field':src==='ai'?'Read by AI':'';}
-function photoSrcChip_(h,src){var t=photoSrcLabel_(src);if(!t)return null;var ai=src==='ai';return h('span',{className:'photo-src photo-src-'+src,role:'note',style:{display:'inline-flex',alignSelf:'flex-start',fontSize:11.5,lineHeight:1.4,padding:'3px 9px',borderRadius:999,border:'1px solid '+(ai?'#2a3a5c':'#7a5a1a'),background:ai?'transparent':'#2a1f08',color:ai?'#8a9abf':'#f5c96a'}},t);}
 function SysAiPanel({apiUrl,apiToken}){var h=React.createElement;var[d,setD]=React.useState(null);var[err,setErr]=React.useState('');var[busy,setBusy]=React.useState('');var[ask,setAsk]=React.useState(false);var[said,setSaid]=React.useState('');
 function load(){apiGet(apiUrl,apiToken,{action:'ai_settings'}).then(function(r){if(r&&r.ok===false)setErr(r.error||'Only the owner can open this page.');else setD(r);}).catch(function(e){setErr(e.message);});}React.useEffect(load,[apiUrl,apiToken]);
 function save(changes,msg){setBusy('save');setErr('');apiPost(apiUrl,apiToken,{action:'ai_settings_set',changes:changes}).then(function(r){if(r&&r.ok===false){setErr(r.error);return;}setD(r);if(msg)setSaid(msg);}).catch(function(e){setErr(e.message);}).finally(function(){setBusy('');});}
