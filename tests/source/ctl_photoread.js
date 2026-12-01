@@ -36,7 +36,7 @@ const CONTROLS = [
   ['coupon file not checked', W, "  var f = gcFileBlock_(b.imageBase64, b.imageMimeType);\n  if (f.error) return { ok: false, error: f.error };\n  var prompt =\n    'Extract coupon", "  var f = { block: { source: { data: b.imageBase64, media_type: b.imageMimeType } } };\n  var prompt =\n    'Extract coupon"],
   ['receipt lines lose their fingerprint', PA, "lines.forEach(function(l, i) { l.rk = r.obj[i] && r.obj[i].rk || ''; l.source = r.source; });", "lines.forEach(function(l, i) { l.source = r.source; });"],
   ['saves don’t teach the rules', W, "  if (r && r.ok && typeof prNoteSaved_ === 'function') prNoteSaved_(b.items.slice(0, 100));", ''],
-  ['photos still phase 1', GW, "var AI_PHASE_SHIPPED_ = 3;", "var AI_PHASE_SHIPPED_ = 1;"],
+  ['photos still phase 1', GW, "var AI_PHASE_SHIPPED_ = 4;", "var AI_PHASE_SHIPPED_ = 1;"],
   ['no drive:ocr in API health', 'System.js', "  'drive:ocr':", "  'drive:ocr-old':"],
   ['Slack doesn’t say it was read without AI', 'Slack.js', "(read without AI, check the dates)", "(check the dates)"],
   ['full dashboard drops the fingerprint', 'docs/app.js', "kind:f.kinds[lines.indexOf(x)],rk:x.rk||''}", "kind:f.kinds[lines.indexOf(x)]}"],

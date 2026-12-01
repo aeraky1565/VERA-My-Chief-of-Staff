@@ -176,7 +176,7 @@ check('processChat_: AI dropping on the second pass shows what was looked up', /
 const APP = read('docs/app.js'), LITE = read('docs/dashboard-lite.html');
 vm.runInContext(extractFn(SLACK, 'slackNoAiReply_'), S);
 check('Slack: the reply says without AI and lists what to try', S.slackNoAiReply_({ reply: 'Done.', suggestions: ['Today', 'Help'] }) === 'Done.\n\n_Without AI · try: Today · Help_' && (SLACK.match(/if \(result && result\.noAi\) reply = slackNoAiReply_\(result\);/g) || []).length === 2);
-check('gateway: phase 3 is live; the AI page gets Chat’s learned count', /var AI_PHASE_SHIPPED_ = 3;/.test(GW) && /out\.chat = prRulesCounts_\(\{ phrase: r\.phrase \}\);/.test(GW));
+check('gateway: phase 3 is live; the AI page gets Chat’s learned count', Number((GW.match(/var AI_PHASE_SHIPPED_ = (\d+);/) || [])[1]) >= 3 && /out\.chat = prRulesCounts_\(\{ phrase: r\.phrase \}\);/.test(GW));
 check('dashboards: no-AI replies get the note and chips that send (full and lite)', [APP, LITE].every(t => /function chatNoAiFoot_\(h,m,live,send\)/.test(t) && /if\s*\(data\.noAi\)\s*\{\s*veraMsg\.noAi\s*=\s*true;\s*veraMsg\.suggestions\s*=\s*data\.suggestions\s*\|\|\s*\[\];?\s*\}/.test(t) && /m\.noAi\s*&&\s*chatNoAiFoot_\(React\.createElement,\s*m,/.test(t)));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

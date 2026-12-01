@@ -78,6 +78,9 @@ function runEmailAdmin_() {
     }
   }
 
+  // ── Your label changes since the last sort teach the sender rules (EmailNoAi.js) ──
+  try { eaNoteCorrections_(props); } catch (cErr) { Logger.log('runEmailAdmin_: corrections (non-fatal): ' + cErr.message); }
+
   // ── Step 3: Determine last scan window ───────────────────────────────────
   var lastScanStr = props.getProperty(EMAIL_ADMIN_LAST_SCAN_KEY);
   var lastScanDate;
@@ -178,13 +181,42 @@ function runEmailAdmin_() {
     };
   });
 
-  // ── Step 8: Classify with Claude ──────────────────────────────────────────
-  var classifications = classifyEmailsWithClaude_(batchPayload, tone);
-  if (!classifications || classifications.length === 0) {
-    Logger.log('runEmailAdmin_: Claude returned no classifications.');
-    // Still update scan timestamp so we don't reprocess these threads
+  // Already sorted on an earlier run (a VERA label on it): not sorted twice.
+  var alreadySorted = {};
+  candidates.forEach(function(item) { if (eaThreadCats_(item.thread).length) alreadySorted[item.message.getId()] = true; });
+  batchPayload = batchPayload.filter(function(b) { return !alreadySorted[b.id]; });
+  candidates = candidates.filter(function(item) { return !alreadySorted[item.message.getId()]; });
+  if (!batchPayload.length) {
     props.setProperty(EMAIL_ADMIN_LAST_SCAN_KEY, now.toISOString());
+    veraLog_('runEmailAdmin', 'Email', 'Success', 'Nothing new to sort', Date.now() - _eaStart);
     return;
+  }
+
+  // ── Step 8: Classify with Claude ──────────────────────────────────────────
+  _eaAiCode_ = 200;
+  var classifications = classifyEmailsWithClaude_(batchPayload, tone);
+  var noAi = false, leftForAi = [];
+  if (!classifications || classifications.length === 0) {
+    if (_eaAiCode_ !== 200 && typeof enSortNoAi_ === 'function') {
+      // AI down: sort what VERA already knows (sender rules, unsubscribe links); leave the rest for AI.
+      noAi = true;
+      var rules = typeof prRules_ === 'function' ? prRules_() : {};
+      var noAiItems = candidates.map(function(item) {
+        var m = item.message, unsub = ''; try { unsub = m.getHeader('List-Unsubscribe') || ''; } catch (hErr) {}
+        return { id: m.getId(), from: m.getFrom(), listUnsub: unsub, body: (m.getPlainBody() || '').slice(-3000) };
+      });
+      var nr = enSortNoAi_(noAiItems, rules);
+      classifications = nr.sorted; leftForAi = nr.left;
+      var usedR = nr.sorted.filter(function(c) { return c.via === 'learned'; }).map(function(c) { var it = noAiItems.filter(function(x) { return x.id === c.id; })[0]; return { kind: 'sender', key: enSenderKey_(it.from), ev: 'used' }; });
+      if (usedR.length && typeof prRulesSave_ === 'function') prRulesSave_(usedR);
+    } else {
+      Logger.log('runEmailAdmin_: Claude returned no classifications.');
+      props.setProperty(EMAIL_ADMIN_LAST_SCAN_KEY, now.toISOString());
+      return;
+    }
+  } else if (typeof enSortLearn_ === 'function' && typeof prRulesSave_ === 'function') {
+    // Each AI sort teaches a rule per sender, for sorting without AI later.
+    try { prRulesSave_(enSortLearn_(batchPayload, classifications)); } catch (lErr) {}
   }
 
   // Build a quick lookup of candidate items by message ID
@@ -213,9 +245,9 @@ function runEmailAdmin_() {
     // 9a: Apply Gmail label
     applyEmailLabel_(msgId, category);
 
-    // 9b: Create draft reply for needs_reply
+    // 9b: Create draft reply for needs_reply (AI only: no draft is written without AI)
     if (category === 'needs_reply') {
-      createEmailDraft_(msgId, draftBody);
+      if (!noAi) createEmailDraft_(msgId, draftBody);
       var item = candidateMap[msgId];
       if (item) {
         needsReplyList.push({
@@ -235,14 +267,19 @@ function runEmailAdmin_() {
   }
 
   // ── Step 10: Update last scan timestamp ───────────────────────────────────
-  props.setProperty(EMAIL_ADMIN_LAST_SCAN_KEY, now.toISOString());
+  // Emails left for AI keep the window open at the oldest of them, so the next run with AI sorts them
+  // (the ones sorted now carry a VERA label and are skipped).
+  props.setProperty(EMAIL_ADMIN_LAST_SCAN_KEY, eaNextScan_(now, leftForAi.map(function(id) { var it = candidateMap[id]; return it ? it.message.getDate() : null; })).toISOString());
+  // Remember this batch, so your label changes before the next sort can be learned.
+  try { eaRememberBatch_(props, classifications, candidateMap); } catch (bErr) {}
 
   // ── Step 11: Post Slack summary ───────────────────────────────────────────
-  var lines = [':mailbox_with_mail: *Email Admin — Inbox Triage Complete*'];
+  var lines = [':mailbox_with_mail: *Email Admin — Inbox Triage Complete*' + (noAi ? ' (without AI)' : '')];
   lines.push('• Needs Reply: ' + counts.needs_reply);
   lines.push('• Follow-up: '    + counts.follow_up);
   lines.push('• Informational: ' + counts.informational);
   lines.push('• Promotional: '  + counts.promotional);
+  if (noAi) lines.push('• Left for AI: ' + leftForAi.length + ' (unknown senders; sorted once AI is back). No draft replies without AI.');
 
   if (needsReplyList.length > 0) {
     lines.push('');
@@ -354,6 +391,7 @@ function classifyEmailsWithClaude_(candidates, tone) {
 
     var response     = veraAiFetch_('inbox_sort', options);
     var responseCode = response.getResponseCode();
+    _eaAiCode_ = responseCode;
     var responseText = response.getContentText();
 
     if (responseCode !== 200) {
@@ -378,8 +416,44 @@ function classifyEmailsWithClaude_(candidates, tone) {
 
   } catch (e) {
     Logger.log('classifyEmailsWithClaude_ error: ' + e.message);
+    if (_eaAiCode_ === 200) _eaAiCode_ = -1;   // the reply couldn't be read
     return [];
   }
+}
+
+var _eaAiCode_ = 200;   // the sort call's HTTP code: not 200 means AI was down, not "nothing to sort"
+var EA_LAST_BATCH_KEY_ = 'EMAIL_ADMIN_LAST_BATCH';
+
+/** Pure: the next scan start: now, or just before the oldest email left for AI. */
+function eaNextScan_(now, leftDates) {
+  var ds = (leftDates || []).filter(function(d) { return d && !isNaN(d); }).map(function(d) { return new Date(d).getTime(); });
+  return ds.length ? new Date(Math.min.apply(null, ds) - 1000) : now;
+}
+
+/** The VERA categories on a thread now. */
+function eaThreadCats_(thread) {
+  var names = {}; Object.keys(EA_LABELS).forEach(function(k) { names[EA_LABELS[k]] = k; });
+  try { return (thread.getLabels() || []).map(function(l) { return names[l.getName()]; }).filter(Boolean); } catch (e) { return []; }
+}
+
+/** Keeps the batch just sorted: thread, sender key, category (no subjects or text). */
+function eaRememberBatch_(props, classifications, candidateMap) {
+  var keep = (classifications || []).filter(function(c) { return candidateMap[c.id] && EA_LABELS[c.category]; }).slice(0, 60).map(function(c) {
+    var it = candidateMap[c.id];
+    return { thread: it.thread.getId(), key: typeof enSenderKey_ === 'function' ? enSenderKey_(it.message.getFrom()) : '', category: c.category };
+  });
+  props.setProperty(EA_LAST_BATCH_KEY_, JSON.stringify(keep));
+}
+
+/** Your label changes on the last batch become that sender's rule (Source: you). */
+function eaNoteCorrections_(props) {
+  var last = []; try { last = JSON.parse(props.getProperty(EA_LAST_BATCH_KEY_) || '[]') || []; } catch (e) { last = []; }
+  if (!last.length || typeof enSortCorrections_ !== 'function') return 0;
+  var now = {};
+  last.forEach(function(l) { try { now[l.thread] = eaThreadCats_(GmailApp.getThreadById(l.thread)); } catch (e) { now[l.thread] = []; } });
+  var ups = enSortCorrections_(last, now);
+  props.setProperty(EA_LAST_BATCH_KEY_, '[]');
+  return ups.length && typeof prRulesSave_ === 'function' ? prRulesSave_(ups) : 0;
 }
 
 // ============================================================

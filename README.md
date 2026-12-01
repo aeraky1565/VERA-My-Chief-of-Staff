@@ -181,7 +181,46 @@ Every AI request in VERA goes through one function, `veraAiFetch_(task, options)
 
 Settings apply to the whole household. Victoria doesn't see the page.
 
-**Phase 1** ships the gateway and the page. **Phase 2** makes photos work without AI, and **phase 3** makes Chat work without AI (both below). With AI off, the other AI features pause, except nightly flags, whose rule checks already run without AI. Booking emails and inbox sorting (4), and templates for flags, briefings, packing, meals, trip ideas, gifts and web checks (5) follow.
+**Phase 1** ships the gateway and the page. Without AI, these now work:
+- **Phase 2:** photos.
+- **Phase 3:** Chat.
+- **Phase 4:** booking emails and inbox sorting.
+
+All three are described below. With AI off, the other AI features pause, except nightly flags, whose rule checks already run without AI. Phase 5 adds templates for flags, briefings, packing, meals, trip ideas, gifts and web checks.
+
+### Emails without AI (#260 phase 4)
+
+Both email jobs stay **off** until you switch them on: `email_parser_enabled` for booking emails, and `email_admin_enabled` with its schedule for inbox sorting. Phase 4 only makes them work when AI is down. The no-AI readers live in `EmailNoAi.js`.
+
+**Booking emails** (`runEmailScan_`). When the classify call can't reach AI (off, failing, over the cap, or Never AI for Booking emails), each email is read without AI instead of being dropped.
+
+The email is read in this order:
+1. **Booking markup.** Airlines, hotels, car firms and restaurants often embed schema.org JSON-LD in the email (`FlightReservation`, `LodgingReservation`, `RentalCarReservation`, `FoodEstablishmentReservation`, `EventReservation`, `TrainReservation`, `BusReservation`). VERA reads the type, title, date, times, place, confirmation code, seat and total from it.
+2. **A sender layout learned from AI.** After an AI read, VERA keeps a rule for that sender's domain in the VERA Rules tab (kind `email`). The rule holds the booking type and the label words printed before the date and the confirmation code. It is kept only if reading the same email with it gives back AI's type, date and code. Nothing of the email itself is stored.
+3. **Plain patterns:** a confirmation code (after a booking word, with a digit or in capitals), a flight number, a date, a time, and the place named in the subject.
+
+Plain patterns are never sure on their own. What happens next depends on how the email was read:
+- **Markup or a learned layout:** it goes down the normal path. That creates or enriches an Itinerary row marked `readWithoutAi`, with a flag ending "(read without AI · check it)".
+- **Looks like a booking but isn't sure** (it has a date or a code): it becomes a **"Check this booking"** flag, marked `held` / `no_ai`.
+- **Neither:** it is left unprocessed with the Gmail label **VERA/No AI**. The scan searches that label, so the email is read once AI is back, and the label comes off when it is.
+
+Fixes made along the way:
+- The two extraction calls now go out as `email_parse`, so Never AI for Booking emails covers them. They used to go out as `general`.
+- If AI goes down between the classify call and the extract call, the email is kept for later. It used to be marked "enriched" with nothing in it.
+
+**Inbox sorting** (`runEmailAdmin_`).
+- **Learning.** Each AI sort teaches a rule per sender address (kind `sender`: the category it got).
+- **Your corrections win.** The next sort reads the VERA/* labels on the last batch. If you moved an email to a different label, that sender's rule becomes yours. Corrected twice in a row, it goes to `review`. Only the thread id, sender and category of the last batch are kept, never the subjects or text.
+- **When AI is down:**
+  - a known sender gets its label;
+  - an email with an unsubscribe header or link is Promotional;
+  - everything else is left for AI, and the Slack summary says how many;
+  - no draft replies are written.
+- **Scan window.** The window stays open at the oldest email left for AI, so the next sort with AI picks those emails up. Threads that already carry a VERA label are skipped.
+
+The AI page's Learned column shows booking senders (emails) and senders known / to review (inbox).
+
+Tests: `test_emailnoai.js` (with `ctl_emailnoai.js`).
 
 ### Switching modes safely
 

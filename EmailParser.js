@@ -41,10 +41,14 @@ function runEmailScan_() {
     const msg       = thread.getMessages()[0];
     const messageId = msg.getId();
     if (isAlreadyProcessed_(messageId)) return;
+    var html = msg.getBody();
     candidates.push({
       id:      messageId,
       subject: msg.getSubject(),
-      body:    extractSignalText_(msg.getBody()),
+      body:    extractSignalText_(html),
+      html:    html,                // the booking markup lives in <script> blocks (EmailNoAi.js)
+      from:    msg.getFrom(),
+      thread:  thread,
     });
   });
 
@@ -62,7 +66,13 @@ function runEmailScan_() {
   // Batch to Claude for confidence scoring (groups of BATCH_SIZE)
   for (var i = 0; i < candidates.length; i += BATCH_SIZE) {
     const batch   = candidates.slice(i, i + BATCH_SIZE);
+    _epAiCode_ = 200;
     const results = callClaudeBatch_(batch);
+    // AI down (off, failing, over the cap, Never AI for emails): read each one without AI (EmailNoAi.js).
+    if (!results.length && _epAiCode_ !== 200 && typeof enRead_ === 'function') {
+      epNoAiBatch_(batch);
+      continue;
+    }
 
     results.forEach(function(result) {
       const cand = batch.find(function(c) { return c.id === result.id; });
@@ -71,6 +81,7 @@ function runEmailScan_() {
       // Below LOW_CONF — discard silently
       if (!result.isConfirmation || (result.confidence || 0) < LOW_CONF) {
         markProcessed_(cand.id, cand.subject, 'excluded', 'low_confidence', '');
+        if (typeof enUnqueue_ === 'function') enUnqueue_(cand);
         Logger.log('EXCLUDED [' + (result.confidence || 0).toFixed(2) + '] ' + cand.subject);
         return;
       }
@@ -85,6 +96,7 @@ function runEmailScan_() {
         );
         writeFlags([holdFlag]);
         markProcessed_(cand.id, cand.subject, 'held', 'medium_confidence', '');
+        if (typeof enUnqueue_ === 'function') enUnqueue_(cand);
         Logger.log('HELD [' + (result.confidence || 0).toFixed(2) + '] ' + cand.subject);
         return;
       }
@@ -116,7 +128,8 @@ function runEmailScan_() {
 
 function buildTravelSearchQuery_() {
   // Broad search: travel confirmation subjects from the last 2 days, OR anything labeled VERA
-  return '(subject:(confirmation OR reservation OR booking OR "e-ticket" OR "check-in" OR "your stay" OR "your order" OR "itinerary") newer_than:2d) OR label:VERA';
+  // label:vera-no-ai: emails kept while AI was down (EmailNoAi.js), retried until they're read.
+  return '(subject:(confirmation OR reservation OR booking OR "e-ticket" OR "check-in" OR "your stay" OR "your order" OR "itinerary") newer_than:2d) OR label:VERA OR label:vera-no-ai';
 }
 
 function extractSignalText_(htmlBody) {
@@ -171,6 +184,7 @@ function callClaudeBatch_(candidates) {
       payload:            JSON.stringify(requestBody),
       muteHttpExceptions: true,
     });
+    _epAiCode_ = response.getResponseCode();
     if (response.getResponseCode() !== 200) {
       Logger.log('callClaudeBatch_ API error ' + response.getResponseCode() + ': ' + response.getContentText().substring(0, 200));
       return [];
@@ -180,8 +194,41 @@ function callClaudeBatch_(candidates) {
     return parseBatchResponse_(rawText);
   } catch(err) {
     Logger.log('callClaudeBatch_ error: ' + err.message);
+    _epAiCode_ = 0;
     return [];
   }
+}
+
+var _epAiCode_ = 200;   // the classify call's HTTP code, so the scan knows AI was down (not "nothing found")
+
+/**
+ * A batch read without AI (#260 phase 4, EmailNoAi.js):
+ *   sure   (markup, or a sender rule learned from AI) → the normal path, marked read without AI
+ *   unsure but looks like a booking → a "Check this booking" flag, held
+ *   neither → left unprocessed, labelled VERA/No AI, retried once AI is back
+ */
+function epNoAiBatch_(batch) {
+  var rules = typeof prRules_ === 'function' ? prRules_() : {}, today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'), used = [];
+  batch.forEach(function(cand) {
+    var r = enRead_(cand, rules, today);
+    if (r.sure) {
+      if (r.via === 'learned' && r.key) used.push({ kind: 'email', key: r.key, ev: 'used' });
+      cand.noAi = r;
+      processConfirmedEmail_(cand, { vendor: r.basic.title, date: r.basic.date, type: r.basic.type, confidence: 1 });
+      enUnqueue_(cand);
+    } else if (r.looks) {
+      var f = buildConfirmMatchFlagObj_(r.basic.title || cand.subject, r.basic.date || '', cand.subject, 0);
+      f.flag = 'Check this booking (read without AI)';
+      f.reason = 'Email "' + cand.subject + '" looks like a booking' + (r.basic.date ? ' on ' + r.basic.date : '') + (r.rich.confirmationNumber ? ', confirmation ' + r.rich.confirmationNumber : '') +
+        '. AI is off, so VERA couldn’t read it fully: add it on the Travel tab if it’s yours.';
+      writeFlags([f]);
+      markProcessed_(cand.id, cand.subject, 'held', 'no_ai', '');
+      enUnqueue_(cand);
+    } else {
+      enQueue_(cand);
+    }
+  });
+  if (used.length && typeof prRulesSave_ === 'function') prRulesSave_(used);
 }
 
 function parseBatchResponse_(rawText) {
@@ -217,17 +264,25 @@ function processConfirmedEmail_(cand, result) {
 
   var enrichData = null;
 
+  var noAi = cand.noAi || null;
+  var enrichOr = function() {
+    if (noAi) return noAi.rich;
+    var e = callClaudeEnrich_(cand.body);
+    return e;
+  };
   if (match.score >= MATCH_ENRICH) {
     // ── MODE A: Enrich-only ──────────────────────────────────────────────────
-    enrichData = callClaudeEnrich_(cand.body);
+    enrichData = enrichOr();
+    if (enrichData === null) { epHoldForAi_(cand); return; }   // AI down mid-way: keep it for later, not "enriched" with nothing
     enrichItineraryRow_(match.sheet, match.rowNum, enrichData, cand.id);
     writeFlags([buildEnrichFlagObj_(match.title, match.date, enrichData)]);
-    markProcessed_(cand.id, cand.subject, 'enrich_only', 'enriched', '');
+    markProcessed_(cand.id, cand.subject, 'enrich_only', noAi ? 'enriched_no_ai' : 'enriched', '');
     Logger.log('MODE A — enriched row ' + match.row[0] + ' for "' + vendor + '"');
 
   } else if (match.score >= MATCH_HOLD) {
     // ── AMBIGUOUS: Hold for user confirmation ────────────────────────────────
-    enrichData = callClaudeEnrich_(cand.body);
+    enrichData = enrichOr();
+    if (enrichData === null) { epHoldForAi_(cand); return; }
     const pendingData = JSON.stringify({
       itineraryRowId: String(match.row[0] || ''),
       rowNum:         match.rowNum,
@@ -239,18 +294,32 @@ function processConfirmedEmail_(cand, result) {
 
   } else {
     // ── MODE B: Create-and-enrich ────────────────────────────────────────────
-    const extracted = callClaudeCreateEnrich_(cand.body);
+    var extracted = noAi ? { basic: noAi.basic, rich: noAi.rich } : callClaudeCreateEnrich_(cand.body);
+    if (extracted === null && typeof enRead_ === 'function') {
+      // AI went down mid-way: the no-AI read if it's sure, else keep it for later.
+      var late = enRead_(cand, typeof prRules_ === 'function' ? prRules_() : {}, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'));
+      if (!late.sure) { epHoldForAi_(cand); return; }
+      extracted = { basic: late.basic, rich: late.rich }; noAi = late;
+    }
     if (!extracted || !extracted.basic || !extracted.basic.title) {
       Logger.log('MODE B parse failed for "' + vendor + '"');
       markProcessed_(cand.id, cand.subject, 'create_and_enrich', 'parse_failed', '');
       return;
     }
     const newId = createItineraryRowFromEmail_(extracted.basic, extracted.rich, cand.id);
-    writeFlags([buildNewBookingFlagObj_(newId, extracted.basic, extracted.rich)]);
-    markProcessed_(cand.id, cand.subject, 'create_and_enrich', 'created', '');
+    // Learn this sender's layout from an AI read, for next time without AI (EmailNoAi.js). Never throws.
+    if (!noAi && typeof enLearn_ === 'function' && typeof prRulesSave_ === 'function') {
+      try { prRulesSave_(enLearn_(cand, extracted.basic, extracted.rich, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'))); } catch (lErr) {}
+    }
+    var nbFlag = buildNewBookingFlagObj_(newId, extracted.basic, extracted.rich);
+    if (noAi) { nbFlag.flag += ' (read without AI · check it)'; nbFlag.reason += ' Read without AI from the email’s ' + (noAi.via === 'markup' ? 'booking data' : 'usual layout for this sender') + ': check the details.'; }
+    writeFlags([nbFlag]);
+    markProcessed_(cand.id, cand.subject, 'create_and_enrich', noAi ? 'created_no_ai' : 'created', '');
     enrichData = extracted.rich;
     Logger.log('MODE B — created row ' + newId + ' for "' + vendor + '"');
   }
+
+  if (typeof enUnqueue_ === 'function') enUnqueue_(cand);   // done: off the No-AI queue if it was on it
 
   // ── Cancellation deadline — independent of mode ───────────────────────────
   const policy = (enrichData && enrichData.cancellationPolicy) || '';
@@ -347,7 +416,9 @@ function callClaudeEnrich_(signalText) {
     '}\n\n' +
     'EMAIL:\n' + signalText;
 
-  return callClaudeJson_(prompt, {});
+  // null when AI is down, so the scan keeps the email for later instead of marking it enriched with nothing.
+  var r = callClaudeJsonDetailed_(prompt, { task: 'email_parse' });
+  return r.error ? (r.kind === 'http' || r.kind === 'network' ? null : {}) : (r.json || {});
 }
 
 /**
@@ -416,8 +487,12 @@ function callClaudeCreateEnrich_(signalText) {
     '}\n\n' +
     'EMAIL:\n' + signalText;
 
-  return callClaudeJson_(prompt, { basic: {}, rich: {} });
+  var r = callClaudeJsonDetailed_(prompt, { task: 'email_parse' });
+  return r.error ? (r.kind === 'http' || r.kind === 'network' ? null : { basic: {}, rich: {} }) : (r.json || { basic: {}, rich: {} });
 }
+
+/** Keeps an email for a later scan with AI (VERA/No AI), unprocessed. */
+function epHoldForAi_(cand) { if (typeof enQueue_ === 'function') enQueue_(cand); Logger.log('EmailParser — kept for later (AI down): ' + cand.subject); }
 
 /**
  * createItineraryRowFromEmail_()

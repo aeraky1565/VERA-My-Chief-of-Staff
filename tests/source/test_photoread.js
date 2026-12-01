@@ -166,7 +166,7 @@ r = S.prReceipt_(TJ, idx, { stores: [], today: '2026-12-01' });
 check('rules: a learned line gives the AI’s name and marks the read as learned', r.obj.items[0].name === 'bananas' && r.learned === true && r.used.some(u => u.key === 'bananas organic'));
 r = S.prReceipt_('WHOLEFDS MKT 10245\n1/2 GAL MILK 4.29', idx, { stores: [] });
 check('rules: a learned store header gives the store', r.obj.store === 'Whole Foods' && r.used.some(u => u.kind === 'store'));
-check('counts: the AI page’s Learned numbers', J(S.prRulesCounts_(idx)) === J({ stores: 1, lines: 1, fields: 0, phrases: 0, active: 2, review: 0 }));
+check('counts: the AI page’s Learned numbers', J(S.prRulesCounts_(idx)) === J({ stores: 1, lines: 1, fields: 0, phrases: 0, emails: 0, senders: 0, active: 2, review: 0 }));
 // your save teaches the lines read without AI
 reset();
 let saved = S.prSavedLines_([{ name: 'Bananas', rk: 'bananas organic', food: true, kind: 'grocery' }, { name: 'x', rk: 'NOT A KEY 12' }, { name: 'y' }]);

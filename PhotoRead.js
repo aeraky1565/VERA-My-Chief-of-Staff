@@ -26,7 +26,7 @@
 
 var PR_RULES_TAB_ = 'VERA Rules';
 var PR_HEADERS_ = ['Kind', 'Key', 'Rule', 'Source', 'Used', 'Right', 'Corrected', 'Last used', 'Status'];
-var PR_KINDS_ = ['store', 'line', 'field', 'phrase'];   // phrase: Chat without AI (ChatNoAi.js, phase 3)
+var PR_KINDS_ = ['store', 'line', 'field', 'phrase', 'email', 'sender'];   // email, sender: emails without AI (EmailNoAi.js, phase 4)   // phrase: Chat without AI (ChatNoAi.js, phase 3)
 var PR_MAX_RULES_ = 3000;                 // a safety stop; a year is expected to need under 100
 var PR_CACHE_KEY_ = 'PR_RULES_V1';
 var PR_CACHE_SECS_ = 6 * 3600;
@@ -164,7 +164,7 @@ function prMatch_(name, list) {
 
 /** Pure: Rules tab rows → { store: {key: entry}, line: {}, field: {} }; entry = {rule, source, used, right, corrected, last, status, row}. */
 function prRulesIndex_(rows) {
-  var out = { store: {}, line: {}, field: {}, phrase: {} };
+  var out = { store: {}, line: {}, field: {}, phrase: {}, email: {}, sender: {} };
   (rows || []).forEach(function(r, i) {
     var kind = String(r[0] || '').trim(), key = String(r[1] || '').trim();
     if (PR_KINDS_.indexOf(kind) === -1 || !key) return;
@@ -266,10 +266,10 @@ function prRulesSave_(ups) {
 
 /** Pure: how much has been learned, for the AI page: { stores, lines, fields, active, review }. */
 function prRulesCounts_(rules) {
-  var out = { stores: 0, lines: 0, fields: 0, phrases: 0, active: 0, review: 0 };
+  var out = { stores: 0, lines: 0, fields: 0, phrases: 0, emails: 0, senders: 0, active: 0, review: 0 };
   PR_KINDS_.forEach(function(k) {
     Object.keys((rules || {})[k] || {}).forEach(function(key) {
-      out[k === 'store' ? 'stores' : k === 'line' ? 'lines' : k === 'field' ? 'fields' : 'phrases']++;
+      out[{ store: 'stores', line: 'lines', field: 'fields', phrase: 'phrases', email: 'emails', sender: 'senders' }[k]]++;
       if (rules[k][key].status === 'review') out.review++; else out.active++;
     });
   });
