@@ -35,7 +35,7 @@ const DATA = mode => ({ ok: true, phaseShipped: 3, spentToday: 0.03, learned: { 
       window.__posts = []; window.__D = D; window.__busy = { ok: true, running: [], soon: [] };
       window.fetch = (url, opt) => { const u = new URL(url), a = u.searchParams.get('action');
         if (opt && opt.method === 'POST') { const b = JSON.parse(opt.body); window.__posts.push(b);
-          if (b.action === 'ai_test') return Promise.resolve({ json: () => Promise.resolve({ ok: true, provider: b.provider, model: 'gemini-2.5-flash', ms: 800 }) });
+          if (b.action === 'ai_test') return Promise.resolve({ json: () => Promise.resolve(b.provider === 'claude' ? { ok: false, error: 'Claude: HTTP 401 · invalid x-api-key' } : { ok: true, provider: b.provider, model: 'gemini-2.5-flash', ms: 800 }) });
           const d = JSON.parse(JSON.stringify(window.__D)); d.switch = {};
           if (b.action === 'ai_settings_set' && b.changes) {
             const sw = (b.changes.ai_mode && b.changes.ai_mode !== d.settings.mode) ? { from: { on: 'AI on', backup: 'Backup only', off: 'AI off' }[d.settings.mode], to: { on: 'AI on', backup: 'Backup only', off: 'AI off' }[b.changes.ai_mode] } : null;
@@ -108,7 +108,11 @@ const DATA = mode => ({ ok: true, phaseShipped: 3, spentToday: 0.03, learned: { 
     await page.click('#aiprobe .ai-pop-go'); await wait(400);
     check(L + ': changing a model saves just that', JSON.stringify((await last()).changes) === JSON.stringify({ ai_model_claude_smart: 'claude-haiku-4-5' }));
     await page.click('#aiprobe .ai-test-gemini'); await wait(300);
-    check(L + ': Test reports the reply time', /Gemini: replied in 0\.8s/.test(await txt('.ai-said')));
+    check(L + ': the result shows beside the Test button, not at the top', (await txt('.ai-said')) === '' && await page.$eval('#aiprobe .ai-test-result-gemini', n => { const b = n.parentElement.querySelector('button').getBoundingClientRect(), r = n.getBoundingClientRect(); return n.parentElement.classList.contains('ai-test-row') && Math.abs(r.top - b.top) < 40; }));
+    check(L + ': …right under that Test button, in green', /✓ Gemini: replied in 0\.8s \(Gemini 2\.5 Flash\)/.test(await txt('.ai-test-result-gemini')) && await page.$eval('#aiprobe .ai-test-result-gemini', n => n.style.color) === 'rgb(74, 222, 128)');
+    await page.click('#aiprobe .ai-test-claude'); await wait(400);
+    check(L + ': a failed test says why under its button, in red', /✗ Claude: HTTP 401 · invalid x-api-key/.test(await txt('.ai-test-result-claude')) && await page.$eval('#aiprobe .ai-test-result-claude', n => n.style.color) === 'rgb(248, 113, 113)');
+    check(L + ': …and the Gemini result stays', /Gemini: replied/.test(await txt('.ai-test-result-gemini')));
     await page.click('#aiprobe .ai-swap'); await wait(300);
     check(L + ': swap needs the new primary typed', /Switch from Claude first to Gemini first\?/.test(await txt('.ai-pop')) && /Type GEMINI/.test(await txt('.ai-pop')));
     await page.fill('#aiprobe .ai-pop-type', 'GEMINI'); await page.click('#aiprobe .ai-pop-go'); await wait(400);

@@ -127,10 +127,17 @@ function aiKey_(p) {
 function aiFeature_(id) { for (var i = 0; i < AI_FEATURES_.length; i++) if (AI_FEATURES_[i].id === id) return AI_FEATURES_[i]; return null; }
 /** Pure: does this feature have a no-AI version yet (so "Never AI" may be chosen)? */
 function aiFeatureReady_(f, shipped) { return !!f && f.phase <= (shipped || AI_PHASE_SHIPPED_); }
+// A model VERA has no price for (one Google offers your key that isn't in AI_MODELS_) is counted at
+// this high price, so the daily cap errs on the safe side instead of seeing it as free.
+var AI_UNKNOWN_PRICE_ = { in: 4, out: 20 };
 function aiModelInfo_(p, id) {
   var l = AI_MODELS_[p] || [];
   for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
-  return { id: id, n: id, in: 0, out: 0 };
+  return { id: id, n: aiModelName_(id), in: AI_UNKNOWN_PRICE_.in, out: AI_UNKNOWN_PRICE_.out, est: true };
+}
+/** Pure: "gemini-3.8-flash" → "Gemini 3.8 Flash". */
+function aiModelName_(id) {
+  return String(id || '').split('-').map(function(w) { return /^\d/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1); }).join(' ').replace(/^Gemini/, 'Gemini');
 }
 
 // ---- routing -------------------------------------------------------------------------
@@ -224,11 +231,19 @@ function aiCallClaude_(req, model, key) {
 
 function aiCallGemini_(req, model, key) {
   try {
-    var resp = fetchTracked_('gemini', AI_GEMINI_URL_ + encodeURIComponent(model) + ':generateContent', {
+    var body = aiToGemini_(req, model);
+    var send = function(b) { return fetchTracked_('gemini', AI_GEMINI_URL_ + encodeURIComponent(model) + ':generateContent', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      headers: { 'x-goog-api-key': key }, payload: JSON.stringify(aiToGemini_(req, model)) });
-    var code = resp.getResponseCode(), json = {};
+      headers: { 'x-goog-api-key': key }, payload: JSON.stringify(b) }); };
+    var resp = send(body), code = resp.getResponseCode(), json = {};
     try { json = JSON.parse(resp.getContentText()); } catch (e) {}
+    // A model that refuses the thinking setting: once more without it (its own default), with more room.
+    if (code === 400 && /think/i.test(String((json.error || {}).message || '')) && body.generationConfig.thinkingConfig) {
+      delete body.generationConfig.thinkingConfig;
+      body.generationConfig.maxOutputTokens += 2048;
+      resp = send(body); code = resp.getResponseCode(); json = {};
+      try { json = JSON.parse(resp.getContentText()); } catch (e) {}
+    }
     if (code !== 200) {
       var err = json.error || {};
       return { code: code, body: aiErrBody_(String(err.status || 'api_error').toLowerCase(), String(err.message || 'Gemini returned HTTP ' + code)) };
@@ -276,9 +291,12 @@ function aiToGemini_(req, model) {
     if (prev && prev.role === role) prev.parts = prev.parts.concat(parts); else contents.push({ role: role, parts: parts });
   });
   var pro = /pro/.test(String(model || ''));
+  // Gemini 2.x: thinking off (Flash) or minimal (Pro) by budget. Later models: the lowest level, with
+  // room for it in the output budget. aiCallGemini_ retries without it if a model refuses the setting.
+  var v2 = /^gemini-2\./.test(String(model || ''));
   var out = { contents: contents, generationConfig: {
-    maxOutputTokens: (req.max_tokens || 1024) + (pro ? 1024 : 0),
-    thinkingConfig: { thinkingBudget: pro ? 128 : 0 } } };
+    maxOutputTokens: (req.max_tokens || 1024) + (pro || !v2 ? 1024 : 0),
+    thinkingConfig: v2 ? { thinkingBudget: pro ? 128 : 0 } : { thinkingLevel: 'low' } } };
   if (req.temperature != null) out.generationConfig.temperature = req.temperature;
   if (req.stop_sequences) out.generationConfig.stopSequences = req.stop_sequences;
   var sys = text(req.system);
@@ -377,6 +395,39 @@ function aiUsageTotals_(u, today) {
 
 // ---- routes (owner only) ---------------------------------------------------------------
 
+/**
+ * The Gemini models this key may use, from Google (GET v1beta/models), kept 6 hours. Text models only
+ * (generateContent, no embedding / image / audio / live). → [{id, n}] or null when Google can't be asked.
+ */
+function aiGeminiOffered_(fresh) {
+  var key = aiKey_('gemini'); if (!key) return null;
+  var c = aiCache_(), hit = !fresh && c && c.get('AI_GEMINI_MODELS');
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  try {
+    var resp = fetchTracked_('gemini', AI_GEMINI_URL_ + '?pageSize=200', { method: 'get', muteHttpExceptions: true, headers: { 'x-goog-api-key': key } });
+    if (resp.getResponseCode() !== 200) return null;
+    var list = aiGeminiTextModels_(JSON.parse(resp.getContentText()).models || []);
+    try { if (c) c.put('AI_GEMINI_MODELS', JSON.stringify(list), 6 * 3600); } catch (e) {}
+    return list;
+  } catch (e) { return null; }
+}
+/** Pure: Google's model list → the text models VERA can use, newest first. */
+function aiGeminiTextModels_(models) {
+  return (models || []).filter(function(m) {
+    var id = String(m.name || '').replace(/^models\//, '');
+    return /^gemini-/.test(id) && (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1 &&
+      !/embed|image|tts|audio|live|vision|aqa|robotics|computer|native/i.test(id);
+  }).map(function(m) { var id = String(m.name).replace(/^models\//, ''); return { id: id, n: String(m.displayName || aiModelName_(id)) }; })
+    .sort(function(a, b) { return a.id < b.id ? 1 : a.id > b.id ? -1 : 0; });
+}
+/** Pure: the Gemini choices for the page: the key's models (priced when known), then any priced model the key lacks, marked. */
+function aiGeminiChoices_(offered) {
+  if (!offered) return AI_MODELS_.gemini.slice();
+  var ids = offered.map(function(m) { return m.id; });
+  return offered.map(function(m) { var k = aiModelInfo_('gemini', m.id); return { id: m.id, n: k.est ? m.n : k.n, in: k.in, out: k.out, est: !!k.est }; })
+    .concat(AI_MODELS_.gemini.filter(function(m) { return ids.indexOf(m.id) === -1; }).map(function(m) { return { id: m.id, n: m.n, in: m.in, out: m.out, unavailable: true }; }));
+}
+
 /** GET ai_settings: everything the System › AI page shows. */
 function webAiSettings_() {
   var no = peopleOwnerOnly_(); if (no) return no;
@@ -384,7 +435,8 @@ function webAiSettings_() {
   AI_PROVIDERS_.forEach(function(p) { keys[p] = !!aiKey_(p); down[p] = aiDownUntil_(p); });
   var health = {};
   AI_PROVIDERS_.forEach(function(p) { try { health[p] = getApiHealth_(p === 'claude' ? 'anthropic' : 'gemini'); } catch (e) { health[p] = {}; } });
-  return { ok: true, settings: s, models: AI_MODELS_, tasks: AI_TASKS_, phaseShipped: AI_PHASE_SHIPPED_,
+  var offered = keys.gemini ? aiGeminiOffered_(false) : null;
+  return { ok: true, settings: s, models: { claude: AI_MODELS_.claude, gemini: aiGeminiChoices_(offered) }, geminiListed: !!offered, unknownPrice: AI_UNKNOWN_PRICE_, tasks: AI_TASKS_, phaseShipped: AI_PHASE_SHIPPED_,
     features: AI_FEATURES_.map(function(f) { return { id: f.id, n: f.n, d: f.d, phase: f.phase, partial: !!f.partial, ready: aiFeatureReady_(f) }; }),
     keys: keys, downUntil: down, health: health, usage: u, spentToday: aiSpentToday_(), learned: aiLearned_(),
     busy: typeof aiBusy_ === 'function' ? aiBusy_() : { running: [], soon: [] },

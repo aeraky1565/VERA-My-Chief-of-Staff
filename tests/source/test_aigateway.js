@@ -124,7 +124,7 @@ const st = S.aiSettingsFrom_({});
 check('3 failures inside 10 minutes trips', S.aiShouldTrip_([0, 60e3, 120e3], 130e3, st) === true);
 check('…old failures outside the window don’t', S.aiShouldTrip_([0, 60e3, 900e3], 901e3, st) === false);
 check('cost from the model’s price', Math.abs(S.aiCost_('gemini', 'gemini-2.5-flash', { input_tokens: 1e6, output_tokens: 1e6 }) - 2.8) < 1e-9);
-check('an unknown model costs 0 rather than failing', S.aiCost_('claude', 'mystery', { input_tokens: 5, output_tokens: 5 }) === 0);
+check('an unknown model doesn’t fail and is counted at the safe high price', Math.abs(S.aiCost_('claude', 'mystery', { input_tokens: 1e6, output_tokens: 1e6 }) - 24) < 1e-9);
 const T = S.aiUsageTotals_({ '2026-12-01': { claude: { c: 2, i: 10, o: 5, usd: 0.1 }, noai: 3 }, '2026-11-30': { gemini: { c: 1, i: 1, o: 1, usd: 0.01 }, noai: 1 } }, '2026-12-01');
 check('totals: today and this month per provider, and calls kept from going out', T.today.claude.c === 2 && T.month.claude.usd === 0.1 && T.month.gemini.c === 0 && T.noaiMonth === 3, J(T));
 check('which HTTP codes mean the provider is in trouble', [0, 401, 403, 408, 429, 500, 529].every(S.aiIsProviderFailure_) && ![400, 404, 413].some(S.aiIsProviderFailure_));
@@ -166,6 +166,29 @@ check('every AI request goes through veraAiFetch_', direct.length === 0, direct.
 check('no model names outside the gateway (Claude.js keeps CLAUDE_MODEL as a placeholder)', models.length === 0, models.join(', '));
 const sites = files.map(f => (read(f).match(/veraAiFetch_\('([a-z_]+)'/g) || []).map(x => x.slice(14, -1))).flat();
 check('about 30 call sites, each with a known task', sites.length >= 28 && sites.every(t => S.AI_TASKS_[t]), sites.filter(t => !S.AI_TASKS_[t]).join(', ') + ' / ' + sites.length);
+
+// ---- Gemini models offered to the key (new keys can't use gemini-2.5-*), unknown prices, thinking ----
+const GL = [{ name: 'models/gemini-3.8-flash', displayName: 'Gemini 3.8 Flash', supportedGenerationMethods: ['generateContent', 'countTokens'] },
+  { name: 'models/gemini-3.1-pro', displayName: 'Gemini 3.1 Pro', supportedGenerationMethods: ['generateContent'] },
+  { name: 'models/gemini-embedding-001', supportedGenerationMethods: ['embedContent'] },
+  { name: 'models/gemini-3.8-flash-image', supportedGenerationMethods: ['generateContent'] },
+  { name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: ['generateContent'] }];
+const tm = S.aiGeminiTextModels_(GL);
+check('Gemini list: text models only (no embedding, image or audio), newest first', J(tm.map(m => m.id)) === J(['gemini-3.8-flash', 'gemini-3.1-pro']) && tm[0].n === 'Gemini 3.8 Flash');
+const ch = S.aiGeminiChoices_(tm);
+check('Gemini choices: the key’s models first; built-ins it lacks are marked not offered', ch[0].id === 'gemini-3.8-flash' && ch.filter(m => m.unavailable).map(m => m.id).indexOf('gemini-2.5-flash') !== -1 && !ch[0].unavailable);
+check('a model with no known price is counted high so the cap errs safe', ch[0].est === true && ch[0].in === 4 && ch[0].out === 20 && S.aiCost_('gemini', 'gemini-3.8-flash', { input_tokens: 1e6, output_tokens: 1e6 }) === 24);
+check('Google can’t be asked → the built-in list', J(S.aiGeminiChoices_(null).map(m => m.id)) === J(S.AI_MODELS_.gemini.map(m => m.id)));
+const g3 = S.aiToGemini_({ max_tokens: 300, messages: [{ role: 'user', content: 'x' }] }, 'gemini-3.8-flash');
+check('newer Gemini models get the lowest thinking level and room for it', g3.generationConfig.thinkingConfig.thinkingLevel === 'low' && g3.generationConfig.thinkingConfig.thinkingBudget === undefined && g3.generationConfig.maxOutputTokens === 1324);
+reset(); let gCalls = [];
+S.fetchTracked_ = (src, url, opt) => { const b = JSON.parse(opt.payload); gCalls.push(b); return gCalls.length === 1 ? { getResponseCode: () => 400, getContentText: () => J({ error: { status: 'INVALID_ARGUMENT', message: 'Thinking level is not supported for this model.' } }) } : { getResponseCode: () => 200, getContentText: () => J({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }) }; };
+let gr = S.aiCallGemini_({ max_tokens: 100, messages: [{ role: 'user', content: 'x' }] }, 'gemini-3.8-flash', 'k');
+check('a model that refuses the thinking setting is asked once more without it', gr.code === 200 && gCalls.length === 2 && gCalls[0].generationConfig.thinkingConfig && !gCalls[1].generationConfig.thinkingConfig && gCalls[1].generationConfig.maxOutputTokens === gCalls[0].generationConfig.maxOutputTokens + 2048);
+gCalls = []; S.fetchTracked_ = (src, url, opt) => { gCalls.push(1); return { getResponseCode: () => 404, getContentText: () => J({ error: { status: 'NOT_FOUND', message: 'This model models/gemini-2.5-flash is no longer available to new users.' } }) }; };
+gr = S.aiCallGemini_({ max_tokens: 100, messages: [{ role: 'user', content: 'x' }] }, 'gemini-2.5-flash', 'k');
+check('any other error isn’t retried, and Google’s message comes through for Test', gr.code === 404 && gCalls.length === 1 && /no longer available to new users/.test(gr.body.error.message));
+check('the AI page gets the key’s Gemini list', /models: \{ claude: AI_MODELS_\.claude, gemini: aiGeminiChoices_\(offered\) \}/.test(GW));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

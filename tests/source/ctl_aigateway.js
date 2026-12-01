@@ -23,7 +23,7 @@ const CONTROLS = [
   ['no usage kept', G, "try { aiAddUsage_(p, model, res.body.usage || {}); } catch (e) {}", ''],
   ['tool results lose their tool name', G, "functionResponse: { name: names[b.tool_use_id] ||", "functionResponse: { name: 'tool' ||"],
   ['Gemini schema keeps additionalProperties', G, "if (k === 'additionalProperties' || k === '$schema' || k === 'strict') return;", ''],
-  ['Flash thinks and eats the output budget', G, "thinkingConfig: { thinkingBudget: pro ? 128 : 0 } } };", "thinkingConfig: { thinkingBudget: pro ? 128 : -1 } } };"],
+  ['Flash thinks and eats the output budget', G, "thinkingConfig: v2 ? { thinkingBudget: pro ? 128 : 0 } : { thinkingLevel: 'low' } } };", "thinkingConfig: v2 ? { thinkingBudget: pro ? 128 : -1 } : { thinkingLevel: 'low' } } };"],
   ['function calls aren’t tool_use', G, "var stop = tools ? 'tool_use' :", "var stop = false ? 'tool_use' :"],
   ['settings open to anyone', G, "function webAiSettingsSet_(b) {\n  var no = peopleOwnerOnly_(); if (no) return no;", "function webAiSettingsSet_(b) {"],
   ['any Config key writable', G, "if (AI_SETTING_KEYS_.indexOf(key) === -1) return 'Not an AI setting.';", ''],
@@ -32,6 +32,9 @@ const CONTROLS = [
   ['a call site bypasses the gateway', CH, "veraAiFetch_('chat', ", "fetchTracked_('anthropic', CLAUDE_API_URL, "],
   ['a model name creeps back into a feature', CH, "      model:      CLAUDE_MODEL,\n      max_tokens: 2048,", "      model:      'claude-sonnet-4-6',\n      max_tokens: 2048,"],
   ['no AI page', 'docs/app.js', "cur==='ai'&&h(SysAiPanel,", "false&&h(SysAiPanel,"],
+  ['a refused thinking setting isn’t retried', G, "    if (code === 400 && /think/i.test(", "    if (false && /think/i.test("],
+  ['unknown models counted as free', G, "  return { id: id, n: aiModelName_(id), in: AI_UNKNOWN_PRICE_.in, out: AI_UNKNOWN_PRICE_.out, est: true };", "  return { id: id, n: aiModelName_(id), in: 0, out: 0, est: true };"],
+  ['image and audio models offered as text models', G, "      !/embed|image|tts|audio|live|vision|aqa|robotics|computer|native/i.test(id);", "      true;"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) })]);
 let allBit = true;
 CONTROLS.forEach(function(c) {
