@@ -27,7 +27,7 @@ const CONTROLS = [
   ['function calls aren’t tool_use', G, "var stop = tools ? 'tool_use' :", "var stop = false ? 'tool_use' :"],
   ['settings open to anyone', G, "function webAiSettingsSet_(b) {\n  var no = peopleOwnerOnly_(); if (no) return no;", "function webAiSettingsSet_(b) {"],
   ['any Config key writable', G, "if (AI_SETTING_KEYS_.indexOf(key) === -1) return 'Not an AI setting.';", ''],
-  ['a half-bad change half saves', G, "  for (var i = 0; i < keys.length; i++) { var why = aiCheckSetting_(keys[i], ch[keys[i]]); if (why) return { ok: false, error: why, key: keys[i] }; }\n  keys.forEach(", "  keys.forEach(function(k) { if (aiCheckSetting_(k, ch[k])) return;"],
+  ['a half-bad change half saves', G, "  for (var i = 0; i < keys.length; i++) { var why = aiCheckSetting_(keys[i], ch[keys[i]]); if (why) return { ok: false, error: why, key: keys[i] }; }\n", "  keys.forEach(function(k) { if (aiCheckSetting_(k, ch[k])) return; });\n"],
   ['Gemini-only setup blocked by getApiKey', C, "if ((!key || key.trim() === '') && typeof aiKey_ === 'function' && aiKey_('gemini')) return '';", ''],
   ['a call site bypasses the gateway', CH, "veraAiFetch_('chat', ", "fetchTracked_('anthropic', CLAUDE_API_URL, "],
   ['a model name creeps back into a feature', CH, "      model:      CLAUDE_MODEL,\n      max_tokens: 2048,", "      model:      'claude-sonnet-4-6',\n      max_tokens: 2048,"],

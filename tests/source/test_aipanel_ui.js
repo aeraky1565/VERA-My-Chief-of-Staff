@@ -32,12 +32,21 @@ const DATA = mode => ({ ok: true, phaseShipped: 3, spentToday: 0.03, learned: { 
     await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof SysAiPanel === 'function', null, { timeout: 15000 }).catch(() => {});
     const mount = mode => page.evaluate(({ D }) => {
-      window.__posts = []; window.__D = D;
+      window.__posts = []; window.__D = D; window.__busy = { ok: true, running: [], soon: [] };
       window.fetch = (url, opt) => { const u = new URL(url), a = u.searchParams.get('action');
         if (opt && opt.method === 'POST') { const b = JSON.parse(opt.body); window.__posts.push(b);
           if (b.action === 'ai_test') return Promise.resolve({ json: () => Promise.resolve({ ok: true, provider: b.provider, model: 'gemini-2.5-flash', ms: 800 }) });
-          const d = JSON.parse(JSON.stringify(window.__D)); if (b.changes && b.changes.ai_mode) d.settings.mode = b.changes.ai_mode; window.__D = d;
+          const d = JSON.parse(JSON.stringify(window.__D)); d.switch = {};
+          if (b.action === 'ai_settings_set' && b.changes) {
+            const sw = (b.changes.ai_mode && b.changes.ai_mode !== d.settings.mode) ? { from: { on: 'AI on', backup: 'Backup only', off: 'AI off' }[d.settings.mode], to: { on: 'AI on', backup: 'Backup only', off: 'AI off' }[b.changes.ai_mode] } : null;
+            const busy = window.__busy && (window.__busy.running.length || window.__busy.soon.length);
+            if (sw && b.when === 'after' && busy) { d.queued = true; d.switch.pending = { from: sw.from, to: sw.to, at: Date.now(), until: Date.now() + 1800000, waitingFor: window.__busy.running.map(r => r.name) }; }
+            else { if (b.changes.ai_mode) d.settings.mode = b.changes.ai_mode; if (sw) d.switch.undo = { from: sw.from, to: sw.to, at: Date.now(), until: Date.now() + 300000 }; }
+          }
+          if (b.action === 'ai_switch_undo') d.settings.mode = 'on';   // back to what it was
+          window.__D = d;
           return Promise.resolve({ json: () => Promise.resolve(d) }); }
+        if (a === 'ai_busy') return Promise.resolve({ json: () => Promise.resolve(window.__busy || { ok: true, running: [], soon: [] }) });
         return Promise.resolve({ json: () => Promise.resolve(a === 'ai_settings' ? window.__D : { ok: true }) }); };
       const root = document.getElementById('root'); if (root) root.style.display = 'none';
       document.querySelectorAll('#aiprobe').forEach(n => n.remove());
@@ -60,23 +69,50 @@ const DATA = mode => ({ ok: true, phaseShipped: 3, spentToday: 0.03, learned: { 
     check(L + ': Balanced is the selected preset (blue), Budget is gold', await page.$eval('#aiprobe .ai-preset-balanced', n => n.style.borderColor) === 'rgb(138, 180, 248)' && await page.$eval('#aiprobe .ai-preset-budget div', n => n.style.color) === 'rgb(232, 180, 74)');
     check(L + ': air-gap checklist shows both keys present', /Keys in VERA: Claude ✓ Gemini ✓/i.test(await txt('.ai-gap')) && /VERA never moves keys on its own/.test(await txt('.ai-gap')));
     check(L + ': the Gemini card warns about the free tier', /paid Gemini key/.test(await txt('.ai-prov-gemini')));
-    // AI off asks first while features would pause
-    await page.click('#aiprobe .ai-mode-off'); await wait(150);
-    const ask = await txt('.ai-off-ask');
-    check(L + ': AI off asks first and lists what will pause', /8 features will pause until their phase ships/.test(ask) && /Booking emails \(phase 4\)/.test(ask) && !/Photos \(phase|Chat \(phase/.test(ask) && (await page.evaluate(() => window.__posts.length)) === 0, ask);
-    await page.click('#aiprobe .ai-off-yes'); await wait(300);
-    check(L + ': …confirming saves ai_mode off', JSON.stringify(await page.evaluate(() => window.__posts[0])) === JSON.stringify({ action: 'ai_settings_set', changes: { ai_mode: 'off' } }));
-    check(L + ': …and the status says what is paused', /AI off: 8 features paused until their phase ships/.test(await txt('.ai-status')) && /Paused/.test(await txt('.ai-row-emails')));
-    // presets and models
+    // Every change confirms in a popup; a mode switch needs its word typed (AiSwitch.js).
+    const last = () => page.evaluate(() => window.__posts[window.__posts.length - 1]);
+    const posts = () => page.evaluate(() => window.__posts.length);
+    const goOn = () => page.$eval('#aiprobe .ai-pop-go', n => !n.disabled);
+    await page.click('#aiprobe .ai-mode-off'); await wait(300);
+    const pop = await txt('.ai-pop');
+    check(L + ': AI off opens the popup: from → to, what pauses, what keeps working, who it affects', /Switch from AI on to AI off\?/.test(pop) && /8 features will pause until their phase ships: Booking emails/.test(pop) && /Photos and Chat keep working without AI/.test(pop) && /Victoria included/.test(pop) && (await posts()) === 0, pop);
+    check(L + ': nothing running → it says so', /Nothing is running or due in the next 10 minutes/.test(pop));
+    check(L + ': the button stays off until OFF is typed', !(await goOn()) && (await page.fill('#aiprobe .ai-pop-type', 'of'), !(await goOn())) && (await page.fill('#aiprobe .ai-pop-type', 'off'), await goOn()));
+    await page.click('#aiprobe .ai-pop-cancel'); await wait(200);
+    check(L + ': Cancel closes it and saves nothing', !(await page.$('#aiprobe .ai-pop')) && (await posts()) === 0);
+    // a job running: switch after it finishes (the default), queued with Cancel
+    await page.evaluate(() => { window.__busy = { ok: true, running: [{ fn: 'nightlyRun', name: 'Nightly run', since: Date.now() - 60000 }], soon: [] }; });
+    await page.click('#aiprobe .ai-mode-off'); await wait(300);
+    check(L + ': a running job is named, and "after it finishes" is chosen', /Running now: Nightly run/.test(await txt('.ai-pop-busy')) && await page.$eval('#aiprobe .ai-pop-after input', n => n.checked) && /Queue the switch/.test(await txt('.ai-pop-go')));
+    await page.fill('#aiprobe .ai-pop-type', 'OFF'); await page.click('#aiprobe .ai-pop-go'); await wait(400);
+    check(L + ': queued: sends the typed word and when=after', JSON.stringify(await last()) === JSON.stringify({ action: 'ai_settings_set', changes: { ai_mode: 'off' }, typed: 'OFF', when: 'after' }));
+    check(L + ': the banner says it waits for the Nightly run, with Cancel', /Switching to AI off once Nightly run finishes/.test(await txt('.ai-pending')) && !!(await page.$('#aiprobe .ai-pending-cancel')));
+    await page.click('#aiprobe .ai-pending-cancel'); await wait(400);
+    check(L + ': Cancel switch drops it', (await last()).action === 'ai_switch_cancel' && !(await page.$('#aiprobe .ai-pending')));
+    // "Switch now" while something runs
+    await page.click('#aiprobe .ai-mode-backup'); await wait(300);
+    await page.click('#aiprobe .ai-pop-now input'); await page.fill('#aiprobe .ai-pop-type', 'backup'); await page.click('#aiprobe .ai-pop-go'); await wait(400);
+    check(L + ': Switch now sends when=now', JSON.stringify(await last()) === JSON.stringify({ action: 'ai_settings_set', changes: { ai_mode: 'backup' }, typed: 'backup', when: 'now' }));
+    check(L + ': then Undo shows for 5 minutes', /Switched from AI on to Backup only/.test(await txt('.ai-undo')) && /Undo \(until/.test(await txt('.ai-undo-btn')));
+    await page.click('#aiprobe .ai-undo-btn'); await wait(400);
+    check(L + ': Undo calls ai_switch_undo', (await last()).action === 'ai_switch_undo');
+    await page.evaluate(() => { window.__busy = { ok: true, running: [], soon: [] }; });
+    // presets, models, swap
     await page.click('#aiprobe .ai-preset-budget'); await wait(300);
-    const pb = await page.evaluate(() => window.__posts[window.__posts.length - 1]);
-    check(L + ': a preset saves its models and turns AI on', pb.changes.ai_mode === 'on' && pb.changes.ai_primary === 'gemini' && pb.changes.ai_model_gemini_smart === 'gemini-2.5-flash');
+    check(L + ': a preset that changes the primary needs its word (GEMINI)', /Type GEMINI to confirm/.test(await txt('.ai-pop')));
+    await page.fill('#aiprobe .ai-pop-type', 'gemini'); await page.click('#aiprobe .ai-pop-go'); await wait(400);
+    const pb = await last();
+    check(L + ': a preset saves its models and turns AI on', pb.changes.ai_mode === 'on' && pb.changes.ai_primary === 'gemini' && pb.changes.ai_model_gemini_smart === 'gemini-2.5-flash' && pb.typed === 'gemini');
     await page.selectOption('#ai-claude-smart', 'claude-haiku-4-5'); await wait(300);
-    check(L + ': changing a model saves just that', JSON.stringify((await page.evaluate(() => window.__posts[window.__posts.length - 1])).changes) === JSON.stringify({ ai_model_claude_smart: 'claude-haiku-4-5' }));
+    check(L + ': a model change is one tap: Save, nothing to type', !(await page.$('#aiprobe .ai-pop-type')) && /Save/.test(await txt('.ai-pop-go')) && (await goOn()));
+    await page.click('#aiprobe .ai-pop-go'); await wait(400);
+    check(L + ': changing a model saves just that', JSON.stringify((await last()).changes) === JSON.stringify({ ai_model_claude_smart: 'claude-haiku-4-5' }));
     await page.click('#aiprobe .ai-test-gemini'); await wait(300);
     check(L + ': Test reports the reply time', /Gemini: replied in 0\.8s/.test(await txt('.ai-said')));
     await page.click('#aiprobe .ai-swap'); await wait(300);
-    check(L + ': swap saves both roles', JSON.stringify((await page.evaluate(() => window.__posts[window.__posts.length - 1])).changes) === JSON.stringify({ ai_primary: 'gemini', ai_backup: 'claude' }));
+    check(L + ': swap needs the new primary typed', /Switch from Claude first to Gemini first\?/.test(await txt('.ai-pop')) && /Type GEMINI/.test(await txt('.ai-pop')));
+    await page.fill('#aiprobe .ai-pop-type', 'GEMINI'); await page.click('#aiprobe .ai-pop-go'); await wait(400);
+    check(L + ': swap saves both roles', JSON.stringify((await last()).changes) === JSON.stringify({ ai_primary: 'gemini', ai_backup: 'claude' }));
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     check(L + ': no sideways scroll on the page', !wide);
     check(L + ': no script errors', errs.length === 0, errs.join(' | '));

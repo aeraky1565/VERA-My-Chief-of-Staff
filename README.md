@@ -183,6 +183,31 @@ Settings apply to the whole household. Victoria doesn't see the page.
 
 **Phase 1** ships the gateway and the page. **Phase 2** makes photos work without AI, and **phase 3** makes Chat work without AI (both below). With AI off, the other AI features pause, except nightly flags, whose rule checks already run without AI. Booking emails and inbox sorting (4), and templates for flags, briefings, packing, meals, trip ideas, gifts and web checks (5) follow.
 
+### Switching modes safely
+
+A mode switch changes every AI feature for the whole household, so it is never one tap (`AiSwitch.js`). A mode switch means AI on, Backup only, AI off, or swapping which AI is primary.
+
+- **Type to confirm.** Every switch opens a popup showing:
+  - from → to;
+  - what pauses (and that Photos and Chat keep working);
+  - that it applies to everyone.
+
+  You type the new mode's word to confirm: `ON`, `BACKUP`, `OFF`, or `CLAUDE` / `GEMINI` for a new primary. The server checks the word too.
+
+  Model changes, presets that keep the same mode and primary, and Never AI choices only need **Save** in the popup. The number fields (cap, failover) save on their own.
+- **Running jobs.** The popup reads the Run Log to show:
+  - **running now:** a Running row under 7 minutes old;
+  - **due within 10 minutes:** worked out from each job's last start plus its usual gap, so the nightly run, the morning email and the hourly check are found without knowing their schedules.
+
+  When something is running or due, you choose:
+  - **Switch after it finishes** (selected by default). The switch is queued, and a one-minute trigger (`aiApplyPendingSwitch`) applies it once nothing is running, after 30 minutes at the latest. A banner shows the queued switch with **Cancel switch**.
+  - **Switch now.**
+
+  Either way, a run that already started finishes on the setting it started with, because each run reads Config once.
+- **Record and undo.** Every switch, queued switch, cancel and undo is written to the System Log and posted to Slack (#vera-logs), e.g. "AI switched from AI on to AI off by you, 9:42". **Undo** stays on the AI page for 5 minutes and puts back exactly what was there.
+
+Tests: `test_aiswitch.js` (with `ctl_aiswitch.js`) and the popup checks in `test_aipanel_ui.js`.
+
 ### Photos without AI (#260 phase 2)
 
 Eight photo readers go through one flow, `prRead_` in `PhotoRead.js`:

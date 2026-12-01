@@ -386,7 +386,9 @@ function webAiSettings_() {
   AI_PROVIDERS_.forEach(function(p) { try { health[p] = getApiHealth_(p === 'claude' ? 'anthropic' : 'gemini'); } catch (e) { health[p] = {}; } });
   return { ok: true, settings: s, models: AI_MODELS_, tasks: AI_TASKS_, phaseShipped: AI_PHASE_SHIPPED_,
     features: AI_FEATURES_.map(function(f) { return { id: f.id, n: f.n, d: f.d, phase: f.phase, partial: !!f.partial, ready: aiFeatureReady_(f) }; }),
-    keys: keys, downUntil: down, health: health, usage: u, spentToday: aiSpentToday_(), learned: aiLearned_() };
+    keys: keys, downUntil: down, health: health, usage: u, spentToday: aiSpentToday_(), learned: aiLearned_(),
+    busy: typeof aiBusy_ === 'function' ? aiBusy_() : { running: [], soon: [] },
+    switch: typeof aiSwitchView_ === 'function' ? aiSwitchView_(aiSwitchState_(), Date.now()) : {} };
 }
 
 /** What VERA has learned from AI so far, per feature row, from the VERA Rules tab: Photos (phase 2), Chat phrasings (phase 3). Never throws. */
@@ -429,6 +431,8 @@ function webAiSettingsSet_(b) {
   var ch = (b && b.changes) || {}, keys = Object.keys(ch);
   if (!keys.length) return { ok: false, error: 'Nothing to change.' };
   for (var i = 0; i < keys.length; i++) { var why = aiCheckSetting_(keys[i], ch[keys[i]]); if (why) return { ok: false, error: why, key: keys[i] }; }
+  // A mode switch (on / backup / off, or a new primary) needs the typed word and may wait (AiSwitch.js).
+  var sw = typeof aiSwitchSet_ === 'function' ? aiSwitchSet_(b, ch, aiSettings_()) : null; if (sw) return sw;
   keys.forEach(function(k) { webSetConfigValue_({ parameter: { key: k, value: String(ch[k]).trim() } }); });
   return webAiSettings_();
 }

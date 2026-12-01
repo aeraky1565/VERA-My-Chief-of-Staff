@@ -171,6 +171,7 @@ function doGet(e) {
       case 'trip_orphans':          return jsonOut_(webTripOrphans_());   // TripIds.js: keys that name no trip, read only
       case 'script_props':          return jsonOut_(webScriptProps_());   // ScriptProps.js: names only, owner
       case 'ai_settings':           return jsonOut_(webAiSettings_());    // AiGateway.js: System › AI (owner)
+      case 'ai_busy':               return jsonOut_(webAiBusy_());        // AiSwitch.js: what is running or due (owner)
       case 'set_trip_working':      return jsonOut_(webSetTripWorking_(e.parameter));   // WorkTrips.js: who works on a Working/Business Trip
       case 'update_tracker_entry':  return jsonOut_(webUpdateTrackerEntry_(e));
       case 'bills':                 return jsonOut_(webGetBills_());
@@ -684,6 +685,8 @@ function doPost(e) {
       case 'script_props_move_notes':    return jsonOut_(webScriptPropsMoveNotes_());   // ScriptProps.js: running notes to the VERA State tab
       case 'ai_settings_set':            return jsonOut_(webAiSettingsSet_(body));     // AiGateway.js (owner)
       case 'ai_test':                    return jsonOut_(webAiTest_(body));            // AiGateway.js (owner): one tiny call to a provider
+      case 'ai_switch_undo':             return jsonOut_(webAiSwitchUndo_());          // AiSwitch.js (owner): undo the last switch, 5 minutes
+      case 'ai_switch_cancel':           return jsonOut_(webAiSwitchCancel_());        // AiSwitch.js (owner): drop a queued switch
       // System › Checks › Trip IDs (TripIds.js): owner only, checked inside.
       case 'trip_orphan_fix':            return jsonOut_(webTripOrphanFix_(body));
       case 'trip_meta_repair':           return jsonOut_(webTripMetaRepair_(body));
