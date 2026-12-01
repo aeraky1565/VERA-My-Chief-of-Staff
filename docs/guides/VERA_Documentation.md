@@ -25,12 +25,14 @@
 14. [Configuration Architecture](#14-configuration-architecture)
 15. [Trip Identity, Emails & Readiness](#15-trip-identity-emails--readiness)
 16. [Packing, Luggage & Leaving Home](#16-packing-luggage--leaving-home)
-17. [Finances (November 2026)](#17-finances-november-2026)
+17. [Finances (November–December 2026)](#17-finances-novemberdecember-2026)
 18. [Places, Gifts, Life & Career](#18-places-gifts-life--career)
 19. [Family Planning & the Cycle Tracker](#19-family-planning--the-cycle-tracker)
 20. [Dashboards, Navigation & Notifications](#20-dashboards-navigation--notifications)
 21. [Your Assistants and How They Connect](#21-your-assistants-and-how-they-connect)
-22. [Appendix: Developer Reference](#22-appendix-developer-reference)
+22. [AI: One Gateway, and Running Without It](#22-ai-one-gateway-and-running-without-it)
+23. [How VERA Learns](#23-how-vera-learns)
+24. [Appendix: Developer Reference](#24-appendix-developer-reference)
 
 ---
 
@@ -76,9 +78,10 @@ The split is intentional and deliberate:
 | Approach | Used for |
 |---|---|
 | Rule-based | Escalation aging (3d/7d thresholds), pacing mode miss scoring, pattern recognition triggers, reminder cooldowns, flight status polling, PTO calculation, bill due-date detection |
-| AI-assisted (Claude) | Nightly flag generation, chat responses, packing list generation, weekend planning memos, monthly review synthesis, Explorer daily discovery |
+| AI-assisted (Claude, with Gemini as backup) | Nightly flag generation, chat responses, packing list generation, weekend planning memos, monthly review synthesis, Explorer daily discovery, reading photos and booking emails |
+| Without AI (since December 2026) | A plain version of almost every AI feature, used when AI is off, over the spend cap or unreachable: see Section 22 |
 
-Rule-based checks run first, every night, regardless of AI availability. If the Claude API call fails, all the rule-based flags and Slack logs still go out. The Claude call is the only step that can produce zero output on a network error — everything else is local computation.
+Rule-based checks run first, every night, regardless of AI availability. Every AI call goes through one gateway (Section 22), which tries the primary AI, then the backup. When neither can answer, the feature falls back to its no-AI version instead of producing nothing: plain flags for overdue and due tasks, the day in order, the weekly trend from the numbers. Only Suggestions has no version without AI.
 
 ### Why no build pipeline?
 
@@ -358,7 +361,9 @@ If `events.length === 0 && tasks.length === 0 && summaries.length === 0`, the Cl
 
 ### Steps 2 & 3: `generateFlags()` — Claude API call
 
-`generateFlags()` in `Claude.js` calls `buildPrompt()` to assemble the full context string, then calls the Anthropic API. The `suppressedPatterns` array from Step 0d is passed in and injected as a "SUPPRESSED TOPICS" block in the prompt. The response is expected to be a raw JSON array — `parseFlags()` strips any markdown fences and JSON-parses the result.
+`generateFlags()` in `Claude.js` calls `buildPrompt()` to assemble the full context string, then sends it through the AI gateway as the task `flags` (Section 22). The `suppressedPatterns` array from Step 0d is passed in and injected as a "SUPPRESSED TOPICS" block in the prompt. The response is expected to be a raw JSON array — `parseFlags()` strips any markdown fences and JSON-parses the result.
+
+**When no AI can answer** (no connection, a timeout, rate limiting, a server error, or the gateway's `vera_ai_off`), `generateFlags()` returns `bnFlags_()` from `BriefNoAi.js` instead: overdue tasks (High after a week late), tasks due today or tomorrow, untouched tasks, and calendar invitations not yet answered within the week (High within 2 days), at most 10, each marked "Written without AI". A bad *answer* (a 400, unparseable JSON) does not fall back: that is a bug to see, not to paper over. Last night's flags are cleared from the nightly stash before the call, so a failed night can never write yesterday's flags again.
 
 ### Step 4: `writeFlags(flags)`
 
@@ -675,6 +680,14 @@ Every chat turn in `Chat.js` assembles a fresh context object via `buildChatCont
 
 This context is assembled fresh on every turn — there is no persistent in-memory state between chat calls (Apps Script does not support persistent processes).
 
+### When AI is off: `ChatNoAi.js`
+
+When the gateway can't answer, or Chat is set to Never AI, `cnaRoute_()` reads the message itself. It turns plain phrasings ("add oat milk to Costco", "done call Sam", "snooze the trash flag 3 days") into the same `ACTION:` lines the AI writes, and runs them through Chat's own `executeActions_()`. There is one place where actions happen, whichever side read the message.
+
+- **Names are matched, never guessed.** A task, flag, store, bill, gift card or packing item named in the message is matched against what exists. One match acts; several ask "Which one?"; none says so.
+- **Anything hard to undo asks first** (deleting, resolving a flag, cancelling a subscription), and the question waits 10 minutes, even if AI comes back meanwhile.
+- **Learned phrasings.** When an AI reply runs exactly one action and every value in it appears in your message, VERA keeps the message as a pattern with those values blanked, but only if matching it against the same message gives the identical action back. Only the pattern is stored, never the message.
+
 ### `buildChatSystemPrompt_(context)`
 
 The system prompt injects the assembled context as structured sections for Claude to reason over. It also injects:
@@ -849,6 +862,16 @@ The PTO system surfaces a 3-2-1 planning framework in the dashboard PTO tab:
 - **1 day out**: Verify everything is ready
 
 The `ptoSummaryForClaude_()` function formats PTO data for injection into the Claude prompt, including 3-2-1 status indicators and a `paceStatus` field (`behind`, `on_track`, `ahead`).
+
+### Buffer day — when a day off is worth suggesting (`PTO.js`)
+
+VERA holds a few buffer days a year (`buffer_days`, default 3) and puts one on the VERA calendar only when it earns its keep. `ptoBufferFor_()` looks at the workdays of the next three weeks, in this order:
+
+1. **A bridge:** a workday between two days off (PTO, a holiday or a trip), joining them into one break.
+2. **A 4-day weekend:** a Friday with Thursday or Monday off, or a Monday with Friday or Tuesday off.
+3. **This week's Friday,** when the week is heavy (3 packed days before it; 2 from October to December when more buffer days are left than long weekends to use them on) or there has been no day off in 6 weeks.
+
+Never a day already off, a travel day or a day that is itself packed. Deleting the suggestion declines that week; deleting three in a row holds VERA to bridges and long weekends for 30 days. The reasoning: a buffer day you won't take is noise, and the days that matter most are the ones that turn existing time off into a real break.
 
 ---
 
@@ -1105,7 +1128,9 @@ Change only column B. The full list of keys is in the appendix (§22).
 - **`LeavingHome.js` (#231):** checklist templates per home, filtered by season, length and who stays; runs per trip or for ad-hoc "Heading out" time away. Ticks are shared and record who ticked. The night-before email carries the list; a morning check sends `leave_home` if items remain.
 - **`PackPlus.js` (#234):** status per item (`To buy → Ready → In the bag`), quantities, who brings it, staples (`always_pack` profile items, offered after generating), copy from a similar past trip, outfits per day, a Shopping "Trip: …" buy list, a checkout tick-off, and a post-trip review that feeds the next list.
 
-## 17. Finances (November 2026)
+- **`AirportRide.js`: getting to the airport.** For a trip that leaves from and lands back at the same home airport, a card compares driving and parking with an Uber there and back. Parking is days × the lot's daily rate. The Uber is your median fare to that airport since the move (2026-05-01), about 12% more after a 10pm landing, ×1.35 for two travellers, less any unused Uber Cash that month. Within 10% it's a close call, and only then do a late landing (lean park) or snow on the day back (lean Uber) tip it. The break-even ("take the Uber only if each leg is under $X") is shown so the choice stays yours. Each night, a trip leaving within 12 days has its airport's rates page read once, and parking reservation emails are matched to the trip; from 7 days out a missing or mismatched reservation is flagged (`AR|`).
+
+## 17. Finances (November–December 2026)
 
 - **Budget (`Budget.js`):** reads the budget tracker's **Household Split** tab live and by label. The old Tracker tab is retired: Bills, Accounts, reminders, the morning email, Chat and the Finance overview all read Household Split now.
   - **At a glance:** take-home, shared costs, what goes into Joint, and what's left over, in whole dollars; where each paycheck goes; pie charts of the household's take-home and of shared costs by category; shared costs by type with the set-asides; and the checks (Joint balances, bills missing a field, the settle-up, whether VERA's figures match the sheet's).
@@ -1145,6 +1170,15 @@ Change only column B. The full list of keys is in the appendix (§22).
   - **New tabs:** *Points History* (every balance change) and *Perk Uses* (one row per perk per cycle).
   - **Nightly flags:** points expiring (90 days), status renewing (60), and the annual fee (30, with what the perks paid back).
 - **Phone plan, Planned Purchases, planner Goals and Net worth** read their own sheets; the planner is read live and never written.
+
+- **Subscriptions (`Subscriptions.js`).** One row per subscription, and the question each answers is "what do we really pay?". How it's paid decides where it counts:
+  - **Card:** if a card credit (Card Perks) pays for it, the cost shown is after the credit; one credit shared by several subscriptions is split cheapest first. Each night, a credit a subscription used this period is marked used in Card Perks, which closes its "use it or lose it" flag.
+  - **Verizon perk:** shown at its own price but $0 to the Budget and to "You pay", because the phone bill already counts it as one total; never a Bills row, never a charge reminder.
+  - **Included** (Prime Video with Prime): $0. **Someone else:** kept for reference, out of every total, Bills, the Budget and credits.
+  - **End dates:** a trial is flagged 3 days before it becomes the full price, an intro price 7 days before, and a cancel date simply ends the row. A card credit that subscriptions rely on is flagged 30 days before the card's annual fee month.
+  - Bills stay the money record and Card Perks the credit record; Subscriptions links to both rather than copying them.
+- **Gift cards (`GiftCards.js`).** Balances never touch the Budget or net worth. The card number and PIN live only in the sheet: the page gets the last 4 digits, and a single POST (`gc_reveal`) shows one card's numbers for 30 seconds. Chat, flags and the shopping-list notes only ever say `••••4417`. A card bought for someone who signs in is hidden from them by default. Each night the last 3 days of mail are checked for e-gift cards received (at most 5 read a night, each once); a find waits for you to add it. Flags at 30 and 7 days before money left expires.
+- **Home & seasonal (`HomePurchases.js`).** Each receipt line is a grocery, a supply or a home thing. Home things never enter the pantry: they go to *Home Purchases* and count against their own budget line, and the tax paid is shared across the three kinds in proportion. Each home line gets a season guessed from its name; about 8 weeks before a season, a flag lists what was bought last time and what it cost.
 
 ## 18. Places, Gifts, Life & Career
 
@@ -1370,6 +1404,12 @@ What ARIA needs: its task must price those trips daily. The block to paste into 
 
 ---
 
+### System checks: IDs, Drive saving, API health
+
+- **One ID maker.** Every new row ID is a prefix, the date and 8 hex characters from a UUID, so two rows made in the same second can't collide. The nightly ID check raises one flag per tab that still has duplicates, and System › Checks › ID check's **Fix** renames only the later row, and only when nothing else points at that ID.
+- **Drive saving (`DriveSave.js`).** Every kind of upload has its folder under VERA › Docs › Files (notes, vault, prescriptions, parking spots). Each night a test file is saved and removed; a failure raises `DRIVE|SAVE`, a missing folder `DRIVE|FOLDER|<kind>`, and both clear once fixed. Photos that are only read (gift cards, receipts) are never kept.
+- **API health by cadence.** Each source is judged by how often VERA uses it (daily, weekly, on demand, retired), so a weekly source isn't "late" on day two, and a source between uses shows Idle rather than failing.
+
 ## 21. Your Assistants and How They Connect
 
 VERA is one of six assistants. Each runs on its own and keeps its own data; this section records every place two of them touch, who writes what, and what breaks when a link is missing. The dashboard's Home roster ("Your assistants") links each one from a Config row `roster_link_<name>` (a link or a bare sheet ID, read at run time, never written in the repo).
@@ -1537,7 +1577,65 @@ System › Checks › **Run log** answers "did VERA's own scheduled jobs run, an
 
 ---
 
-## 22. Appendix: Developer Reference
+## 22. AI: One Gateway, and Running Without It
+
+### Why one gateway
+
+Every AI request goes through `veraAiFetch_(task, options)` in `AiGateway.js`. Each call site names a task (`flags`, `chat`, `receipt_read`, `trip_brief`…); the task decides the tier (Fast or Smart) and which feature it belongs to. The gateway then decides the mode, the provider and the model, and translates Gemini's requests and replies to and from Claude's shape, so no call site knows which AI answered. A test fails the build if any other file calls an AI provider directly or names a model.
+
+When nothing can be sent (AI off, no key, both providers down), the gateway answers **503 `vera_ai_off`**. Callers already treated a non-200 as "AI failed", so every no-AI version hangs off an existing failure path rather than a new one.
+
+### The rules it applies
+
+| Rule | How it works, and why |
+|---|---|
+| Mode | **AI on** (primary, then backup, then no-AI), **Backup only**, **AI off**. Set for the whole household on the owner-only AI page. |
+| Failover | 3 failures in 10 minutes skips a provider for 15 minutes, with a Slack note. Network errors, 401/403/408/429 and 5xx count; a 400 is the caller's mistake and is returned as-is. |
+| Spend cap | A daily cap (default $0.25); when it's reached, switch to the backup or to no-AI. A model with no known price is counted at a high price, so the cap errs on the safe side. |
+| Never AI | Per feature, once that feature has a no-AI version. Before that, the option is greyed out. |
+| Switching | Typing the mode's word to confirm; when a job is running or due, the switch waits until it finishes (30 minutes at most). Each run reads its settings once, so a run always finishes on the setting it started with. Every switch goes to the System Log and Slack, with Undo for 5 minutes. |
+
+Keys stay in Script Properties; the page shows only whether each is present.
+
+### Design rules for the no-AI versions
+
+1. **Fall back on "AI unavailable", never on a bad answer.** A timeout or `vera_ai_off` uses the plain version; a malformed reply stays an error, so bugs stay visible.
+2. **A wrong answer costs more than none.** Plain readers return nothing when unsure. Web checks keep the last value (the saved parking rate, the perk as tracked); a booking email that isn't clearly readable becomes a "Check this booking" flag, not a row.
+3. **Suggestions go where you review them.** Packing offers the closest past trip's list to copy, meals are picks you keep or untick, trip recommendations land as pending, gift ideas are shown but not saved. Nothing made without AI is written as a final answer.
+4. **Everything says so.** "Written without AI", "Read without AI", "From your history, without AI".
+5. **Learn from AI while it's there.** Photos, Chat, booking emails and the inbox keep plain rules learned from AI's own results (the VERA Rules tab). A rule is kept only if it reproduces what AI read from the same input; two corrections in a row send it to review. Only the pattern is stored, never the photo, message or email.
+
+### What each feature does without AI
+
+| Feature | Without AI | File |
+|---|---|---|
+| Photos (receipts, cards, labels) | Google Drive reads the text, then plain readers and learned rules; you check each field | `PhotoRead.js` |
+| Chat | Set commands and learned phrasings, through Chat's own actions | `ChatNoAi.js` |
+| Booking emails | The airline's or hotel's schema.org markup, then learned sender layouts; unsure → held flag; unreadable → queued for AI | `EmailNoAi.js` |
+| Inbox sorting | Senders learned from AI sorts (your label changes win), unsubscribe links → Promotional; no draft replies | `EmailNoAi.js` |
+| Flags and briefings | Plain templates: flags, the day in order, weekly trend, monthly note, health note, travel day, weekend memo | `BriefNoAi.js` |
+| Packing, meals, trip ideas, gifts | The household's own history | `HistoryNoAi.js` |
+| Web checks | Plain page reading; unsure → keep the last value | `WebNoAi.js` |
+| Suggestions | Needs AI | — |
+
+## 23. How VERA Learns
+
+VERA learns from what you do, and the rule is the same everywhere: it **suggests**, and never acts on a lesson silently. Everything it has learned is listed in System › Checks › What VERA learned, where each lesson can be forgotten.
+
+| What | From | What changes |
+|---|---|---|
+| Flag kinds | Flags you ignore, snooze or resolve. Patterns are compared with dates and wording stripped, so "Pay the water bill (due 12/3)" and "(due 1/3)" are one kind. | A kind you keep ignoring drifts down. A quietened kind stays in Flags but leaves the morning email until you choose Keep showing these. A weekly line says what changed. |
+| Snooze habits | The same snooze for a kind of flag 3 times in a row | That snooze is offered first, in the Flags menu and on Slack. Nothing is snoozed for you. |
+| Check-in time | Answering the morning check-in 45+ minutes late, usually | A later time is suggested, with Move it / Not now |
+| Receipts | A group or season you change on a receipt item; the same card twice in a row at a store | The next receipt starts that way; that card is suggested at that store |
+| Where you shop | Jot, Chat, Used it | The usual store per item, with a Move hint on Shopping |
+| Recurring tasks | Doing one on your own schedule | A new repeat is suggested |
+| Dinners | Again / Skip ratings, picks you replace, nights you eat out | Suggest week brings back favourites, drops replaced meals, keeps your usual nights out |
+| AI's own readings | Photos, Chat, booking emails, inbox sorts (Section 22) | Plain rules used when AI is off |
+
+Lessons live in the VERA State tab (`LEARN_*` keys) and the VERA Rules tab. A lesson that stops matching (a rule corrected twice, a habit that changes) goes back to review rather than being applied wrongly.
+
+## 24. Appendix: Developer Reference
 
 > Carried over from the old developer cheat sheet (last updated November 1, 2026). Modules added since are covered in sections 15–20.
 

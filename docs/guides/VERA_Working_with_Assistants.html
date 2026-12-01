@@ -107,14 +107,15 @@
   .who.willa { color: #9fe0bb; border-color: #23784a; background: #0f3322; }
   .who.hailey { color: #ffc89e; border-color: #a35a24; background: #3a2010; }
   .who.tess, .who.pies { color: #cdbcff; border-color: #5a43a8; background: #231a4a; }
+  .who.agora { color: #9fe6e6; border-color: #1f7a7a; background: #0c2c2c; }
   .when { color: var(--mute); font-size: 12.5px; }
   @media print {
     .day > * { padding: 3px 6px; font-size: 9.5px; } .day { grid-template-columns: 60px 1fr; }
     ol.steps { gap: 3px; } ol.steps > li { padding: 4px 6px; font-size: 9.5px; grid-template-columns: 18px 1fr; gap: 6px; color: #2a3046; }
     ol.steps > li::before { width: 16px; height: 16px; font-size: 9px; color: #14182a; }
     .who { font-size: 8px; padding: 0 5px; }
-    .who.you, .who.vera, .who.aria, .who.willa, .who.tess, .who.pies, .who.hailey { background: #fff; }
-    .who.you { color: #7a5a00; } .who.vera { color: #2b3d70; } .who.aria { color: #1d4fa8; } .who.willa { color: #1d6b40; } .who.tess, .who.pies { color: #4b3596; } .who.hailey { color: #8a4510; }
+    .who.you, .who.vera, .who.aria, .who.willa, .who.tess, .who.pies, .who.hailey, .who.agora { background: #fff; }
+    .who.you { color: #7a5a00; } .who.vera { color: #2b3d70; } .who.aria { color: #1d4fa8; } .who.willa { color: #1d6b40; } .who.tess, .who.pies { color: #4b3596; } .who.hailey { color: #8a4510; } .who.agora { color: #136a6a; }
     .when { font-size: 8.5px; }
   }
 </style>
@@ -122,7 +123,7 @@
 <header class="top">
   <span class="brand">VERA · Working with your assistants</span>
   <h1>Who does what, step by step</h1>
-  <p>VERA works alongside ARIA (flights and hotels), WILLA (money plans), TESS (job search) and PIES (work); HAILEY (home search) runs on its own. This guide follows each job from start to finish and shows whose turn it is at every step: <span class="who you">YOU</span><span class="who vera">VERA</span><span class="who aria">ARIA</span><span class="who willa">WILLA</span><span class="who tess">TESS</span><span class="who pies">PIES</span>. How the links are built is in the System Documentation, §21.</p>
+  <p>VERA works alongside ARIA (flights and hotels), WILLA (money plans), TESS (job search), PIES (work) and the AGORA language teachers; HAILEY (home search) runs on its own. This guide follows each job from start to finish and shows whose turn it is at every step: <span class="who you">YOU</span><span class="who vera">VERA</span><span class="who aria">ARIA</span><span class="who willa">WILLA</span><span class="who tess">TESS</span><span class="who pies">PIES</span><span class="who agora">AGORA</span>. How the links are built is in the System Documentation, §21.</p>
 </header>
 
 <nav class="toc" aria-label="Sections">
@@ -133,6 +134,7 @@
   <a href="#pies" style="--c:var(--career)"><span class="dot"></span>🗂️ Work wins (PIES)</a>
   <a href="#money" style="--c:var(--money)"><span class="dot"></span>💰 Money (WILLA)</a>
   <a href="#home" style="--c:var(--home)"><span class="dot"></span>🏠 Home search (HAILEY)</a>
+  <a href="#agora" style="--c:var(--life)"><span class="dot"></span>🗣️ Languages (AGORA)</a>
   <a href="#fix" style="--c:var(--system)"><span class="dot"></span>🔧 When a link breaks</a>
 </nav>
 
@@ -150,6 +152,7 @@
     <b>Fridays 7 PM</b><span><span class="who hailey">HAILEY</span>The weekly home digest.</span>
     <b>1st &amp; 15th</b><span><span class="who tess">TESS</span>Evening: the calibration review emails suggested changes to TESS's settings. Nothing changes until you approve.</span>
   </div>
+  <p class="note">If VERA's own AI is off or down, VERA's side of each job keeps going: it still reads what ARIA found, raises the Book now flags and reads the planner and the job tracker. The assistants run on their own and aren't affected by VERA's AI setting.</p>
 </section>
 
 <section class="grp" id="trip" style="--c:var(--travel)">
@@ -175,8 +178,10 @@
     <li><div><span class="who aria">ARIA</span>ARIA adds every calendar trip to its list as a <b>Draft</b>. A Draft isn't priced yet.</div></li>
     <li><div><span class="who you">YOU</span>To have its flights watched: Travel › My Trips › the trip › <b>Ask ARIA</b>. VERA fills in airports, travellers and a price ceiling from the trip budget; check them and send.</div></li>
     <li><div><span class="who aria">ARIA</span>From the next morning it watches. Low flags such as 🛫 <b>Add airports</b> or 💲 <b>Set a price ceiling</b> mean ARIA needs that before it can price. You can also fill the yellow cells in ARIA's Watchlist yourself; ARIA never overwrites them.</div></li>
+    <li><div><span class="who you">YOU</span><span class="who aria">ARIA</span>Something changed? On the watched trip, tap <b>✎ Change</b> to change its ceiling, airports, travellers, flex days or airlines; ARIA picks up the change on its next run. The trip shows the cheapest fares with a carry-on (flip through up to three airlines) next to the best fare on your own airline.</div></li>
     <li><div><span class="who aria">ARIA</span><span class="who you">YOU</span>👀 <b>Set up a SlickTrip watch</b>: ARIA never creates price watches itself. Create one in SlickTrip for the trip and paste its Watch ID into the trip's row in ARIA's Watchlist. Until then ARIA still prices it by search.</div></li>
     <li><div><span class="who you">YOU</span>Same as above from here: Book now → book → the confirmation email closes the loop. Then 🛑 <b>Stop the SlickTrip watch</b> asks you to stop that watch in SlickTrip. Driving? ARIA skips the trip.</div></li>
+    <li><div><span class="who you">YOU</span>Not going after all? <b>Stop watching</b> asks whether to <b>Pause</b> it (back to Draft, so it can be watched again later) or <b>Drop</b> it.</div></li>
     <li><div><span class="who you">YOU</span>Nights with no place to sleep show under <b>Still to book</b> on the trip's Summary. Tap <b>🏨 Watch this stay</b>: VERA fills in the place, check-in, nights and travellers; add a most-per-night if you like, and send.</div></li>
     <li><div><span class="who aria">ARIA</span><span class="who you">YOU</span>From the next morning ARIA prices hotels there; the best price shows on the stay. <b>🏨 Book this stay</b> (flag and Slack) means a good price: book it yourself. Once the hotel is in the itinerary VERA tells ARIA "booked" and it stops.</div></li>
   </ol>
@@ -221,6 +226,18 @@
   <p class="lead">HAILEY works on its own: nothing goes between it and VERA. Change markets, budgets and alert lines in HAILEY's own sheet; HAILEY emails you an alert when a home crosses one, and a digest every Friday.</p>
 </section>
 
+<section class="grp" id="agora" style="--c:var(--life)">
+  <h2><span class="chip">🗣️</span>Language practice with AGORA</h2>
+  <p class="lead">Each language has its own teacher app (ÉLISE for French; GRETA and BEA to come). You learn in the app; VERA only keeps count. Life › Learn › Lounge.</p>
+  <ol class="steps">
+    <li><div><span class="who you">YOU</span><span class="who agora">AGORA</span>Practise in the teacher's app. It writes the day's minutes and theme into its own practice log.</div></li>
+    <li><div><span class="who vera">VERA</span>At 11 PM VERA reads the last 7 days of each log and marks the practice on that language's Growth goal. A day that grew only adds the extra minutes. VERA never writes to the app's sheet.</div></li>
+    <li><div><span class="who you">YOU</span>The Lounge shows where you stand with each teacher: chatting (practised today), waiting, dozing (behind your weekly target) or proud (target met), with this month's lessons, her level against the goal, and one free slot today for the teacher you practised least. Tap her to open her app.</div></li>
+    <li><div><span class="who vera">VERA</span>A trip within 45 days to a country that speaks her language brings her forward with a countdown, and the trip's Summary shows her too.</div></li>
+  </ol>
+  <p class="note">System › Checks › Agent health ends with a quiet AGORA roll call and what last night's practice sync did. Adding a teacher is one item in the Config row <code>practice_logs</code>.</p>
+</section>
+
 <section class="grp" id="fix" style="--c:var(--system)">
   <h2><span class="chip">🔧</span>When a link breaks</h2>
   <div class="tablewrap"><table class="ref">
@@ -237,7 +254,7 @@
   </table></div>
 </section>
 
-<footer>VERA · working with your assistants · updated November 2026 · <a href="VERA_in_5_Minutes.html">VERA in 5 minutes</a> · <a href="VERA_Quick_User_Guide.html">User guide</a> · <a href="VERA_Quick_Reference.html">Cheat sheet</a> · <a href="VERA_Documentation.md">System Documentation</a></footer>
+<footer>VERA · working with your assistants · updated December 2026 · <a href="VERA_in_5_Minutes.html">VERA in 5 minutes</a> · <a href="VERA_Quick_User_Guide.html">User guide</a> · <a href="VERA_Quick_Reference.html">Cheat sheet</a> · <a href="VERA_Documentation.md">System Documentation</a></footer>
 
 </div>
 </body>
