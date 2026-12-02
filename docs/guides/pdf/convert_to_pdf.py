@@ -15,6 +15,7 @@ from reportlab.platypus import (
 )
 from reportlab.lib.enums import TA_LEFT, TA_CENTER
 from reportlab.platypus.flowables import KeepTogether
+from reportlab.platypus import Image as RLImage
 
 # ── Colour palette ────────────────────────────────────────────────────────────
 VERA_PURPLE   = colors.HexColor('#c9a84c')  # VERA gold accent (name kept)
@@ -303,6 +304,25 @@ def convert(md_path, pdf_path):
         if line.startswith('#### '):
             text = line[5:].strip()
             story.append(Paragraph(inline_md(text), styles['h4']))
+            i += 1
+            continue
+
+        # ── Image: ![caption](path), a diagram scaled to the page width ──────
+        m_img = re.match(r'^!\[([^\]]*)\]\(([^)]+)\)\s*$', line.strip())
+        if m_img:
+            img_path = os.path.join(os.path.dirname(os.path.abspath(md_path)), m_img.group(2))
+            if os.path.exists(img_path):
+                from reportlab.lib.utils import ImageReader
+                iw, ih = ImageReader(img_path).getSize()
+                width = letter[0] - 1.3 * inch
+                height = width * ih / iw
+                if height > 8.4 * inch:            # a tall diagram fits the page instead
+                    height = 8.4 * inch; width = height * iw / ih
+                flow = [RLImage(img_path, width=width, height=height)]
+                if m_img.group(1):
+                    flow.append(Paragraph('<i>' + inline_md(m_img.group(1)) + '</i>', styles['body']))
+                story.append(KeepTogether(flow))
+                add_spacer(8)
             i += 1
             continue
 

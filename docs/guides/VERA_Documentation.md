@@ -30,13 +30,28 @@
 19. [Family Planning & the Cycle Tracker](#19-family-planning--the-cycle-tracker)
 20. [Dashboards, Navigation & Notifications](#20-dashboards-navigation--notifications)
 21. [Your Assistants and How They Connect](#21-your-assistants-and-how-they-connect)
-22. [AI: One Gateway, and Running Without It](#22-ai-one-gateway-and-running-without-it)
-23. [How VERA Learns](#23-how-vera-learns)
-24. [Appendix: Developer Reference](#24-appendix-developer-reference)
+22. [How VERA Communicates](#22-how-vera-communicates)
+23. [AI: One Gateway, and Running Without It](#23-ai-one-gateway-and-running-without-it)
+24. [How VERA Learns](#24-how-vera-learns)
+25. [Appendix: Developer Reference](#25-appendix-developer-reference)
 
 ---
 
 ## 1. Design Philosophy
+
+### The whole system on one page
+
+![The whole system: what VERA reads, where it decides, the AI gateway, and where it tells you and writes](diagrams/system.png)
+
+VERA is one Google Apps Script project over one Google Sheet. It **reads widely** (calendars, Gmail, Drive, the assistants' sheets, the web), **decides in one place** (triggers start the nightly run, the hourly check and the morning email; rules run first, and anything that needs judgment goes to AI through one gateway), and **tells you once, in the right place** (the dashboards hold everything; email and Slack carry only what's worth the interruption). Five rules shape every feature:
+
+| Rule | What it means | Where it shows |
+|---|---|---|
+| 1. The sheet is the database | Every tab is a table you can open, edit and audit. The Config tab holds every setting. | Section 14, the Appendix's tab list |
+| 2. Read widely, write narrowly | Sources are read; VERA writes only its own tabs, rows you asked for, its own calendar, and requests to ARIA. The other assistants' sheets are never written. | Section 21 |
+| 3. Nothing important rests on one service | Rules run before AI; AI has a backup and a no-AI version; the nightly run continues itself in parts and a watchdog reports what didn't run. | Sections 2, 23 |
+| 4. Suggest, don't act | Learned habits, no-AI results and anything hard to undo wait for you: picks to keep, pending suggestions, "reply yes to confirm". | Sections 23, 24 |
+| 5. One home per message | Each kind of message goes to one place, once; pushes are rationed and the rest waits for the morning email. | Section 22 |
 
 ### Why Google Apps Script?
 
@@ -79,9 +94,9 @@ The split is intentional and deliberate:
 |---|---|
 | Rule-based | Escalation aging (3d/7d thresholds), pacing mode miss scoring, pattern recognition triggers, reminder cooldowns, flight status polling, PTO calculation, bill due-date detection |
 | AI-assisted (Claude, with Gemini as backup) | Nightly flag generation, chat responses, packing list generation, weekend planning memos, monthly review synthesis, Explorer daily discovery, reading photos and booking emails |
-| Without AI (since December 2026) | A plain version of almost every AI feature, used when AI is off, over the spend cap or unreachable: see Section 22 |
+| Without AI (since December 2026) | A plain version of almost every AI feature, used when AI is off, over the spend cap or unreachable: see Section 23 |
 
-Rule-based checks run first, every night, regardless of AI availability. Every AI call goes through one gateway (Section 22), which tries the primary AI, then the backup. When neither can answer, the feature falls back to its no-AI version instead of producing nothing: plain flags for overdue and due tasks, the day in order, the weekly trend from the numbers. Only Suggestions has no version without AI.
+Rule-based checks run first, every night, regardless of AI availability. Every AI call goes through one gateway (Section 23), which tries the primary AI, then the backup. When neither can answer, the feature falls back to its no-AI version instead of producing nothing: plain flags for overdue and due tasks, the day in order, the weekly trend from the numbers. Only Suggestions has no version without AI.
 
 ### Why no build pipeline?
 
@@ -98,7 +113,7 @@ The trade-off is a slightly longer initial parse time for Babel in the browser. 
 
 ## 2. The Nightly Intelligence Pipeline
 
-`nightlyRun()` fires at 11pm daily via the Apps Script time-based trigger installed by `setupTriggers()`. It is the orchestration function: it runs every pre-computation step in order, then calls Claude, then writes flags.
+`nightlyRun()` fires at 11pm daily via the Apps Script time-based trigger installed by `setupTriggers()`. It is the orchestration function: it runs every pre-computation step in order, then asks the AI gateway for flags (Claude, then Gemini, then the plain no-AI flags: Section 23), then writes them.
 
 All pre-computation steps (Steps -1 through 0q) are wrapped in individual `try/catch` blocks. Failures are pushed into a `stepFailures` array and reported to `#vera-logs` at the end of the run — they do not abort the pipeline. Steps 1–4 (data collection, Claude call, flag write) are inside a single outer `try/catch`; a failure here sends an error email to `CONFIG.MORNING_NUDGE_EMAIL` and a failure message to `#vera-logs`.
 
@@ -134,7 +149,7 @@ Reads Ahmed's work calendar (default: `Verizon Calendar`) and classifies all-day
 
 ### Step 0c: `runExplorer_()`
 
-Calls Claude in "discovery mode" — a separate prompt (built by `buildExplorerPrompt_()`) that asks Claude to surface 2–3 non-obvious, forward-looking observations connecting goals, tasks, calendar, and the Shared Interest Ledger. Uses a date-keyed entry in `Reminders Memory` to fire at most once per day. Output is delivered via `sendNudge_()` — Slack if configured, email otherwise.
+Asks AI, through the gateway as the task `explorer`, in "discovery mode" — a separate prompt (built by `buildExplorerPrompt_()`) that asks Claude to surface 2–3 non-obvious, forward-looking observations connecting goals, tasks, calendar, and the Shared Interest Ledger. Uses a date-keyed entry in `Reminders Memory` to fire at most once per day. Output is delivered via `sendNudge_()` — Slack if configured, email otherwise. Daily Discovery has no version without AI: when the gateway can't answer, that day simply has none.
 
 ### Step 0d: `getSuppressedKeyPatterns_()`
 
@@ -361,7 +376,7 @@ If `events.length === 0 && tasks.length === 0 && summaries.length === 0`, the Cl
 
 ### Steps 2 & 3: `generateFlags()` — Claude API call
 
-`generateFlags()` in `Claude.js` calls `buildPrompt()` to assemble the full context string, then sends it through the AI gateway as the task `flags` (Section 22). The `suppressedPatterns` array from Step 0d is passed in and injected as a "SUPPRESSED TOPICS" block in the prompt. The response is expected to be a raw JSON array — `parseFlags()` strips any markdown fences and JSON-parses the result.
+`generateFlags()` in `Claude.js` calls `buildPrompt()` to assemble the full context string, then sends it through the AI gateway as the task `flags` (Section 23). The `suppressedPatterns` array from Step 0d is passed in and injected as a "SUPPRESSED TOPICS" block in the prompt. The response is expected to be a raw JSON array — `parseFlags()` strips any markdown fences and JSON-parses the result.
 
 **When no AI can answer** (no connection, a timeout, rate limiting, a server error, or the gateway's `vera_ai_off`), `generateFlags()` returns `bnFlags_()` from `BriefNoAi.js` instead: overdue tasks (High after a week late), tasks due today or tomorrow, untouched tasks, and calendar invitations not yet answered within the week (High within 2 days), at most 10, each marked "Written without AI". A bad *answer* (a 400, unparseable JSON) does not fall back: that is a bug to see, not to paper over. Last night's flags are cleared from the nightly stash before the call, so a failed night can never write yesterday's flags again.
 
@@ -650,7 +665,7 @@ Always calls `markSent_(ruleKey, message)` after delivery to record the send in 
 
 `hourlyCheck()` contains an additional gate: `if (day === 3 && hour === cfg['weekend_planner_hour'])`, which calls `runWeekendPlanner_()`. This fires every Wednesday at the configured hour (default 8am). The planner uses a 9000-minute cooldown in `Reminders Memory` (approximately 6.25 days) to prevent double-sends.
 
-`runWeekendPlanner_()` assembles clear weekend windows (via `findClearWindows_()` filtered to windows that touch a Friday or Monday), computes the intensity signal, reads goals, the Shared Interest Ledger, and PTO stats, then calls Claude to generate a "Weekend Decision Memo" with three archetypes:
+`runWeekendPlanner_()` assembles clear weekend windows (via `findClearWindows_()` filtered to windows that touch a Friday or Monday), computes the intensity signal, reads goals, the Shared Interest Ledger, and PTO stats, then asks AI (the gateway task `weekend_memo`) to generate a "Weekend Decision Memo" with three archetypes. When no AI can answer, `bnWeekendMemo_()` writes a plain memo from the same inputs (the weekend, what's planned, your wishes) and it is sent all the same:
 - **THE EXTENSION**: goal-anchored activity
 - **THE CONTRAST**: rest/recharge (weighted heavier if intensity is high)
 - **THE PROTOTYPE**: new experience not in the Interest Ledger
@@ -726,11 +741,13 @@ Chat history is stored per session in Script Properties under the key `CHAT_HIST
 
 ### Web search
 
-When `VERA_SEARCH_API_KEY` is configured in Script Properties, the `WEB_SEARCH_TOOL_` is appended to the Claude API call's `tools` array. Claude can invoke it for real-time or location-specific queries. A PII scrub (email, phone, SSN regex) runs on every query before it leaves Apps Script. The engine is configurable via `VERA_SEARCH_ENGINE` Script Property (`'serper'` or `'tavily'`, default `'serper'`).
+When `VERA_SEARCH_API_KEY` is configured in Script Properties, the `WEB_SEARCH_TOOL_` is appended to the request's `tools` array. The gateway passes tools to either provider (Gemini's function calls are translated back to Claude's `tool_use` blocks), so the AI can invoke it for real-time or location-specific queries. A PII scrub (email, phone, SSN regex) runs on every query before it leaves Apps Script. The engine is configurable via `VERA_SEARCH_ENGINE` Script Property (`'serper'` or `'tavily'`, default `'serper'`).
 
 ---
 
 ## 9. Slack Integration Architecture
+
+> How Slack fits with email, the dashboards and act-now (which message goes where, when, and why) is in Section 22. This section is the Slack plumbing.
 
 ### Inbound (user → VERA)
 
@@ -792,7 +809,7 @@ Runs every 30 minutes via the `runEmailScan_` trigger (only when `email_parser_e
 4. Per-email response: `confidence >= HIGH_CONF (0.85)` → auto-process (write/enrich itinerary row); `LOW_CONF (0.60) <= confidence < HIGH_CONF` → hold and write a flag for manual confirmation; `confidence < LOW_CONF` → discard silently
 5. Marks every processed email in `Processed Emails` tab with outcome and mode
 
-The email body is truncated to `MAX_SIGNAL_CHARS = 2500` characters before sending to Claude. The warning in `setupTriggers()` notes that with emails per day up to the 50-thread search limit and 30-minute intervals, this could generate up to 144 Claude API calls per day — the config key `email_parser_enabled` defaults to `'false'`.
+The email body is truncated to `MAX_SIGNAL_CHARS = 2500` characters before sending to Claude. The warning in `setupTriggers()` notes that with emails per day up to the 50-thread search limit and 30-minute intervals, this could generate up to 144 AI calls per day (gateway task `email_parse`, counted against the daily spend cap) — the config key `email_parser_enabled` defaults to `'false'`. Without AI, booking emails are read from their schema.org markup and layouts learned from AI; anything unsure becomes a "Check this booking" flag (Section 23).
 
 ### Pre-trip briefing — `checkPreTripBriefings_()`
 
@@ -999,7 +1016,8 @@ Read by `PropertiesService.getScriptProperties()`. These are set once in the App
 | Property | Used by | Purpose |
 |---|---|---|
 | `VERA_SHEET_ID` | `Code.js` (`CONFIG.SHEET_ID`) | The Life OS Google Sheet ID (needed before the Config tab can be read) |
-| `CLAUDE_API_KEY` | `Claude.js` | Anthropic API key |
+| `CLAUDE_API_KEY` | `AiGateway.js` | Claude key, used only by the AI gateway |
+| `GEMINI_API_KEY` | `AiGateway.js` | Gemini key (a paid key: on the free tier Google may use what's sent), used only by the AI gateway |
 | `VERA_WEB_TOKEN` | `WebApp.js` | The owner's token; a dashboard request carries it or a person's sign-in code |
 | `VERA_USER_TOKENS` | `People.js` | Everyone's sign-in codes as fingerprints only, and each person's view (System › People & access) |
 | `SLACK_VERIFICATION_TOKEN` | `People.js` | Optional: once set, Slack's own posts to VERA must carry it |
@@ -1228,6 +1246,8 @@ Change only column B. The full list of keys is in the appendix (§22).
 - **Notifications:** every message is listed in `NOTIF_REGISTRY` (`Code.js`) with a default channel; Config `notif_<key>_channel`, `notif_<key>_enabled` and `notif_<key>_while_away` override it (and `notif_<key>_delivery`, #250), and System › Notifications edits them.
 
 ### Notifications: one home per kind (`Notify.js`, #250)
+
+> The framework (channels, audiences, the routing order, the day's timeline and every kind) is in Section 22. This subsection keeps the settings and message details.
 
 Every kind in `NOTIF_REGISTRY` (Code.js) has one home, chosen in **System › Settings › Notifications**. The kinds are grouped by category, with **Act now** between Travel and Routines. Each row has:
 
@@ -1577,13 +1597,168 @@ System › Checks › **Run log** answers "did VERA's own scheduled jobs run, an
 
 ---
 
-## 22. AI: One Gateway, and Running Without It
+## 22. How VERA Communicates
+
+### The idea
+
+VERA has a lot to say and you have little attention. So every **kind** of message has exactly **one home**, pushes are rationed, and anything that isn't urgent waits for the morning email. The dashboards hold everything at all times; email and Slack carry only what's worth the interruption. The same message is never sent twice to two places.
+
+### Channels and audiences
+
+| Outlet | What goes there | Who gets it | How you answer |
+|---|---|---|---|
+| **Morning email** (7 AM, `MorningEmail.js`) | Needs you today, your day in order, this week, what was held overnight, and the email-home kinds | You (`morning_nudge_email`) | Open Needs you in VERA |
+| **Trip emails** | 48 hours before (pre-trip brief), the night before (with the leaving-home list), each travel day, after you're home | You; Victoria and other travellers only when switched on for that trip; any address you add (System › Trip emails) | Read |
+| **Long reads** | Weekend memo (Wednesday), weekly trend (Sunday), monthly review (the 1st), health insight | You, by email | Read |
+| **#vera-chat** | Chat in both directions; morning, evening and gym check-ins | You, and the Slack members allowed to chat | Buttons, Choose menus, typed replies |
+| **#vera-notifications** | Pushes: High flags, bills due, packing, briefings, leaving home, movement | You | Done / Skip, Snooze, Open |
+| **#vera-act-now** | A decision with a clock on it: ARIA Book now and price drops, VERA's own deadlines, WILLA, HAILEY and TESS standouts and follow-ups | You | Done, Later, Remind me at…, Open |
+| **#vera-logs** | Nightly summary, errors, the watchdog, an assistant down, AI failover and AI mode switches | You | Read |
+| **A private channel** | Cycle reminders (only while Family Planning is on Trying) | The two of you | Read |
+| **Dashboards** | Everything, always: Needs you, Flags, every area | You (full); Victoria (lite, what her view allows) | Tap |
+| **VERA calendar** | Buffer days and accepted PTO picks | Whoever shares the calendar | Delete to decline |
+
+### Routing: one home, then the gate
+
+![How one message is routed: system, off, long read, email home, away, check-in, quiet hours, the daily cap, then send](diagrams/routing.png)
+
+Each kind in `NOTIF_REGISTRY` (Code.js) has three settings in System › Settings › Notifications: **where** (Slack, Morning email or Off: `notif_<key>_delivery`), the **Slack channel** (`notif_<key>_channel`) and **while away** (Send, Hold, or Send if due). Before anything is pushed, `notifGate_()` (Notify.js) asks, in this order, and the first answer wins:
+
+1. **A system message** (nightly summary, errors, the watchdog, the morning briefing)? Always sent: it's how you'd find out the gate broke something.
+2. **Switched off** (or its feature is off in Feature Flags)? Dropped.
+3. **A long read?** Sent, by email.
+4. **Home is the morning email?** Held for tomorrow's email.
+5. **Away mode holds it?** Held, and counted for the welcome-back catch-up.
+6. **A check-in?** Sent: it expects a reply, so it never waits.
+7. **Quiet hours** (`notif_quiet_start`–`notif_quiet_end`, 21:00–07:00)? Held for the email, unless it is "always".
+8. **Past the daily cap** (`notif_daily_cap`, 6 pushes)? Held for the email, unless it is "always".
+9. Otherwise **sent** to its channel, and counted.
+
+**"Always"** means the pre-trip and travel-day briefings, leaving home, ARIA Book now and every act-now kind (VERA's decision deadlines, WILLA, HAILEY and TESS standouts). Act-now has its own cap per assistant (`act_now_cap_<who>`, 3 a day); past it, an item waits for the morning email. Act-now items are posted once each.
+
+Held items wait under **Held for this email** with why they waited. Each night #vera-logs gets one line, e.g. "Yesterday: 5 pushes · 2 check-ins · 3 held for the email".
+
+### The day, the week and a trip
+
+| When | What | Where |
+|---|---|---|
+| 06:30 (08:30 at weekends) | Morning check-in: sleep, energy, mood | #vera-chat |
+| 07:00 | Morning email | Email |
+| From 07:30, every 3 hours to 22:00 | What ARIA found is read; a good fare → Book now | #vera-act-now |
+| 10:30, 13:30, 15:30 (workdays, work hours) | Movement, at most 3 a day | #vera-notifications |
+| Every 15 minutes | Check-in times, flight status on travel days | #vera-chat, #vera-notifications |
+| Every 30 minutes | Booking emails into itineraries (when switched on) | — |
+| Hourly | Reminders (bills, packing, leaving home) through the gate; the watchdog | By kind |
+| 18:00–23:00 | Gym check-in after a workout ends | #vera-chat |
+| 20:00 | Evening check-in | #vera-chat |
+| 21:00–07:00 | Quiet hours: pushes wait for the email | — |
+| 23:00 | Nightly run; its summary and yesterday's counts | #vera-logs |
+| Wednesday | Weekend memo (`weekend_planner_hour`) | Email |
+| Sunday | Weekly trend | Email |
+| The 1st | Monthly review | Email |
+| A trip | 48 hours before, the night before, each travel day, after you're home | Email (+ the briefing ping) |
+
+### Formats, and how you answer
+
+- **Compact Slack.** The morning check-in is one line per question with a **Choose** menu. Every other message keeps its first button to the right of the text, with the rest on the footer line (one button, or a ⋯ menu). A pick acts exactly like the button.
+- **Answering.** Movement has Done / Skip; act-now has Done / Later and **Remind me at…** (about 3 hours on, on the hour; an hour before a deadline when that's sooner; never after 9 PM). The evening check-in can be answered in words ("Gym, 45 min legs"). Chat in Slack is the same Chat as the dashboard.
+- **The email** has one layout that fits a phone, and is skipped only when every section is empty.
+- **Made without AI** says so: "Written without AI", "Read without AI", "From your history, without AI"; Chat replies show **Without AI**.
+- **Numbers stay masked** in every message: a gift card is `••••4417`, an ID shows its last 4.
+
+### System notices
+
+- **Nightly summary and error alerts:** locked; always sent to #vera-logs.
+- **The watchdog:** three paths, each switchable (a flag, the morning email, #vera-logs) when a job stops running or a feed goes quiet.
+- **An assistant down** (ARIA, TESS, HAILEY): late, failed, or back on time, to #vera-logs; Off keeps only the flag.
+- **AI:** a provider rested after repeated failures is posted to Slack (unless `ai_notify` is `no`); every AI mode switch, queued switch, cancel and undo goes to the System Log and #vera-logs.
+- **Health checks:** Drive saving and duplicate IDs raise flags (`DRIVE|SAVE`, `DRIVE|FOLDER|<kind>`, one per tab with duplicate IDs). Every job leaves a row in the Run Log.
+
+### Every kind, and where it goes by default
+
+Generated from `NOTIF_REGISTRY` and Notify.js. "Always" kinds go through quiet hours and the cap; a channel applies when the home is Slack.
+
+| Category | Kind | Default home | Channel | While away |
+|---|---|---|---|---|
+| Morning & Discovery | Morning Briefing | Always sent | #vera-notifications | Send |
+| Morning & Discovery | Daily Discovery | Morning email | #vera-notifications | Hold |
+| Wellness Reminders | Movement | Slack | #vera-notifications | Hold |
+| Wellness Reminders | Morning Check-in | Slack (check-in) | #vera-chat | Hold |
+| Wellness Reminders | Evening Mobility | Slack (check-in) | #vera-chat | Hold |
+| Wellness Reminders | Health–Performance Insight | Email | #vera-notifications | Hold |
+| Planning Nudges | Goal Check-in | Morning email | #vera-notifications | Hold |
+| Planning Nudges | Cycle Reminders | Slack | #vera-notifications | Hold |
+| Planning Nudges | Growth Nudge | Morning email | #vera-notifications | Hold |
+| Planning Nudges | Quarterly Money Check-in | Morning email | #vera-notifications | Hold |
+| Flags & Alerts | High Urgency Flags | Slack | #vera-notifications | Send if due |
+| Flags & Alerts | Medium Urgency Flags | Morning email | #vera-notifications | Hold |
+| Flags & Alerts | Low Urgency Flags | Morning email | #vera-notifications | Hold |
+| Flags & Alerts | Bill Due | Slack | #vera-notifications | Send if due |
+| Flags & Alerts | Certification Expiry | Morning email | #vera-notifications | Hold |
+| Flags & Alerts | Packing Reminder | Slack | #vera-notifications | Send |
+| Flags & Alerts | PTO Plan | Morning email | #vera-notifications | Send if due |
+| Flags & Alerts | Vehicle Renewals | Morning email | #vera-notifications | Send if due |
+| Flags & Alerts | Home Service Due | Morning email | #vera-notifications | Hold |
+| Flags & Alerts | Contract Expiry | Morning email | #vera-notifications | Send if due |
+| Flags & Alerts | Coupon Expiry | Morning email | #vera-notifications | Send if due |
+| Travel | Pre-Trip Briefing | Slack (always) | #vera-notifications | Send |
+| Travel | Travel Day Briefing | Slack (always) | #vera-notifications | Send |
+| Travel | Travel Documents | Morning email | #vera-notifications | Send |
+| Travel | Leaving Home | Slack (always) | #vera-notifications | Send |
+| Act now | ARIA Book Now | Slack (always) | #vera-act-now | Send |
+| Act now | ARIA Price Drop After Booking | Slack | #vera-act-now | Send |
+| Act now | HAILEY Standout Home | Slack (always) | #vera-act-now | Hold |
+| Act now | TESS Strong Match | Slack (always) | #vera-act-now | Hold |
+| Act now | HAILEY Home Off the Market | Slack | #vera-act-now | Hold |
+| Act now | TESS Application Update | Slack | #vera-act-now | Hold |
+| Act now | WILLA Money Decision | Slack (always) | #vera-act-now | Send if due |
+| Act now | VERA Decision Deadline | Slack (always) | #vera-act-now | Send if due |
+| System Health | ARIA Down | Slack | #vera-logs | Hold |
+| System Health | TESS Down | Slack | #vera-logs | Hold |
+| System Health | HAILEY Down | Slack | #vera-logs | Hold |
+| System Health | Watchdog → Flag | Always sent | a flag | Send |
+| System Health | Watchdog → Morning Email | Always sent | email | Send |
+| System Health | Watchdog → Slack | Always sent | #vera-logs | Send |
+| Routines | Weekend Memo | Email | email | Hold |
+| Routines | Gym Check-in | Slack (check-in) | #vera-chat | Hold |
+| Routines | Monthly Life Review | Email | #vera-notifications | Hold |
+| Routines | Weekly Trend Review | Email | #vera-notifications | Hold |
+| Routines | USPS Mail Scan | Morning email | #vera-notifications | Hold |
+| System Logs | Nightly Run Summary | Always sent | #vera-logs | Send |
+| System Logs | Error Alerts | Always sent | #vera-logs | Send |
+
+## 23. AI: One Gateway, and Running Without It
+
+![The AI gateway: the path of one request through mode, Never AI, the spend cap, the providers and the no-AI fallback](diagrams/ai-gateway.png)
 
 ### Why one gateway
 
 Every AI request goes through `veraAiFetch_(task, options)` in `AiGateway.js`. Each call site names a task (`flags`, `chat`, `receipt_read`, `trip_brief`…); the task decides the tier (Fast or Smart) and which feature it belongs to. The gateway then decides the mode, the provider and the model, and translates Gemini's requests and replies to and from Claude's shape, so no call site knows which AI answered. A test fails the build if any other file calls an AI provider directly or names a model.
 
 When nothing can be sent (AI off, no key, both providers down), the gateway answers **503 `vera_ai_off`**. Callers already treated a non-200 as "AI failed", so every no-AI version hangs off an existing failure path rather than a new one.
+
+### One request, step by step
+
+1. **The call site** builds the same Claude-style Messages request it always did and calls `veraAiFetch_(task, options)`, or the helpers `callClaudeJson_` / `callClaudeJsonDetailed_` (Claude.js), which pass `{ task }`.
+2. **The task** (`AI_TASKS_`) gives the tier (Fast or Smart) and the feature. An unknown name counts as `general`.
+3. **The settings** are read from the `ai_*` Config rows (`aiSettings_`).
+4. **The route** (`aiRoute_`): AI off → stop. Never AI for this feature (once it has a no-AI version) → stop. Over today's cap → backup only, or stop (`ai_cap_action`). A provider with no key, or resting after failures, is dropped. Nothing left → **503 `vera_ai_off`**, counted as a no-AI call.
+5. **The providers, in order.** Claude gets the request with the tier's model. Gemini gets it translated (`aiToGemini_`: text, images, PDFs, tools) and its reply translated back; a Gemini model that refuses the thinking setting is asked once more without it.
+6. **200:** usage and estimated cost are added for that provider and day (`aiAddUsage_`, VERA State › AI › `AI_USAGE`, 62 days) and the reply goes back Claude-shaped.
+7. **Provider trouble** (no connection, 401/403, 408, 429, 5xx): the failure is noted (script cache, the last 20 times); 3 in 10 minutes rests that provider for 15 minutes and posts to Slack; then the next provider is tried.
+8. **400:** returned as-is: the request was wrong, so no failover and no fallback.
+9. **Back at the call site,** any non-200 takes the existing failure path, which is now the no-AI version (below).
+
+### What the gateway adds
+
+| Before | Now |
+|---|---|
+| Claude only, with the model written into each file | Claude and Gemini; a Fast and a Smart model per provider, chosen on the AI page with **Test** (the result beside the button). No file names a model: a build test enforces it. |
+| A Claude outage meant no AI output | Automatic failover to the backup, then each feature's no-AI version |
+| No view of spend | Calls, tokens and estimated cost per provider per day for 62 days; a daily cap (default $0.25) with backup-or-no-AI when it's reached. Gemini models are listed from your key; a model with no known price is counted at $4 / $20 per million tokens in / out, so the cap errs on the safe side. |
+| AI on, or a missing key | Modes (AI on, Backup only, AI off), switched by typing the word, waiting for running jobs, logged and undoable for 5 minutes (`AiSwitch.js`) |
+| Every feature used AI | **Never AI** per feature, for the 11 features with a no-AI version |
+| One key, read where needed | Keys only in Script Properties (`CLAUDE_API_KEY`, `GEMINI_API_KEY`), read only by the gateway; the page shows only whether each is there |
 
 ### The rules it applies
 
@@ -1618,7 +1793,35 @@ Keys stay in Script Properties; the page shows only whether each is present.
 | Web checks | Plain page reading; unsure → keep the last value | `WebNoAi.js` |
 | Suggestions | Needs AI | — |
 
-## 23. How VERA Learns
+### Every AI task
+
+| Task | Tier | Feature | Called from | Without AI |
+|---|---|---|---|---|
+| `chat` | Smart | Chat | Chat.js | Set commands and learned phrasings (ChatNoAi.js) |
+| `web_answer` | Smart | Web checks | Chat.js (travel-day details) | Phone and address from search results about the place |
+| `flags` | Smart | Nightly flags | Claude.js | Plain flags (`bnFlags_`) |
+| `day_plan` | Smart | Briefings | Code.js (calendar email) | The day in order (`bnDayPlan_`) |
+| `memory_map` | Smart | Briefings | Memory.js (weekly trend) | The trend from the numbers (`bnTrend_`) |
+| `monthly_review` | Smart | Briefings | MonthlyReview.js | A plain note (`bnMonthly_`) |
+| `wellness` | Fast | Briefings | Wellness.js | Each measure's direction (`bnWellness_`) |
+| `trip_brief` | Smart | Briefings | PreTripBriefing.js, TravelDayBriefing.js, PostTripCapture.js, TripReadiness.js | Travel day: a plain panel and flight tips; the others go out with their plain opener |
+| `weekend_memo` | Smart | Briefings | WeekendPlanner.js | A plain memo (`bnWeekendMemo_`) |
+| `due_dates` | Fast | Briefings | Tasks.js | Skipped: tasks keep no suggested date |
+| `receipt_read`, `grocery_read`, `coupon_read`, `gift_card_read`, `eye_read`, `parking_read`, `schedule_read`, `flyer_read` | Fast | Photos | Pantry.js, GroceryRun.js, WebApp.js, GiftCards.js, Eyes.js, AirportRide.js, Scheduler.js, NeighborhoodWatcher.js | Google Drive reads the text; plain readers and learned rules (PhotoRead.js) |
+| `email_parse` | Fast | Booking emails | EmailParser.js; also AirportRide.js (Uber, parking) and GiftCards.js (e-gift mail) | Bookings: markup and learned layouts (EmailNoAi.js); the other mail waits for AI |
+| `inbox_sort` | Fast | Inbox sorting | EmailAdmin.js | Learned senders, unsubscribe → Promotional |
+| `packing` | Smart | Packing | WebApp.js | The closest past trip's list to copy |
+| `outfits` | Smart | Packing | PackPlus.js | A plain outfit plan (`hnOutfits_`) |
+| `meal_plan` | Smart | Meals | MealPlan.js, OnHand.js | Picks from your history (`hnMeals_`) |
+| `recipes` | Smart | Meals | Recipes.js | Sites' own recipe data; photos need AI |
+| `recommendations` | Smart | Trip ideas | WebApp.js | What you kept before there, the bucket list (`hnRecs_`) |
+| `trip_options` | Smart | Trip ideas | TripIdeas.js | Paste options from another chat in VERA's format |
+| `place_facts` | Fast | Trip ideas | BucketPlus.js | Keeps what was saved; add it yourself |
+| `gift_ideas` | Smart | Gifts | TripGifts.js, ImportantDates.js | Gifts bought there before; the wish list |
+| `perk_check`, `hoa_scan`, `lounge_check`, `parking_rate` | Fast | Web checks | Code.js, NeighborhoodWatcher.js, TravelDayBriefing.js, AirportRide.js | Plain page reading; unsure → keep the last value (WebNoAi.js) |
+| `explorer`, `project_tasks`, `general` | Smart | Suggestions | Reminders.js, WebApp.js, Claude.js helpers with no task | Needs AI |
+
+## 24. How VERA Learns
 
 VERA learns from what you do, and the rule is the same everywhere: it **suggests**, and never acts on a lesson silently. Everything it has learned is listed in System › Checks › What VERA learned, where each lesson can be forgotten.
 
@@ -1631,11 +1834,11 @@ VERA learns from what you do, and the rule is the same everywhere: it **suggests
 | Where you shop | Jot, Chat, Used it | The usual store per item, with a Move hint on Shopping |
 | Recurring tasks | Doing one on your own schedule | A new repeat is suggested |
 | Dinners | Again / Skip ratings, picks you replace, nights you eat out | Suggest week brings back favourites, drops replaced meals, keeps your usual nights out |
-| AI's own readings | Photos, Chat, booking emails, inbox sorts (Section 22) | Plain rules used when AI is off |
+| AI's own readings | Photos, Chat, booking emails, inbox sorts (Section 23) | Plain rules used when AI is off |
 
 Lessons live in the VERA State tab (`LEARN_*` keys) and the VERA Rules tab. A lesson that stops matching (a rule corrected twice, a habit that changes) goes back to review rather than being applied wrongly.
 
-## 24. Appendix: Developer Reference
+## 25. Appendix: Developer Reference
 
 > Carried over from the old developer cheat sheet (last updated November 1, 2026). Modules added since are covered in sections 15–20.
 
@@ -1648,7 +1851,8 @@ Lessons live in the VERA State tab (`LEARN_*` keys) and the VERA Rules tab. A le
 | `morningNudge` | Daily 7 AM | Morning email digest with active flags, tasks, calendar preview |
 | `hourlyCheck` | Every 1 hour | Anticipator reminder rules (ergonomic, hydration, bills, packing) + Weekend Planner on Monday |
 | `checkFlightStatuses_` | Every 15 min | Flight status monitoring via AviationStack — only active when trips are within 24h of departure |
-| `runEmailScan_` | Every 30 min | Travel email parser — gated: `email_parser_enabled=true`. ⚠ Up to 144 Claude API calls/day when enabled |
+| `runEmailScan_` | Every 30 min | Travel email parser — gated: `email_parser_enabled=true`. ⚠ Up to 144 AI calls/day when enabled (task `email_parse`) |
+| `aiApplyPendingSwitch` | Every minute, only while an AI mode switch is queued | Applies a switch once nothing is running, after 30 minutes at the latest, then removes itself (`AiSwitch.js`) |
 
 
 ### Nightly Pipeline Steps nightlyRun() in Code.js
@@ -1677,7 +1881,7 @@ Lessons live in the VERA State tab (`LEARN_*` keys) and the VERA Rules tab. A le
 | 0q | `checkCrossPatternFlags_` | Cross-domain pattern recognition — compound signals across all domains (PatternRecognition.js) |
 | 1 | `getUpcomingEvents / getOpenTasks / getSummaries / getSharedInterestLedger_` | Collect live data for Claude prompt |
 | 1b | `suggestDueDates` | AI-suggest due dates for undated tasks — writes back to Tasks tab |
-| 2–3 | `generateFlags` | Build Claude prompt → call claude-sonnet-4-6 → parse flags JSON |
+| 2–3 | `generateFlags` | Build the prompt → AI gateway task `flags` (Smart tier) → parse flags JSON; no AI → `bnFlags_` plain flags |
 | 4 | `writeFlags` | Append flag rows to Flags tab with dedup (exact + fuzzy key matching) |
 | 4b | `recordFlagsGenerated_` | Signal Learning — record generated flag keys as "seen" |
 | end | `sendSlackLog_` | Post nightly summary to #vera-logs (flag counts, step warnings, elapsed time) |
@@ -1724,6 +1928,15 @@ Lessons live in the VERA State tab (`LEARN_*` keys) and the VERA Rules tab. A le
 |---|---|---|---|
 | calendar_days_ahead | 7 | Calendar.js | Days of calendar events to fetch for nightly analysis |
 | task_age_threshold_days | 7 | Tasks.js / Code.js | Days before an open task is considered "neglected" |
+| ai_mode | on | AiGateway.js | on (primary, backup, no-AI), backup (backup only) or off |
+| ai_primary / ai_backup | claude / gemini | AiGateway.js | Which AI answers first, and which second |
+| ai_model_claude_fast / _smart | claude-sonnet-4-6 | AiGateway.js | Claude's model per tier |
+| ai_model_gemini_fast / _smart | gemini-flash-latest | AiGateway.js | Gemini's model per tier |
+| ai_daily_cap | 0.25 | AiGateway.js | Estimated AI spend a day, in dollars; 0 = no cap |
+| ai_cap_action | backup | AiGateway.js | At the cap: backup only, or noai |
+| ai_fail_count / ai_fail_window_min / ai_retry_min | 3 / 10 / 15 | AiGateway.js | Failures in how many minutes rest a provider, and for how long |
+| ai_notify | yes | AiGateway.js | Tell Slack when a provider is rested |
+| ai_never_<feature> | (blank) | AiGateway.js | yes = never use AI for that feature (chat, flags, photos, emails, inbox, brief, packing, meals, tripideas, gifts, web) |
 | max_flags_per_night | 8 | Claude.js | Maximum Claude-generated flags per nightly run |
 | morning_nudge_time | 7 | Code.js | Hour (24h) for morning nudge trigger |
 | snooze_default_days | 2 | WebApp.js | Default snooze duration in days |
@@ -1795,7 +2008,8 @@ The ids, links, channel and user ids, the email address (`morning_nudge_email`, 
 
 | Property Key | Required? | Used By | Description |
 |---|---|---|---|
-| CLAUDE_API_KEY | Required | Claude.js | Anthropic API key for claude-sonnet-4-6 |
+| CLAUDE_API_KEY | One of the two | AiGateway.js | Claude key for the AI gateway (the primary by default) |
+| GEMINI_API_KEY | One of the two | AiGateway.js | Gemini key for the AI gateway (the backup by default); with neither key, every AI feature runs its no-AI version |
 | VERA_SHEET_ID | Required | Code.js (CONFIG) | Google Sheet ID of the Life OS sheet |
 | VERA_WEB_TOKEN | Required | WebApp.js | The owner's token for WebApp GET/POST requests (`?token=...`); people use their own sign-in codes |
 | VERA_USER_TOKENS | Auto | People.js | Sign-in code fingerprints and views, per person |
@@ -1818,6 +2032,7 @@ The ids, links, channel and user ids, the email address (`morning_nudge_email`, 
 | Constant | Tab Name | Purpose | Auto-managed? |
 |---|---|---|---|
 | `TABS.FLAGS` | Flags | All VERA-generated flags with urgency, status, escalation | Auto |
+| — | VERA Rules | What VERA learned from AI: photo stores, lines and fields, Chat phrasings, booking-email layouts, inbox senders (kind, key, rule, status, counts); patterns only, never content | Auto |
 | `TABS.TASKS` | Tasks | Open tasks with due dates, recurring, flagged status | Manual |
 | `TABS.METRICS` | Metrics | VERA self-monitoring counts (tasks, flags, calendar); wiped nightly | Auto |
 | `TABS.SUMMARIES` | Summaries | External life intelligence feed — [AUTO] rows wiped/rewritten nightly | Hybrid |
@@ -1893,6 +2108,8 @@ The ids, links, channel and user ids, the email address (`morning_nudge_email`, 
 | action param | Additional params | Description |
 |---|---|---|
 | `status` | — | Flag counts (total, active, high/med/low), last run date, feature flags for dashboard tab visibility, travelConfig |
+| `ai_settings` | — | Owner only: the AI page (settings, models, features with readiness, keys present, health, usage, learned counts, switch state) |
+| `ai_busy` | — | Owner only: jobs running now or due within 10 minutes, for the switch popup |
 | `flags` | `filter=active` (opt) | All flags, or unacknowledged+unresolved only when filter=active |
 | `tasks` | — | Open tasks from Tasks tab |
 | `get_google_tasks` | — | Tasks from Google Tasks API (gated: google_tasks_enabled) |
@@ -1985,6 +2202,9 @@ The ids, links, channel and user ids, the email address (`morning_nudge_email`, 
 | action | Body params | What it does |
 |---|---|---|
 | `chat` | `message`, `session` | Process a chat message (same as GET chat) |
+| `ai_settings_set` | `changes`, `typed`, `when` | Owner only: save AI settings; a mode switch needs the typed word and may wait for running jobs |
+| `ai_test` | `provider` | Owner only: one short request to that provider; the result shows beside Test |
+| `ai_switch_undo` / `ai_switch_cancel` | — | Owner only: undo the last switch within 5 minutes / drop a queued switch |
 | `trip_orphan_fix` | `key`, `how` (merge/register), `tripId` | Owner only: merge an orphan trip key into a trip, or register it as a past trip; fills the Trip IDs |
 | `trip_meta_repair` | `dryRun` | Owner only: the Trip details header repair, as a check (`yes`) or for real |
 | `acknowledge` | `id` | Acknowledge a flag by ID |
@@ -2032,3 +2252,16 @@ The ids, links, channel and user ids, the email address (`morning_nudge_email`, 
 ### AGORA (Life › Learn › Lounge)
 
 **AGORA, the teachers' lounge (`Agora.js`, Life › Learn › Lounge).** The language teachers (ÉLISE for French; GRETA and BEA to come) sit in a small room. Each one's mood says where you stand: chatting (practised today; her bubble shows that day's `theme`), waiting (a greeting in her own voice), dozing (the gap since her last lesson is longer than her goal's weekly target allows: about 2 days at 4× a week, 3 at 3×, 4 at 2×) or proud ✨ (the weekly target is met). Under the room: this month's lessons and minutes per teacher, and her level on a track toward the goal's target level (the level is the `level` row of her own sheet's Config tab, the one her app teaches at, so there's one setting; a `level` column in her Practice tab is only a fallback; the target from the goal's title, e.g. "(>B1)"). A trip within 45 days to a country where her language is spoken brings her forward with a countdown, and the trip's Summary shows her too. One free slot today (20+ minutes between 6 AM and 10 PM, after now, from the calendars Growth reads) is offered to the teacher practised least this week; it's shown only. When two teachers were practised the same day they trade a line, each in her language, and the room's window and lamp follow the time of day. Tapping a teacher opens her app (or her sheet if she has none). System › Checks › Agent health ends with a quiet AGORA roll call (never late or failed, no flags) and what last night's practice sync did (`PRACTICE_LOG_LAST`). Route `agora` is owner-only and cached 10 minutes. The roster is the same Config row: each `practice_logs` item may also carry `name`, `lang`, `flag`, `app` (an https link) and `countries`; an item with no `sheet`/`goal` shows greyed out as coming soon and is never read or synced. VERA still only shows practice: the vocabulary and idioms stay in each teacher's app.
+
+### AI gateway and no-AI files
+
+| File | What it holds |
+|---|---|
+| `AiGateway.js` | `veraAiFetch_`, the tasks and features, routing, the Claude and Gemini adapters, failover, usage and the spend cap, the AI page's routes |
+| `AiSwitch.js` | Mode switching: the typed word, waiting for running jobs, the queued-switch trigger, the System Log and Slack notes, Undo |
+| `PhotoRead.js` | Photos without AI: Drive OCR, the readers, learned rules (VERA Rules) |
+| `ChatNoAi.js` | Chat without AI: commands, reads, confirm, learned phrasings |
+| `EmailNoAi.js` | Booking emails and inbox sorting without AI |
+| `BriefNoAi.js` | Flags and briefings without AI |
+| `HistoryNoAi.js` | Packing, meals, trip ideas and gifts from history |
+| `WebNoAi.js` | Web checks by plain reading |
