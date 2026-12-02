@@ -172,7 +172,7 @@ const noSideScroll = page => page.evaluate(() => document.documentElement.scroll
     await page.click('.lite-bar-btn[data-bar="all"]');
     await page.waitForTimeout(300);
     const groups = await txt(page, '.lite-all .lite-sect');
-    check('All: every area, grouped', J(groups) === J(['Everyday', 'Home', 'Money', 'Travel', 'Family', 'More']) && (await page.$$('.lite-app')).length === 22, J(groups));
+    check('All: every area, grouped', J(groups) === J(['Everyday', 'Home', 'Money', 'Travel', 'Family', 'More']) && (await page.$$('.lite-app')).length === 24, J(groups));
     check('…and Your assistants at the end', (await page.$('.lite-all .vera-roster, .lite-all [class*="roster"]')) !== null || /assistant/i.test(await page.textContent('.lite-all')));
     await shot(page, label, 'all');
     check('no sideways scroll on All', await noSideScroll(page));

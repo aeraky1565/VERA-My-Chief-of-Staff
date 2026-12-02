@@ -15415,9 +15415,10 @@ const HF_GROUPS_LITE = [
   { id: 'hosting', label: 'Hosting', icon: '🎉', items: ['guests', 'gatherings', 'guide', 'resell'] }];
 // Money, her way: what this month costs, what we're saving toward, and the cards.
 const FIN_GROUPS_LITE = [
-  { id: 'month',  label: 'This month', icon: '🗓️', hint: 'where we stand', items: ['summary', 'budget', 'groceries', 'phone'] },
+  { id: 'month',  label: 'This month', icon: '🗓️', hint: 'where we stand', items: ['summary', 'budget', 'billscash', 'groceries', 'phone'] },
   { id: 'saving', label: 'Saving',     icon: '🎯', hint: 'building toward', items: ['goals', 'planned', 'hsafsa', 'networth'] },
-  { id: 'cards',  label: 'Cards',      icon: '💳', hint: 'perks and rewards', items: ['cards'] }];
+  { id: 'cards',  label: 'Cards',      icon: '💳', hint: 'perks and rewards', items: ['cards'] },
+  { id: 'paper',  label: 'Paperwork',  icon: '🗂️', hint: 'set up once', items: ['accounts', 'contracts', 'tax'] }];
 
 // ---- BudgetEngine (Finances › Budget, issue #226) — SHARED VERBATIM by Budget.js, docs/app.js and docs/dashboard-lite.html ----
 // Reads the budget tracker's Household Split tab BY LABEL (never by cell position) and works the figures
@@ -16465,6 +16466,7 @@ function FinNav(props){var h=React.createElement;var groups=finGroupsFor_(props.
 const FINANCE_TABS = [
   { id: 'fin_summary',  label: '💰 Summary'  },
   { id: 'fin_budget',   label: '📊 Budget'   },
+  { id: 'fin_billscash', label: '🧾 Bills & cashflow' },
   { id: 'fin_groceries', label: '🛒 Groceries' },
   { id: 'fin_phone',    label: '📱 Phone plan' },
   { id: 'fin_goals',    label: '🎯 Goals'    },
@@ -16472,6 +16474,9 @@ const FINANCE_TABS = [
   { id: 'fin_hsafsa',   label: '🩺 FSA & HSA' },
   { id: 'fin_networth', label: '📈 Net Worth' },
   { id: 'fin_cards',    label: '📇 Our cards' },
+  { id: 'fin_accounts', label: '🏦 Accounts' },
+  { id: 'fin_contracts', label: '📋 Contracts' },
+  { id: 'tax',          label: '🧾 Tax' },
 ];
 
 // ---- Active travel card (ported verbatim from docs/app.js) ---------------
@@ -16624,7 +16629,7 @@ const LITE_BAR = [
 const LITE_ALL_GROUPS = [
   { label: 'Everyday', items: [['🛒', 'Lists', 'shopping', 'lists'], ['🥇', 'Which card', 'shopping', 'cheat'], ['🎟️', 'Coupons', 'shopping', 'coupons'], ['💬', 'Chat', 'chat', '']] },
   { label: 'Home',     items: [['🍽️', 'Kitchen', 'home_front', 'meal_plan'], ['🏠', 'House', 'home_front', 'household'], ['🧹', 'Chores', 'home_front', 'chores'], ['🎉', 'Hosting', 'home_front', 'guests']] },
-  { label: 'Money',    items: [['🗓️', 'This month', 'finances', 'fin_summary'], ['🎯', 'Saving', 'finances', 'fin_goals'], ['📇', 'Our cards', 'finances', 'fin_cards'], ['📈', 'Net worth', 'finances', 'fin_networth']] },
+  { label: 'Money',    items: [['🗓️', 'This month', 'finances', 'fin_summary'], ['🎯', 'Saving', 'finances', 'fin_goals'], ['📇', 'Our cards', 'finances', 'fin_cards'], ['📈', 'Net worth', 'finances', 'fin_networth'], ['🧾', 'Bills', 'finances', 'fin_billscash'], ['🗂️', 'Paperwork', 'finances', 'fin_accounts']] },
   { label: 'Travel',   items: [['✈️', 'My trips', 'travel', 'trips'], ['🪣', 'Bucket list', 'travel', 'bucketlist'], ['👤', 'Profiles', 'travel', 'profiles'], ['🎁', 'Gifts', 'travel', 'gifts']] },
   { label: 'Family',   items: [['👶', 'Planning', 'family', 'planning'], ['💊', 'Prescriptions', 'family', 'prescriptions'], ['🎄', 'Wish lists', 'family', 'wishlists'], ['📒', 'Addresses', 'family', 'contacts']] },
   { label: 'More',     items: [['🏗️', 'Projects', 'projects', ''], ['⚙️', 'Settings', 'settings', '']] },

@@ -36,14 +36,14 @@ check('every old subtab id lands in its group; an unknown one in none',
 const appIds = (APP.match(/const subTabs=\[\{id:'summary'[^\n]*?\];/) || [''])[0].match(/id:'(\w+)'/g) || [];
 const liteIds = (LITE.match(/const FINANCE_TABS = \[[\s\S]*?\];/) || [''])[0].match(/id: '(\w+)'/g) || [];
 check('every Finances subtab in both dashboards is in a group',
-  appIds.length === 13 && liteIds.length === 9 && /phone/.test(appIds.join()) && /fin_phone/.test(liteIds.join())
+  appIds.length === 13 && liteIds.length === 13 && /phone/.test(appIds.join()) && /fin_phone/.test(liteIds.join())
   && appIds.concat(liteIds).every(x => vm.runInContext('finGroupOf_(' + JSON.stringify(x.replace(/^id: ?'|'$/g, '')) + ')', C) !== ''), appIds.length + ' ' + liteIds.length);
 check('both dashboards mount the full Groceries card on its own subtab, and keep it on Summary',
   APP.indexOf("sub==='groceries'&&React.createElement(GroceriesCard,{apiUrl:apiUrl,apiToken:apiToken,who:'Ahmed'})") !== -1
   && LITE.indexOf("{activeFinanceTab === 'fin_groceries' && <GroceriesCard apiUrl={apiUrl} apiToken={apiToken} who=\"Victoria\" />}") !== -1
   && LITE.indexOf("groceriesCard={<GroceriesCard apiUrl={apiUrl} apiToken={apiToken} who=\"Victoria\" />}") !== -1 && APP.indexOf("groceriesCard:React.createElement(GroceriesCard,{apiUrl:apiUrl,apiToken:apiToken,who:'Ahmed'})") !== -1);
 check('the lite Finances uses FinNav, with Victoria’s own groups', LITE.indexOf('<FinNav tabs={FINANCE_TABS} groups={FIN_GROUPS_LITE} sub={activeFinanceTab} onPick={setActiveFinanceTab} />') !== -1);
-check('Victoria’s Money has no Bills, Accounts, Contracts or Tax, and Cards is in it', !/fin_billscash|fin_accounts|fin_contracts|id: 'tax'/.test((LITE.match(/const FINANCE_TABS = \[[\s\S]*?\];/) || [''])[0]) && /\{ id: 'fin_cards',    label: '📇 Our cards' \}/.test(LITE) && /activeFinanceTab === 'fin_cards'    && <CardsTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} part="ref" \/>/.test(LITE));
+check('Victoria’s Money has Bills & cashflow in This month, Accounts, Contracts and Tax under Paperwork, and Cards', ['fin_billscash', 'fin_accounts', 'fin_contracts', "id: 'tax'"].every(k => ((LITE.match(/const FINANCE_TABS = \[[\s\S]*?\];/) || [''])[0]).indexOf(k) !== -1) && /items: \['summary', 'budget', 'billscash', 'groceries', 'phone'\]/.test(LITE) && /\{ id: 'paper',  label: 'Paperwork',  icon: '🗂️', hint: 'set up once', items: \['accounts', 'contracts', 'tax'\] \}/.test(LITE) && /\['🧾', 'Bills', 'finances', 'fin_billscash'\], \['🗂️', 'Paperwork', 'finances', 'fin_accounts'\]/.test(LITE) && /\{ id: 'fin_cards',    label: '📇 Our cards' \}/.test(LITE) && /activeFinanceTab === 'fin_cards'    && <CardsTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} part="ref" \/>/.test(LITE));
 
 const MONTH = { ok: true, ym: '2026-11', today: '2026-11-20', total: 612, budget: 800,
   byWho: { Ahmed: { total: 389, runs: 4 }, Victoria: { total: 223, runs: 3 } },
@@ -108,8 +108,8 @@ const MONTH = { ok: true, ym: '2026-11', today: '2026-11-20', total: 612, budget
       const click = (sel, txt) => page.evaluate(({ sel, txt }) => { const b = Array.from(document.querySelectorAll('#finprobe ' + sel)).find(x => x.textContent.indexOf(txt) !== -1); if (b) b.click(); return !!b; }, { sel, txt });
       let s = await state();
       if (kind === 'lite') {
-        check(L + ': Victoria’s three groups: This month, Saving, Cards', s.groups.join('|') === '🗓️ This month|🎯 Saving|💳 Cards', JSON.stringify(s.groups));
-        check(L + ': it opens on Summary, in This month', /This month/.test(s.on) && /Summary/.test(s.active) && s.tabs.map(t => t.replace(/^\S+\s/, '')).join('|') === 'Summary|Budget|Groceries|Phone plan', JSON.stringify(s.tabs));
+        check(L + ': Victoria’s four groups: This month, Saving, Cards, Paperwork', s.groups.join('|') === '🗓️ This month|🎯 Saving|💳 Cards|🗂️ Paperwork', JSON.stringify(s.groups));
+        check(L + ': it opens on Summary, in This month', /This month/.test(s.on) && /Summary/.test(s.active) && s.tabs.map(t => t.replace(/^\S+\s/, '')).join('|') === 'Summary|Budget|Bills & cashflow|Groceries|Phone plan', JSON.stringify(s.tabs));
         await click('.fin-group', 'Saving'); await wait(200); s = await state();
         check(L + ': Saving: Goals · Planned Purchases · FSA & HSA · Net Worth', s.tabs.map(t => t.replace(/^\S+\s/, '')).join('|') === 'Goals|Planned Purchases|FSA & HSA|Net Worth', JSON.stringify(s.tabs));
         await click('.fin-tabs .subtab-btn', 'Net Worth'); await wait(150);
