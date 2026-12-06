@@ -301,7 +301,9 @@ function doGet(e) {
       case 'log_habit':                return jsonOut_(webLogHabit_(e));
       case 'unlog_habit':              return jsonOut_(webUnlogHabit_(e));
       case 'purchase_history':         return jsonOut_(webGetPurchaseHistory_());
-      case 'pantry':                   return jsonOut_(webPantry_());
+      case 'pantry':                   return jsonOut_(webPantry_(e));
+      case 'pantry_lists':             return jsonOut_(webPantryLists_());       // Pantry.js (#265): the shopping-list Doc, after the page shows
+      case 'pantry_size':              return jsonOut_(webPantrySize_(e));       // Pantry.js (#265): usual size, how long it lasts, this time
       case 'pantry_staple':            return jsonOut_(webPantryStaple_(e));
       case 'pantry_add':               return jsonOut_(webPantryAdd_(e));
       case 'pantry_used':              return jsonOut_(webPantryUsed_(e));

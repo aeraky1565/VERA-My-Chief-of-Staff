@@ -5965,11 +5965,7 @@ function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub 
     loadChoresForOthers();
   }, [apiUrl, apiToken]);
 
-  React.useEffect(function() {
-    if (sub === 'pantry' && purchaseHistory === null && !phLoading) {
-      loadPurchaseHistory();
-    }
-  }, [sub]);
+  // Kitchen › Pantry loads itself (PantryView, #265).
 
   function handleAddHomeItem(form) {
     setBusy(true);
@@ -6167,11 +6163,7 @@ function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub 
         />
       )}
 
-      {sub === 'pantry' && (
-        phLoading
-          ? <div style={{ fontSize:13, color:'#6b7fa8', padding:16 }}>Loading…</div>
-          : <PurchaseHistoryTab items={purchaseHistory || []} />
-      )}
+      {sub === 'pantry' && <PantryView apiUrl={apiUrl} apiToken={apiToken} />}
 
       {sub === 'guests' && (
         <GuestsView apiUrl={apiUrl} apiToken={apiToken} />
@@ -13483,6 +13475,134 @@ function JointPlan(props){var h=React.createElement,tb=props.tb,part=props.part,
     (cp.undated||[]).length?h('span',{key:'und',className:'jp-undated',style:{fontSize:12,color:C.warn}},'No due day yet: '+cp.undated.join(', ')+'. Set one on Bills to place it.'):null]);}
 // ---- /JointPlan ----
 
+// ---- PantryView (Kitchen › Pantry, #265) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Three states at a glance: Ran out (you said so), Running low (VERA's guess, this week) and In the
+// pantry, each a tappable box that filters the page. A guess that has passed is asked once under
+// "Not sure" (never shown as out). Rows are one line with a bar for how much is likely left; tapping
+// a row opens its details: what you usually buy and how long that lasts, a size for this purchase
+// only, and Ran out / Still have some / Add / staple / Move to Home. The page shows first (pantry,
+// lists=0); which items are on a shopping list fills in after (pantry_lists).
+var PA_AISLES_=['Produce','Meat & Fish','Dairy & Eggs','Bakery','Pantry','Frozen','Household','Other'];
+var PA_CONF_={default:'just a guess',learning:'learning',building:'getting there',calibrated:'high confidence',set:'from the size you set'};
+var PA_LASTS_=[['1 week',7],['2 weeks',14],['1 month',30],['3 months',90],['6 months+',180],['Let VERA learn',0]];
+var PA_C_={red:'#f28b82',redLine:'#7a2a33',redBg:'#2a1216',amber:'#fcd34d',amberLine:'#4a4320',amberBg:'#2a2410',green:'#81c995',greenLine:'#2c4a3a',greenBg:'#102a1c',card:'#141f38',line:'#1f2c4a',dim:'#9aa6c4',text:'#dde1f0',blue:'#8ab4f8',gold:'#c9a84c'};
+function paTitle_(s){s=String(s||'');return s.charAt(0).toUpperCase()+s.slice(1);}
+function paShort_(s){s=String(s||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return '';return new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)).toLocaleDateString('en-US',{month:'short',day:'numeric'});}
+// Pure: the same states the server works out (Pantry.js pantryState_), for a row changed on this page.
+function paState_(it,days){var d=it.daysUntil;var state=it.out?'out':it.stale?'stale':d==null?'stocked':d<0?'unsure':d<=days?'low':'stocked';
+  var left=it.out?0:d==null||!(it.avgDays>0)?null:Math.max(0,Math.min(1,Math.round(d/it.avgDays*100)/100));return {state:state,left:left};}
+// Pure: a cycle in words ("~6 months", "~2 weeks", "~5 days").
+function paCycle_(n){n=Number(n)||0;return n>=60?'~'+Math.round(n/30)+' months':n>=28?'~1 month':n>=14?'~'+Math.round(n/7)+' weeks':'~'+n+' day'+(n===1?'':'s');}
+// Pure: the page's sections. q narrows In the pantry and Not bought lately by name.
+function paGroups_(items,q){q=String(q||'').trim().toLowerCase();var by=function(s){return (items||[]).filter(function(i){return i.state===s;});};
+  var srt=function(a){return a.sort(function(x,y){return (x.daysUntil==null?999:x.daysUntil)-(y.daysUntil==null?999:y.daysUntil)||String(x.normalized).localeCompare(String(y.normalized));});};
+  var hit=function(i){return !q||String(i.normalized).toLowerCase().indexOf(q)!==-1;};
+  var aisles={};by('stocked').filter(hit).forEach(function(i){var a=PA_AISLES_.indexOf(i.aisle)!==-1?i.aisle:'Other';(aisles[a]=aisles[a]||[]).push(i);});
+  return {unsure:srt(by('unsure')),out:srt(by('out')),low:srt(by('low')),stale:by('stale').filter(hit).sort(function(a,b){return String(a.normalized).localeCompare(String(b.normalized));}),
+    aisles:PA_AISLES_.filter(function(a){return aisles[a];}).map(function(a){return {aisle:a,items:aisles[a].sort(function(x,y){return String(x.normalized).localeCompare(String(y.normalized));})};})};}
+function PantryView({apiUrl,apiToken}){var h=React.createElement,C=PA_C_;
+  var _d=React.useState(null),data=_d[0],setData=_d[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];var _o=React.useState({}),open=_o[0],setOpen=_o[1];
+  var _q=React.useState(''),q=_q[0],setQ=_q[1];var _b=React.useState(''),busy=_b[0],setBusy=_b[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];
+  var _f=React.useState(''),filter=_f[0],setFilter=_f[1];var _i=React.useState(''),openItem=_i[0],setOpenItem=_i[1];var _z=React.useState(null),sizeForm=_z[0],setSizeForm=_z[1];
+  var _l=React.useState(null),lists=_l[0],setLists=_l[1];var _th=React.useState(null),toHome=_th[0],setToHome=_th[1];
+  var load=function(){apiGet(apiUrl,apiToken,{action:'pantry',lists:'0'}).then(function(r){setData(r||{items:[]});
+      apiGet(apiUrl,apiToken,{action:'pantry_lists'}).then(function(l){setLists(l&&l.onList?l:{onList:{},stores:[]});}).catch(function(){setLists({onList:{},stores:[]});});})
+    .catch(function(e){setErr('Couldn’t load the pantry: '+((e&&e.message)||e));setData({items:[]});});};
+  React.useEffect(function(){if(apiUrl&&apiToken)load();else setData({items:[]});},[apiUrl,apiToken]);
+  if(!data)return h('div',{className:'pa-dim',style:{fontSize:12,color:C.dim}},'Loading the pantry…');
+  var days=data.daysAhead||7,items=(data.items||[]).map(function(i){var on=i.onList||(lists&&lists.onList[i.normalized])||'';return on===i.onList?i:Object.assign({},i,{onList:on});});
+  var patch=function(name,f){setData(function(d){return Object.assign({},d,{items:(d.items||[]).map(function(i){if(i.normalized!==name)return i;var n=Object.assign({},i,f);return Object.assign(n,paState_(n,d.daysAhead||7));})});});};
+  var fail=function(what){return function(e){setErr(what+((e&&e.message)||e));};};
+  var add=function(i){setBusy(i.normalized);setErr('');apiGet(apiUrl,apiToken,{action:'pantry_add',name:i.normalized,store:i.store||i.lastStore||''}).then(function(r){patch(i.normalized,{onList:r.store});setMsg((r.already?'Already on the ':'Added to the ')+r.store+' list: '+i.normalized);}).catch(fail('Couldn’t add it: ')).then(function(){setBusy('');});};
+  var used=function(x,status){setBusy(x.id);setErr('');apiGet(apiUrl,apiToken,{action:'onhand_set',id:x.id,status:status}).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'That didn’t save.');setData(function(d){return Object.assign({},d,{onHand:(d.onHand||[]).filter(function(y){return y.id!==x.id;})});});setMsg(status==='used'?'Used: '+x.item:'Taken off: '+x.item);}).catch(fail('Couldn’t save it: ')).then(function(){setBusy('');});};
+  var usedUp=function(i,kind){setBusy(i.normalized);setErr('');apiGet(apiUrl,apiToken,{action:'pantry_used',name:i.normalized,kind:kind}).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'That didn’t save.');
+      if(kind==='used'){patch(i.normalized,Object.assign({out:true,daysUntil:0,usedOn:r.date||''},r.onList?{onList:r.onList}:{}));setMsg('Ran out: '+i.normalized+(r.onList?' · on the '+r.onList+' list':''));}
+      else{patch(i.normalized,{daysUntil:r.daysUntil!=null?r.daysUntil:days+1,estimatedNext:r.estimatedNext||i.estimatedNext,avgDays:r.avgDays||i.avgDays});setMsg('Still have '+i.normalized+(r.estimatedNext?' · next ~'+paShort_(r.estimatedNext):'')+'. VERA learns from it.');}})
+    .catch(fail('Couldn’t save it: ')).then(function(){setBusy('');});};
+  var saveSize=function(i,f){setBusy(i.normalized);setErr('');apiGet(apiUrl,apiToken,Object.assign({action:'pantry_size',name:i.normalized},f)).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'That didn’t save.');
+      patch(i.normalized,{size:r.size,lasts:r.lasts,thisTime:r.thisTime,daysUntil:r.daysUntil,estimatedNext:r.estimatedNext||'',avgDays:r.avgDays||i.avgDays,confidence:r.lasts?'set':i.confidence==='set'?'learning':i.confidence});
+      setMsg('Saved: '+i.normalized+(r.lasts?' · lasts '+paCycle_(r.avgDays||r.lasts):' · VERA learns how long it lasts'));}).catch(fail('Couldn’t save it: ')).then(function(){setBusy('');});};
+  var staple=function(i){var on=!i.staple;patch(i.normalized,{staple:on});apiGet(apiUrl,apiToken,{action:'pantry_staple',name:i.normalized,on:on}).catch(function(e){patch(i.normalized,{staple:!on});setErr('Couldn’t save it: '+((e&&e.message)||e));});};
+  var moveHome=function(i,season){setBusy(i.normalized);setErr('');apiGet(apiUrl,apiToken,{action:'pantry_to_home',name:i.normalized,season:season||''}).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'That didn’t save.');
+      setData(function(d){return Object.assign({},d,{items:(d.items||[]).filter(function(x){return x.normalized!==i.normalized;})});});setToHome(null);setOpenItem('');
+      setMsg('Moved to Home & seasonal: '+i.normalized+(season?' ('+season+')':'')+'. No more running-out guesses for it.');}).catch(fail('Couldn’t move it: ')).then(function(){setBusy('');});};
+  var btn=function(color,line,extra){return Object.assign({font:'inherit',fontSize:13,fontWeight:600,minHeight:40,borderRadius:8,background:'transparent',border:'1px solid '+line,color:color,cursor:'pointer',padding:'0 10px'},extra||{});};
+  var goldBtn={font:'inherit',fontSize:12,fontWeight:700,minHeight:36,padding:'0 10px',borderRadius:8,border:0,background:C.gold,color:'#0d1b3e',cursor:'pointer'};
+  var bar=function(left,color){return left==null?null:h('div',{className:'pa-bar','aria-hidden':'true',style:{height:5,borderRadius:999,background:'#22304f',overflow:'hidden',minWidth:60}},h('div',{style:{width:Math.round(left*100)+'%',height:'100%',background:color}}));};
+  var tag=function(t){return h('span',{className:'pa-keeps',style:{marginLeft:6,fontSize:10.5,color:C.blue,border:'1px solid #2a3a5e',borderRadius:999,padding:'0 6px',fontWeight:500}},t);};
+  var addOrOn=function(i){var store=i.store||i.lastStore||'';return i.onList?h('span',{className:'pa-on',style:{fontSize:12,color:C.green}},'✓ on the '+i.onList+' list')
+    :i.staple&&i.state==='low'?h('span',{style:{fontSize:12,color:C.dim}},'staple: adds itself')
+    :h('button',{type:'button',className:'pa-add',disabled:!!busy,onClick:function(e){e.stopPropagation();add(i);},style:goldBtn},busy===i.normalized?'Adding…':'🛒 '+(store||'Add'));};
+  var detail=function(i){var f=sizeForm&&sizeForm.name===i.normalized?sizeForm:{name:i.normalized,size:i.size||'',thisTime:i.thisTime||''};var setF=function(k,v){var n=Object.assign({},f);n[k]=v;setSizeForm(n);};
+    var field={font:'inherit',fontSize:15,color:C.text,background:'#06112a',border:'1px solid #2a3f6f',borderRadius:8,padding:'0 10px',minHeight:44,boxSizing:'border-box',width:'100%'};
+    var lab={display:'flex',flexDirection:'column',gap:6,fontSize:12,color:C.dim};
+    return h('div',{className:'pa-detail',style:{display:'flex',flexDirection:'column',gap:10,padding:12,borderRadius:10,background:'#0d1b3e',border:'1px solid #2f5ea8',marginTop:6}},
+      h('div',{style:{display:'grid',gridTemplateColumns:'auto minmax(0,1fr)',gap:'4px 12px',fontSize:12.5}},
+        h('span',{style:{color:C.dim}},'Last bought'),h('span',null,(paShort_(i.lastDate)||'—')+(i.lastStore?', '+i.lastStore:'')),
+        h('span',{style:{color:C.dim}},'Lasts'),h('span',null,paCycle_(i.avgDays)+' · '+(PA_CONF_[i.confidence]||'')),
+        i.left!=null&&h('span',{style:{color:C.dim}},'Likely left'),i.left!=null&&h('span',null,i.left>=0.75?'most of it':i.left>=0.4?'about half':i.left>0?'a little':'none')),
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(2, minmax(0, 1fr))',gap:8}},
+        h('label',{style:lab},'We usually buy',h('input',{type:'text',className:'pa-size',value:f.size,placeholder:'20 lb bag, 18 eggs…',onChange:function(e){setF('size',e.target.value);},onBlur:function(){if(f.size!==(i.size||''))saveSize(i,{size:f.size});},style:field})),
+        h('label',{style:lab},'This time only',h('input',{type:'text',className:'pa-thistime',value:f.thisTime,placeholder:'a different size',onChange:function(e){setF('thisTime',e.target.value);},onBlur:function(){if(f.thisTime!==(i.thisTime||''))saveSize(i,{thisTime:f.thisTime});},style:field}))),
+      h('span',{style:{fontSize:12,color:C.dim}},(i.size||f.size?'That size':'It')+' usually lasts'),
+      h('div',{role:'group','aria-label':'How long it lasts',className:'pa-lasts',style:{display:'flex',flexWrap:'wrap',gap:6}},PA_LASTS_.map(function(x){var on=(i.lasts||0)===x[1];
+        return h('button',{key:x[0],type:'button','aria-pressed':on,'data-lasts':x[1],disabled:!!busy,onClick:function(){saveSize(i,{lasts:x[1]||'',size:f.size});},
+          style:{font:'inherit',fontSize:12.5,fontWeight:on?700:400,minHeight:36,padding:'0 12px',borderRadius:999,border:'1px solid '+(on?'#5c9eff':'#2a3a50'),background:on?'#0d2040':'transparent',color:on?'#5c9eff':C.blue,cursor:'pointer'}},x[0]);})),
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(2, minmax(0, 1fr))',gap:6}},
+        i.state!=='out'&&h('button',{type:'button',className:'pa-used2',disabled:!!busy,onClick:function(){usedUp(i,'used');},style:btn(C.red,C.redLine)},'Ran out'),
+        i.state!=='out'&&h('button',{type:'button',className:'pa-have',disabled:!!busy,onClick:function(){usedUp(i,'have');},style:btn(C.green,C.greenLine)},'Still have some'),
+        !i.onList&&h('button',{type:'button',className:'pa-add',disabled:!!busy,onClick:function(){add(i);},style:Object.assign({},goldBtn,{fontSize:13,minHeight:40})},'🛒 Add'+((i.store||i.lastStore)?' to '+(i.store||i.lastStore):'')),
+        h('button',{type:'button',className:'pa-star'+(i.staple?' on':''),'aria-pressed':!!i.staple,onClick:function(){staple(i);},style:btn(i.staple?C.amber:'#c8d4e8','#2a3654')},i.staple?'★ Staple: adds itself':'☆ Make it a staple')),
+      (i.aisle==='Household'||i.aisle==='Other')&&(!toHome||toHome.name!==i.normalized?h('button',{type:'button',className:'pa-tohome',onClick:function(){setToHome({name:i.normalized,season:typeof rcSeasonGuess_==='function'?rcSeasonGuess_(i.normalized):''});},style:{font:'inherit',fontSize:12,minHeight:32,background:'none',border:0,color:'#d7a6f0',textAlign:'left',padding:0,cursor:'pointer'}},'Not a pantry item? Move to Home & seasonal')
+        :h('span',{className:'pa-tohome-w',style:{display:'flex',flexWrap:'wrap',gap:6,alignItems:'center'}},h('select',{className:'pa-tohome-season','aria-label':'Season for '+i.normalized,value:toHome.season,onChange:function(e){setToHome({name:i.normalized,season:e.target.value});},style:Object.assign({},field,{width:'auto',minHeight:36,fontSize:13})},
+            h('option',{value:''},'No season (a keeper)'),(typeof RC_SEASONS_!=='undefined'?RC_SEASONS_:[]).map(function(x){return h('option',{key:x,value:x},x);})),
+          h('button',{type:'button',className:'pa-tohome-go',disabled:!!busy,onClick:function(){moveHome(i,toHome.season);},style:goldBtn},busy===i.normalized?'Moving…':'Move to Home'),
+          h('button',{type:'button',onClick:function(){setToHome(null);},style:btn('#c8d4e8','#2a3654',{minHeight:36})},'Cancel'))));};
+  var row=function(i,kind){var isOpen=openItem===i.normalized,line=kind==='out'?C.redLine:kind==='low'?C.amberLine:C.line;
+    var sub=kind==='out'?'Out'+(i.usedOn?' since '+paShort_(i.usedOn):'')+' · '+paCycle_(i.avgDays):kind==='low'?'Bought '+(paShort_(i.lastDate)||'—')+' · lasts '+paCycle_(i.avgDays)+(i.staple?' · staple':''):kind==='unsure'?'Bought '+(paShort_(i.lastDate)||'—')+' · VERA guessed '+paCycle_(i.avgDays):'';
+    return h('div',{key:i.normalized,className:'pa-row '+kind,'data-item':i.normalized,'data-state':i.state,style:{display:'flex',flexDirection:'column',gap:6,background:C.card,border:'1px solid '+(isOpen?'#2f5ea8':line),borderRadius:10,padding:'8px 10px'}},
+      h('div',{style:{display:'flex',alignItems:'center',gap:10}},
+        h('button',{type:'button',className:'pa-main','aria-expanded':isOpen,onClick:function(){setOpenItem(isOpen?'':i.normalized);setSizeForm(null);setToHome(null);},style:{flex:1,minWidth:0,display:'flex',flexDirection:'column',alignItems:'flex-start',gap:2,textAlign:'left',background:'none',border:0,padding:0,color:C.text,font:'inherit',cursor:'pointer'}},
+          h('b',{style:{fontSize:14}},(i.staple?'★ ':'')+paTitle_(i.normalized),kind==='low'?h('span',{className:'pa-when',style:{marginLeft:6,fontSize:11.5,color:C.amber}},i.daysUntil===0?'~today':'~'+i.daysUntil+' day'+(i.daysUntil===1?'':'s')):null,i.keepsLong&&kind==='stocked'?tag('keeps long'):null,kind==='stale'?tag('not bought lately'):null),
+          sub&&h('small',{style:{fontSize:12,color:C.dim}},sub)),
+        kind==='out'||kind==='low'?addOrOn(i):kind==='stocked'?h('div',{style:{width:70}},bar(i.left,C.green)):null),
+      kind==='low'?bar(i.left,C.amber):null,
+      kind==='unsure'&&h('div',{style:{display:'grid',gridTemplateColumns:'repeat(2, minmax(0, 1fr))',gap:6}},
+        h('button',{type:'button',className:'pa-used2',disabled:!!busy,onClick:function(){usedUp(i,'used');},style:btn(C.red,C.redLine)},'Ran out'),
+        h('button',{type:'button',className:'pa-have',disabled:!!busy,onClick:function(){usedUp(i,'have');},style:btn(C.green,C.greenLine)},'Still have some')),
+      isOpen&&detail(i));};
+  var sect=function(t,color,right,cls){return h('div',{className:'pa-sect '+(cls||''),style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginTop:6}},h('span',{style:{fontSize:11.5,letterSpacing:'.06em',textTransform:'uppercase',color:color,fontWeight:700}},t),right?h('span',{style:{fontSize:12,color:C.dim}},right):null);};
+  var g=paGroups_(items,q),inPantry=items.filter(function(i){return i.state==='stocked';}).length;
+  if(!items.length)return h('div',{className:'pa-empty'},err&&h('div',{className:'pa-err',style:{color:C.red,fontSize:12.5}},err),h('b',null,'No purchase history yet'),h('div',{className:'pa-dim',style:{fontSize:12,color:C.dim}},'Check items off in Shopping, or scan a receipt with Done shopping, and VERA learns how often you buy each thing.'));
+  var show=function(k){return !filter||filter===k;};
+  var box=function(k,n,label,color,bg,line){var on=filter===k;return h('button',{key:k,type:'button',className:'pa-box','data-box':k,'aria-pressed':on,onClick:function(){setFilter(on?'':k);},
+    style:{font:'inherit',textAlign:'left',padding:'8px 10px',borderRadius:10,background:bg,border:(on?'2px':'1px')+' solid '+(on?color:line),color:C.text,display:'flex',flexDirection:'column',gap:2,minHeight:56,cursor:'pointer'}},h('b',{style:{fontSize:20,color:color}},n),h('span',{style:{fontSize:12}},label));};
+  return h('div',{className:'pa',style:{display:'flex',flexDirection:'column',gap:8}},
+    h('div',{role:'group','aria-label':'Show',className:'pa-boxes',style:{display:'grid',gridTemplateColumns:'repeat(3, minmax(0, 1fr))',gap:8}},
+      box('out',g.out.length,'Ran out',C.red,C.redBg,C.redLine),box('low',g.low.length,'Running low',C.amber,C.amberBg,C.amberLine),box('stocked',inPantry,'In the pantry',C.green,C.greenBg,C.greenLine)),
+    err&&h('div',{className:'pa-err',role:'alert',style:{fontSize:12.5,color:C.red}},err),msg&&h('div',{className:'pa-msg',role:'status',style:{fontSize:12.5,color:C.green}},msg),
+    !filter&&g.unsure.length>0&&h('div',{className:'pa-unsure',style:{display:'flex',flexDirection:'column',gap:8,padding:12,borderRadius:12,background:'#0d1b3e',border:'1px solid #2f5ea8'}},
+      sect('? Not sure · '+g.unsure.length,C.blue,'still there?','unsure'),
+      h('span',{style:{fontSize:13,color:'#c8d4e8'}},'VERA expected these to run out, and you haven’t said.'),g.unsure.map(function(i){return row(i,'unsure');})),
+    show('out')&&g.out.length>0&&sect('● Ran out · '+g.out.length,C.red,'you said so','out'),show('out')&&g.out.map(function(i){return row(i,'out');}),
+    show('low')&&(g.low.length?[sect('◐ Running low · '+g.low.length,C.amber,'VERA’s guess, next '+days+' days','low')].concat(g.low.map(function(i){return row(i,'low');}))
+      :filter==='low'?h('div',{className:'pa-clear',style:{fontSize:13,color:C.green}},'✓ Nothing running low in the next '+days+' days.'):null),
+    !filter&&(data.onHand||[]).length>0&&sect('In the fridge this week · '+data.onHand.length,C.dim,'','fridge'),
+    !filter&&(data.onHand||[]).map(function(x){return h('div',{key:x.id,className:'pa-row pa-oh'+(x.useSoon?' ohsoon':''),'data-oh':x.id,style:{display:'flex',alignItems:'center',gap:10,background:C.card,border:'1px solid '+C.line,borderRadius:10,padding:'8px 10px'}},
+      h('span',{className:'pa-main',style:{flex:1,display:'flex',flexDirection:'column',gap:2}},h('b',{style:{fontSize:14}},x.item,x.useSoon?h('span',{className:'pa-when',style:{marginLeft:6,fontSize:11.5,color:C.amber}},'use soon'):null),h('small',{style:{fontSize:12,color:C.dim}},x.added?'Since '+paShort_(x.added):'This week')),
+      h('button',{type:'button',className:'pa-used',disabled:!!busy,'aria-label':'Used it: '+x.item,onClick:function(){used(x,'used');},style:btn(C.green,C.greenLine,{minHeight:36,fontSize:12})},busy===x.id?'Saving…':'✓ Used it'),
+      h('button',{type:'button',className:'pa-gone','aria-label':'Not here any more: '+x.item,title:'Not here any more',disabled:!!busy,onClick:function(){used(x,'removed');},style:btn('#c8d4e8','#2a3654',{minHeight:36,minWidth:36})},'×'));}),
+    show('stocked')&&sect('● In the pantry · '+inPantry,C.green,'by aisle','stocked'),
+    show('stocked')&&h('input',{className:'pa-search',type:'search',value:q,placeholder:'🔎 Find an item','aria-label':'Find an item',onChange:function(e){setQ(e.target.value);},style:{background:C.card,border:'1px solid #2a3a5e',borderRadius:10,padding:'8px 12px',color:'#e8eaf6',font:'inherit',fontSize:14,minHeight:40,boxSizing:'border-box'}}),
+    show('stocked')&&g.aisles.map(function(a){var isOpen=!!q||!!open[a.aisle];return h('div',{key:a.aisle,className:'pa-aisle','data-aisle':a.aisle,style:{display:'flex',flexDirection:'column',gap:6}},
+      h('button',{type:'button',className:'pa-fold','aria-expanded':isOpen,onClick:function(){var n=Object.assign({},open);n[a.aisle]=!open[a.aisle];setOpen(n);},style:{font:'inherit',fontSize:13,color:'#c9cfe3',background:'none',border:0,textAlign:'left',padding:'4px 2px',minHeight:36,cursor:'pointer'}},(isOpen?'▾ ':'▸ ')+a.aisle+' · '+a.items.length),
+      isOpen&&a.items.map(function(i){return row(i,'stocked');}));}),
+    show('stocked')&&g.stale.length>0&&h('div',{className:'pa-aisle','data-aisle':'stale',style:{display:'flex',flexDirection:'column',gap:6}},
+      h('button',{type:'button',className:'pa-fold','aria-expanded':!!(q||open.__stale),onClick:function(){setOpen(Object.assign({},open,{__stale:!open.__stale}));},style:{font:'inherit',fontSize:13,color:'#c9cfe3',background:'none',border:0,textAlign:'left',padding:'4px 2px',minHeight:36,cursor:'pointer'}},(q||open.__stale?'▾ ':'▸ ')+'Not bought lately · '+g.stale.length),
+      (q||open.__stale)&&g.stale.map(function(i){return row(i,'stale');})),
+    show('stocked')&&q&&!g.aisles.length&&!g.stale.length&&h('div',{className:'pa-dim',style:{fontSize:12,color:C.dim}},'Nothing called “'+q+'”.'),
+    h('div',{className:'pa-dim pa-foot',style:{fontSize:12,color:C.dim,marginTop:6}},'Tap an item for what you usually buy and how long it lasts. ★ staples go on the list by themselves when they’re due.'));}
+// ---- /PantryView ----
 // ---- SubscriptionsTab (Home Front › Savings › Subscriptions) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // What each subscription costs, what card credits cover, and what you pay; Verizon perks shown at their price
 // but already in the phone bill; "paid by others" listed but in no total. Needs you (trials, intro prices,

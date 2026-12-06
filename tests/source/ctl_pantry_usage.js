@@ -18,7 +18,7 @@ const CONTROLS = [
   ['the hide window has no floor', pa("return Math.max(2, Math.round((avgDays || 0) / 3));", "return Math.round((avgDays || 0) / 3);")],
   ['stale never happens', pa("stale: daysUntil < -Math.max(7, rate.avgDays) };", "stale: false };")],
   ['stale items stay due', pa("if (!pr.estimatedNext || pr.stale || pr.daysUntil > horizon) return;", "if (!pr.estimatedNext || pr.daysUntil > horizon) return;")],
-  ['a flat 30-day first guess', pa("return PANTRY_DEFAULTS[norm] || PANTRY_AISLE_DAYS_[pantryAisle_(norm)] || 30;", "return PANTRY_DEFAULTS[norm] || 30;")],
+  ['a flat 30-day first guess', pa("return pantryKeepsLong_(norm) || PANTRY_DEFAULTS[norm] || PANTRY_AISLE_DAYS_[pantryAisle_(norm)] || 30;", "return pantryKeepsLong_(norm) || PANTRY_DEFAULTS[norm] || 30;")],
   ['used keeps the old Still have some', pa("if (kind === 'used') { u.used = today; delete u.have; }", "if (kind === 'used') { u.used = today; }")],
   ['a staple that ran out waits for tonight', pa("if (kind === 'used' && pantryStaples_(getConfigValues()).indexOf(name) !== -1) {", "if (false) {")],
   ['any kind accepted', pa("  if (kind !== 'used' && kind !== 'have') throw new Error('kind must be used or have');\n", "")],
@@ -27,7 +27,7 @@ const CONTROLS = [
   ['stale items stay in Running out soon', pa("var d = it.estimatedNext && !it.stale ?", "var d = it.estimatedNext ?")],
   ['Used it sends have', ui("onClick:function(){usedUp(i,'used');}", "onClick:function(){usedUp(i,'have');}"), UI],
   ['Still have some keeps it on Running out soon', ui("patch(i.normalized,{daysUntil:r.daysUntil!=null?r.daysUntil:days+1,", "patch(i.normalized,{daysUntil:i.daysUntil,"), UI],
-  ['no not-bought-lately tag', ui("i.stale?h('span',{className:'pa-stale'},'not bought lately'):null", "null"), UI],
+  ['no not-bought-lately tag', ui("kind==='stale'?tag('not bought lately'):null", "null"), UI],
 ];
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
 let allBit = true;

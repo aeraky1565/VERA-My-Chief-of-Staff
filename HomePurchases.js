@@ -227,6 +227,7 @@ function hpRowsForRun_(run, lines, homeTotal) {
 function webPantryToHome_(e) {
   var p = (e && e.parameter) || e || {}, name = normalizeItemName_(p.name || ''), season = hpSeason_(p.season);
   if (!name) throw new Error('name required');
+  if (typeof pantryForget_ === 'function') pantryForget_();   // #265: it leaves the Pantry page
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) throw new Error('Purchase History is busy — try again.');
   try {

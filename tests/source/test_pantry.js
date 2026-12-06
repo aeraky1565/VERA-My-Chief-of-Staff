@@ -84,18 +84,24 @@ console.log('\nthe pantry read');
   check('…nor does an on-hand failure', r2.ok && !r2.onHand && !!r2.onHandError, J(r2));
 }
 
-console.log('\nrunning out and by aisle');
+console.log('\nthe three states (#265) and by aisle');
 const U = { String, Number, Math, JSON, Date, RegExp, isNaN, Object, Array }; vm.createContext(U);
-vm.runInContext("var PA_AISLES_=['Produce','Meat & Fish','Dairy & Eggs','Bakery','Pantry','Frozen','Household','Other'];\n" + ['paSoon_', 'paByAisle_', 'paCounts_', 'paWhen_'].map(n => fnSrc(APP, n)).join('\n'), U);
-const ITEMS = [{ normalized: 'olive oil', aisle: 'Pantry', daysUntil: 3, avgDays: 24, lastDate: '2026-10-26', lastStore: 'Costco', store: 'Costco', confidence: 'calibrated' },
-  { normalized: 'paper towels', aisle: 'Household', daysUntil: 5, avgDays: 30, lastDate: '2026-10-21', lastStore: 'Target', store: 'Target', onList: 'Target' },
+vm.runInContext("var PA_AISLES_=['Produce','Meat & Fish','Dairy & Eggs','Bakery','Pantry','Frozen','Household','Other'];\n" + ['paState_', 'paGroups_', 'paCycle_'].map(n => fnSrc(APP, n)).join('\n'), U);
+const RAW = [{ normalized: 'paper towels', aisle: 'Household', daysUntil: 5, avgDays: 30, lastDate: '2026-10-21', lastStore: 'Target', store: 'Target', onList: 'Target' },
+  { normalized: 'olive oil', aisle: 'Pantry', daysUntil: 3, avgDays: 24, lastDate: '2026-10-26', lastStore: 'Costco', store: 'Costco', confidence: 'calibrated' },
   { normalized: 'milk', aisle: 'Dairy & Eggs', daysUntil: -1, avgDays: 7, lastStore: 'Target', store: 'Target', staple: true },
-  { normalized: 'rice', aisle: 'Pantry', daysUntil: 20, avgDays: 30 }, { normalized: 'bananas', aisle: 'Produce', daysUntil: 9, avgDays: 6 }, { normalized: 'flour', aisle: 'Pantry', daysUntil: null, avgDays: 60 }, { normalized: 'gadget', aisle: 'Weird', daysUntil: 40, avgDays: 90 }];
-check('running out: within the window or already out, soonest first', J(U.paSoon_(ITEMS, 7).map(i => i.normalized)) === J(['milk', 'olive oil', 'paper towels']));
-check('the rest by aisle in walking order, unknown aisles as Other', J(U.paByAisle_(ITEMS, 7, '').map(g => g.aisle + ':' + g.items.map(i => i.normalized).join('+'))) === J(['Produce:bananas', 'Pantry:flour+rice', 'Other:gadget']));
-check('…a search looks at everything', J(U.paByAisle_(ITEMS, 7, 'oil').map(g => g.items.map(i => i.normalized).join())) === J(['olive oil']));
-check('counters', J(U.paCounts_(ITEMS, 7)) === J({ soon: 3, tracked: 7, onList: 1 }));
-check('when it runs out', U.paWhen_(3) === '~3 days' && U.paWhen_(0) === '~today' && U.paWhen_(-1) === 'out ~1 day ago');
+  { normalized: 'yogurt', aisle: 'Dairy & Eggs', daysUntil: 0, avgDays: 7, out: true, usedOn: '2026-11-20', lastStore: 'Target', store: 'Target' },
+  { normalized: 'rice', aisle: 'Pantry', daysUntil: 20, avgDays: 30, keepsLong: false }, { normalized: 'bananas', aisle: 'Produce', daysUntil: 9, avgDays: 6 },
+  { normalized: 'flour', aisle: 'Pantry', daysUntil: 60, avgDays: 90, keepsLong: true }, { normalized: 'gadget', aisle: 'Weird', daysUntil: 40, avgDays: 60 },
+  { normalized: 'cereal', aisle: 'Pantry', daysUntil: null, avgDays: 20, stale: true }];
+const ITEMS = RAW.map(i => Object.assign({}, i, U.paState_(i, 7)));
+check('states: out only when you said so; a passed guess is unsure, not out; low within 7 days; stale its own', J(ITEMS.map(i => i.normalized + ':' + i.state)) === J(['paper towels:low', 'olive oil:low', 'milk:unsure', 'yogurt:out', 'rice:stocked', 'bananas:stocked', 'flour:stocked', 'gadget:stocked', 'cereal:stale']));
+check('how much is left: days to go over the cycle, 0–1; out is 0; unknown is null', ITEMS[1].left === 0.13 && ITEMS[3].left === 0 && ITEMS[2].left === 0 && ITEMS[8].left === null && ITEMS[4].left === 0.67, J(ITEMS.map(i => i.left)));
+const G = U.paGroups_(ITEMS, '');
+check('the sections: not sure, ran out, running low (soonest first), the pantry by aisle in walking order, not bought lately', J([G.unsure, G.out, G.low].map(x => x.map(i => i.normalized))) === J([['milk'], ['yogurt'], ['olive oil', 'paper towels']]) &&
+  J(G.aisles.map(g => g.aisle + ':' + g.items.map(i => i.normalized).join('+'))) === J(['Produce:bananas', 'Pantry:flour+rice', 'Other:gadget']) && J(G.stale.map(i => i.normalized)) === J(['cereal']), J(G));
+check('…a search narrows the pantry and not-bought-lately', J(U.paGroups_(ITEMS, 'cer').stale.map(i => i.normalized)) === J(['cereal']) && U.paGroups_(ITEMS, 'cer').aisles.length === 0);
+check('a cycle in words', U.paCycle_(180) === '~6 months' && U.paCycle_(30) === '~1 month' && U.paCycle_(14) === '~2 weeks' && U.paCycle_(5) === '~5 days');
 
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
 (async () => {
@@ -109,31 +115,38 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'load' });
     await page.evaluate(({ items }) => {
       window.__ev = [];
-      window.apiGet = (u, t, p) => { window.__ev.push(p); if (p.action === 'pantry') return Promise.resolve({ ok: true, items, daysAhead: 7, stores: ['Costco', 'Target'], onHand: [{ id: 'OH-1', item: 'Spinach', useSoon: true, added: '2026-11-15' }, { id: 'OH-2', item: 'Feta', useSoon: false, added: '' }] });
+      window.apiGet = (u, t, p) => { window.__ev.push(p);
+        if (p.action === 'pantry') return Promise.resolve({ ok: true, items, daysAhead: 7, onHand: [{ id: 'OH-1', item: 'Spinach', useSoon: true, added: '2026-11-15' }, { id: 'OH-2', item: 'Feta' }] });
+        if (p.action === 'pantry_lists') return Promise.resolve({ ok: true, onList: { 'olive oil': '' , milk: '' }, stores: ['Costco', 'Target'] });
         if (p.action === 'pantry_add') return Promise.resolve({ ok: true, store: p.store || 'Costco', already: false }); return Promise.resolve({ ok: true }); };
       document.body.innerHTML = '<div id="pa" style="padding:0 16px"></div>';
       ReactDOM.createRoot(document.getElementById('pa')).render(React.createElement(PantryView, { apiUrl: 'u', apiToken: 't' }));
     }, { items: ITEMS });
     await page.waitForTimeout(300);
-    const counts = await page.$$eval('#pa .pa-count', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ')));
-    check('counters: running out, tracked, on the list', J(counts) === J(['3 Running out ≤ 7 d', '7 Tracked', '1 On the list']), J(counts));
-    check('On hand now sits on top, with each food', J(await page.$$eval('#pa .pa-oh', ns => ns.map(n => n.dataset.oh))) === J(['OH-1', 'OH-2']) && /On hand now · 2/i.test(await page.$eval('#pa', n => n.innerText)) && /use soon/.test(await page.$eval('#pa .pa-oh[data-oh="OH-1"]', n => n.innerText)));
+    const ev0 = await page.evaluate(() => window.__ev.map(e => e.action + (e.lists ? ':' + e.lists : '')));
+    check('the page asks without the lists first, then the lists', J(ev0) === J(['pantry:0', 'pantry_lists']), J(ev0));
+    const boxes = await page.$$eval('#pa .pa-box', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ')));
+    check('three boxes: ran out, running low, in the pantry', J(boxes) === J(['1 Ran out', '2 Running low', '4 In the pantry']), J(boxes));
+    const order = await page.$$eval('#pa .pa-row', ns => ns.map(n => n.dataset.item || n.dataset.oh));
+    check('down the page: not sure, ran out, running low, the fridge', J(order.slice(0, 6)) === J(['milk', 'yogurt', 'olive oil', 'paper towels', 'OH-1', 'OH-2']), J(order));
+    check('On hand now: this week’s fridge food', /In the fridge this week · 2/i.test(await page.$eval('#pa', n => n.innerText)) && /use soon/.test(await page.$eval('#pa .pa-oh[data-oh="OH-1"]', n => n.innerText)));
     await page.click('#pa .pa-oh[data-oh="OH-1"] .pa-used'); await page.waitForTimeout(80);
-    check('✓ Used it marks it used and drops it from the list', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'onhand_set', id: 'OH-1', status: 'used' }) && !(await page.$('#pa .pa-oh[data-oh="OH-1"]')) && /Marked used: Spinach/.test(await page.$eval('#pa', n => n.innerText)));
+    check('✓ Used it marks it used and drops it', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'onhand_set', id: 'OH-1', status: 'used' }) && !(await page.$('#pa .pa-oh[data-oh="OH-1"]')));
     await page.click('#pa .pa-oh[data-oh="OH-2"] .pa-gone'); await page.waitForTimeout(80);
-    check('× takes it off on hand without calling it used', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'onhand_set', id: 'OH-2', status: 'removed' }) && !(await page.$('#pa .pa-oh')));
-    check('Running out soon first, soonest first', J(await page.$$eval('#pa .pa-row.soon', ns => ns.map(n => n.dataset.item))) === J(['milk', 'olive oil', 'paper towels']));
-    check('…on a list says so instead of Add', /✓ On the Target list/.test(await page.$eval('#pa .pa-row[data-item="paper towels"]', n => n.innerText)) && !(await page.$('#pa .pa-row[data-item="paper towels"] .pa-add')));
-    check('…Add names the usual store and the confidence', (await page.$eval('#pa .pa-row[data-item="olive oil"] .pa-add', n => n.textContent)) === '🛒 Add to Costco' && /high confidence/.test(await page.$eval('#pa .pa-row[data-item="olive oil"]', n => n.innerText)));
+    check('× takes it off without calling it used', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'onhand_set', id: 'OH-2', status: 'removed' }) && !(await page.$('#pa .pa-oh')));
+    check('…on a list says so instead of Add', /✓ on the Target list/.test(await page.$eval('#pa .pa-row[data-item="paper towels"]', n => n.innerText)) && !(await page.$('#pa .pa-row[data-item="paper towels"] .pa-add')));
+    check('…Add names the usual store', (await page.$eval('#pa .pa-row[data-item="olive oil"] .pa-add', n => n.textContent)) === '🛒 Costco');
     await page.click('#pa .pa-row[data-item="olive oil"] .pa-add'); await page.waitForTimeout(80);
-    check('one tap adds it to that store, then shows ✓', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'pantry_add', name: 'olive oil', store: 'Costco' }) && /✓ On the Costco list/.test(await page.$eval('#pa .pa-row[data-item="olive oil"]', n => n.innerText)));
-    check('the rest is folded by aisle', J(await page.$$eval('#pa .pa-fold', ns => ns.map(n => n.textContent))) === J(['▸ Produce · 1', '▸ Pantry · 2', '▸ Other · 1']) && !(await page.$('#pa .pa-row[data-item="rice"]')));
+    check('one tap adds it to that store, then shows ✓', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'pantry_add', name: 'olive oil', store: 'Costco' }) && /✓ on the Costco list/.test(await page.$eval('#pa .pa-row[data-item="olive oil"]', n => n.innerText)));
+    check('the pantry is folded by aisle, with not bought lately last', J(await page.$$eval('#pa .pa-fold', ns => ns.map(n => n.textContent))) === J(['▸ Produce · 1', '▸ Pantry · 2', '▸ Other · 1', '▸ Not bought lately · 1']) && !(await page.$('#pa .pa-row[data-item="rice"]')));
     await page.click('#pa .pa-fold >> text=/Pantry · 2/'); await page.waitForTimeout(40);
-    check('…an aisle opens', J(await page.$$eval('#pa .pa-aisle[data-aisle="Pantry"] .pa-row', ns => ns.map(n => n.dataset.item))) === J(['flour', 'rice']));
-    await page.click('#pa .pa-row[data-item="milk"] .pa-star'); await page.waitForTimeout(40);
-    check('☆ unmarks a staple', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'pantry_staple', name: 'milk', on: false }) && (await page.$eval('#pa .pa-row[data-item="milk"] .pa-star', n => n.textContent)) === '☆');
+    check('…an aisle opens, keep-long items tagged', J(await page.$$eval('#pa .pa-aisle[data-aisle="Pantry"] .pa-row', ns => ns.map(n => n.dataset.item))) === J(['flour', 'rice']) && /keeps long/.test(await page.$eval('#pa .pa-row[data-item="flour"]', n => n.innerText)) && !!(await page.$('#pa .pa-row[data-item="rice"] .pa-bar')));
+    await page.click('#pa .pa-row[data-item="rice"] .pa-main'); await page.waitForTimeout(40);
     await page.click('#pa .pa-row[data-item="rice"] .pa-star'); await page.waitForTimeout(40);
-    check('…and marks one', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'pantry_staple', name: 'rice', on: true }) && (await page.$eval('#pa .pa-row[data-item="rice"] .pa-star', n => n.getAttribute('aria-pressed'))) === 'true');
+    check('☆ in the details makes it a staple', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'pantry_staple', name: 'rice', on: true }) && (await page.$eval('#pa .pa-row[data-item="rice"] .pa-star', n => n.getAttribute('aria-pressed'))) === 'true');
+    await page.click('#pa .pa-box[data-box="low"]'); await page.waitForTimeout(40);
+    check('a box filters: only Running low', J(await page.$$eval('#pa .pa-row', ns => ns.map(n => n.dataset.item))) === J(['olive oil', 'paper towels']));
+    await page.click('#pa .pa-box[data-box="low"]'); await page.waitForTimeout(40);
     await page.fill('#pa .pa-search', 'banan'); await page.waitForTimeout(40);
     check('the search opens what it finds', J(await page.$$eval('#pa .pa-aisle .pa-row', ns => ns.map(n => n.dataset.item))) === J(['bananas']));
     check('no sideways scroll, no page errors', !(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) && !errs.length, errs.join(' | '));

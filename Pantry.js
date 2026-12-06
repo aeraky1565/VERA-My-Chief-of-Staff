@@ -53,10 +53,26 @@ function getPurchaseHistorySheet_() {
  * Matches exactly first, then fuzzy (≥70% token overlap).
  * Sorted by date ascending.
  */
-function getPurchaseRows_(normalizedName) {
+// #265: Purchase History is read once per run and shared by every item (it used to be read
+// twice per item, which made Kitchen › Pantry slow). pantryForget_ drops it after a write.
+var _paData_ = null, _paCfg_ = null;
+var PANTRY_CACHE_KEY_ = 'PANTRY_V1', PANTRY_CACHE_SECS_ = 300;
+function pantryData_() {
+  if (_paData_) return _paData_;
   var sh = getPurchaseHistorySheet_();
-  if (sh.getLastRow() < 2) return [];
-  var data = sh.getRange(2, 1, sh.getLastRow() - 1, PURCHASE_HISTORY_HEADERS.length).getValues();
+  _paData_ = sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, PURCHASE_HISTORY_HEADERS.length).getValues();
+  return _paData_;
+}
+function pantryCfg_() { return _paCfg_ || (_paCfg_ = getConfigValues() || {}); }
+/** After anything that changes what Pantry shows: the run's copy and the 5-minute page cache go. */
+function pantryForget_() {
+  _paData_ = null; _paCfg_ = null;
+  try { CacheService.getScriptCache().remove(PANTRY_CACHE_KEY_); } catch (e) {}
+}
+
+function getPurchaseRows_(normalizedName) {
+  var data = pantryData_();
+  if (!data.length) return [];
   var target = (normalizedName || '').toLowerCase().trim();
   var targetTokens = target.split(/\s+/).filter(function(t) { return t.length > 1; });
 
@@ -102,12 +118,10 @@ function getPurchaseRows_(normalizedName) {
  * Returns all distinct normalized item names from Purchase History.
  */
 function getAllTrackedItems_() {
-  var sh = getPurchaseHistorySheet_();
-  if (sh.getLastRow() < 2) return [];
-  var data = sh.getRange(2, 3, sh.getLastRow() - 1, 1).getValues(); // col 3 = Normalized
+  var data = pantryData_();
   var seen = {};
   data.forEach(function(row) {
-    var n = String(row[0] || '').trim();
+    var n = String(row[2] || '').trim();   // col 3 = Normalized
     if (n) seen[n] = true;
   });
   return Object.keys(seen);
@@ -136,7 +150,7 @@ function calcEMA_(values, alpha) {
  *   confidence: 'default' | 'learning' | 'building' | 'calibrated'
  */
 function getDepletionRate_(normalizedName, usage) {
-  var cfg   = getConfigValues();
+  var cfg   = pantryCfg_();
   var alpha = parseFloat(cfg['pantry_ema_alpha'] || '0.3') || 0.3;
   var rows  = getPurchaseRows_(normalizedName);
   // Buys a couple of days apart (two stores, a receipt and a check-off) are one restock.
@@ -149,11 +163,13 @@ function getDepletionRate_(normalizedName, usage) {
     var span = pantryDays_(lastRestock, u.used);
     if (span >= 1) intervals.push(span);
   }
+  // Still have some (#265): it lasted at least this long, so the cycle is never shorter.
+  var floor = Number(u.atLeast) || 0;
   if (!intervals.length) {
-    return { avgDays: pantryFirstGuess_(normalizedName), confidence: rows.length ? 'learning' : 'default', dataPoints: rows.length };
+    return { avgDays: Math.max(pantryFirstGuess_(normalizedName), floor), confidence: rows.length ? 'learning' : 'default', dataPoints: rows.length };
   }
   return {
-    avgDays:    Math.max(1, Math.round(calcEMA_(intervals, alpha))),
+    avgDays:    Math.max(1, Math.round(calcEMA_(intervals, alpha)), floor),
     confidence: intervals.length >= 3 ? 'calibrated' : intervals.length === 2 ? 'building' : 'learning',
     dataPoints: rows.length,
   };
@@ -174,8 +190,53 @@ function pantryRestocks_(dates) {
     .forEach(function(d) { if (!prev || pantryDays_(prev, d) > PANTRY_MERGE_DAYS_) out.push(d); prev = d; });
   return out;
 }
-/** With one purchase: the item's own default, else its aisle's usual cycle. */
-function pantryFirstGuess_(norm) { return PANTRY_DEFAULTS[norm] || PANTRY_AISLE_DAYS_[pantryAisle_(norm)] || 30; }
+// Things that keep (#265): before two buys say otherwise, they're guessed to last this many days.
+var PANTRY_KEEPS_LONG_ = [
+  [/\b(flour|sugar|baking (soda|powder)|cornstarch|yeast)\b/i, 90],
+  [/\bchocolate/i, 90],
+  [/\b(canned|cans?|tinned|beans|chickpeas|tomato (paste|sauce)|diced tomatoes|crushed tomatoes)\b/i, 90],
+  [/\b(spices?|cumin|paprika|cinnamon|oregano|turmeric|pepper(corns)?|salt|honey|vinegar)\b/i, 180],
+];
+/** Pure: days a keep-long item is first guessed to last, or 0. */
+function pantryKeepsLong_(norm) { var k = PANTRY_KEEPS_LONG_.filter(function(x) { return x[0].test(String(norm || '')); })[0]; return k ? k[1] : 0; }
+/** With one purchase: a keep-long guess, the item's own default, else its aisle's usual cycle. */
+function pantryFirstGuess_(norm) { return pantryKeepsLong_(norm) || PANTRY_DEFAULTS[norm] || PANTRY_AISLE_DAYS_[pantryAisle_(norm)] || 30; }
+
+// ─── PACK SIZES (#265) ───────────────────────────────────────
+// Kitchen › Pantry › an item: "We usually buy" (20 lb bag), how long that lasts, and a size for
+// this purchase only. Kept in the VERA State store as PANTRY_SIZES {item: {size, lasts, thisTime:{size, date}}}.
+var PANTRY_UNITS_ = { lb: ['g', 453.6], lbs: ['g', 453.6], pound: ['g', 453.6], pounds: ['g', 453.6], kg: ['g', 1000], g: ['g', 1], gram: ['g', 1], grams: ['g', 1],
+  oz: ['g', 28.35], l: ['ml', 1000], liter: ['ml', 1000], litre: ['ml', 1000], liters: ['ml', 1000], ml: ['ml', 1], gal: ['ml', 3785], gallon: ['ml', 3785],
+  ct: ['n', 1], count: ['n', 1], pack: ['n', 1], pk: ['n', 1], eggs: ['n', 1], rolls: ['n', 1], pods: ['n', 1], dozen: ['n', 12] };
+/** Pure: "20 lb bag" → {qty:9072, unit:'g'}; "18" → {qty:18, unit:'n'}; "a dozen" → {qty:12, unit:'n'}; else null. */
+function pantrySizeParse_(text) {
+  var s = String(text == null ? '' : text).toLowerCase().replace(/,/g, '.');
+  if (/\b(a|one)\s+dozen\b/.test(s)) return { qty: 12, unit: 'n' };
+  var m = s.match(/(\d+(?:\.\d+)?)\s*-?\s*(lbs?|pounds?|kg|grams?|g|oz|liters?|litres?|litre|liter|l|ml|gal(?:lon)?|ct|count|pack|pk|eggs|rolls|pods|dozen)?\b/);
+  if (!m) return null;
+  var n = parseFloat(m[1]), u = m[2] ? PANTRY_UNITS_[m[2] === 'gallon' ? 'gal' : m[2]] : ['n', 1];
+  if (!u || !(n > 0)) return null;
+  return { qty: n * u[1], unit: u[0] };
+}
+function pantrySizes_() {
+  try { var o = JSON.parse(veraStoreGet_('PANTRY_SIZES') || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
+  catch (e) { return {}; }
+}
+/**
+ * Pure: how long the last purchase should last, from the sizes set for the item. → days or 0 (none set).
+ * s: {size, lasts, thisTime:{size,date}}; last: the last purchase {date, item, qty, unit}.
+ * lasts is for the usual size; a different size this time (set by hand, or on the receipt line) scales it.
+ */
+function pantrySizedDays_(s, last) {
+  var lasts = Number(s && s.lasts) || 0;
+  if (!lasts) return 0;
+  var usual = pantrySizeParse_(s.size), lastD = String(last && last.date || '').slice(0, 10), now = null;
+  if (s.thisTime && s.thisTime.size && (!lastD || String(s.thisTime.date || '') >= lastD)) now = pantrySizeParse_(s.thisTime.size);
+  if (!now && last) now = pantrySizeParse_(last.qty != null && !isNaN(last.qty) && last.unit ? last.qty + ' ' + last.unit : last.item);
+  var scale = usual && now && usual.unit === now.unit && usual.qty > 0 ? now.qty / usual.qty : 1;
+  if (!(scale > 0.05 && scale < 20)) scale = 1;
+  return Math.max(1, Math.round(lasts * scale));
+}
 function pantryUsage_() {
   try { var o = JSON.parse(veraStoreGet_('PANTRY_USAGE') || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
   catch (e) { return {}; }
@@ -189,9 +250,12 @@ function pantryHaveDays_(avgDays) { return Math.max(2, Math.round((avgDays || 0)
  * now; Still have some pushes the date out; out longer than max(7, its cycle) is stale (not
  * bought lately), which keeps it off Running out soon and off the list.
  */
-function pantryPredict_(norm, usage, today) {
+function pantryPredict_(norm, usage, today, sizes) {
   var last = getLastPurchase_(norm);
   var rate = getDepletionRate_(norm, usage);
+  // A size you set (#265): how long that size lasts is the cycle, scaled for this purchase's size.
+  var sized = pantrySizedDays_((sizes || pantrySizes_())[norm], last);
+  if (sized) rate = { avgDays: sized, confidence: 'set', dataPoints: rate.dataPoints };
   if (!last || !last.date) return { last: last, rate: rate, estimatedNext: '', daysUntil: null, out: false, stale: false };
   var u = pantryUsageFor_(usage, norm), lastD = String(last.date).slice(0, 10);
   var out = !!(u.used && u.used >= lastD);
@@ -212,7 +276,13 @@ function webPantryUsed_(e) {
   if (!name) throw new Error('name required');
   if (kind !== 'used' && kind !== 'have') throw new Error('kind must be used or have');
   var usage = pantryUsage_(), today = pantryToday_(), u = pantryUsageFor_(usage, name);
-  if (kind === 'used') { u.used = today; delete u.have; } else { u.have = today; }
+  if (kind === 'used') { u.used = today; delete u.have; }
+  else {
+    u.have = today;
+    // It's lasted this long at least (#265): the cycle learns, not just this guess.
+    try { var lp = getLastPurchase_(name); if (lp && lp.date) u.atLeast = Math.max(Number(u.atLeast) || 0, pantryDays_(String(lp.date).slice(0, 10), today) + 1); } catch (x) {}
+  }
+  pantryForget_();
   usage[name] = u;
   if (!veraStoreSet_('PANTRY_USAGE', JSON.stringify(usage))) throw new Error('That didn’t save.');
   var res = { ok: true, name: name, kind: kind, date: today };
@@ -342,6 +412,7 @@ function logPurchaseItems_(items, source, onDate) {
 
   if (rows.length) {
     sh.getRange(sh.getLastRow() + 1, 1, rows.length, PURCHASE_HISTORY_HEADERS.length).setValues(rows);
+    if (typeof pantryForget_ === 'function') pantryForget_();   // #265: Pantry shows the new buys
   }
   Logger.log('logPurchaseItems_: logged ' + rows.length + ' item(s) from source=' + source);
   return { ok: true, count: rows.length };
@@ -648,27 +719,91 @@ function pantryOnLists_(lists) {
 }
 
 /** GET pantry — {ok, items:[stats + aisle, staple, onList, daysUntil, store], stores:[names], daysAhead}. */
-function webPantry_() {
-  var cfg = getConfigValues(), staples = pantryStaples_(cfg);
-  var daysAhead = parseInt(cfg['pantry_restock_days_ahead'] || '7', 10) || 7;
-  var lists = [], listErr = '';
-  try { lists = getShoppingList_(); } catch (e) { listErr = e.message; }
-  var on = pantryOnLists_(lists), today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+/**
+ * Pure (#265): where an item sits. out: you said it ran out; stale: not bought in a long time;
+ * unsure: VERA's guess has passed and you haven't said (asked, never shown as out); low: due
+ * within daysAhead; stocked: everything else. left: how much is likely left, 0–1.
+ */
+function pantryState_(it, daysAhead) {
+  var d = it.daysUntil;
+  var state = it.out ? 'out' : it.stale ? 'stale' : d == null ? 'stocked' : d < 0 ? 'unsure' : d <= daysAhead ? 'low' : 'stocked';
+  var left = it.out ? 0 : d == null || !(it.avgDays > 0) ? null : Math.max(0, Math.min(1, Math.round(d / it.avgDays * 100) / 100));
+  return { state: state, left: left };
+}
+
+/** The page's items, kept 5 minutes (any change clears it: pantryForget_). */
+function pantryItems_(today, daysAhead, fresh) {
+  var cache = null;
+  try { cache = CacheService.getScriptCache(); } catch (e) {}
+  if (cache && !fresh) {
+    try { var hit = cache.get(PANTRY_CACHE_KEY_); if (hit) { var o = JSON.parse(hit); if (o.today === today && o.daysAhead === daysAhead) return o; } } catch (e) {}
+  }
+  var cfg = pantryCfg_(), staples = pantryStaples_(cfg);
   var items = getPurchaseStats_().map(function(it) {
-    // Not bought lately (out longer than its cycle): off Running out soon, back in its aisle.
+    // Not bought lately (out longer than its cycle): off the running-out sections, in its own fold.
     var d = it.estimatedNext && !it.stale ? Math.round((new Date(it.estimatedNext + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000) : null;
-    return Object.assign({}, it, {
-      aisle: pantryAisle_(it.normalized), staple: staples.indexOf(it.normalized) !== -1, onList: on[it.normalized] || '',
-      daysUntil: d, store: d != null && d <= daysAhead ? (it.lastStore || '') : ''
-    });
+    var x = Object.assign({}, it, { aisle: pantryAisle_(it.normalized), staple: staples.indexOf(it.normalized) !== -1,
+      daysUntil: d, store: d != null && d <= daysAhead ? (it.lastStore || '') : '' });
+    return Object.assign(x, pantryState_(x, daysAhead));
   });
-  var res = { ok: true, items: items, stores: lists.map(function(s) { return s.storeName; }), daysAhead: daysAhead };
-  if (listErr) res.listError = listErr;
+  var out = { today: today, daysAhead: daysAhead, items: items, cachedAt: new Date().toISOString() };
+  if (cache) { try { var j = JSON.stringify(out); if (j.length < 95000) cache.put(PANTRY_CACHE_KEY_, j, PANTRY_CACHE_SECS_); } catch (e) {} }
+  return out;
+}
+
+/**
+ * GET pantry — lists=0 leaves out the shopping lists (the page shows at once and asks
+ * pantry_lists after); fresh=1 skips the 5-minute cache.
+ */
+function webPantry_(e) {
+  var p = (e && e.parameter) || {};
+  var cfg = pantryCfg_(), daysAhead = parseInt(cfg['pantry_restock_days_ahead'] || '7', 10) || 7, today = pantryToday_();
+  var base = pantryItems_(today, daysAhead, String(p.fresh) === '1');
+  var res = { ok: true, items: base.items, daysAhead: daysAhead, cachedAt: base.cachedAt, stores: [] };
+  if (String(p.lists) !== '0') {
+    var l = webPantryLists_();
+    res.stores = l.stores; if (l.listError) res.listError = l.listError;
+    res.items = res.items.map(function(i) { return Object.assign({}, i, { onList: l.onList[i.normalized] || '' }); });
+  }
   // This week's food on hand, so it can be marked used from the Pantry tab too.
   try {
     res.onHand = ohWeek_(getCurrentWeekStart_()).filter(function(x) { return x.status === 'on hand'; })
       .map(function(x) { return { id: x.id, item: x.item, useSoon: !!x.useSoon, added: x.added || '' }; });
-  } catch (e) { res.onHandError = e.message; }
+  } catch (err) { res.onHandError = err.message; }
+  return res;
+}
+
+/** GET pantry_lists — which items are on a shopping list, and the lists' stores (the Doc read, on its own). */
+function webPantryLists_() {
+  var lists = [], listErr = '';
+  try { lists = getShoppingList_(); } catch (e) { listErr = e.message; }
+  var res = { ok: true, onList: pantryOnLists_(lists), stores: lists.map(function(s) { return s.storeName; }) };
+  if (listErr) res.listError = listErr;
+  return res;
+}
+
+/**
+ * GET pantry_size — name, size (what you usually buy), lasts (days that size lasts; blank: let VERA
+ * learn), thisTime (a different size for this purchase only; blank clears it). Any left out stay.
+ * → {ok, name, size, lasts, thisTime, estimatedNext, daysUntil, avgDays, state}
+ */
+function webPantrySize_(e) {
+  var p = (e && e.parameter) || {}, name = normalizeItemName_(p.name || '');
+  if (!name) throw new Error('name required');
+  var sizes = pantrySizes_(), s = sizes[name] || {}, today = pantryToday_();
+  if (p.size !== undefined) s.size = String(p.size).trim().slice(0, 40);
+  if (p.lasts !== undefined) { var n = parseInt(p.lasts, 10); s.lasts = n >= 1 && n <= 730 ? n : 0; }
+  if (p.thisTime !== undefined) s.thisTime = String(p.thisTime).trim() ? { size: String(p.thisTime).trim().slice(0, 40), date: today } : null;
+  if (!s.size && !s.lasts && !s.thisTime) delete sizes[name]; else sizes[name] = s;
+  if (!veraStoreSet_('PANTRY_SIZES', JSON.stringify(sizes))) throw new Error('That didn’t save.');
+  pantryForget_();
+  var res = { ok: true, name: name, size: s.size || '', lasts: s.lasts || 0, thisTime: s.thisTime ? s.thisTime.size : '' };
+  try {
+    var daysAhead = parseInt(pantryCfg_()['pantry_restock_days_ahead'] || '7', 10) || 7;
+    var pr = pantryPredict_(name, pantryUsage_(), today, sizes);
+    res.estimatedNext = pr.estimatedNext; res.daysUntil = pr.stale ? null : pr.daysUntil; res.avgDays = pr.rate.avgDays;
+    Object.assign(res, pantryState_({ out: pr.out, stale: pr.stale, daysUntil: res.daysUntil, avgDays: pr.rate.avgDays }, daysAhead));
+  } catch (x) {}
   return res;
 }
 
@@ -680,6 +815,7 @@ function webPantryStaple_(e) {
   if (on) list.push(name);
   list.sort();
   setConfigRow_('pantry_staples', list.join(', '), 'Pantry items VERA puts on the list by itself (Kitchen › Pantry ☆)');
+  pantryForget_();
   return { ok: true, name: name, staple: on, staples: list };
 }
 
@@ -689,6 +825,7 @@ function webPantryAdd_(e) {
   if (!name) throw new Error('name required');
   var lists = getShoppingList_();
   if (!lists.length) throw new Error('No shopping lists found');
+  pantryForget_();
   var already = pantryOnLists_(lists)[name];
   if (already) return { ok: true, name: name, store: already, already: true };
   var want = String(p.store || '').trim().toLowerCase();
@@ -774,11 +911,11 @@ function generatePantryFlags_() {
  * Each entry: { normalized, lastItem, lastDate, lastStore, avgDays, confidence, dataPoints, estimatedNext }
  */
 function getPurchaseStats_() {
-  var today = pantryToday_(), usage = pantryUsage_();
+  var today = pantryToday_(), usage = pantryUsage_(), sizes = pantrySizes_();
   var stats = [];
   getAllTrackedItems_().forEach(function(norm) {
     try {
-      var pr = pantryPredict_(norm, usage, today), last = pr.last, u = pantryUsageFor_(usage, norm);
+      var pr = pantryPredict_(norm, usage, today, sizes), last = pr.last, u = pantryUsageFor_(usage, norm), sz = sizes[norm] || {};
       stats.push({
         normalized:    norm,
         lastItem:      last ? last.item   : norm,
@@ -791,6 +928,10 @@ function getPurchaseStats_() {
         out:           pr.out,
         stale:         pr.stale,
         usedOn:        pr.out ? u.used : '',
+        keepsLong:     !!pantryKeepsLong_(norm),
+        size:          String(sz.size || ''),
+        lasts:         Number(sz.lasts) || 0,
+        thisTime:      sz.thisTime && sz.thisTime.size && (!last || String(sz.thisTime.date || '') >= String(last.date).slice(0, 10)) ? String(sz.thisTime.size) : '',
       });
     } catch (e) { Logger.log('getPurchaseStats_ item error [' + norm + ']: ' + e.message); }
   });

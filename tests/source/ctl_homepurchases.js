@@ -31,7 +31,7 @@ const CONTROLS = [
   ['not routed', one('WebApp.js')("      case 'pantry_to_home':           return jsonOut_(webPantryToHome_(e));   // HomePurchases.js\n", "")],
   ['not in the night', one('NightlyRunner.js')("\n    S('checkSeasonalReminders_', 3, function() { checkSeasonalReminders_(); }),", "")],
   ['the card hides Home & seasonal', ui("d.home&&(d.home.total>0||d.home.budget!=null)?h(GrcHome,{home:d.home}):null,", "null,"), UI],
-  ['every aisle offers Not a pantry item', ui("if(aisle!=='Household'&&aisle!=='Other')return null;", ""), UI],
+  ['every aisle offers Not a pantry item', ui("(i.aisle==='Household'||i.aisle==='Other')&&(!toHome", "(true)&&(!toHome"), UI],
   ['moving forgets the season', ui("{action:'pantry_to_home',name:i.normalized,season:season||''}", "{action:'pantry_to_home',name:i.normalized,season:''}"), UI],
 ];
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
