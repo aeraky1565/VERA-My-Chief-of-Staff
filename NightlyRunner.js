@@ -129,6 +129,7 @@ function nightlySteps_() {
     S('checkTechGear_', 3, function() { checkTechGear_(); }),
     S('checkSeasonalReminders_', 3, function() { checkSeasonalReminders_(); }),
     S('checkDuplicateIds_', 3, function() { checkDuplicateIds_(); }),   // IdCheck.js: two rows with one ID are raised
+    S('tripListSync_', 3, function() { tripListSync_(); }),   // TripList.js: each item and its Task agree
     S('seedNetWorthMappingConfig_', 3, function() { seedNetWorthMappingConfig_(); }),
     S('checkPlannerCdMaturity_', 3, function() { checkPlannerCdMaturity_(); }),
     S('fsNightly_', 3, function() { fsNightly_(); }),

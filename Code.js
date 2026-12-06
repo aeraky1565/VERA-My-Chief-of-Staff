@@ -56,6 +56,7 @@ const TABS = {
   TRIP_RECOMMENDATIONS: 'TripRecommendations', // AI-generated trip activity/dining recommendations (Issue #73)
   TRAVEL_LEGS:      'TravelLegs',      // Cached point-to-point travel times between itinerary stops
   TRIP_DECISIONS:   'Trip Decisions',  // Resolutions for tentative holds competing for one slot (Issue #187)
+  TRIP_LIST:        'Trip List',       // Per-trip to-dos and "while we're there" stops (TripList.js)
   TRIPS:            'Trips',            // Trip registry — immutable Trip ID per trip
   TRIP_IDEAS:       'Trip Ideas',       // Trips with no dates yet: a loose brief per idea
   TRIP_IDEA_OPTIONS: 'Trip Idea Options', // Candidate shapes for an idea: legs, cost by category, for/against
@@ -286,6 +287,8 @@ const TRAVEL_LEGS_HEADERS       = ['From', 'To', 'Mode', 'Minutes', 'Distance', 
 // a GET path, and means a hold deleted from the calendar stops being a decision
 // instead of leaving an orphan row. Status is Decided / Snoozed / Dropped.
 const TRIP_DECISION_HEADERS     = ['ID', 'Trip Key', 'Group Key', 'Slot Date', 'Status', 'Chosen Item ID', 'Snoozed Until', 'Decided At', 'Notes', 'Trip ID'];
+// Trip list (TripList.js): Part is before / while; Task ID is the owner's mirrored Task ("-" once that Task was deleted by hand).
+const TRIP_LIST_HEADERS         = ['ID', 'Trip Key', 'Part', 'Item', 'By Date', 'City', 'Note', 'Link', 'Status', 'Done Date', 'Done By', 'Added By', 'Source', 'Added Date', 'Task ID', 'Trip ID'];
 
 // The trip registry. Trip identity used to be the string startDate + '|' + label,
 // frozen into eight tabs at write time — so moving a trip's start date gave it two
@@ -604,6 +607,7 @@ function createSheetTabs(ss) {
   ensureSheet(ss, TABS.TRIP_RECOMMENDATIONS,  TRIP_RECS_HEADERS);
   ensureSheet(ss, TABS.TRAVEL_LEGS,           TRAVEL_LEGS_HEADERS);
   ensureSheet(ss, TABS.TRIP_DECISIONS,        TRIP_DECISION_HEADERS);
+  ensureSheet(ss, TABS.TRIP_LIST,             TRIP_LIST_HEADERS);
   ensureSheet(ss, TABS.TRIPS,          TRIPS_HEADERS);
   ensureSheet(ss, TABS.SYSTEM_LOG,            SYSTEM_LOG_HEADERS);
   ensureSheet(ss, TABS.PROCESSED_EMAILS,      PROCESSED_EMAILS_HEADERS);

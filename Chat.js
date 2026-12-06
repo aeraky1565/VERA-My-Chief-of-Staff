@@ -3020,6 +3020,12 @@ function processChat_(userMessage, sessionId, imageBase64, imageMimeType) {
     return { ok: true, reply: 'Saved to your Notes, private: *' + noteParts.title + '*. Mark it ✨ in Notes if you want me to use it.' };
   }
 
+  // ── Trip list (TripList.js): "add chocolate shop to the Lisbon trip list" — no AI needed ──
+  try {
+    var tlReply = typeof tlChatAdd_ === 'function' ? tlChatAdd_(trimmedMsg) : '';
+    if (tlReply) { saveChatHistory_(sessionId, trimmedMsg, tlReply); return { ok: true, reply: tlReply }; }
+  } catch (tlErr) { Logger.log('trip list chat (non-fatal, goes to chat): ' + tlErr.message); }
+
   // ── A typed answer to tonight's evening check-in ("Gym, 45 min legs"): logged, no AI ──
   try {
     var moveAnswer = typeof eveningTypedAnswer_ === 'function' ? eveningTypedAnswer_(trimmedMsg, new Date()) : null;

@@ -114,7 +114,7 @@ function ctxFor(opts) {
     TRIPS: 'Trips', ITINERARY: 'Itinerary', FLAGS: 'Flags', TRIP_META: 'TripMeta',
     PACKING_ITEMS: 'Packing Items', COUNTRIES: 'Countries', TRIP_BUDGET: 'Trip Budget',
     TRIP_GIFTS: 'Trip Gifts', TRIP_RECOMMENDATIONS: 'Trip Recommendations',
-    TRIP_DECISIONS: 'Trip Decisions',
+    TRIP_DECISIONS: 'Trip Decisions', TRIP_LIST: 'Trip List',
   };
   const sheets = {
     Trips:     opts.noRegistry ? null : sheetOf(registryRows, 9),

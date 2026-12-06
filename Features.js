@@ -47,6 +47,8 @@ var FEATURES_ = [
     steps: ['checkPostTripCapture_'], cfg: [{ c: 'posttrip_capture_delay_days', l: 'Debrief nudge', type: 'num', def: '1', u: 'days after you’re home' }, { c: 'posttrip_recap_delay_days', l: 'Recap email', type: 'num', def: '2', u: 'days after you’re home' }] },
   { k: 'places_autovisit', n: 'Places: add visited countries', e: '🌍', a: 'Travel', kind: 'Background checks', d: 'When a trip ends, its countries are added to Countries › Visited.', t: ['Nightly step', 'Countries tab'], v: 'sees',
     steps: ['plCloseEndedTrips_'] },
+  { k: 'trip_list', n: 'Trip list sync', e: '✅', a: 'Travel', kind: 'Background checks', d: 'Keeps each trip list item and its Task in step: ticked on either side, the due date following the by-date.', t: ['Nightly step', 'Tasks'], v: 'sees',
+    steps: ['tripListSync_'] },
   { k: 'flight_status', n: 'Flight status checks', e: '🛫', a: 'Travel', kind: 'Background checks', d: 'On travel days: delays, gate changes, cancellations.', t: ['Every 15 min', 'Slack'], v: 'na',
     jobs: ['checkFlightStatuses_'], risky: 'You won’t hear about delays or gate changes on a travel day.', cfg: [schedOpt_('flight_status_trigger_minutes', 'Runs', 'minutes', '15'), { c: 'flight_status_poll_minutes', l: 'Re-check a flight after', type: 'num', def: '15', u: 'minutes' },
       { c: 'flight_status_monthly_budget', l: 'Lookups a month (your plan)', type: 'num', def: '100', u: 'lookups' }] },

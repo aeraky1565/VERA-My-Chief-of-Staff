@@ -2297,6 +2297,20 @@ prints the exact block each prompt would receive. The failure mode is otherwise
 silent: a lesson scoped to something your next trip won't match is indistinguishable
 from no lesson at all.
 
+### Trip list (`TripList.js`)
+
+A per-trip list on the trip Summary, in two parts: **Before we go** (get a visa, buy an adapter; an optional by-date) and **While we're there** (a chocolate shop, an errand; an optional city). It stays hidden until the first item: an empty trip shows only "+ Trip list" in the Before you go header. Ticked items fold into "Done · n". An item can be given a day and time (it moves to the Agenda), added to packing as "to buy", edited or deleted. Both dashboards share the card.
+
+Stored once on the **Trip List** tab, and shown in only these other places:
+- **Your Tasks**: a before item *you* add with a by-date becomes a Task due that day. Ticking either one ticks the other; a new by-date moves the due date; deleting the item removes its open Task. A Task you delete by hand is not made again. `tripListSync_` (nightly) catches anything ticked elsewhere.
+- **Victoria's lite Today** (Needs you): her own dated items, from 3 days before, tickable there. Never in your Tasks.
+- **Pre-trip brief** (flag and 48-hour email): "Still on the trip list".
+- **Travel-day email**: "On your list in Lisbon" on days you're in that city (worked out from the day's places); items with no city on the first day only.
+- **Chat**: "add chocolate shop to the Lisbon trip list", "put get visa on the trip list by March 1". Works with AI off.
+- **Discover**: "+ List" saves a suggestion as a stop, with its city and link.
+
+No flags, no alerts of its own, nothing after the trip.
+
 ### Pre-trip Briefing
 
 48 hours before departure (configurable via `pretrip_briefing_hours`), VERA generates a High-urgency flag containing: destination weather, all flight legs with confirmation numbers, full itinerary overview, cancellation deadlines, and packing list completion percentage. Fires exactly once per trip via the flag key deduplication system.
@@ -5240,6 +5254,7 @@ Slack Events API payloads (Block Kit interactions and slash commands as form-enc
 | `SheetStyle.js` | The VERA sheet's look as a script (#235): `styleVeraSheet()`, run by hand from the editor, re-applies headers, banding, tab colours, column formats and colour rules, and orders the tabs: Config first, Access second, Flags third, then every other tab in its coloured group (a tab no group names goes in "Other"), and VERA's own grey tabs (System Log, Run Log, VERA State…) last and hidden, since VERA reads them by name; it ends on Config; never writes a value or moves a column; new tabs get it from `ensureSheet` `sortTabsAlphabetically()` puts Config, Access and Flags first, then each dashboard area's tabs together (Today, Travel, Money, Home Front, Health, Career, Life, Other, VERA's own), alphabetical inside each group, and gives any tab with no colour its area's colour (Eye Rx with Health; Subscriptions, Gift Cards, Coupons and Resell List with Home Front). |
 | `TravelerProfiles.js` · `TripReadiness.js` | Traveller documents, trusted traveller, memberships, preferences, health (last 4 digits only); per-traveller trip readiness (`trdReadiness_`) (#227) |
 | `Luggage.js` · `LeavingHome.js` · `PackPlus.js` | Bag advice and Our bags (#230); leaving-home checklists and Heading out (#231); enriched packing: statuses, staples, outfits, buy list, checkout, review (#234) |
+| `TripList.js` | The trip list: "Before we go" to-dos and "While we're there" stops per trip, on the Trip List tab. The owner's dated before items are mirrored as Tasks (tagged `VERA trip list:<id>`; ticking either ticks both, `tripListSync_` nightly); Victoria's dated items show on her lite Today 3 days ahead; open items in the pre-trip brief; the day's city stops in the travel-day email; chat "add X to the Lisbon trip list" (no AI); Discover's + List. Never a flag |
 | `TripGifts.js` · `Places.js` · `BucketPlus.js` | Gifts per trip; Countries and the Bucket List with best months, points and long weekends (#227, #228); finished trips become Visited: each country you stayed in (layovers and home left out), the year it ended, who went, linked by Trip Key, once per trip so a deleted row stays deleted; past trips catch up a few per run (`plCloseEndedTrips_`, nightly and on opening Places, #251). Each such visit carries the city from the itinerary (`plCityFrom_`) and the trip's name as its tag (`plTripTag_`, a leading "Vacation:" dropped); your own row for that country that year with no Trip Key is linked instead of duplicated. A one-time fix (`plFixAutoVisitsOnce_`, Script Property `PL_AUTO_VISITS_FIXED`) merged the first version's duplicates. The By year card titles a visited trip by its countries, with the trip's name as the tag when there's no occasion |
 | `GroceryRun.js` · `Groceries.js` | Log a grocery run from a receipt; grocery runs and spend (#229) |
 | `Budget.js` · `BillSchedule.js` · `FinSummary.js` · `PhonePlan.js` · `PlannedPurchases.js` · `PlannerGoals.js` · `NetWorth.js` | Finances: budget + What-if, bills & cashflow, summary + quarterly check-in, phone plan, big buys, planner goals and net worth (#224–#226) |

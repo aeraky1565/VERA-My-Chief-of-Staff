@@ -335,7 +335,14 @@ function buildPreTripBriefingFlag_(trip) {
   // Readiness from the traveller profiles (issue #227): what blocks or is still to do, vaccines, an allergy phrase.
   var readinessSection = typeof trdBriefSection_ === 'function' ? trdBriefSection_(trip.tripKey, startDateStr, endDateStr) : '';
 
-  var sections = [header, weatherSection, flightSection, itinSection, packSection, readinessSection, actionSection]
+  // The trip list (TripList.js): what's still to do before leaving.
+  var tripListSection = '';
+  try {
+    var tlLines = typeof tlBriefingLines_ === 'function' ? tlBriefingLines_(trip.tripKey) : [];
+    if (tlLines.length) tripListSection = '✅ STILL ON THE TRIP LIST\n' + tlLines.map(function(l) { return '• ' + l; }).join('\n');
+  } catch (tlErr) { Logger.log('PreTripBriefing: trip list section failed — ' + tlErr.message); }
+
+  var sections = [header, weatherSection, flightSection, itinSection, packSection, readinessSection, tripListSection, actionSection]
     .filter(function(s) { return s && s.trim(); });
   var reason = sections.join('\n\n');
 
@@ -697,11 +704,21 @@ function sendPreTripEmail_48h_(trip, opts) {
     }
   } catch (bErr) { Logger.log('PreTrip: briefing section failed \u2014 ' + bErr.message); }
 
+  // The trip list (TripList.js): what's still to do before leaving.
+  var tripListLines = [];
+  try { tripListLines = typeof tlBriefingLines_ === 'function' ? tlBriefingLines_(trip.tripKey) : []; }
+  catch (tlErr) { Logger.log('PreTrip 48h: trip list section failed — ' + tlErr.message); }
+  var tripListHtml = tripListLines.length
+    ? '<p style="margin:0 0 12px;font-size:11px;font-weight:700;color:' + BLUE + ';letter-spacing:1.5px;text-transform:uppercase;">✅ Still on the trip list</p>' +
+      tripListLines.map(function(l) { return '<p style="margin:0 0 4px;font-size:13px;color:#555;">• ' + escapeHtml_(l) + '</p>'; }).join('')
+    : '';
+
   var sections = [
     { id: 'opener',    data: taglineOpenerHtml },
     { id: 'briefing',  data: briefingHtml },
     { id: 'glance',    data: glanceHtml },
     { id: 'flights',   data: flightsHtml },
+    { id: 'trip_list', data: tripListHtml },
     { id: 'packing',   data: packingHtml },
     { id: 'decisions', data: decisionsHtml },
     { id: 'weather',   data: weatherHtml },
@@ -728,6 +745,7 @@ function sendPreTripEmail_48h_(trip, opts) {
     });
   }
   if (openDecisions.length) plain.push('', buildOpenDecisionsPlain_(openDecisions));
+  if (tripListLines.length) plain.push('', 'STILL ON THE TRIP LIST\n' + tripListLines.map(function(l) { return '• ' + l; }).join('\n'));
   if (weatherText) plain.push('', 'WEATHER\n' + weatherText.substring(0, 300));
   plain.push('', '— VERA');
 

@@ -124,7 +124,7 @@ console.log('\nthe briefing');
   const lines = c.trdBriefLines_(r, [{ country: 'Portugal', vaccines: ['Hepatitis A'], phrase: { language: 'Portuguese', text: 'Tenho alergia.' } }], ['Lounge by card: Priority Pass (Travel Card)']);
   check('what blocks or is to do, by person; ready rows left out', lines.some(l => /^• Lee \(blocks the trip\): Portugal: Visa Required/.test(l)) && lines.some(l => /^• Sam: Member number missing/.test(l)) && !lines.some(l => /documents in order/.test(l)));
   check('cards, vaccines and the allergy phrase', lines.some(l => /Priority Pass/.test(l)) && lines.some(l => /Portugal vaccines to ask your doctor about: Hepatitis A/.test(l)) && lines.some(l => /Allergy phrase \(Portuguese\): “Tenho alergia\.”/.test(l)));
-  check('the pre-trip briefing carries a READINESS section, guarded', /var readinessSection = typeof trdBriefSection_ === 'function' \? trdBriefSection_\(trip\.tripKey, startDateStr, endDateStr\) : '';/.test(PRE) && /packSection, readinessSection, actionSection/.test(PRE));
+  check('the pre-trip briefing carries a READINESS section, guarded', /var readinessSection = typeof trdBriefSection_ === 'function' \? trdBriefSection_\(trip\.tripKey, startDateStr, endDateStr\) : '';/.test(PRE) && /packSection, readinessSection, tripListSection, actionSection/.test(PRE));
 }
 
 console.log('\nthe routes');

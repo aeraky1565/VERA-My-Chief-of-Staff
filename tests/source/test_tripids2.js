@@ -37,12 +37,12 @@ function extractFn(src, name) {
 }
 const H = {};
 ['ITINERARY_HEADERS', 'TRIP_META_HEADERS', 'PACKING_ITEM_HEADERS', 'TRIP_BUDGET_HEADERS', 'TRIP_GIFT_HEADERS',
- 'TRIP_OUTFIT_HEADERS', 'PACKING_REVIEW_HEADERS', 'LEAVE_RUN_HEADERS', 'TRIP_RECS_HEADERS', 'TRIP_DECISION_HEADERS'].forEach(n => {
+ 'TRIP_OUTFIT_HEADERS', 'PACKING_REVIEW_HEADERS', 'LEAVE_RUN_HEADERS', 'TRIP_RECS_HEADERS', 'TRIP_DECISION_HEADERS', 'TRIP_LIST_HEADERS'].forEach(n => {
   const m = CODE.match(new RegExp('const ' + n + '\\s*=\\s*(\\[[^\\]]*\\]);'));
   H[n] = m ? JSON.parse(m[1].replace(/'/g, '"')) : null;
 });
 const TABS = { ITINERARY: 'Itinerary', TRIP_META: 'TripMeta', PACKING_ITEMS: 'PackingItems', TRIP_BUDGET: 'Trip Budget', TRIP_GIFTS: 'Trip Gifts',
-  TRIP_OUTFITS: 'Trip Outfits', PACKING_REVIEWS: 'Packing Reviews', LEAVE_RUNS: 'Leaving Home Runs', TRIP_RECOMMENDATIONS: 'TripRecommendations', TRIP_DECISIONS: 'Trip Decisions' };
+  TRIP_OUTFITS: 'Trip Outfits', PACKING_REVIEWS: 'Packing Reviews', LEAVE_RUNS: 'Leaving Home Runs', TRIP_RECOMMENDATIONS: 'TripRecommendations', TRIP_DECISIONS: 'Trip Decisions', TRIP_LIST: 'Trip List', TRIP_LIST: 'Trip List' };
 
 // The trip: "Lisbon Weekend" on Mar 5 became "Lisbon & Porto" on Mar 6. The registry
 // knows both keys. A third key, typed by hand once, it never heard of.

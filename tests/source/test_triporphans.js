@@ -24,14 +24,14 @@ const J = JSON.stringify;
 
 const H = {};
 ['TRIPS_HEADERS', 'ITINERARY_HEADERS', 'TRIP_META_HEADERS', 'PACKING_ITEM_HEADERS', 'TRIP_BUDGET_HEADERS', 'TRIP_GIFT_HEADERS',
- 'TRIP_OUTFIT_HEADERS', 'PACKING_REVIEW_HEADERS', 'LEAVE_RUN_HEADERS', 'TRIP_RECS_HEADERS', 'TRIP_DECISION_HEADERS'].forEach(n => {
+ 'TRIP_OUTFIT_HEADERS', 'PACKING_REVIEW_HEADERS', 'LEAVE_RUN_HEADERS', 'TRIP_RECS_HEADERS', 'TRIP_DECISION_HEADERS', 'TRIP_LIST_HEADERS'].forEach(n => {
   const m = CODE.match(new RegExp('const ' + n + '\\s*=\\s*(\\[[^\\]]*\\]);'));
   if (!m) throw new Error('no ' + n);
   H[n] = JSON.parse(m[1].replace(/'/g, '"'));
 });
 const TABS = { TRIPS: 'Trips', ITINERARY: 'Itinerary', TRIP_META: 'TripMeta', PACKING_ITEMS: 'PackingItems', COUNTRIES: 'Countries',
   TRIP_BUDGET: 'Trip Budget', TRIP_GIFTS: 'Trip Gifts', TRIP_OUTFITS: 'Trip Outfits', PACKING_REVIEWS: 'Packing Reviews',
-  LEAVE_RUNS: 'Leaving Home Runs', TRIP_RECOMMENDATIONS: 'TripRecommendations', TRIP_DECISIONS: 'Trip Decisions', FLAGS: 'Flags' };
+  LEAVE_RUNS: 'Leaving Home Runs', TRIP_RECOMMENDATIONS: 'TripRecommendations', TRIP_DECISIONS: 'Trip Decisions', TRIP_LIST: 'Trip List', FLAGS: 'Flags' };
 
 // An in-memory sheet: all[0] is the header row.
 function sheet(name, all) {

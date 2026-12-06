@@ -19,7 +19,7 @@ const CONTROLS = [
   ['no nightly step', swapIn(['NightlyRunner.js'], "    S('checkRefills_', 1, function() { checkRefills_(); }),\n", "")],
   ['dates sent raw', swapIn(['WebApp.js'], "      refillDate: rxYmd_(r[9], tzRx) || (r[9] || ''),", "      refillDate: r[9] || '',")],
   ['Ahmed’s on her Today', swapIn(ALL, "|| String(x.person || '') !== String(d.who || 'Victoria')) return;", ") return;")],
-  ['lite doesn’t pass rx', swapIn(['docs/dashboard-lite.html'], "chores: data.chores, rx: data.rx, trip:", "chores: data.chores, trip:")],
+  ['lite doesn’t pass rx', swapIn(['docs/dashboard-lite.html'], "chores: data.chores, rx: data.rx, tripList:", "chores: data.chores, tripList:")],
   ['the switch does nothing', swapIn(FULL, "return who==='Both'||String(r.person||'Ahmed')===who;})", "return true;})")],
   ['not soonest first', swapIn(FULL, "return (x==null?9999:x)-(y==null?9999:y);}),paused", "return 0;}),paused")],
   ['Refilled does nothing', swapIn(FULL, "onClick:function(){refilled(r);}},'✓ Refilled today')", "onClick:function(){}},'✓ Refilled today')")],

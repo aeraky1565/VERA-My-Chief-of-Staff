@@ -24,7 +24,7 @@ const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n))
 const J = JSON.stringify;
 
 const CONSTS = ['ITINERARY_HEADERS', 'TRIP_META_HEADERS', 'PACKING_ITEM_HEADERS', 'TRIP_BUDGET_HEADERS', 'TRIP_GIFT_HEADERS',
-  'TRIP_OUTFIT_HEADERS', 'PACKING_REVIEW_HEADERS', 'LEAVE_RUN_HEADERS', 'TRIP_RECS_HEADERS', 'TRIP_DECISION_HEADERS'];
+  'TRIP_OUTFIT_HEADERS', 'PACKING_REVIEW_HEADERS', 'LEAVE_RUN_HEADERS', 'TRIP_RECS_HEADERS', 'TRIP_DECISION_HEADERS', 'TRIP_LIST_HEADERS'];
 
 console.log('\nthe header constants');
 const H = {};
@@ -38,7 +38,7 @@ const H = {};
   check('all ten tabs end in "Trip ID"', CONSTS.every(n => H[n] && H[n][H[n].length - 1] === 'Trip ID'), CONSTS.filter(n => !H[n] || H[n][H[n].length - 1] !== 'Trip ID').join());
   check('…and each has a Trip Key column', CONSTS.every(n => H[n] && H[n].indexOf('Trip Key') !== -1));
   check('…and only one Trip ID', CONSTS.every(n => H[n].filter(h => h === 'Trip ID').length === 1));
-  check('the fill pass covers exactly these ten', CONSTS.every(n => TID.includes('headers: ' + n + ' }')) && (TID.match(/headers: [A-Z_]+_HEADERS \}/g) || []).length === 10);
+  check('the fill pass covers exactly these eleven (the trip list too)', CONSTS.every(n => TID.includes('headers: ' + n + ' }')) && (TID.match(/headers: [A-Z_]+_HEADERS \}/g) || []).length === 11);
 }
 
 console.log('\nevery fixed-width row write includes the Trip ID');
@@ -131,7 +131,7 @@ console.log('\nthe fill pass on the sheet');
     getSpreadsheet: () => ({ getSheetByName: n => sheets[n] || null }),
     tripIdForKey_: k => ({ '2026-11-06|Island Trip': 'TRIP-AAA' })[k] || '',
     TABS: { ITINERARY: 'Itinerary', TRIP_META: 'TripMeta', PACKING_ITEMS: 'PackingItems', TRIP_BUDGET: 'Trip Budget', TRIP_GIFTS: 'Trip Gifts',
-            TRIP_OUTFITS: 'Trip Outfits', PACKING_REVIEWS: 'Packing Reviews', LEAVE_RUNS: 'Leaving Home Runs', TRIP_RECOMMENDATIONS: 'TripRecommendations', TRIP_DECISIONS: 'Trip Decisions' },
+            TRIP_OUTFITS: 'Trip Outfits', PACKING_REVIEWS: 'Packing Reviews', LEAVE_RUNS: 'Leaving Home Runs', TRIP_RECOMMENDATIONS: 'TripRecommendations', TRIP_DECISIONS: 'Trip Decisions', TRIP_LIST: 'Trip List', TRIP_LIST: 'Trip List' },
   });
   CONSTS.forEach(n => { c[n] = H[n]; });
   const r = vm.runInContext('tripIdStampAll_()', c);

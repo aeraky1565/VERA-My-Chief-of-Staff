@@ -501,7 +501,7 @@ console.log('\n…and the registry tab is declared');
   // the original code filtered, and TABS.TRIP_RECS does not exist.
   const tabs = extractFn(TRP, 'tripKeyedTabs_');
   check('the repair throws on a missing TABS entry', /throw new Error\('tripKeyedTabs_/.test(tabs));
-  check('…and covers all eight keyed tabs', (tabs.match(/tab:\s*TABS\./g) || []).length === 8,
+  check('…and covers all nine keyed tabs (the trip list too)', (tabs.match(/tab:\s*TABS\./g) || []).length === 9,
         (tabs.match(/tab:\s*TABS\./g) || []).length);
   check('…using the name that actually exists', /TABS\.TRIP_RECOMMENDATIONS/.test(tabs));
   check('TripMeta is keyed on column A, not B', /TRIP_META[^\n]*col:\s*1/.test(tabs));

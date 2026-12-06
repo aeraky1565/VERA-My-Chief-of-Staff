@@ -34,7 +34,7 @@ const CONTROLS = [
   ['a failed health call saves something', srv("if (!r || !r.json) return null;", "if (!r) return null;"), SRV],
   ['the packing add can repeat', srv("if (have) return { ok: true, already: true };", ''), SRV],
   ['the briefing lists ready rows too', srv("p.rows.filter(function(r) { return r.state !== 'ready'; })", 'p.rows'), SRV],
-  ['the briefing has no READINESS section', b => ({ [B]: swap(b[B], 'packSection, readinessSection, actionSection', 'packSection, actionSection') }), SRV],
+  ['the briefing has no READINESS section', b => ({ [B]: swap(b[B], 'packSection, readinessSection, tripListSection, actionSection', 'packSection, tripListSection, actionSection') }), SRV],
   ['the Rx flag reads the wrong fields again', b => ({ [P]: swap(b[P], "var urgency = rx.daysLeft <= 3 ? 'High' : 'Medium';", "var urgency = rx.daysUntil <= 3 ? 'High' : 'Medium';") }), SRV],
   ['the summary drops Readiness', both("h(TsReadinessSection,{trip:trip,apiUrl:props.apiUrl,apiToken:props.apiToken,readiness:props.readiness,card:card,label:label}),\n", '')],
   ['an empty answer shows an empty card', both("  if(!tsReadinessHas_(d))return null;\n  return h('section'", "  return h('section'")],

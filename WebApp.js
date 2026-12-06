@@ -576,6 +576,15 @@ function doGet(e) {
       case 'trip_gift_history': return jsonOut_(webTripGiftHistory_());
       case 'trip_gift_check':   return jsonOut_(webTripGiftCheck_(e));
       case 'trip_gift_ideas':   return jsonOut_(webTripGiftIdeas_(e));
+      // Trip list (TripList.js): Before we go / While we're there
+      case 'trip_list':            return jsonOut_(webTripList_(e));
+      case 'trip_list_add':        return jsonOut_(webTripListAdd_(e));
+      case 'trip_list_update':     return jsonOut_(webTripListUpdate_(e));
+      case 'trip_list_delete':     return jsonOut_(webTripListDelete_(e));
+      case 'trip_list_to_agenda':  return jsonOut_(webTripListToAgenda_(e));
+      case 'trip_list_to_packing': return jsonOut_(webTripListToPacking_(e));
+      case 'trip_list_due':        return jsonOut_(webTripListDue_());
+      case 'trip_list_save_rec':   return jsonOut_(webTripListSaveRec_(e));
       // Notification Map (Issue #188)
       // Settings is the owner's (#254): Victoria's sign-in can't read or change it.
       case 'get_notification_map': return jsonOut_(peopleOwnerOnly_() || webGetNotificationMap_());
@@ -1502,6 +1511,8 @@ function webCompleteTask_(id) {
   const dueRaw       = rowData[3];
   const recurringVal = String(rowData[5] || '').trim();
   const notes        = String(rowData[6] || '').trim();
+  // A Task mirrored from a trip list item ticks the item too (TripList.js).
+  if (typeof tlTaskDone_ === 'function' && notes.indexOf('VERA trip list:') !== -1) { try { tlTaskDone_(notes); } catch (tlErr) { Logger.log('complete_task trip list: ' + tlErr.message); } }
 
   const isRecurring = recurringVal !== '' &&
     recurringVal.toLowerCase() !== 'no' &&

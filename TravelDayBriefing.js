@@ -492,11 +492,27 @@ function sendTravelDayBriefing_(tripKey, todayItems, opts) {
     openDecisions = openDecisionsForTrip_(tripKey, dayStr, dayStr, dayStr);
   } catch (dErr) { Logger.log('TravelDay: decisions lookup failed — ' + dErr.message); }
 
+  // The trip list (TripList.js): stops kept for this city, with no set time.
+  var tripListData = { city: '', stops: [] };
+  try {
+    if (typeof tlDayStops_ === 'function') {
+      var _dayTexts = sortedItems.map(function(row) { return String(row[7] || '') + ', ' + String(row[3] || ''); });
+      _tripRows.forEach(function(row) {   // tonight's stay: a lodging row whose stay covers today
+        if (!/hotel|stay|lodging|airbnb|cruise/i.test(String(row[2]))) return;
+        var meta = {}; try { meta = JSON.parse(String(row[9] || '{}')); } catch (mErr) {}
+        var from = travelRowDate_(row[4], tz), to = String(meta.checkoutDate || from);
+        if (from && from <= dayStr && dayStr < to) _dayTexts.push(String(row[7] || '') + ', ' + String(row[3] || ''));
+      });
+      tripListData = tlDayStops_(tripKey, _dayTexts, !!_firstDay && dayStr === _firstDay);
+    }
+  } catch (tlErr) { Logger.log('TravelDay: trip list lookup failed — ' + tlErr.message); }
+
   var sections = [
     { id: 'narrative',       builder: buildTravelNarrativeSection_,      data: narrativeData },
     { id: 'flight_insights', builder: buildTravelFlightInsightsSection_,  data: insights },
     { id: 'lounge_access',   builder: buildTravelLoungeSection_,          data: loungeData },
     { id: 'open_decisions',  builder: buildOpenDecisionsSection_,         data: openDecisions },
+    { id: 'trip_list',       builder: typeof buildTravelTripListSection_ === 'function' ? buildTravelTripListSection_ : function() { return ''; }, data: tripListData },
     // Future: { id: 'weather',       builder: buildTravelWeatherSection_,      data: null },
     // Future: { id: 'flight_status', builder: buildTravelFlightStatusSection_, data: null },
     { id: 'schedule',          builder: buildTravelScheduleSection_,      data: enrichedItems },
@@ -512,6 +528,7 @@ function sendTravelDayBriefing_(tripKey, todayItems, opts) {
                    heading.subject + ' \u2014 ' + tripLabel + ' \u00B7 ' + dateLabel;
   var htmlBody   = buildTravelDayEmailHtml_(tripLabel, dateLabel, sections, { label: heading.label, hasFlight: dayCtx.hasFlight });
   var plainText  = buildTravelDayPlainText_(tripLabel, dateLabel, sortedItems, insights, narrativeData, loungeData, directionsUrl, heading);
+  if (tripListData.stops.length) plainText += '\n\nON YOUR LIST' + (tripListData.city ? ' IN ' + tripListData.city.toUpperCase() : '') + '\n' + tripListData.stops.map(function(s) { return '• ' + s; }).join('\n');
 
   // A test is always an email: it is what you are checking.
   var travelCh = isTest ? 'email' : getNotifChannel_('travel_day_briefing');

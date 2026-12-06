@@ -1042,6 +1042,7 @@ function tripKeyedTabs_() {
     { name: 'TRIP_GIFTS',          tab: TABS.TRIP_GIFTS,          col: 2 },
     { name: 'TRIP_RECOMMENDATIONS', tab: TABS.TRIP_RECOMMENDATIONS, col: 2 },
     { name: 'TRIP_DECISIONS',      tab: TABS.TRIP_DECISIONS,      col: 2 },
+    { name: 'TRIP_LIST',           tab: TABS.TRIP_LIST,           col: 2 },
   ];
   var missing = defs.filter(function(d) { return !d.tab; }).map(function(d) { return d.name; });
   if (missing.length) throw new Error('tripKeyedTabs_: TABS entries missing — ' + missing.join(', '));

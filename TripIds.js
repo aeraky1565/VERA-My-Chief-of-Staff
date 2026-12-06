@@ -37,6 +37,7 @@ function tidTabs_() {
     { tab: TABS.LEAVE_RUNS,           headers: LEAVE_RUN_HEADERS },
     { tab: TABS.TRIP_RECOMMENDATIONS, headers: TRIP_RECS_HEADERS },
     { tab: TABS.TRIP_DECISIONS,       headers: TRIP_DECISION_HEADERS },
+    { tab: TABS.TRIP_LIST,            headers: TRIP_LIST_HEADERS },
   ];
 }
 
