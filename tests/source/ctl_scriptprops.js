@@ -38,7 +38,7 @@ const CONTROLS = [
   ['the nightly fill does nothing', one('People.js', "  return accessSyncWith_(cat, 'nightly');", "  return { ok: true, addedRows: 0, addedCols: [] };"), PPL],
   ['a failed write is swallowed', one('People.js', "      try { veraLog_('accessSync', 'System', 'Warning',", "      try { void ('accessSync', 'System', 'Warning',"), PPL],
   ['the nightly run doesn\'t call it', one('NightlyRunner.js', "    S('accessNightlySync_', 5, function() { accessNightlySync_(); }),\n", ''), PPL],
-  ['the People panel isn\'t told the tab is empty', one('People.js', "access: { rows: accessCounts_(v, '').total, listSaved: accessCatalogRead_().length > 0 } };", "};"), PPL],
+  ['the People panel isn\'t told the tab is empty', one('People.js', "           access: { rows: rows, listSaved: accessCatalogRead_().length > 0, split: !all.legacy.length && (all.full.length > 0 || all.lite.length > 0) } };", "};"), PPL],
   // the dashboard
   ['"propertys"', ui("pl(d.total,'property','properties')", "pl(d.total,'property')"), SPUI],
   ['remove doesn\'t ask', ui("if(window.confirm('Remove '+pl(removable,'old copy','old copies')+'? Each one is checked against its new home first.'))act(", "if(true)act("), SPUI],

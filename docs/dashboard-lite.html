@@ -15575,6 +15575,46 @@ function VeraTileNav(props){var h=React.createElement;var name=props.name;var gr
         return h('button',{key:t.id,type:'button',role:'tab','aria-selected':on,className:'subtab-btn'+(on?' active':''),style:{minHeight:36},onClick:function(){props.onPick(t.id);}},t.label);}):null,
       props.after||null):null);}
 // ---- /VeraTileNav ----
+// ---- VeraVersions (#261, #262: Full, Lite, Guest) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Each person has one version; only the owner switches. Switching keeps the same sign-in (the code
+// is carried to the other dashboard when it has none) and is remembered on this device, so Lite can
+// be the owner's home on a phone. Everyone else is sent quietly to their own version.
+var VERA_DASH_KEYS_={full:'vera_token',lite:'vera_token_lite',guest:'vera_token_guest'};
+var VERA_DASH_PAGES_={full:'index.html',lite:'dashboard-lite.html',guest:'guest.html'};
+var VERA_HOME_PREF_='vera_home_version';
+function veraHomePref_(){try{return localStorage.getItem(VERA_HOME_PREF_)==='lite'?'lite':'full';}catch(e){return 'full';}}
+function veraSetHomePref_(v){try{localStorage.setItem(VERA_HOME_PREF_,v==='lite'?'lite':'full');}catch(e){}}
+/** Pure: where whoami sends this person from this dashboard: '' (stay), 'full', 'lite' or 'guest'. */
+function veraVersionTarget_(who,dash,pref){if(!who||who.ok===false)return '';if(who.view==='guest'&&!who.owner)return dash==='guest'?'':'guest';
+  if(!who.owner)return who.view===dash||!VERA_DASH_PAGES_[who.view]?'':who.view;return dash==='full'&&pref==='lite'?'lite':'';}
+/** Goes to another version, carrying this sign-in there when it has none (never overwriting another person's). */
+function veraGo_(to,token,query){try{var k=VERA_DASH_KEYS_[to];if(k&&token&&!localStorage.getItem(k))localStorage.setItem(k,token);}catch(e){}
+  window.location.replace(VERA_DASH_PAGES_[to]+(query||''));}
+var VV_PILL={full:{bd:'#c9a84c',bg:'#2a2410',fg:'#f6d27a',l:'Full'},lite:{bd:'#5c9eff',bg:'#0d2040',fg:'#5c9eff',l:'Lite'}};
+// The owner's version switch: Full, Lite, Guest preview (pick which guest).
+function VersionPill(props){var h=React.createElement,dash=props.dash,st=VV_PILL[dash]||VV_PILL.full;
+  var _o=React.useState(false),open=_o[0],setOpen=_o[1];var _g=React.useState(null),guests=_g[0],setGuests=_g[1];var _p=React.useState(false),pick=_p[0],setPick=_p[1];
+  var go=function(to){veraSetHomePref_(to);setOpen(false);if(to!==dash)veraGo_(to,props.apiToken);};
+  var preview=function(){setPick(true);if(!guests)apiGet(props.apiUrl,props.apiToken,{action:'people_list'}).then(function(r){setGuests(((r&&r.people)||[]).filter(function(p){return p.view==='guest';}));}).catch(function(){setGuests([]);});};
+  var item=function(id,title,sub,on,click){return h('button',{key:id,type:'button',role:'menuitemradio','aria-checked':!!on,className:'vv-item vv-'+id,onClick:click,
+    style:{font:'inherit',textAlign:'left',display:'flex',flexDirection:'column',gap:2,padding:'10px 12px',borderRadius:10,border:'1px solid '+(on?'#c9a84c':'#1e3060'),background:on?'#13264d':'transparent',color:'#dde1f0',minHeight:52,cursor:'pointer'}},
+    h('b',{style:{fontSize:14}},(on?'✓ ':'')+title),h('span',{style:{fontSize:12,color:'#9aa9cc'}},sub));};
+  var menu=open&&h('div',{role:'menu',className:'vv-menu',style:{position:'absolute',top:'calc(100% + 6px)',left:0,zIndex:9000,width:280,maxWidth:'calc(100vw - 32px)',boxSizing:'border-box',display:'flex',flexDirection:'column',gap:4,padding:8,borderRadius:12,background:'#0d1b3e',border:'1px solid #2f5ea8',boxShadow:'0 8px 24px rgba(0,0,0,.45)'}},
+    !pick?[item('full','Full','Everything: your dashboard',dash==='full',function(){go('full');}),item('lite','Lite','The everyday dashboard, as Victoria uses it',dash==='lite',function(){go('lite');}),
+      item('preview','Guest preview','See exactly what a guest sees · pick which guest',false,preview)]
+    :[h('span',{key:'h',style:{fontSize:11,fontWeight:700,letterSpacing:'.08em',textTransform:'uppercase',color:'#9aa9cc',padding:'4px 6px'}},'Preview which guest?'),
+      !guests?h('span',{key:'l',style:{fontSize:13,color:'#9aa9cc',padding:6}},'Loading guests…')
+      :!guests.length?h('span',{key:'n',className:'vv-none',style:{fontSize:13,color:'#9aa9cc',padding:6,lineHeight:1.45}},'No guests yet. Add one in System › Settings › People & access.')
+      :guests.map(function(g){return h('button',{key:g.name,type:'button',role:'menuitem',className:'vv-guest',onClick:function(){setOpen(false);veraGo_('guest',null,'?as='+encodeURIComponent(g.name)+'&from='+dash);},
+        style:{font:'inherit',textAlign:'left',display:'flex',alignItems:'center',gap:10,padding:'10px 12px',borderRadius:10,border:'1px solid #1e3060',background:'transparent',color:'#dde1f0',minHeight:48,cursor:'pointer'}},
+        h('span',{style:{flex:1,display:'flex',flexDirection:'column',gap:2}},h('b',{style:{fontSize:14}},g.name),h('span',{style:{fontSize:12,color:'#9aa9cc'}},(g.sees||[]).map(function(s){return {house:'House',jobs:'Jobs',stay:'Stay'}[s];}).join(' · ')+(g.ends?(g.ended?' · ended ':' · until ')+g.ends:''))),
+        h('span',{style:{fontSize:11,fontWeight:700,borderRadius:999,padding:'3px 8px',color:g.ended?'#9aa9cc':'#8fe0a8',background:g.ended?'#1a2340':'#173a24'}},g.ended?'Ended':'Active'));}),
+      h('button',{key:'b',type:'button',onClick:function(){setPick(false);},style:{font:'inherit',fontSize:12,minHeight:36,borderRadius:8,border:'1px solid #24386a',background:'transparent',color:'#8ab4f8',cursor:'pointer'}},'‹ Back')]);
+  React.useEffect(function(){if(!open)return;var off=function(e){if(!e.target.closest||!e.target.closest('.vv-wrap'))setOpen(false);};document.addEventListener('pointerdown',off);return function(){document.removeEventListener('pointerdown',off);};},[open]);
+  return h('span',{className:'vv-wrap',style:{position:'relative',display:'inline-flex',alignSelf:'center'}},
+    h('button',{type:'button',className:'vv-pill','aria-haspopup':'menu','aria-expanded':open,'aria-label':'Version: '+st.l+'. Switch version',onClick:function(){setPick(false);setOpen(!open);},
+      style:{font:'inherit',fontSize:12,fontWeight:700,minHeight:32,padding:'0 10px',borderRadius:999,border:'1px solid '+st.bd,background:st.bg,color:st.fg,cursor:'pointer',whiteSpace:'nowrap'}},st.l+' ▾'),menu);}
+// ---- /VeraVersions ----
 // ---- VeraInstallTip — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html (#243) ----
 // A one-time tip on phones: put VERA on the home screen. iPhone installs from Safari's Share menu; Android's
 // Chrome offers its own Install prompt, which the tip's button opens when Chrome has made it available.
@@ -17232,11 +17272,14 @@ function App() {
   useEffect(() => {
     if (!apiUrl || !apiToken) return;
     let live = true;
-    apiGet(apiUrl, apiToken, { action: 'whoami' }, { noRetry: true }).then(d => {
+    apiGet(apiUrl, apiToken, { action: 'whoami', dash: 'lite' }, { noRetry: true }).then(d => {
       if (!live) return;
       const hid = {};
       (d.hidden || []).forEach(id => { hid[id] = true; });
       VERA_ACCESS = { dash: 'lite', hidden: hid };
+      // #261: a Full person or a guest is sent quietly to their own version; the owner stays.
+      const goTo = veraVersionTarget_(d, 'lite', veraHomePref_());
+      if (goTo) { veraGo_(goTo, apiToken); return; }
       setWho(d);
     }).catch(() => { VERA_ACCESS = null; });
     return () => { live = false; };
@@ -17382,6 +17425,7 @@ function App() {
         <div className="logo">
           <span className="logo-name">VERA</span>
           <span className="logo-sub">Dashboard</span>
+          {who && who.canSwitch && <VersionPill dash="lite" apiUrl={apiUrl} apiToken={apiToken} />}
         </div>
         <div className="header-actions">
           <button

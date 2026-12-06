@@ -93,6 +93,8 @@ function doGet(e) {
   if (!isAuthorized_(e)) return errOut_('Unauthorized', 401);
 
   const action = (e.parameter && e.parameter.action) || 'status';
+  const guestNo = guestGate_(_veraWho_, action);   // GuestPage.js (#261): a guest's code opens the guest page only
+  if (guestNo) return errOut_(guestNo, 403);
   const id     = e.parameter && e.parameter.id;
   const days   = e.parameter && e.parameter.days;
 
@@ -163,7 +165,9 @@ function doGet(e) {
       case 'maps_browser_key':      return jsonOut_(webMapsBrowserKey_());
       case 'system_documents':      return jsonOut_(webSystemDocuments_());  // System.js
       case 'system_api_health':     return jsonOut_(webSystemApiHealth_());  // System.js
-      case 'whoami':                return jsonOut_(webWhoami_());          // People.js (#218)
+      case 'whoami':                return jsonOut_(webWhoami_(e));         // People.js (#218); dash= for the first page (#261)
+      case 'guest_home':            return jsonOut_(webGuestHome_(e));      // GuestPage.js (#261): a guest's page, or the owner's preview (as=)
+      case 'guest_tick':            return jsonOut_(webGuestTick_(e));      // GuestPage.js: a sitter's job ticked
       case 'people_list':           return jsonOut_(webPeopleList_());      // People.js (#218), owner only
       case 'home_nightly':          return jsonOut_(webHomeNightly_());   // the full Home's System health tile
       case 'agent_health':          return jsonOut_(webAgentHealth_({ refresh: (e.parameter || {}).refresh === '1' }));  // AgentHealth.js (#247)
@@ -679,6 +683,8 @@ function doPost(e) {
   if (!isAuthorized_(e)) return errOut_('Unauthorized', 401);
 
   const action = body && body.action;
+  const guestNo = guestGate_(_veraWho_, action);   // GuestPage.js (#261)
+  if (guestNo) return errOut_(guestNo, 403);
 
   try {
     switch (action) {
@@ -689,6 +695,9 @@ function doPost(e) {
       case 'people_signout':             return jsonOut_(webPeopleSignOut_(body));
       case 'people_view':                return jsonOut_(webPeopleSetView_(body));
       case 'people_rename':              return jsonOut_(webPeopleRename_(body));   // People.js: list, Access column, together
+      case 'people_add_guest':           return jsonOut_(webPeopleAddGuest_(body));     // People.js (#261): a code that ends
+      case 'people_guest_update':        return jsonOut_(webPeopleGuestUpdate_(body));  // dates, parts, extra jobs; Renew
+      case 'people_end':                 return jsonOut_(webPeopleEnd_(body));          // a guest's code stops now
       case 'access_sync':                return jsonOut_(webAccessSync_(body));
       // System › Checks › Script Properties (ScriptProps.js): owner only, checked inside.
       case 'settings_move':              return jsonOut_(webSettingsMove_());
@@ -9356,6 +9365,7 @@ function webUpdateChore_(e) {
       if (chore   && choreIdx   !== -1) sheet.getRange(i + 1, choreIdx   + 1).setValue(chore);
       if (cadence && cadenceIdx !== -1) sheet.getRange(i + 1, cadenceIdx + 1).setValue(cadence);
       if (p.owner != null && p.owner !== '') sheet.getRange(i + 1, chCol_(sheet, 'Owner') + 1).setValue(chOwner_(p.owner));   // Chores.js
+      if (p.sitter != null && p.sitter !== '') sheet.getRange(i + 1, chCol_(sheet, 'For Sitter') + 1).setValue(String(p.sitter) === 'true');   // GuestPage.js: on every sitter's Jobs
       return { ok: true, id: id };
     }
   }

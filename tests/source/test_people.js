@@ -26,7 +26,9 @@ const fnSrc = (src, name) => { const a = src.indexOf('function ' + name + '('); 
 function ctx(opts) {
   const o = opts || {};
   const props = Object.assign({}, o.props || {});
-  let uuid = 0, sheet = o.sheet || null;
+  let uuid = 0;
+  const sheets = Object.assign({}, o.sheets || {});   // by name: the old Access tab, and Access · Full / Lite / Guest (#261)
+  if (o.sheet) sheets.Access = o.sheet;
   const c = {
     String, Array, Object, JSON, Math, Number, isNaN, parseInt, Date, RegExp,
     Logger: { log: () => {} },
@@ -39,9 +41,10 @@ function ctx(opts) {
     getConfigValues: () => o.config || {},
     getWebToken_: () => props.VERA_WEB_TOKEN || '',
     veraLocked_: fn => fn(),
-    getSpreadsheet: () => ({ getSheetByName: () => sheet, insertSheet: () => { sheet = mkSheet([]); c.__sheet = () => sheet; return sheet; } }),
+    getSpreadsheet: () => ({ getSheetByName: n => sheets[n] || null, insertSheet: n => { const sh = mkSheet([]); sh.__sheets = sheets; sh.__name = n; sheets[n] = sh; return sh; } }),
   };
-  c.__props = props; c.__sheet = () => sheet;
+  Object.keys(sheets).forEach(n => { sheets[n].__sheets = sheets; sheets[n].__name = n; });
+  c.__props = props; c.__sheet = n => sheets[n || 'Access'] || null; c.__sheets = sheets;
   Object.assign(c, o.extra || {});
   vm.createContext(c);
   vm.runInContext(PEOPLE, c);
@@ -55,7 +58,8 @@ function mkSheet(v) {
       setValues: vals => { vals.forEach((row, i) => { s.v[r - 1 + i] = s.v[r - 1 + i] || []; row.forEach((x, j) => { s.v[r - 1 + i][col - 1 + j] = x; }); }); },
       insertCheckboxes: () => { s.boxes = [r, col, nr, nc]; }, setFontWeight: () => {},
     }),
-    setFrozenRows: () => {}, setFrozenColumns: () => {} };
+    setFrozenRows: () => {}, setFrozenColumns: () => {}, clearContents: () => { s.v = []; },
+    setName: n => { if (s.__sheets) { delete s.__sheets[s.__name]; s.__sheets[n] = s; } s.__name = n; } };
   return s;
 }
 const run = (c, code) => vm.runInContext(code, c);
@@ -133,7 +137,7 @@ console.log('\nThe owner’s endpoints');
   c.veraIdentify_(third.code);
   check('Robin isn’t the owner: none of it is allowed', ['webPeopleList_()', 'webPeopleAdd_({ name: "Kit" })', 'webPeopleNewCode_({ name: "Sam" })', 'webPeopleSignOut_({ name: "Sam" })', 'webPeopleSetView_({ name: "Sam", view: "lite" })', 'webAccessSync_({ catalog: [] })']
         .every(x => { const r = run(c, x); return r.ok === false && /owner/.test(r.error); }));
-  check('the routes', /case 'whoami':\s+return jsonOut_\(webWhoami_\(\)\);/.test(WEB) && /case 'people_list':\s+return jsonOut_\(webPeopleList_\(\)\);/.test(WEB)
+  check('the routes', /case 'whoami':\s+return jsonOut_\(webWhoami_\(e\)\);/.test(WEB) && /case 'people_list':\s+return jsonOut_\(webPeopleList_\(\)\);/.test(WEB)
         && ['people_add', 'people_code', 'people_signout', 'people_view', 'access_sync'].every(a => new RegExp("case '" + a + "':\\s+return jsonOut_\\(web\\w+_\\(body\\)\\);").test(WEB)));
 }
 
@@ -163,7 +167,11 @@ console.log('\nThe Access tab');
   check('…and records when they were last seen', !!JSON.parse(w.__props.VERA_USER_TOKENS).people[1].lastSeen);
   w.veraIdentify_('tok');
   const sync = run(w, 'webAccessSync_({ catalog: [{ id: "full:life/goals", area: "Life", tab: "Grow › goals" }, { id: "bad id!", area: "x" }] })');
-  check('the owner’s sync adds the new row; a malformed id is dropped; the checkboxes go on the person cells only', sync.ok && sync.addedRows === 1 && sh.v.length === 5 && sh.v[4][2] === 'full:life/goals' && J(sh.boxes) === J([3, 4, 3, 2]), J(sh.v));
+  const full = w.__sheet('Access · Full');
+  check('the owner’s first sync splits the old tab (#261): Access · Full has the full rows, ids without "full:", and the owner’s column only (Robin is on Lite)',
+        sync.ok && sync.split === true && !!full && J(full.v.map(r => r[2])) === J(['Id', 'opens_on', 'home', 'flags', 'life/goals']) && J(full.v[0].slice(3)) === J(['Sam']) && full.v[1][3] === 'home', J(full && full.v));
+  check('…a malformed id is dropped; the new row is ticked; the checkboxes go on the person cells only', sync.addedRows === 1 && full.v[4][3] === true && J(full.boxes) === J([3, 4, 3, 1]), J(full.boxes));
+  check('…Access · Lite keeps Robin’s first page; the old tab is kept as "Access (old)"', w.__sheet('Access · Lite').v[0][4] === 'Robin' && w.__sheet('Access · Lite').v[1][4] === 'overview' && !w.__sheet('Access') && w.__sheet('Access (old)') === sh);
 }
 
 console.log('\nThe Access tab fills without the dashboard');
@@ -179,7 +187,8 @@ console.log('\nThe Access tab fills without the dashboard');
   check('no list saved yet: the nightly run does nothing, and says why', /open the full dashboard once/.test(J(run(a, 'accessNightlySync_()'))) && empty.v.length === 0);
   const cat = [{ id: 'full:home', area: 'Home', tab: '(main tab)' }, { id: 'full:flags', area: 'Flags', tab: '(main tab)' }, { id: 'lite:overview', area: 'Overview', tab: '(main tab)' }];
   const r = run(a, 'webAccessSync_(' + J({ catalog: cat.concat([{ id: 'Bad!' }]) }) + ')');
-  check('an empty-but-present tab gets the header, the Opens on row and a row per tab', r.ok && r.addedRows === 3 && J(empty.v[0]) === J(['Area', 'Tab', 'Id', 'Sam']) && empty.v[1][2] === 'opens_on' && empty.v.length === 5, J(empty.v));
+  const af = () => a.__sheet('Access · Full'), al = () => a.__sheet('Access · Lite');
+  check('an empty-but-present tab: the per-version tabs get the header, the Opens on row and a row per page', r.ok && r.addedRows === 3 && J(af().v[0]) === J(['Area', 'Tab', 'Id', 'Sam']) && af().v[1][2] === 'opens_on' && J(af().v.slice(2).map(x => x[2])) === J(['home', 'flags']) && J(al().v.slice(2).map(x => x[2])) === J(['overview']), J([af().v, al().v]));
   check('…and the dashboard’s list is saved (well-formed entries only)', J(JSON.parse(store.ACCESS_CATALOG || '[]').map(x => x.id)) === J(['full:home', 'full:flags', 'lite:overview']));
   const saved = saves.length;
   run(a, 'webAccessSync_(' + J({ catalog: cat }) + ')');
@@ -187,16 +196,16 @@ console.log('\nThe Access tab fills without the dashboard');
   // A new person, then the nightly run, with nobody opening the dashboard.
   a.__props.VERA_USER_TOKENS = J({ people: [{ name: 'Sam', owner: true, view: 'full', hashes: [] }, { name: 'Robin', view: 'lite', hashes: [] }] });
   const n = run(a, 'accessNightlySync_()');
-  check('the nightly run adds a new person’s column, ticked everywhere', n.ok && J(n.addedCols) === J(['Robin']) && empty.v[0][4] === 'Robin' && empty.v.slice(2).every(x => x[4] === true), J(empty.v));
+  check('the nightly run adds a new person’s column to their version’s tab, ticked everywhere', n.ok && J(n.addedCols) === J(['Robin']) && al().v[0][4] === 'Robin' && al().v.slice(2).every(x => x[4] === true) && af().v[0].length === 4, J(al().v));
   const quiet = run(a, 'accessNightlySync_()');
   check('…and nothing on a night with nothing new', quiet.ok && quiet.addedRows === 0 && quiet.addedCols.length === 0);
   // A write that fails says so, in the System Log and the reply.
   const broken = mkSheet([]); broken.getRange = () => { throw new Error('protected range'); };
-  const b = ctx({ props: owner, sheet: broken, extra });
+  const b = ctx({ props: owner, sheets: { 'Access · Full': broken }, extra });
   b.veraIdentify_('tok');
   const f = run(b, 'webAccessSync_(' + J({ catalog: cat }) + ')');
   check('a write that fails is reported, and logged as a Warning', f.ok === false && /couldn’t be written: protected range/.test(f.error) && logs.some(x => x[0] === 'accessSync' && x[1] === 'Warning'), J(f));
-  check('the People panel is told whether the tab is empty and whether a list is saved', J(run(a, 'webPeopleList_()').access) === J({ rows: 3, listSaved: true }) && J(run(ctx({ props: owner, extra: { veraStoreGet_: () => null } }), 'veraIdentify_("tok"), webPeopleList_()').access) === J({ rows: 0, listSaved: false }));
+  check('the People panel is told whether the tab is empty and whether a list is saved', J(run(a, 'webPeopleList_()').access) === J({ rows: 3, listSaved: true, split: true }) && J(run(ctx({ props: owner, extra: { veraStoreGet_: () => null } }), 'veraIdentify_("tok"), webPeopleList_()').access) === J({ rows: 0, listSaved: false, split: false }));
   check('not the owner: no sync', (() => { const p = ctx({ props: Object.assign({}, owner, { VERA_USER_TOKENS: J({ people: [{ name: 'Sam', owner: true, hashes: [] }, { name: 'Robin', view: 'lite', hashes: [sha('ROBN-ROBN-ROBN-ROBN')] }] }) }), extra }); p.veraIdentify_('ROBN-ROBN-ROBN-ROBN'); return run(p, 'webAccessSync_({ catalog: [] })').ok === false; })());
   check('the nightly run calls it', /S\('accessNightlySync_', \d, function\(\) \{ accessNightlySync_\(\); \}\)/.test(NR__));
   check('the People panel syncs when it opens, and offers “Fill it now” on an empty tab', /React\.useEffect\(function\(\)\{apiPost\(apiUrl,apiToken,syncBody\(\)\)\.catch\(function\(\)\{\}\)\.then\(load\);\},\[apiUrl,apiToken\]\);/.test(APP) && /className:"pp-access-empty"/.test(APP) && /'Fill it now'/.test(APP));
@@ -226,7 +235,7 @@ console.log('\nThe dashboards');
   check('…a hidden subtab leaves its menu, and an open one moves to the first allowed', /return by\[id\]&&veraCan_\(name\+'\/'\+id\);/.test(shared(APP)) && /if\(subHidden&&groups\[0\]&&!props\.none\)props\.onPick\(groups\[0\]\.tabs\[0\]\.id\);/.test(shared(APP)));
   check('…and the catalog the owner sends covers both dashboards', /veraAccessCatalog_\('full',VERA_MAIN_TABS\)\.concat\(veraAccessCatalog_\('lite',VERA_LITE_MAIN_TABS\)\)/.test(APP));
   check('full: the main tabs filtered, the first tab, and a lite-view person sent to lite', /VERA_MAIN_TABS\.map\(t=>t\.id\)\.filter\(tab=>veraCan_\(tab\)\)\.map\(tab=>/.test(APP)
-        && /if\(d\.view==='lite'&&!d\.owner\)\{window\.location\.replace\('dashboard-lite\.html'\);return;\}/.test(APP) && /who\.opensOn&&ok\.indexOf\(who\.opensOn\)!==-1\)\{setActiveTab\(who\.opensOn\)/.test(APP));
+        && /const goTo=veraVersionTarget_\(d,'full',veraHomePref_\(\)\);if\(goTo\)\{veraGo_\(goTo,apiToken\);return;\}/.test(APP) && /who\.opensOn&&ok\.indexOf\(who\.opensOn\)!==-1\)\{setActiveTab\(who\.opensOn\)/.test(APP));
   // Lite's bottom bar and All screen (no top tab bar any more) open only what veraCan_ allows.
   check('lite: the main tabs filtered and the first tab', /tab === 'settings' \|\| tab === 'all'\) return true;\n\s+if \(!veraCan_\(tab\)\) return false;/.test(LITE)
         && /const items = LITE_BAR\.filter\(b => liteCanOpen_\(b\.id, b\.sub\)\);/.test(LITE) && /const items = g\.items\.filter\(it => liteCanOpen_\(it\[2\], it\[3\]\)\);/.test(LITE) && /VERA_ACCESS = \{ dash: 'lite', hidden: hid \};/.test(LITE) && /if \(who\.opensOn && ok\.indexOf\(who\.opensOn\) !== -1\) \{ setActiveTabRaw\(who\.opensOn\)/.test(LITE));

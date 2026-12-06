@@ -1,6 +1,7 @@
 // ============================================================
 // VERA — Chores.js
-// Two columns after Due By on the Chores tab: Owner (Ahmed, Victoria or Either) and Checked By
+// Columns after Due By on the Chores tab: Owner (Ahmed, Victoria or Either), Checked By and For Sitter (#261: on every
+// sitter's Jobs page, GuestPage.js). Checked By
 // (who ticked it, from the sign-in). Chores stay on the Chores screen: no nudges, not on Today.
 // ============================================================
 

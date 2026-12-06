@@ -4946,6 +4946,38 @@ VERA detects special prefixes in Google Calendar event titles to trigger specifi
 
 ---
 
+### Dashboard versions: Full, Lite, Guest (#261, #262)
+
+Each person has **one version**: Full, Lite or Guest. The sign-in code says who they are and the person says which version they get. Opening another version's link sends them quietly to their own (a Full person on Lite goes to Full, a Lite person on Full goes to Lite, a guest anywhere goes to the guest page). Only the **owner switches**, with a pill in the header (**Full ▾** / **Lite ▾**):
+- **Full** and **Lite** keep the same sign-in. The code is carried to the other dashboard when it has none there, and never over another person's. The choice is remembered on that device, so Lite can be the owner's home on a phone.
+- **Guest preview** asks which guest, then opens that guest's page exactly as they'd see it, with a *Previewing as … Nothing you tick here counts* banner and *Back to Full*.
+
+**The sheet.** There is one Access tab per version: **Access · Full**, **Access · Lite** and **Access · Guest**.
+- Each tab lists only that version's pages, with ids without the `full:` / `lite:` prefix (the tab says which).
+- Each tab has a column for every person on that version. The owner is in all three.
+- The first time the owner opens a dashboard (or the nightly run goes), the old single **Access** tab is split, keeping every tick, and renamed **Access (old)**.
+- Moving someone to another version in People & access adds their column to the new tab, all ticked. The old column is kept in case they move back.
+
+**Guests** are added in **System › Settings › People & access**, which is grouped *Full dashboard · Lite dashboard · Guests*. **＋ Add a guest** asks for:
+- Who (a label like *Sitter – Dec trip*).
+- **From** and **Code ends after**, which are the stay dates the guest sees.
+- What they see: House info, Sitter jobs, Stay details.
+- Any extra jobs just for them.
+
+Then:
+- The code works from the day it is made through the end date, then stops by itself. *End now* ends it at once and *Renew* gives it a new end date. An ended guest leaves the list (and its Access · Guest column) 30 days after the end.
+- A guest's code is kept (unlike a person's), so **💬 Text the link**, **Copy link** and **▦ QR code** work any time. The QR code is the same link as a picture to scan, with *Save picture* for a PNG. It is drawn in the page by the inlined MIT *qrcode-generator* (no CDN).
+- The link is `guest.html#u=<web app>&c=<code>`. The part after `#` never reaches a server. The page keeps it on that phone and drops it from the address bar.
+
+**The guest page** (`docs/guest.html`) has three parts and a bottom bar *House · Jobs · Stay*:
+- **House:** Wi-Fi (with Copy), how things work and who to call (phone numbers call), all read from the household cheat sheet. A line marked Private, or guessed private from its label (IDs, PINs, account, policy and member numbers), never shows, and neither do money or paperwork sections.
+- **Jobs:** chores ticked **🧳 For sitter** in Home › Chores (a new *For Sitter* column on the Chores tab), plus the guest's own extra jobs (*Just for you*). A sitter's tick counts as done; the Chores page shows who did it.
+- **Stay:** the dates, plus the cheat sheet's guest lines (room, parking, nearby). These are the same lines Home › Hosting's guide is built from, so they are filled in once.
+
+**The guest lock.** The server refuses a guest's code for every route except `whoami`, `guest_home` and `guest_tick` (`guestGate_`, in `doGet` and `doPost`). An ended code gets only the page that says *This link has ended*. Which parts a guest gets can also be fine-tuned piece by piece in Access · Guest. A part must be both picked and ticked there to show; anything else isn't sent at all.
+
+---
+
 ## Dashboard API Reference
 
 All requests must include `?token=` with the owner's `VERA_WEB_TOKEN` or a person's sign-in code (#218). All mutations use GET to avoid CORS preflight.
@@ -5148,7 +5180,9 @@ Career writes are POST actions (`body.action`): `career_save_constraints` (write
 | `add_bucket_activity` / `toggle_bucket_activity` / `delete_bucket_activity` | `bucketId`, `activity` | Manage bucket list activities |
 | `get_pacing_status` | — | Current pacing / Away mode status |
 | `away_status` | — | Away mode, and what it has held (Home banner) |
-| `whoami` | — | Who the code belongs to: name, owner, view (full or lite), first tab, hidden tabs (#218) |
+| `whoami` | `dash` (full, lite; optional) | Who the code belongs to: name, owner, version (full, lite or guest), `canSwitch` (owner only), the first page of the dashboard asking, hidden pages (#218, #261) |
+| `guest_home` | `as` (owner only: preview that guest) | The guest page (#261): name, stay dates, ended, and only the parts that guest sees (House, Jobs, Stay) |
+| `guest_tick` | `id`, `done` | A guest ticks a job: their own extra job, or a chore marked For sitter (shows as "Done by <guest>"). Never from a preview |
 | `people_list` | — | Owner only: everyone, their view, codes, last seen and tab count |
 | `agent_health` | `refresh=1` (optional) | Agent health: whether ARIA, TESS, HAILEY and VERA's own jobs ran on time |
 | `get_notes`, `add_note`, `update_note`, `delete_note`, `pin_note` | — | Owner only (#252). `update_note` also takes `share`, `vault`, `hideLabel`, `backOn` (+ `backTask`) |
@@ -5220,7 +5254,8 @@ Slack Events API payloads (Block Kit interactions and slash commands as form-enc
 | `PatternRecognition.js` | Cross-domain pattern recognition — 7 compound patterns |
 | `SignalLearning.js` | Flag engagement tracking, noise suppression, score engine |
 | `Pacing.js` | Trip detection for Away mode, pacing mode, miss-rate checker, capacity mode |
-| `People.js` | Sign-in codes per person (fingerprints only), the Access tab (filled from the dashboard's saved tab list, also nightly), whoami, the owner's People & access endpoints, Slack's verification token; Rename (`people_rename`) changes a name in the list and its Access column together |
+| `People.js` | Sign-in codes per person (fingerprints only), one Access tab per version (Access · Full / Lite / Guest; the old Access tab split once, #261), whoami, the owner's People & access endpoints (guests: `people_add_guest`, `people_guest_update`, `people_end`), Slack's verification token; Rename (`people_rename`) changes a name in the list and its column in every Access tab together |
+| `GuestPage.js` | The guest version (#261, #262): the guest lock (`guestGate_`: a guest's code opens only the guest routes), the guest page's House, Jobs and Stay from the household cheat sheet and Chores, a sitter's ticks |
 | `WorkTrips.js` | Working Trips (working remotely) and Business Trips (the employer sends you), by the trip's Context; who's working (`set_trip_working`, kept by Trip ID in the VERA State tab, defaulting to the Traveller); no PTO, busy only for the people on a trip, Employer pays, and the packing and day-plan lines for working days (Config `work_hours_<name>`, 9-18) |
 | `ScriptProps.js` | System › Checks › Script Properties: names in groups, never values; Move settings now; Move running notes (to the VERA State tab); Remove the old copies (only those already in their new home) |
 | `Renewals.js` | Vehicle renewals: Coming up, the flags, the calendar reminder, Renewed… and the card's icon |

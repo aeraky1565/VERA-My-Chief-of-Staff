@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0d1b3e">
+<title>VERA · Guest</title>
+<!--
+  VERA — the guest version (#261, #262). One small page for a sitter or a visitor.
+  The link a guest is sent carries the API address and their code after the # (never sent to any
+  server): guest.html#u=<api>&c=<code>. The page keeps them on this device and drops them from the
+  address bar. The code stops working by itself after the guest's end date (People.js), and the
+  server answers a guest's code only for the guest routes (GuestPage.js).
+  The owner can preview a guest: guest.html?as=<guest>&from=full|lite, signed in as themselves.
+-->
+<style>
+  :root { --bg:#080f1e; --card:#0d1b3e; --card2:#0a1530; --line:#1e3060; --text:#dde1f0; --dim:#9aa9cc; --gold:#c9a84c; --blue:#8ab4f8; --btn:#24386a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+  a { color: var(--blue); } a:hover { color: #5c9eff; }
+  button, a.btn { font: inherit; }
+  :focus-visible { outline: 2px solid #5c9eff; outline-offset: 2px; }
+  .top { position: sticky; top: 0; z-index: 10; height: 54px; padding: 0 16px; display: flex; align-items: center; gap: 10px; background: linear-gradient(135deg, #0d1b3e 0%, #152547 100%); border-bottom: 1px solid var(--line); }
+  .logo { font-size: 22px; font-weight: 800; letter-spacing: 4px; color: #fff; }
+  .logo-sub { font-size: 10px; letter-spacing: 2px; color: var(--gold); text-transform: uppercase; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 16px 96px; display: flex; flex-direction: column; gap: 12px; }
+  .hi { display: flex; flex-direction: column; gap: 2px; }
+  .hi b { font-size: 20px; color: #fff; }
+  .dim { font-size: 13px; color: var(--dim); line-height: 1.5; }
+  .small { font-size: 12px; color: var(--dim); line-height: 1.5; }
+  .label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin-top: 6px; scroll-margin-top: 70px; }
+  .card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-size: 14px; }
+  .card .label { margin-top: 0; }
+  .kv { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
+  .kv span.k { color: var(--dim); font-size: 13px; }
+  .kv .v { overflow-wrap: anywhere; }
+  .kv .note { grid-column: 2 / 4; font-size: 12px; color: var(--dim); margin-top: -4px; }
+  .btn { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--btn); background: transparent; color: var(--blue); font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+  .btn.gold { background: var(--gold); border-color: var(--gold); color: #0d1b3e; font-weight: 700; }
+  .jobs { display: flex; flex-direction: column; gap: 8px; }
+  .job { display: flex; gap: 12px; align-items: center; padding: 10px 12px; min-height: 52px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line); cursor: pointer; }
+  .job input { width: 22px; height: 22px; margin: 0; accent-color: #5c9eff; flex: none; }
+  .job .t { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+  .job.done .t { text-decoration: line-through; color: var(--dim); }
+  .chip { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+  .chip.when { color: #f6d27a; background: #3d2e0c; }
+  .chip.mine { color: #c9a8f2; background: #24163a; }
+  .ended { display: flex; flex-direction: column; gap: 6px; padding: 18px 14px; border-radius: 12px; background: var(--card2); border: 1px dashed #2a3a5e; text-align: center; }
+  .ended b { font-size: 16px; color: #fff; }
+  .banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: #2a2410; border: 1px solid #6b5a1f; color: #f6d27a; font-size: 13px; }
+  .banner span { flex: 1 1 200px; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .bar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: var(--dim); font-size: 11px; font-weight: 600; }
+  .bar a.on { color: var(--gold); }
+  .bar a span { font-size: 18px; }
+  .err { color: #f19a9a; font-size: 13px; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<header class="top"><span class="logo">VERA</span><span class="logo-sub">Guest</span></header>
+<main id="app"><p class="dim">Loading…</p></main>
+<nav class="bar" id="bar" aria-label="Sections" hidden></nav>
+<script>
+'use strict';
+var GP_KEY = 'vera_token_guest', GP_URL = 'vera_guest_url';
+
+/** Pure: the #u=…&c=… a guest's link carries. → { url, code } (either may be ''). */
+function gpParseHash_(hash) {
+  var out = { url: '', code: '' };
+  String(hash || '').replace(/^#/, '').split('&').forEach(function (kv) {
+    var i = kv.indexOf('='); if (i < 0) return;
+    var k = kv.slice(0, i), v = '';
+    try { v = decodeURIComponent(kv.slice(i + 1)); } catch (e) { return; }
+    if (k === 'u') out.url = v; if (k === 'c') out.code = v;
+  });
+  return out;
+}
+/** Pure: "2026-12-23" → "Tue, Dec 23". */
+function gpDay_(ymd) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); if (!m) return ''; return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); }
+function gpShort_(ymd) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); if (!m) return ''; return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+/** Pure: a value that is a phone number → its tel: digits, else ''. */
+function gpPhone_(v) { var s = String(v || '').trim(); if (!/^\+?[\d\s().-]{7,}$/.test(s)) return ''; var d = s.replace(/[^\d+]/g, ''); return d.replace(/\D/g, '').length >= 7 ? d : ''; }
+/** Pure: the line under the greeting. */
+function gpLead_(d) {
+  var until = d.ends ? gpDay_(d.ends) : '';
+  if (d.shows && d.shows.jobs) return until ? 'You’re minding the house until ' + until + '. Thank you!' : 'Thank you for minding the house!';
+  return until ? 'Welcome! Everything for your stay, until ' + until + '.' : 'Welcome! Everything for your stay.';
+}
+function gpEsc_(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+var Q = new URLSearchParams(location.search), AS = Q.get('as') || '', FROM = Q.get('from') === 'lite' ? 'lite' : 'full';
+var PREVIEW = !!AS, url = '', token = '';
+function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+
+(function signIn() {
+  var h = gpParseHash_(location.hash);
+  if (h.url && h.code) { store(GP_URL, h.url); store(GP_KEY, h.code); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+  if (PREVIEW) { url = load('vera_url'); token = load(FROM === 'lite' ? 'vera_token_lite' : 'vera_token'); }
+  else { url = load(GP_URL) || load('vera_url'); token = load(GP_KEY); }
+})();
+
+function api(params) {
+  var u = new URL(url); u.searchParams.set('token', token);
+  Object.keys(params).forEach(function (k) { if (params[k] != null && params[k] !== '') u.searchParams.set(k, params[k]); });
+  return fetch(u.toString(), { cache: 'no-store' }).then(function (r) { return r.json(); });
+}
+
+var app = document.getElementById('app'), bar = document.getElementById('bar'), DATA = null;
+
+function message(title, text) { app.innerHTML = '<div class="ended" role="status"><b>' + gpEsc_(title) + '</b><span class="dim">' + gpEsc_(text) + '</span></div>'; bar.hidden = true; }
+
+function lineRows(lines, opts) {
+  return '<div class="kv">' + lines.map(function (l, i) {
+    var tel = gpPhone_(l.value), copy = opts && opts.copy;
+    var v = tel ? '<a class="v" href="tel:' + gpEsc_(tel) + '">' + gpEsc_(l.value) + '</a>' : '<b class="v">' + gpEsc_(l.value) + '</b>';
+    var act = copy ? '<button type="button" class="btn gp-copy" data-copy="' + gpEsc_(l.value) + '" aria-label="Copy ' + gpEsc_(l.label) + '">Copy</button>' : '<span></span>';
+    return '<span class="k">' + gpEsc_(l.label) + '</span>' + v + act + (l.notes ? '<span class="note">' + gpEsc_(l.notes) + '</span>' : '');
+  }).join('') + '</div>';
+}
+
+function render(d) {
+  DATA = d;
+  var out = [], parts = [];
+  if (PREVIEW) out.push('<div class="banner" role="status"><span>👁 Previewing as <b>' + gpEsc_(d.name) + '</b>. Nothing you tick here counts.</span><a class="btn gold gp-back" href="' + (FROM === 'lite' ? 'dashboard-lite.html' : 'index.html') + '">Back to ' + (FROM === 'lite' ? 'Lite' : 'Full') + '</a></div>');
+  if (d.ended) {
+    out.push('<div class="ended gp-ended" role="status"><b>This link has ended</b><span class="dim">Thanks for looking after the house. Ask ' + gpEsc_(d.owner || 'us') + ' for a new link if you need one.</span></div>');
+    app.innerHTML = out.join(''); bar.hidden = true; return;
+  }
+  var s = d.shows || {};
+  out.push('<div class="hi"><b>' + (/^\w+$/.test(d.name) ? 'Hi ' + gpEsc_(d.name) : 'Welcome') + '</b><span class="dim">' + gpEsc_(gpLead_(d)) + '</span></div>');
+  if (s.house) {
+    parts.push(['house', '🏠', 'House']);
+    out.push('<span class="label" id="house">🏠 House</span>');
+    var hs = d.house || {};
+    if (s.wifi) out.push('<div class="card gp-wifi"><span class="label">Wi-Fi</span>' + ((hs.wifi || []).length ? lineRows(hs.wifi, { copy: true }) : '<span class="small">Not written down yet.</span>') + '</div>');
+    if (s.how && (hs.how || []).length) out.push('<div class="card gp-how"><span class="label">How things work</span>' + lineRows(hs.how) + '</div>');
+    if (s.call && (hs.call || []).length) out.push('<div class="card gp-call"><span class="label">Who to call</span>' + lineRows(hs.call) + '</div>');
+  }
+  if (s.jobs) {
+    parts.push(['jobs', '✅', 'Jobs']);
+    out.push('<span class="label" id="jobs">✅ Jobs</span>');
+    var jobs = d.jobs || [];
+    out.push(jobs.length ? '<div class="jobs">' + jobs.map(function (j) {
+      return '<label class="job' + (j.done ? ' done' : '') + '" data-id="' + gpEsc_(j.id) + '"><input type="checkbox"' + (j.done ? ' checked' : '') + (PREVIEW ? ' disabled' : '') + '><span class="t">' + gpEsc_(j.text) + '</span>'
+        + (j.mine ? '<span class="chip mine">Just for you</span>' : j.when ? '<span class="chip when">' + gpEsc_(j.when) + '</span>' : '') + '</label>';
+    }).join('') + '</div><span class="small">Your ticks show up for ' + gpEsc_(d.owner || 'us') + ', so they know it’s done.</span>' : '<span class="small">No jobs on the list. Enjoy!</span>');
+  }
+  if (s.stay) {
+    parts.push(['stay', '🛏', 'Stay']);
+    out.push('<span class="label" id="stay">🛏 Your stay</span>');
+    var dates = (d.from ? gpShort_(d.from) + ' – ' : 'Until ') + (d.ends ? gpShort_(d.ends) : '');
+    out.push('<div class="card gp-stay">' + lineRows([{ label: 'Dates', value: dates }].concat(d.stay || [])) + '</div>');
+  }
+  if (!parts.length) out.push('<span class="small">Nothing to show yet.</span>');
+  out.push('<span class="err" id="err" role="alert"></span>');
+  app.innerHTML = out.join('');
+  bar.innerHTML = parts.map(function (p, i) { return '<a href="#' + p[0] + '"' + (i === 0 ? ' class="on"' : '') + '><span aria-hidden="true">' + p[1] + '</span>' + p[2] + '</a>'; }).join('');
+  bar.hidden = parts.length < 2;
+}
+
+app.addEventListener('click', function (e) {
+  var c = e.target.closest && e.target.closest('.gp-copy');
+  if (c) { var v = c.getAttribute('data-copy'); try { navigator.clipboard.writeText(v).then(function () { c.textContent = 'Copied'; setTimeout(function () { c.textContent = 'Copy'; }, 1500); }); } catch (x) {} }
+});
+app.addEventListener('change', function (e) {
+  var box = e.target, row = box.closest && box.closest('.job');
+  if (!row || PREVIEW) return;
+  var id = row.getAttribute('data-id'), done = box.checked, err = document.getElementById('err');
+  row.classList.toggle('done', done); if (err) err.textContent = '';
+  api({ action: 'guest_tick', id: id, done: String(done) }).then(function (r) {
+    if (!r || r.ok === false) throw new Error((r && r.error) || 'Not saved');
+  }).catch(function (x) { box.checked = !done; row.classList.toggle('done', !done); if (err) err.textContent = 'Couldn’t save that tick: ' + x.message; });
+});
+bar.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('a'); if (!a) return;
+  Array.prototype.forEach.call(bar.querySelectorAll('a'), function (x) { x.classList.toggle('on', x === a); });
+});
+
+(function start() {
+  if (!url || !token) { message('This link isn’t complete', 'Open the link you were sent once more, or ask for a new one.'); return; }
+  api({ action: 'guest_home', as: AS }).then(function (d) {
+    if (d && d.ok) { render(d); return; }
+    var why = (d && d.error) || '';
+    if (/ended/i.test(why)) { render({ ended: true, owner: '' }); return; }
+    if (/Guests only/.test(why)) { location.replace('dashboard-lite.html'); return; }   // a signed-in person who isn't a guest: their own version
+    if (/No guest by that name/.test(why)) { message('No guest by that name', 'They may have been removed. Go back and pick another.'); return; }
+    message('This link isn’t working', 'The code may have been changed. Ask for a new link.');
+  }).catch(function () { message('No connection', 'Check your Wi-Fi or data, then open the link again.'); });
+})();
+</script>
+</body>
+</html>

@@ -19,7 +19,7 @@ const CONTROLS = [
   ['lite’s Connect writes the full dashboard’s key', lite("    localStorage.setItem(VERA_TOKEN_KEY, t);", "    localStorage.setItem('vera_token', t);")],
   ['the full dashboard reads lite’s key', ui("var VERA_TOKEN_KEY='vera_token';", "var VERA_TOKEN_KEY='vera_token_lite';")],
   ['a shared block names a key of its own', b => { const from = "tok = tok || localStorage.getItem(VERA_TOKEN_KEY); } catch (e) {}", to = "tok = tok || localStorage.getItem('vera_token'); } catch (e) {}"; return { 'docs/app.js': swap(b['docs/app.js'], from, to), 'docs/index.html': swap(b['docs/index.html'], from, to), 'docs/dashboard-lite.html': swap(b['docs/dashboard-lite.html'], from, to) }; }],
-  ['the full dashboard stops sending lite-only people to lite', ui("if(d.view==='lite'&&!d.owner){window.location.replace('dashboard-lite.html');return;}", "")],
+  ['the full dashboard stops sending lite-only people to lite', ui("const goTo=veraVersionTarget_(d,'full',veraHomePref_());if(goTo){veraGo_(goTo,apiToken);return;}", "")],
 ];
 let allBit = true;
 const HAS_BROWSER = (() => {

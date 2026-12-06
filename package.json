@@ -4,6 +4,7 @@
   "devDependencies": {
     "@babel/standalone": "8.0.5",
     "@playwright/test": "^1.45.0",
+    "jsqr": "1.4.0",
     "playwright": "1.63.0"
   },
   "scripts": {
