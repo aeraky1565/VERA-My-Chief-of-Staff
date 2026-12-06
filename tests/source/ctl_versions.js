@@ -25,6 +25,8 @@ const CONTROLS = [
   ['the old tab isn’t renamed after the split', T, swapIn(P, "  try { old.setName(ACCESS_OLD_TAB_); } catch (e) {}", "")],
   ['a version change leaves the new tab without them', T, swapIn(P, "    if (!p.owner && (accessSheet_(false, ACCESS_TABS_.full) || accessSheet_(false, ACCESS_TABS_.lite))) { try { accessAddColumn_(d, view); } catch (e) {} }\n", "")],
   ['rename skips the per-version tabs', T, swapIn(P, "var tabs = [ACCESS_TAB_, ACCESS_TABS_.full, ACCESS_TABS_.lite, ACCESS_TABS_.guest];", "var tabs = [ACCESS_TAB_];")],
+  ['the owner isn’t told the sheet is unsplit', T, swapIn(P, "  if (who.owner && split !== null) out.accessSplit = split;", "")],
+  ['the daily stamp blocks the first split', T, swapIn(FULL, "if(last!==today||d.accessSplit===false){", "if(last!==today){")],
   ['whoami lets everyone switch', T, swapIn(P, "canSwitch: !!who.owner,", "canSwitch: true,")],
   ['people on Full or Lite carry a code too', T, swapIn(P, "    out.code = p.guestCode || '';", "    out.code = p.guestCode || '';\n  }\n  if (true) {\n    out.code = out.code || 'x';")],
   ['a guest may call any route', T, swapIn(G, "return GUEST_ROUTES_.indexOf(String(action || '')) !== -1 ? '' : 'Guests can only open the guest page';", "return '';")],

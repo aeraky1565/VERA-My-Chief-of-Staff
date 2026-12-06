@@ -396,9 +396,10 @@ function webWhoami_(e) {
   if (!who) return { ok: false, error: 'Unauthorized' };
   var dash = String(((e && e.parameter) || {}).dash || '');
   if (dash !== 'full' && dash !== 'lite') dash = who.view === 'guest' ? 'guest' : who.view;
-  var hidden = [], opensOn = '';
+  var hidden = [], opensOn = '', split = null;
   try {
     var all = accessAll_();
+    split = !all.legacy.length && (all.full.length > 0 || all.lite.length > 0);
     if (all.legacy.length) { var l = accessFor_(all.legacy, who.name, who.owner); hidden = l.hidden; opensOn = l.opensOn; }
     else {
       ['full', 'lite', 'guest'].forEach(function(v) {
@@ -413,7 +414,9 @@ function webWhoami_(e) {
     var d = peopleRead_(), p = d.people.filter(function(x) { return x.name === who.name; })[0];
     if (p && (!p.lastSeen || Date.now() - new Date(p.lastSeen).getTime() > 3600000)) { p.lastSeen = new Date().toISOString(); peopleWrite_(d); }
   } catch (x) {}
-  return { ok: true, name: who.name, owner: who.owner, view: who.view, canSwitch: !!who.owner, opensOn: opensOn, hidden: hidden };
+  var out = { ok: true, name: who.name, owner: who.owner, view: who.view, canSwitch: !!who.owner, opensOn: opensOn, hidden: hidden };
+  if (who.owner && split !== null) out.accessSplit = split;   // false: the old Access tab isn't split yet, so the dashboard syncs now
+  return out;
 }
 
 /** Pure: one person as the People panel shows them. v: the grid of their version's tab (legacy: the old tab). */
