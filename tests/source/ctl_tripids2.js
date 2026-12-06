@@ -31,7 +31,7 @@ const CONTROLS = [
   ['leaving-home runs lose their ID', one('LeavingHome.js', "tripId: String(r[11] || '').trim(), _row", "_row"), NODE],
   ['tone read by key', one('TravelDayBriefing.js', "tripRowIs_(data[i][0], data[i][TRIP_META_HEADERS.length - 1], tripKey)", "tripKeyMatches_(data[i][0], tripKey)"), NODE],
   ['the check fills IDs', one('TripIds.js', "if (write && r.filled) sh.getRange", "if (r.filled) sh.getRange"), NODE],
-  ['the check counts would-be fills as filled', one('TripIds.js', "var withId = r.withId - (write ? 0 : r.filled), blank = r.blank + (write ? 0 : r.filled);", "var withId = r.withId, blank = r.blank;"), NODE],
+  ['the check counts would-be fills as filled', one('TripIds.js', "var withId = r.withId - (write ? 0 : fresh), blank = r.blank + (write ? 0 : fresh);", "var withId = r.withId, blank = r.blank;"), NODE],
   ['clean since restarts every night', one('TripIds.js', "String(prev) <= todayIso ? String(prev) : todayIso;", "false ? String(prev) : todayIso;"), NODE],
   ['ready without the week', one('TripIds.js', "days >= TID_CLEAN_DAYS_ }", "days >= 0 }"), NODE],
   ['a moved column doesn\'t block', one('TripIds.js', "  var cleanNow = !scan.blank && !scan.mismatched && !scan.tabs.some(function(t) { return t.skipped; });", "  var cleanNow = !scan.blank && !scan.mismatched;"), NODE],

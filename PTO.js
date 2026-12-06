@@ -158,6 +158,11 @@ function readVictoriaPTOConfig_() {
     year:              parseInt(raw['year'] || shared['year'] || String(new Date().getFullYear()), 10),
     rolloverDays:      parseInt(raw['rollover_days']  || '0',  10),
     bufferDays:        parseInt(raw['buffer_days']    || '3',  10),
+    // #264: she accrues vacation in hours on set days of the month, from a balance you enter.
+    accrualHours:      parseFloat(raw['accrual_hours'] || '6.6'),
+    accrualDays:       String(raw['accrual_days'] || '6,20'),
+    balanceHours:      raw['balance_hours'] == null ? '' : String(raw['balance_hours']),
+    balanceDate:       raw['balance_date'] == null ? '' : String(raw['balance_date']),
     // Shared settings — fall back to Ahmed's gap calendar config
     gapCalendarsRaw:   shared['gap_calendars'] || 'AE&VV - Our Joint Chaos',
     milestoneKeywords: (shared['milestone_keywords'] || 'Wedding,Graduation,Trip,Travel,Concert,Birthday')
@@ -177,6 +182,77 @@ function readVictoriaPTOConfig_() {
     guestKeywords: (allKeys2['house_guest_keywords'] || 'Visit,Staying,Guests')
                    .split(',').map(function(k) { return k.trim().toLowerCase(); }).filter(Boolean),
   };
+}
+
+// ---- Victoria's accrual (#264) ---------------------------------------------------
+//
+// Victoria accrues vacation in hours on set days of the month (Config victoria_pto_accrual_hours,
+// default 6.6, on victoria_pto_accrual_days, default "6,20"). Her balance is entered by hand
+// with the date it was true on (victoria_pto_balance_hours, victoria_pto_balance_date). VERA adds
+// every accrual after that date and takes off the vacation she has taken since (8 h a weekday,
+// from her work calendar). Until the balance is entered, nothing is guessed.
+
+/** Pure: the accrual days of the month, from "6,20" (1–31, sorted, no repeats). */
+function vpaDays_(txt) {
+  var out = [];
+  String(txt || '').split(/[,\s]+/).forEach(function(x) { var n = parseInt(x, 10); if (n >= 1 && n <= 31 && out.indexOf(n) === -1) out.push(n); });
+  return out.sort(function(a, b) { return a - b; });
+}
+
+/** Pure: "yyyy-MM-dd" plus n days. */
+function vpaAddDays_(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+/**
+ * Pure: the accrual dates after `after` up to and including `upTo` (both "yyyy-MM-dd").
+ * A day past the end of a short month (the 31st in April) falls on its last day.
+ */
+function vpaDates_(days, after, upTo) {
+  var out = [];
+  if (!days.length || !after || !upTo || upTo <= after) return out;
+  var y = +after.slice(0, 4), m = +after.slice(5, 7) - 1;
+  for (var guard = 0; guard < 600; guard++) {
+    var last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    var seen = {};
+    for (var i = 0; i < days.length; i++) {
+      var dd = Math.min(days[i], last);
+      if (seen[dd]) continue;
+      seen[dd] = true;
+      var iso = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+      if (iso > upTo) return out;
+      if (iso > after) out.push(iso);
+    }
+    m++; if (m > 11) { m = 0; y++; }
+  }
+  return out;
+}
+
+/**
+ * Pure (#264): Victoria's vacation balance. cfg: { balanceHours, balanceDate, accrualHours,
+ * accrualDays }; events: her PTO events ({type, status, startDate, weekdays}); today and
+ * yearEnd: "yyyy-MM-dd". → { needsBalance } until the balance is entered, else
+ * { hoursNow, daysNow, accrued, accruals, taken, nextDate, nextHours, planned, yearEndHours, ... }.
+ */
+function victoriaAccrual_(cfg, events, todayIso, yearEndIso) {
+  var days = vpaDays_(cfg.accrualDays), per = Number(cfg.accrualHours);
+  if (!(per > 0)) per = 0;
+  var base = { perAccrual: per, days: days, needsBalance: false };
+  var bal = String(cfg.balanceHours == null ? '' : cfg.balanceHours).trim(), asOf = String(cfg.balanceDate || '').trim().slice(0, 10);
+  if (bal === '' || isNaN(Number(bal)) || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) { base.needsBalance = true; return base; }
+  var r1 = function(x) { return Math.round(x * 10) / 10; };
+  var acc = vpaDates_(days, asOf, todayIso);
+  var taken = 0, planned = 0;
+  (events || []).forEach(function(ev) {
+    if (!ev || ev.type !== 'Vacation') return;
+    var h = (Number(ev.weekdays) || 0) * 8;
+    if (ev.status === 'Used') { if (String(ev.startDate) > asOf) taken += h; }
+    else planned += h;
+  });
+  var now = Number(bal) + acc.length * per - taken;
+  var next = vpaDates_(days, todayIso, vpaAddDays_(todayIso, 62))[0] || '';
+  var rest = vpaDates_(days, todayIso, yearEndIso || todayIso);
+  return { perAccrual: per, days: days, needsBalance: false, balanceHours: Number(bal), balanceDate: asOf,
+           accruals: acc.length, accrued: r1(acc.length * per), taken: r1(taken), hoursNow: r1(now), daysNow: r1(now / 8),
+           nextDate: next, nextHours: per, planned: r1(planned), yearEndHours: r1(now + rest.length * per - planned) };
 }
 
 // ---- Buffer remaining -------------------------------------------------------

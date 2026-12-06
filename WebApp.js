@@ -2162,6 +2162,8 @@ function webGetPTO_() {
     victoriaStats.clearWindows   = clearWins;
     victoriaStats.milestones     = milestones;
     victoriaStats.upcomingTravel = ownTravel;
+    // #264: her balance in hours, from the balance you entered plus every accrual since.
+    victoriaStats.accrual = victoriaAccrual_(vCfg, vPtoResult.events, Utilities.formatDate(today, Session.getScriptTimeZone(), 'yyyy-MM-dd'), vCfg.year + '-12-31');
   } catch (vErr) {
     Logger.log('webGetPTO_: Victoria PTO error (non-fatal): ' + vErr.message);
   }
