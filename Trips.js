@@ -177,6 +177,10 @@ function readTripRegistry_() {
     rec.aliases.forEach(function(a) { if (a && !out.byAlias[a]) out.byAlias[a] = id; });
     rec.eventIds.forEach(function(e) { if (e && !out.byEventId[e]) out.byEventId[e] = id; });
   });
+  // #249: a merged trip answers as the trip it was merged into. Its aliases and events
+  // point at the survivor, so a key minted under the old ID resolves to the live trip.
+  Object.keys(out.byAlias).forEach(function(k) { out.byAlias[k] = tripSurvivorOf_(out.byId, out.byAlias[k]); });
+  Object.keys(out.byEventId).forEach(function(k) { out.byEventId[k] = tripSurvivorOf_(out.byId, out.byEventId[k]); });
   _tripRegistryCache_ = out;
   return out;
 }
@@ -692,12 +696,17 @@ function touchTripRow_(tripId, fields) {
   var sheet  = getTripsSheet_();
   var writes = [];
 
-  if (fields.label && fields.label !== rec.label) writes.push([2, fields.label]);
-  if (fields.startDate && fields.startDate !== rec.startDate) writes.push([3, fields.startDate]);
-  if (fields.endDate && fields.endDate !== rec.endDate) writes.push([4, fields.endDate]);
-
   var incoming = (fields.eventIds || []).filter(function(e) { return e && rec.eventIds.indexOf(e) === -1; });
+  // #249: a trip held on two calendar events (two possible weekends) keeps the span of both,
+  // instead of taking whichever event was read last; each event's own key stays an alias.
+  // Only a touch from an event the trip already has: a new event (a re-made calendar entry) still moves it.
+  var span = tripSpanFor_(rec, fields, incoming.length ? 1 : rec.eventIds.length);
+  if (fields.label && fields.label !== rec.label) writes.push([2, fields.label]);
+  if (span.startDate && span.startDate !== rec.startDate) writes.push([3, span.startDate]);
+  if (span.endDate && span.endDate !== rec.endDate) writes.push([4, span.endDate]);
   if (incoming.length) writes.push([5, rec.eventIds.concat(incoming).join(';')]);
+  var aliases = rec.aliases || [];
+  if (span.alias && aliases.indexOf(span.alias) === -1) writes.push([6, aliases.concat([span.alias]).join(';')]);
 
   var today = new Date().toISOString().slice(0, 10);
   if (String(rec.lastSeen).slice(0, 10) !== today) writes.push([8, new Date().toISOString()]);
@@ -722,6 +731,36 @@ function touchTripRow_(tripId, fields) {
   }
   flush();
   invalidateTripRegistry_();
+}
+
+/**
+ * Pure (#249): the trip a merged ID now lives on. Follows "merged:TRIP-X" (a chain too,
+ * at most 10 steps, so a loop can't hang it). byId: the registry's rows by ID.
+ */
+function tripSurvivorOf_(byId, id) {
+  var cur = String(id || '').toUpperCase(), seen = {};
+  for (var i = 0; i < 10; i++) {
+    var rec = byId && byId[cur];
+    var m = rec && /^merged:\s*(TRIP-[A-Z0-9]+)/i.exec(String(rec.status || ''));
+    if (!m || seen[cur]) return cur;
+    seen[cur] = true;
+    cur = m[1].toUpperCase();
+  }
+  return cur;
+}
+
+/**
+ * Pure (#249): the dates a touch writes. A trip on one calendar event takes the event's
+ * dates (a moved trip moves). A trip on two or more events, the same trip with two
+ * possible weekends, keeps the earliest start and the latest end across them, and the
+ * event's own start|label is kept as an alias. → { startDate, endDate, alias }
+ */
+function tripSpanFor_(rec, fields, eventCount) {
+  var s = String(fields.startDate || ''), e = String(fields.endDate || '');
+  if (eventCount < 2 || !rec.startDate || !rec.endDate) return { startDate: s, endDate: e, alias: '' };
+  var label = String(fields.label || rec.label || '').trim();
+  return { startDate: s && s < rec.startDate ? s : rec.startDate, endDate: e && e > rec.endDate ? e : rec.endDate,
+           alias: s && label ? s + '|' + label : '' };
 }
 
 /** Records a legacy key this trip answers to. Idempotent. */

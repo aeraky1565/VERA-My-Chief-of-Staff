@@ -282,6 +282,7 @@ console.log('\ntouchTripRow_ writes one range per contiguous run');
     invalidateTripRegistry_: () => {},
   };
   vm.createContext(ctx);
+  vm.runInContext(extractFn(TRIPS, 'tripSpanFor_'), ctx);
   vm.runInContext(extractFn(TRIPS, 'touchTripRow_'), ctx);
   vm.runInContext("touchTripRow_('TR-1', { label: 'New Label', startDate: '2026-02-01', " +
                   "endDate: '2026-02-09', eventIds: ['ev-b'] });", ctx);

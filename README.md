@@ -670,6 +670,21 @@ rows by key: switching them (step 3) waits until **System › Checks › Trip ID
 week of nights, and VERA makes a dated copy of the sheet first. The Trip Key column
 stays filled on every tab; ARIA reads it.
 
+**Why the week of clean nights kept restarting (#249), and the fixes:**
+- **A merged trip answers as the trip it was merged into.** A trip whose Status is
+  `merged:TRIP-X` hands its aliases and calendar events to X (`tripSurvivorOf_`, following
+  a chain). A row still holding the merged ID is moved to X by the nightly fill
+  (logged), not counted as a mismatch.
+- **One trip on two calendar events.** For example, the same trip held on two possible
+  weekends while you wait on other people. Such a trip used to take the dates of
+  whichever event was read last, so its dates and its keys' matches changed from night
+  to night. Now a touch from an event the trip already has keeps the span of all its
+  events (`tripSpanFor_`), and each event's own `start|label` is kept as an alias. A
+  newly attached event (a calendar entry made again) still moves a trip, as before.
+- **The panel says what reset it.** A night that isn't clean stores up to 5 rows
+  (tab, row, key, ID, why) in VERA State (`trip_ids_last_reset`). System › Checks ›
+  Trip IDs shows them as *Last reset …*.
+
 **Repairing a trip that already split.** `repairOrphanTripKeysDryRun()` from the
 editor lists every trip key across all eight tabs that resolves to no live trip,
 with per-tab row counts and the trip it would merge into. It changes nothing
@@ -5188,7 +5203,7 @@ Career writes are POST actions (`body.action`): `career_save_constraints` (write
 | `get_notes`, `add_note`, `update_note`, `delete_note`, `pin_note` | — | Owner only (#252). `update_note` also takes `share`, `vault`, `hideLabel`, `backOn` (+ `backTask`) |
 | `note_picture_view` | `id` | Owner only: a note's picture as a data URL |
 | `run_log` | — | Owner only: VERA's scheduled runs from the Run Log, one entry per job with its last 7 runs, in VERA's time zone, which the card names (the logs sheet is moved to that zone; the retired second half of the night isn't listed) (System › Checks › Run log) |
-| `trip_id_check` | — | Trip IDs (read only): rows with and without a Trip ID per trip tab, mismatches, clean since, ready for step 3 |
+| `trip_id_check` | — | Trip IDs (read only): rows with and without a Trip ID per trip tab, mismatches, clean since, ready for step 3, and what last reset the count (`lastReset`, #249) |
 | `home_nightly` | — | Full Home's System health: when the nightly run last finished, and the step it stopped in if it didn't (read only) |
 | `trip_orphans` | — | Trip IDs: the keys that name no trip, rows per tab, VERA's guess, the trips to pick from, and whether you can fix them (read only) |
 | `script_props` | — | Owner only: every Script Property by name (never a value), grouped, each with what it is and where it belongs |

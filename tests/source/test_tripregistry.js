@@ -106,6 +106,8 @@ function ctxFor(opts) {
     extractFn(TRP, 'invalidateTripKeyCache_'),
     extractFn(TRP, 'invalidateTripRegistry_'),
     extractFn(TRP, 'readTripRegistry_'),
+    extractFn(TRP, 'tripSurvivorOf_'),
+    extractFn(TRP, 'tripSpanFor_'),
     extractFn(TRP, 'dateCellToIso_'),
     extractFn(TRP, 'splitTripList_'),
     extractFn(TRP, 'getTripById_'),

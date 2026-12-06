@@ -47,8 +47,8 @@ function tidTabs_() {
  * Blank IDs whose key resolves are filled; existing IDs are kept, and counted as
  * mismatched when their key now resolves to another trip.
  */
-function tidFill_(rows, keyCol, idCol, resolve) {
-  var memo = {}, filled = 0, mismatched = 0, withId = 0, blank = 0, mismatches = [], unresolved = [], MAX = 20;   // rows listed per tab; counts stay whole
+function tidFill_(rows, keyCol, idCol, resolve, survivor) {
+  var memo = {}, filled = 0, mismatched = 0, withId = 0, blank = 0, moved = 0, mismatches = [], unresolved = [], MAX = 20;   // rows listed per tab; counts stay whole
   var res = function(k) { if (!Object.prototype.hasOwnProperty.call(memo, k)) { var v = ''; try { v = String(resolve(k) || '').toUpperCase(); } catch (e) { v = ''; } memo[k] = v; } return memo[k]; };
   var ids = (rows || []).map(function(row, i) {
     var key = String(row[keyCol] == null ? '' : row[keyCol]).trim();
@@ -61,6 +61,9 @@ function tidFill_(rows, keyCol, idCol, resolve) {
       return [''];
     }
     withId++;
+    // #249: an ID of a trip that was merged away is its survivor's: rewritten, not a mismatch.
+    var live = survivor ? String(survivor(id) || id).toUpperCase() : id.toUpperCase();
+    if (live !== id.toUpperCase() && (!want || want === live)) { moved++; filled++; return [live]; }
     if (want && want !== id.toUpperCase()) {
       mismatched++;
       if (mismatches.length < MAX) mismatches.push({ row: i + 2, key: key, id: id.toUpperCase(), keyIs: want });
@@ -68,7 +71,7 @@ function tidFill_(rows, keyCol, idCol, resolve) {
     return [id];
   });
   // withId and blank count the rows after filling; blank rows have a key that names no trip yet.
-  return { ids: ids, filled: filled, mismatched: mismatched, withId: withId, blank: blank, mismatches: mismatches, unresolved: unresolved };
+  return { ids: ids, filled: filled, moved: moved, mismatched: mismatched, withId: withId, blank: blank, mismatches: mismatches, unresolved: unresolved };
 }
 
 var TID_CLEAN_SINCE_KEY_ = 'trip_ids_clean_since';
@@ -85,6 +88,9 @@ function tripIdStampAll_() {
   Logger.log('tripIdStampAll_: ' + out.filled + ' Trip ID(s) filled' + (out.mismatched ? ', ' + out.mismatched + ' that disagree with their key (left as they are)' : ''));
   return out;
 }
+
+/** The trip a (possibly merged) ID lives on now (#249). */
+function tidSurvivor_(id) { try { return tripSurvivorOf_(readTripRegistry_().byId, id); } catch (e) { return id; } }
 
 function tidToday_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
 
@@ -109,11 +115,13 @@ function tripIdScan_(write) {
     if (!head && write) sh.getRange(1, width).setValue('Trip ID');
     if (sh.getLastRow() < 2) { out.tabs.push({ tab: t.tab, rows: 0, withId: 0, blank: 0, filled: 0, mismatched: 0, mismatches: [], unresolved: [] }); return; }
     var rows = sh.getRange(2, 1, sh.getLastRow() - 1, width).getValues();
-    var r = tidFill_(rows, keyCol, idCol, tripIdForKey_);
+    var r = tidFill_(rows, keyCol, idCol, tripIdForKey_, tidSurvivor_);
+    if (write && r.moved) Logger.log('tripIdScan_: ' + t.tab + ' — ' + r.moved + ' Trip ID(s) of merged trips moved to the trip they were merged into');
     if (write && r.filled) sh.getRange(2, width, r.ids.length, 1).setValues(r.ids);
     var filled = write ? r.filled : 0;
     // A read-only scan reports would-be fills as still blank: nothing was written.
-    var withId = r.withId - (write ? 0 : r.filled), blank = r.blank + (write ? 0 : r.filled);
+    var fresh = r.filled - (r.moved || 0);   // a merged ID moved to its survivor was never blank
+    var withId = r.withId - (write ? 0 : fresh), blank = r.blank + (write ? 0 : fresh);
     out.tabs.push({ tab: t.tab, rows: rows.length, withId: withId, blank: blank, filled: filled, mismatched: r.mismatched, mismatches: r.mismatches, unresolved: r.unresolved });
     out.filled += filled; out.mismatched += r.mismatched; out.withId += withId; out.blank += blank;
   });
@@ -131,11 +139,30 @@ function tidCleanSince_(scan, prev, todayIso) {
   return /^\d{4}-\d{2}-\d{2}$/.test(String(prev || '')) && String(prev) <= todayIso ? String(prev) : todayIso;
 }
 
+var TID_RESET_KEY_ = 'trip_ids_last_reset';
+
+/**
+ * Pure (#249): what stopped tonight being clean, for the panel. → null when clean, else
+ * { date, rows: [{tab, row, key, id, why}] } (at most 5), plus skipped tabs.
+ */
+function tidResetWhy_(scan, todayIso) {
+  if (!scan || (!scan.blank && !scan.mismatched && !(scan.tabs || []).some(function(t) { return t.skipped; }))) return null;
+  var rows = [];
+  (scan.tabs || []).forEach(function(t) {
+    if (t.skipped) rows.push({ tab: t.tab, row: 0, key: '', id: '', why: 'skipped: ' + t.skipped });
+    (t.mismatches || []).forEach(function(m) { rows.push({ tab: t.tab, row: m.row, key: m.key, id: m.id, why: 'its key names ' + m.keyIs }); });
+    (t.unresolved || []).forEach(function(u) { rows.push({ tab: t.tab, row: u.row, key: u.key, id: '', why: 'its key names no trip' }); });
+  });
+  return { date: todayIso, rows: rows.slice(0, 5), more: Math.max(0, rows.length - 5) };
+}
+
 function tripIdRecordClean_(scan) {
   try {
     var todayIso = tidToday_(), prev = veraStoreGet_(TID_CLEAN_SINCE_KEY_) || '';
     var next = tidCleanSince_(scan, prev, todayIso);
     if (next !== prev) veraStoreSet_(TID_CLEAN_SINCE_KEY_, next);
+    var why = tidResetWhy_(scan, todayIso);
+    if (why) veraStoreSet_(TID_RESET_KEY_, JSON.stringify(why));   // kept until the next reset, so the panel can say what it was
   } catch (e) { Logger.log('tripIdRecordClean_: ' + e.message); }
 }
 
@@ -159,7 +186,9 @@ function webTripIdCheck_() {
   var cleanNow = !scan.blank && !scan.mismatched && !scan.tabs.some(function(t) { return t.skipped; });
   if (!cleanNow) since = '';
   var days = since ? tidDays_(since, today) : 0;
-  return { ok: true, totals: { withId: scan.withId, blank: scan.blank, mismatched: scan.mismatched },
+  var lastReset = null;
+  try { lastReset = JSON.parse(veraStoreGet_(TID_RESET_KEY_) || 'null'); } catch (e) { lastReset = null; }
+  return { ok: true, lastReset: lastReset, totals: { withId: scan.withId, blank: scan.blank, mismatched: scan.mismatched },
     tabs: scan.tabs, cleanNow: cleanNow, cleanSince: since, cleanDays: days, needDays: TID_CLEAN_DAYS_, ready: cleanNow && !!since && days >= TID_CLEAN_DAYS_ };
 }
 
