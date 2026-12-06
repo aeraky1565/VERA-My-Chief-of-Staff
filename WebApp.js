@@ -223,6 +223,7 @@ function doGet(e) {
       case 'onhand_add':            return jsonOut_(webOnHandAdd_(e));
       case 'onhand_set':            return jsonOut_(webOnHandSet_(e));
       case 'move_meal':             return jsonOut_(webMoveMeal_(e));
+      case 'meal_ingredients':      return jsonOut_(webMealIngredients_(e));   // MealBoard.js: the week's shopping, by store
       case 'takeouts':              return jsonOut_(webGetTakeouts_());
       case 'homesteward':           return jsonOut_(webGetHomesteward_());
       case 'homesteward_service':   return jsonOut_(webRecordService_(e));
@@ -743,6 +744,7 @@ function doPost(e) {
       case 'gq_scan':                    return jsonOut_(webGqScan_(body));        // GroceryRun.js (#229): a receipt, no list needed
       case 'gq_log':                     return jsonOut_(webGqLog_(body));
       case 'meal_apply':                 return jsonOut_(webMealApply_(body));
+      case 'meal_ingredients_add':       return jsonOut_(webMealIngredientsAdd_(body));   // MealBoard.js: each to its store's list
       // Coupons (Issue #173)
       case 'extract_coupon':             return jsonOut_(webExtractCoupon_(body));
       case 'save_coupon':                return jsonOut_(webSaveCoupon_(body));
@@ -3797,6 +3799,7 @@ function webGetMealPlan_(e) {
     weeks.push({ weekStart: ws, days: getMealPlanWeek_(ws) });
   }
 
+  if (typeof mbEnrichWeeks_ === 'function') mbEnrichWeeks_(weeks);   // MealBoard.js: recipe photo, prep time, "on list 4/6"
   // This week's on hand rides along (synced from Shopping first). A failure there never
   // costs the planner: it comes back as onHandError and the dinners still show.
   var res = { ok: true, weekStart: weekStart, days: weeks[0].days, weeks: weeks };

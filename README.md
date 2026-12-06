@@ -4403,6 +4403,20 @@ The **HOA** card shows when the site was last scanned and what it found, **Scan 
 
 The `Chores` tab holds household chores with cadence (Daily/Weekly/Bi-weekly/Monthly/Quarterly), sort order, and checked/checked-at timestamps. Two columns follow Due By (`Chores.js`, added the first time they're written): **`Owner`** (Ahmed, Victoria or Either; blank is Either) and **`Checked By`** (who ticked it, from the sign-in; cleared on untick and by the nightly reset). The screen (Home Front › Chores › Chores) opens on a ring of today's daily chores, the cadences as chips (done of total, how many left, when they reset), and an owner filter (All · Ahmed · Victoria · Either; a person's filter keeps Either too). Each chore shows its owner pill; a done one is struck through with who ticked it and when, until its reset. **⋯** changes the owner or cadence or deletes it, and the add row takes an owner. Chores stay on this screen: no nudges, and they are not in Needs you on either dashboard (upkeep jobs still are). `resetChoresByCadence_()` runs nightly and resets chores whose cadence interval has elapsed. Chores are surfaced in the pacing miss-rate checker — overdue chores contribute to pacing mode activation.
 
+### Meal Plan
+
+Home Front › Kitchen › Meal Plan (the shared `MealBoard` block, the same in the full dashboard and Lite) is dinner only, in two subtabs; the one you used last opens next time on that device.
+
+- **🗓️ Plan.** The week card has ‹ › between this week and next, "N of 7 dinners planned" with a bar, what's home cooked, how many ingredients aren't on a list yet and what's on hand to use soon, a strip of the seven days (a dot for each planned night, today in gold, tap a day to jump to it), **✨ Suggest the rest of the week** and **🥘 What can I make?** (the same sheets as before). Below it is one card per day, with days already behind you folded. A card shows the recipe's photo (or the kind's emoji: 🍲 home cooked, 🍱 leftovers, 🥡 takeout, 🍽️ eating out), the kind, the prep time and **🛒 On list x/y** (how many of the recipe's ingredients are already on a shopping list).
+  - **Move a dinner** by dragging its **⋮⋮** handle onto another day (finger or mouse). An open day takes it; a planned day swaps with it. A toast offers **Undo** for 6 seconds. Tapping ⋮⋮ instead opens a day picker covering both weeks, so a dinner can go into next week.
+  - **⋯** on a card: Move, Cooked / Not cooked yet, Skipped, 🛒 Add its ingredients to the list, the kind, Rename, what it uses from on hand, Again / Skip / Made extra once the day has passed, and Remove (with Undo).
+  - An open night has **+ Add dinner**: a name, its kind, or one of a few ideas (VERA's picks, then recipes you haven't made).
+- **💡 Ideas & groceries.** **✨ Picks** (`suggest_week` for the week shown, asked once while the page is open): **Plan for <day>** each, or **Fill the open nights**. **🥬 Use soon**: on-hand foods going off, with **Plan a dinner** and **✓ Used**, then everything on hand. **📖 To try**: recipes never made or planned, with **Plan it** (open nights only). **🛒 Ingredients**: what the week's home-cooked dinners need, by store (below), with **Add N to M lists**.
+
+**Photos and counts (`MealBoard.js`).** `meal_plan` matches each dinner to a recipe by name (case and punctuation ignored, "&" = "and") and adds `photo` (https only), `recipeRow`, `mins` and, for a home-cooked dinner, `ingredients: {total, onList}`. Ingredient lines are read the way What can I make? reads them (`mpIngredient_`, staples like salt and oil left out), and a ticked-off list item doesn't count. A failure here never costs the planner.
+
+**Ingredients by store.** `meal_ingredients` takes the week's home-cooked dinners that aren't cooked or skipped, merges their recipes' ingredients (one line per food, saying which dinners need it), and leaves out what's on hand. A food already on a list sits under that list, ticked; any other goes under the store it's usually bought at (learned from receipts, `rlStoreFor_`), else the first list. You can untick an item or pick another store for it. `meal_ingredients_add` adds each to its list under the lock and skips one already there.
+
 ### Recipes
 
 The `Recipes` tab: Name, Cuisine, Servings, Prep Time, Link, Ingredients (separated by `;`), Tags, Notes, and a **`Photo`** column after Notes (`Recipes.js`, named the first time it's written). The photo is the recipe link's preview image (`og:image`, else `twitter:image`), fetched when a recipe is added and, for older ones, by `recipe_photos` (8 per call, asked for once when the screen opens and a linked recipe has none). A link with no image is marked `none` so it isn't fetched again.
@@ -5056,6 +5070,8 @@ All requests must include `?token=` with the owner's `VERA_WEB_TOKEN` or a perso
 | `set_meal` | `day`, `weekStart`, `mealName`, `type` | Set a dinner for a day |
 | `update_meal_status` | `day`, `weekStart`, `status` | Update meal status |
 | `move_meal` | `fromDay`, `toDay`, `fromWeekStart`, `toWeekStart` | Move a dinner to another day; swaps if the target is taken |
+| `meal_ingredients` | `weekStart` | The week's home-cooked dinners' ingredients by store: `stores [{store, tabId, items [{name, line, for, onList}]}]`, `toBuy`, `lists` |
+| `meal_ingredients_add` (POST) | `items [{name, tabId}]` | Adds each to its store's list, skipping any already there; returns `added`, `skipped`, `perStore` |
 | `suggest_meals` | — | AI-suggest full week of dinners |
 | `takeouts` | — | Favourite takeout restaurants with items, `lastOrdered`, `timesOrdered` and each dish's `for` |
 | `homesteward` | — | Home items with service status |
@@ -5294,6 +5310,7 @@ Slack Events API payloads (Block Kit interactions and slash commands as form-enc
 | `ImportantDates.js` | Birthday auto-sync from Joint Chaos calendar; important dates flagging |
 | `MonthlyReview.js` | Monthly life review generator (1st of each month) |
 | `MealPlan.js` | Weekly meal plan management; move/swap between days and weeks |
+| `MealBoard.js` | Meal Plan page: recipe photo, prep time and "on list x/y" on each dinner; the week's ingredients by store, and adding them |
 | `Pantry.js` | Purchase history EMA model + auto-restock predictions |
 | `Shopping.js` | Shopping list CRUD; recipe-to-shopping |
 | `Memory.js` | Memory event log (vacation start/end, etc.) |

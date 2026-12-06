@@ -206,12 +206,21 @@ check('both dashboards carry the MealHand block, word for word', block(APP).leng
         window.__mount(MealPlanSubTab, { apiUrl: 'https://vera.test/exec', apiToken: 't' });
       });
       await wait(500);
-      check(L + ': this week opens with on hand', (await page.$$('#ohprobe .mp-week:first-child .mp-onhand')).length === 1 && (await page.$$('#ohprobe .mp-onhand')).length === 1 && (await q('.mp-chip')).length === 3);
-      check(L + ': …and a dinner shows what it uses', (await q('.mp-uses')).includes('uses Cabbage') && /✓ in Sun’s dinner/.test((await q('.mp-chip'))[0]), JSON.stringify(await q('.mp-chip')));
+      // The new Meal Plan (MealBoard): on hand lives under Ideas & groceries › Use soon.
+      await page.evaluate(() => { try { localStorage.removeItem('vera_mb_tab'); } catch (e) {} });
+      await page.evaluate(() => { const b = document.querySelector('#ohprobe .mb-tab-ideas'); if (b) b.click(); }); await wait(150);
+      await page.evaluate(() => { const b = document.querySelector('#ohprobe .mb-sub-soon'); if (b) b.click(); }); await wait(250);
+      check(L + ': Ideas › Use soon shows this week’s on hand', (await page.$$('#ohprobe .mp-onhand')).length === 1 && (await q('.mp-chip')).length === 3);
+      check(L + ': …the use-soon foods first, with the dinner they’re in', (await q('.mb-soon-row')).length === 2 && /in Sunday’s dinner/.test((await q('.mb-soon-row'))[0]), JSON.stringify(await q('.mb-soon-row')));
+      check(L + ': …and a chip says which dinner uses it', /✓ in Sun’s dinner/.test((await q('.mp-chip'))[0]), JSON.stringify(await q('.mp-chip')));
       await clickText('.mp-cook', 'What can I make'); await wait(250);
-      check(L + ': What can I make opens over the planner, for this week', (await page.$$('#ohprobe .mp-sheet')).length === 1 && (await page.evaluate(() => window.__calls.some(c => c.action === 'meal_cook'))));
+      check(L + ': What can I make opens over the page, for this week', (await page.$$('#ohprobe .mp-sheet')).length === 1 && (await page.evaluate(() => window.__calls.some(c => c.action === 'meal_cook'))));
       await page.$eval('#ohprobe .mp-sheet button[aria-label="Close"]', b => b.click()); await wait(100);
       check(L + ': …and closes', (await page.$$('#ohprobe .mp-sheet')).length === 0);
+      await page.evaluate(() => { const b = document.querySelector('#ohprobe .mb-tab-plan'); if (b) b.click(); }); await wait(150);
+      await page.evaluate(() => { const b = document.querySelector('#ohprobe .mb-more'); if (b) b.click(); }); await wait(200);
+      check(L + ': a dinner’s ⋯ shows what it uses', (await q('.mp-uses')).includes('uses Cabbage'), JSON.stringify(await q('.mp-uses')));
+      await page.$eval('#ohprobe .mp-sheet button[aria-label="Close"]', b => b.click()); await wait(100);
       check(L + ': no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
       check(L + ': no page errors', errs.length === 0, errs.join(' | '));
       await page.close();

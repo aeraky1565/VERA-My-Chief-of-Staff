@@ -12704,7 +12704,382 @@ function MpCookSheet(props){var h=React.createElement;
         openSend===rec.name?h(MpSendToList,{call:props.call,items:rec.missing,label:'Add '+rec.missing.length}):null);}));}));}
 // ---- /MealHand ----
 
-function MealPlanSubTab({apiUrl,apiToken}){const[sheet,setSheet]=React.useState(null);var mpCall=function(action,params){return apiGet(apiUrl,apiToken,Object.assign({action:action},params||{}));};var mpPost=function(body){return apiPost(apiUrl,apiToken,body);};const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];const TYPE_COLORS={'Home Cooked':{bg:'rgba(102,187,106,.12)',color:'#66bb6a',border:'rgba(102,187,106,.3)'},'Leftovers':{bg:'rgba(107,127,168,.12)',color:'#7e9ab8',border:'rgba(107,127,168,.3)'},'Takeout':{bg:'rgba(66,165,245,.12)',color:'#42a5f5',border:'rgba(66,165,245,.3)'},'Eating Out':{bg:'rgba(126,87,194,.12)',color:'#9575cd',border:'rgba(126,87,194,.3)'}};const STATUS_COLORS={'Planned':{color:'#6b7fa8'},'Cooked':{color:'#66bb6a'},'Skipped':{color:'#ef5350'}};const[weeks,setWeeks]=React.useState([]);const[loading,setLoading]=React.useState(false);const[suggesting,setSuggesting]=React.useState(null);const[editKey,setEditKey]=React.useState(null);const[editVal,setEditVal]=React.useState({mealName:'',type:'Home Cooked'});const[moving,setMoving]=React.useState(null);const[showPast,setShowPast]=React.useState(false);const[busy,setBusy]=React.useState(false);const[error,setError]=React.useState(null);const todayIso=React.useMemo(function(){var d=new Date(),p=function(n){return String(n).padStart(2,'0');};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());},[]);const slotKey=function(weekStart,day){return weekStart+'|'+day;};function dateFor(weekStart,day){try{var d=new Date(weekStart+'T00:00:00');d.setDate(d.getDate()+DAYS.indexOf(day));var p=function(n){return String(n).padStart(2,'0');};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}catch(e){return'';}}function shortDate(iso){try{return new Date(iso+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});}catch(e){return iso;}}function load(){if(!apiUrl||!apiToken)return;setLoading(true);apiGet(apiUrl,apiToken,{action:'meal_plan',weeks:2}).then(function(r){if(r.ok){setWeeks(r.weeks||[]);setError(null);}else setError(r.error||'Load failed');}).catch(function(e){setError(e.message);}).finally(function(){setLoading(false);});}React.useEffect(load,[apiUrl,apiToken]);function send(params,done){setBusy(true);apiGet(apiUrl,apiToken,params).then(function(r){if(r.ok){setError(null);load();}else setError(r.error||params.action+' failed');}).catch(function(e){setError(e.message);}).finally(function(){setBusy(false);if(done)done();});}function suggestWeek(weekStart){setSheet({kind:'suggest',weekStart:weekStart});}function openEdit(weekStart,day,entry){setMoving(null);setEditVal({mealName:entry&&entry.mealName||'',type:entry&&entry.type||'Home Cooked'});setEditKey(slotKey(weekStart,day));}function saveEdit(weekStart,day){if(!editVal.mealName.trim()){setEditKey(null);return;}send({action:'set_meal',day:day,weekStart:weekStart,mealName:editVal.mealName.trim(),type:editVal.type},function(){setEditKey(null);});}function updateStatus(weekStart,day,status){send({action:'update_meal_status',day:day,weekStart:weekStart,status:status});}function pickUp(weekStart,day,entry){setEditKey(null);setMoving({weekStart:weekStart,day:day,mealName:entry.mealName});}function dropOn(weekStart,day){if(!moving)return;if(moving.weekStart===weekStart&&moving.day===day){setMoving(null);return;}send({action:'move_meal',fromWeekStart:moving.weekStart,fromDay:moving.day,toWeekStart:weekStart,toDay:day},function(){setMoving(null);});}if(loading&&!weeks.length){return React.createElement("div",{style:{fontSize:13,color:'#6b7fa8',padding:16}},"Loading meal plan…");}function weekLabel(weekStart,idx){var end=dateFor(weekStart,'Sun');return(idx===0?'This week':idx===1?'Next week':'Week of '+shortDate(weekStart))+' · '+shortDate(weekStart)+' – '+shortDate(end);}return React.createElement("div",{className:"mp-root"},sheet&&React.createElement(sheet.kind==='suggest'?MpSuggestSheet:MpCookSheet,{weekStart:sheet.weekStart,items:(weeks[0]&&weeks[0].weekStart===sheet.weekStart&&weeks[0].onHand)||[],call:mpCall,post:mpPost,reload:load,onClose:function(){setSheet(null);}}),error&&React.createElement("div",{className:"mp-error",style:{color:'#ef5350',fontSize:13,marginBottom:10}},error),moving&&React.createElement("div",{className:"mp-moving-bar",style:{position:'sticky',top:0,zIndex:5,marginBottom:10,padding:'9px 12px',borderRadius:8,background:'rgba(201,168,76,.14)',border:'1px solid rgba(201,168,76,.45)',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},React.createElement("span",{style:{fontSize:13,color:'#c9a84c',fontWeight:600,flex:1}},"Moving “",moving.mealName,"” — tap any day to drop it"),React.createElement("button",{className:"mp-cancel-move",onClick:function(){setMoving(null);},style:{background:'none',border:'1px solid rgba(107,127,168,.3)',color:'#6b7fa8',borderRadius:6,padding:'4px 12px',fontSize:12,cursor:'pointer'}},"Cancel")),weeks.map(function(wk,wi){var days=wk.days||[];var pastDays=wi===0?DAYS.filter(function(d){return dateFor(wk.weekStart,d)<todayIso;}):[];var visibleDays=DAYS.filter(function(d){return!(wi===0&&!showPast&&pastDays.indexOf(d)!==-1);});return React.createElement("div",{key:wk.weekStart,className:"mp-week",style:{marginBottom:wi===0?22:0}},React.createElement("div",{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10,gap:10,flexWrap:'wrap'}},React.createElement("div",null,React.createElement("div",{style:{fontSize:15,fontWeight:700,color:'#e8eaf6'}},weekLabel(wk.weekStart,wi)),React.createElement("div",{style:{fontSize:12,color:'#4d6080',marginTop:2}},"Dinner plan — Mon through Sun")),React.createElement("button",{className:"mp-suggest",onClick:function(){suggestWeek(wk.weekStart);},disabled:!!suggesting||busy,style:{background:'rgba(201,168,76,.12)',border:'1px solid rgba(201,168,76,.3)',color:'#c9a84c',borderRadius:8,padding:'7px 16px',fontSize:12,fontWeight:600,cursor:suggesting?'wait':'pointer'}},suggesting===wk.weekStart?'✨ Suggesting…':'✨ Suggest Week')),wi===0&&React.createElement(MpOnHand,{items:wk.onHand,days:days,weekStart:wk.weekStart,call:mpCall,reload:load,onSuggest:function(){suggestWeek(wk.weekStart);},onCook:function(){setSheet({kind:'cook',weekStart:wk.weekStart});}}),wi===0&&pastDays.length>0&&React.createElement("button",{className:"mp-past-toggle",onClick:function(){setShowPast(!showPast);},style:{background:'none',border:'none',color:'#4d6080',fontSize:12,cursor:'pointer',padding:'4px 0',marginBottom:6}},showPast?'▾ Hide ':'▸ ',pastDays.length," earlier day",pastDays.length===1?'':'s'),React.createElement("div",{style:{display:'flex',flexDirection:'column',gap:8}},visibleDays.map(function(day){var entry=days.find(function(d){return d.day===day;})||{day:day,mealName:'',type:'',status:'Planned'};var iso=dateFor(wk.weekStart,day);var isToday=iso===todayIso;var isPast=iso<todayIso;var tc=TYPE_COLORS[entry.type]||{};var sc=STATUS_COLORS[entry.status]||STATUS_COLORS['Planned'];var isEmpty=!entry.mealName;var isEditing=editKey===slotKey(wk.weekStart,day);var isSource=!!moving&&moving.weekStart===wk.weekStart&&moving.day===day;var isTarget=!!moving&&!isSource;return React.createElement("div",{key:day,className:'mp-day'+(isTarget?' mp-target':'')+(isSource?' mp-moving':''),onClick:isTarget?function(){dropOn(wk.weekStart,day);}:undefined,style:{background:isSource?'rgba(201,168,76,.14)':isToday?'rgba(201,168,76,.06)':'#0d1b3e',border:'1px solid '+(isSource?'rgba(201,168,76,.6)':isTarget?'rgba(201,168,76,.35)':isToday?'rgba(201,168,76,.3)':'#1e2e4a'),borderStyle:isTarget?'dashed':'solid',borderRadius:10,padding:'12px 16px',display:'flex',alignItems:'center',gap:12,opacity:isPast&&!isSource?0.6:1,cursor:isTarget?'pointer':'default'}},React.createElement("div",{style:{width:44,flexShrink:0}},React.createElement("div",{style:{fontSize:12,fontWeight:700,color:isToday?'#c9a84c':'#6b7fa8'}},day),React.createElement("div",{style:{fontSize:10,color:'#3d5070'}},shortDate(iso))),React.createElement("div",{style:{flex:1}},isEditing?React.createElement("div",{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},React.createElement("input",{className:"mp-input",autoFocus:true,value:editVal.mealName,onChange:function(e){setEditVal(function(v){return Object.assign({},v,{mealName:e.target.value});});},onKeyDown:function(e){if(e.key==='Enter')saveEdit(wk.weekStart,day);if(e.key==='Escape')setEditKey(null);},placeholder:"Dinner name…",style:{background:'#0a1628',border:'1px solid #2e4060',borderRadius:6,color:'#e8eaf6',fontSize:13,padding:'4px 10px',flex:1,minWidth:140}}),React.createElement("select",{className:"mp-type",value:editVal.type,onChange:function(e){setEditVal(function(v){return Object.assign({},v,{type:e.target.value});});},style:{background:'#0a1628',border:'1px solid #2e4060',borderRadius:6,color:'#c9d9ff',fontSize:12,padding:'4px 8px'}},['Home Cooked','Leftovers','Takeout','Eating Out'].map(function(t){return React.createElement("option",{key:t,value:t},t);})),React.createElement("button",{className:"mp-save",onClick:function(){saveEdit(wk.weekStart,day);},style:{background:'rgba(102,187,106,.15)',border:'1px solid rgba(102,187,106,.3)',color:'#66bb6a',borderRadius:6,padding:'4px 10px',fontSize:12,cursor:'pointer'}},"Save"),React.createElement("button",{onClick:function(){setEditKey(null);},style:{background:'none',border:'none',color:'#4d6080',fontSize:12,cursor:'pointer'}},"✕")):React.createElement("div",{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}},React.createElement("span",{style:{fontSize:14,color:isEmpty?'#2e3d55':'#e8eaf6',fontStyle:isEmpty?'italic':'normal'}},isEmpty?isTarget?'Drop here':'—':entry.mealName),!isEmpty&&entry.type&&React.createElement("span",{style:{fontSize:11,padding:'2px 8px',borderRadius:12,fontWeight:600,background:tc.bg,color:tc.color,border:'1px solid '+(tc.border||'transparent')}},entry.type),!isEmpty&&React.createElement("span",{style:{fontSize:11,color:sc.color,fontWeight:600}},entry.status),isTarget&&!isEmpty&&React.createElement("span",{style:{fontSize:11,color:'#c9a84c',fontWeight:600}},"· tap to swap")),!isEditing&&!isEmpty&&React.createElement(MpDayHand,{entry:entry,weekStart:wk.weekStart,isPast:isPast,items:wi===0?wk.onHand:null,call:mpCall,reload:load})),!isEditing&&!moving&&React.createElement("div",{style:{display:'flex',gap:6,flexShrink:0}},!isEmpty&&React.createElement("button",{className:"mp-handle",title:"Move this dinner",onClick:function(){pickUp(wk.weekStart,day,entry);},style:{background:'rgba(107,127,168,.1)',border:'1px solid rgba(107,127,168,.2)',color:'#6b7fa8',borderRadius:6,padding:'4px 8px',fontSize:11,cursor:'grab'}},"⠿"),React.createElement("button",{className:"mp-edit",onClick:function(){openEdit(wk.weekStart,day,entry);},style:{background:'rgba(107,127,168,.1)',border:'1px solid rgba(107,127,168,.2)',color:'#6b7fa8',borderRadius:6,padding:'4px 8px',fontSize:11,cursor:'pointer'}},"✏️"),!isEmpty&&entry.status!=='Cooked'&&React.createElement("button",{className:"mp-cooked",onClick:function(){updateStatus(wk.weekStart,day,'Cooked');},style:{background:'rgba(102,187,106,.1)',border:'1px solid rgba(102,187,106,.2)',color:'#66bb6a',borderRadius:6,padding:'4px 8px',fontSize:11,cursor:'pointer'}},"✓"),!isEmpty&&entry.status!=='Skipped'&&React.createElement("button",{className:"mp-skipped",onClick:function(){updateStatus(wk.weekStart,day,'Skipped');},style:{background:'rgba(239,83,80,.08)',border:'1px solid rgba(239,83,80,.2)',color:'#ef5350',borderRadius:6,padding:'4px 8px',fontSize:11,cursor:'pointer'}},"✗")));})));}));}// ---- CouponsTab (Issue #173) -------------------------------------------------
+// ---- MealBoard (Meal Plan: Plan, and Ideas & groceries) — SHARED VERBATIM in docs/app.js and docs/dashboard-lite.html ----
+// The Meal Plan page, dinner only. Two subtabs, remembered on this device:
+//  - Plan: the week (‹ › between this week and next), "N of 7 dinners planned", a strip of days, ✨ Suggest
+//    the rest of the week and 🥘 What can I make? (MealHand's sheets), then a card per day: the recipe's photo
+//    (or the kind's emoji), kind, minutes, "On list x/y", Cooked / Skipped. Drag a card by its ⋮⋮ handle onto
+//    another day (a planned day swaps: move_meal), with Undo; tapping ⋮⋮ picks a day instead. ⋯ has the rest.
+//  - Ideas & groceries: VERA's picks (suggest_week), Use soon (on hand), To try (recipes never made) and the
+//    week's ingredients by store (meal_ingredients, then meal_ingredients_add).
+// props.call(action, params) is a GET to VERA and props.post(body) a POST.
+var MB_DAYS_=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+var MB_LONG_={Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'};
+var MB_KINDS_={'Home Cooked':['Home cooked','🍲','mb-k-home'],'Leftovers':['Leftovers','🍱','mb-k-left'],'Takeout':['Takeout','🥡','mb-k-take'],'Eating Out':['Eating out','🍽️','mb-k-out']};
+var MB_PICKS_={};   // VERA's picks per week while the page is open: suggest_week can be an AI call, so it isn't asked twice
+function mbIso_(d){var p=function(n){return String(n).padStart(2,'0');};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function mbMonday_(d){d=new Date(d||new Date());d.setHours(0,0,0,0);var w=d.getDay();d.setDate(d.getDate()+(w===0?-6:1-w));return mbIso_(d);}
+function mbDateFor_(ws,day){var d=new Date(ws+'T00:00:00');d.setDate(d.getDate()+MB_DAYS_.indexOf(day));return mbIso_(d);}
+function mbShort_(iso){var d=new Date(iso+'T00:00:00');return isNaN(d)?String(iso||''):d.toLocaleDateString('en-US',{month:'short',day:'numeric'});}
+function mbMins_(s){s=String(s||'').trim();return /^\d+$/.test(s)?s+' min':s;}
+function mbKind_(t){return MB_KINDS_[t]||MB_KINDS_['Home Cooked'];}
+// Pure: a day's dinner, or null (a row with no name is an open night).
+function mbDay_(days,day){return (days||[]).filter(function(d){return d&&d.day===day&&d.mealName;})[0]||null;}
+function mbDone_(d){var s=String(d&&d.status||'').toLowerCase();return s==='cooked'||s==='skipped';}
+// Pure: the week at a glance: planned, home cooked, ingredients not on a list yet, on-hand foods to use soon.
+function mbSummary_(days,onHand){var out={planned:0,home:0,toList:0,soon:0};
+  MB_DAYS_.forEach(function(day){var d=mbDay_(days,day);if(!d)return;out.planned++;if(!d.type||d.type==='Home Cooked')out.home++;
+    if(d.ingredients&&!mbDone_(d))out.toList+=Math.max(0,(d.ingredients.total||0)-(d.ingredients.onList||0));});
+  out.soon=(onHand||[]).filter(function(x){return x&&x.status==='on hand'&&x.useSoon;}).length;return out;}
+// Pure: a week's days after moving one dinner to another day; a planned day swaps, as move_meal does.
+function mbSwap_(days,from,to){var a=mbDay_(days,from),b=mbDay_(days,to);if(!a||from===to)return days;
+  var rest=(days||[]).filter(function(d){return d.day!==from&&d.day!==to;});rest.push(Object.assign({},a,{day:to}));if(b)rest.push(Object.assign({},b,{day:from}));return rest;}
+// Pure: recipes never made and not planned.
+function mbToTry_(recipes){return (recipes||[]).filter(function(r){return r&&r.name&&!r.lastMade&&!r.nextPlanned;});}
+// Pure: the ticked ingredients → {items: [{name, tabId}], lists: how many lists they go to}. sel[name] = {off, tabId}.
+function mbIngPicked_(stores,sel){var items=[],to={};sel=sel||{};
+  (stores||[]).forEach(function(s){(s.items||[]).forEach(function(it){if(it.onList)return;var c=sel[it.name]||{};if(c.off)return;var tab=c.tabId||s.tabId;items.push({name:it.name,tabId:tab});to[tab]=1;});});
+  return {items:items,lists:Object.keys(to).length};}
+// Pure: a recipe's photo by meal name.
+function mbPhotos_(recipes){var out={};(recipes||[]).forEach(function(r){if(r&&r.name&&r.photo)out[String(r.name).toLowerCase().trim()]=r.photo;});return out;}
+
+var MB_CSS_='.mb-root{display:flex;flex-direction:column;gap:12px;color:#dde1f0;font-size:15px;line-height:1.45;min-width:0}'
++'.mb-root *,.mb-ghost,.mb-ghost *{box-sizing:border-box}'
++'.mb-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:#0a1530;border:1px solid #1e3060}'
++'.mb-seg button{font:inherit;font-size:13.5px;font-weight:700;min-height:44px;border:0;border-radius:9px;background:transparent;color:#9aa9cc;cursor:pointer}'
++'.mb-seg button[aria-pressed=true]{background:#0d2040;color:#5c9eff;box-shadow:inset 0 0 0 1px #2f5ea8}'
++'.mb-card{background:#0d1b3e;border:1px solid #1e3060;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}'
++'.mb-lbl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9aa9cc}'
++'.mb-wkhead{display:flex;align-items:center;gap:8px}'
++'.mb-wkhead b{flex:1;font-size:15px;text-align:center}'
++'.mb-icon{font:inherit;font-size:18px;min-width:44px;min-height:44px;border-radius:9px;border:1px solid #24386a;background:transparent;color:#8ab4f8;cursor:pointer}'
++'.mb-icon:disabled{opacity:.3;cursor:default}'
++'.mb-progress{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}'
++'.mb-progress i{height:5px;border-radius:3px;background:#1a2a52}'
++'.mb-progress i.on{background:#c9a84c}'
++'.mb-sum{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:12.5px;color:#9aa9cc}'
++'.mb-sum b{color:#dde1f0}'
++'.mb-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}'
++'.mb-sday{font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:54px;padding:6px 0;border-radius:10px;border:1px solid transparent;background:transparent;color:#9aa9cc;cursor:pointer}'
++'.mb-sday b{font-size:16px;color:#dde1f0}'
++'.mb-sday.mb-today{border-color:#5a4a1e;background:#1d1a0e}'
++'.mb-sday.mb-today b{color:#c9a84c}'
++'.mb-dot{width:6px;height:6px;border-radius:50%;background:transparent}'
++'.mb-dot.on{background:#c9a84c}'
++'.mb-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}'
++'.mb-col{display:flex;flex-direction:column;gap:8px}'
++'.mb-btn{font:inherit;font-size:13px;min-height:44px;padding:0 14px;border-radius:9px;border:1px solid #24386a;background:transparent;color:#8ab4f8;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}'
++'.mb-col>.mb-btn{justify-content:flex-start}.mb-col>.mb-btn.mb-gold{justify-content:center}'
++'.mb-btn:disabled{opacity:.5;cursor:default}'
++'.mb-btn.mb-gold{background:#c9a84c;border-color:#c9a84c;color:#0d1b3e;font-weight:700}'
++'.mb-btn.mb-danger{color:#f19a9a;border-color:#7a2a33}'
++'.mb-actions>.mb-btn{flex:1 1 180px}'
++'.mb-days{display:flex;flex-direction:column;gap:14px}'
++'.mb-day{scroll-margin-top:12px}'
++'.mb-day.mb-past{opacity:.65}'
++'.mb-dayh{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}'
++'.mb-dayh b{font-size:15px}'
++'.mb-dayh span{font-size:12px;color:#9aa9cc}'
++'.mb-dayh .mb-tag{margin-left:auto;font-size:11px;font-weight:700;color:#f6d27a;background:#3d2e0c;border-radius:999px;padding:2px 8px}'
++'.mb-slot{border-radius:12px;outline:2px dashed transparent;outline-offset:2px;transition:outline-color .12s,background .12s}'
++'.mb-slot.mp-target{outline-color:#c9a84c;background:rgba(201,168,76,.08)}'
++'.mb-empty{font:inherit;display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;width:100%;min-height:54px;padding:0 14px;border-radius:12px;border:1px dashed #2a3a5e;background:transparent;color:#9aa9cc;font-size:13px;cursor:pointer;text-align:left}'
++'.mb-empty b{color:#8ab4f8;font-weight:600}'
++'.mb-meal{display:grid;grid-template-columns:auto 52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 4px 8px 2px;border-radius:12px;background:#0d1b3e;border:1px solid #1e3060;user-select:none;-webkit-user-select:none}'
++'.mb-meal.mb-lifted{opacity:.35}'
++'.mb-meal.mb-cooked{opacity:.75}'
++'.mb-meal.mb-cooked .mb-name,.mb-meal.mb-skipped .mb-name{text-decoration:line-through}'
++'.mb-meal.mb-skipped .mb-name{color:#9aa9cc}'
++'.mb-grip{font:inherit;width:30px;height:52px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#5a6f9f;cursor:grab;touch-action:none;font-size:15px;letter-spacing:-2px;padding:0}'
++'.mb-thumb{position:relative;width:52px;height:52px;border-radius:10px;display:grid;place-items:center;font-size:24px;background:#13254f;overflow:hidden;flex:none}'
++'.mb-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}'
++'.mb-thumb.mb-thumb-s{width:44px;height:44px;font-size:20px}'
++'.mb-body{display:flex;flex-direction:column;min-width:0}'
++'.mb-name{display:block;font-weight:600;font-size:14.5px;line-height:1.3;overflow-wrap:anywhere}'
++'.mb-meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:3px;font-size:11.5px;color:#9aa9cc;align-items:center}'
++'.mb-chip{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}'
++'.mb-k-home{color:#8fe0a8;background:#173a24}.mb-k-left{color:#b8c7e8;background:#1d2a4a}.mb-k-take{color:#8ab4f8;background:#0f2550}.mb-k-out{color:#c9a8f2;background:#24163a}'
++'.mb-onlist.mb-ok,.mb-st-ok{color:#8fe0a8;font-weight:600}.mb-st-no{color:#f19a9a;font-weight:600}'
++'.mb-more{font:inherit;width:44px;height:44px;border-radius:9px;border:0;background:transparent;color:#9aa9cc;cursor:pointer;font-size:20px}'
++'.mb-ghost{position:fixed;z-index:10000;pointer-events:none;box-shadow:0 12px 30px rgba(0,0,0,.5);transform:rotate(-2deg);opacity:.95;margin:0}'
++'.mb-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#13264d;border:1px solid #2f5ea8;color:#dde1f0;border-radius:12px;padding:6px 6px 6px 14px;display:flex;gap:8px;align-items:center;z-index:10001;font-size:13.5px;max-width:calc(100vw - 32px);box-shadow:0 8px 24px rgba(0,0,0,.4)}'
++'.mb-toast button{font:inherit;font-weight:700;color:#c9a84c;background:none;border:0;cursor:pointer;min-height:40px;padding:0 10px}'
++'.mb-sub{display:flex;gap:6px;flex-wrap:wrap}'
++'.mb-sub button{font:inherit;font-size:12.5px;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid #2a3a50;background:transparent;color:#8ab4f8;cursor:pointer}'
++'.mb-sub button[aria-pressed=true]{border-color:#5c9eff;background:#0d2040;color:#5c9eff;font-weight:700}'
++'.mb-list{display:flex;flex-direction:column;gap:8px}'
++'.mb-idea{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border-radius:12px;background:#0d1b3e;border:1px solid #1e3060}'
++'@media(max-width:480px){.mb-idea{grid-template-columns:44px minmax(0,1fr)}.mb-idea>.mb-row,.mb-idea>.mb-btn{grid-column:2/-1;justify-self:start}}'
++'.mb-why{display:block;font-size:12px;color:#9aa9cc;margin-top:2px}'
++'.mb-why.mb-amber{color:#f6d27a}'
++'.mb-note{font-size:12.5px;color:#9aa9cc;line-height:1.5;margin:0}'
++'.mb-err{font-size:13px;color:#ffb3c0}'
++'.mb-link{font:inherit;font-size:12.5px;background:none;border:0;color:#8ab4f8;cursor:pointer;padding:6px 0;text-align:left;min-height:36px;align-self:flex-start}'
++'.mb-card.mb-store{padding:0;gap:0}'
++'.mb-storeh{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}'
++'.mb-storeh b{flex:1}'
++'.mb-ing{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid #16264a}'
++'.mb-ing input[type=checkbox]{width:22px;height:22px;accent-color:#5c9eff;margin:0}'
++'.mb-ing small{color:#9aa9cc;font-size:11.5px;display:block}'
++'.mb-ing select{font:inherit;font-size:12px;min-height:36px;max-width:120px;border-radius:8px;background:#06112a;color:#cfd8ef;border:1px solid #24386a}'
++'.mb-have{font-size:11px;font-weight:700;color:#8fe0a8;background:#173a24;border-radius:999px;padding:2px 8px;white-space:nowrap}'
++'.mb-grid7{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}'
++'.mb-pick{font:inherit;font-size:12.5px;min-height:54px;border-radius:9px;border:1px solid #24386a;background:transparent;color:#dde1f0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;gap:1px;min-width:0}'
++'.mb-pick small{font-size:10.5px;color:#9aa9cc;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
++'.mb-pick[aria-pressed=true]{border-color:#c9a84c;color:#c9a84c}'
++'.mb-pick:disabled{opacity:.4;cursor:default}'
++'.mb-input{font:inherit;font-size:16px;min-height:44px;border-radius:9px;border:1px solid #2a3f6f;background:#06112a;color:#dde1f0;padding:0 12px;width:100%;min-width:0}'
++'.mb-chipbtn{font:inherit;font-size:12.5px;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid #24386a;background:transparent;color:#cfd8ef;cursor:pointer}'
++'.mb-chipbtn[aria-pressed=true]{border-color:#c9a84c;background:#2a230c;color:#f6d27a;font-weight:700}'
++'.mb-root button:focus-visible,.mb-root select:focus-visible,.mb-root input:focus-visible{outline:2px solid #8ab4f8;outline-offset:2px}'
++'@media(prefers-reduced-motion:reduce){.mb-slot{transition:none}.mb-ghost{transform:none}}';
+
+// A dinner's picture: the recipe photo when there is one, else the kind's emoji (also behind a photo that fails).
+function MbThumb(props){var h=React.createElement;var _f=React.useState(''),bad=_f[0],setBad=_f[1];
+  var src=props.photo&&bad!==props.photo?props.photo:'';
+  return h('span',{className:'mb-thumb'+(props.small?' mb-thumb-s':''),'aria-hidden':true},props.emoji||mbKind_(props.type)[1],
+    src?h('img',{src:src,alt:'',loading:'lazy',referrerPolicy:'no-referrer',onError:function(){setBad(src);}}):null);}
+
+// Add a dinner: a name, its kind, or one of a few ideas.
+function MbAddSheet(props){var h=React.createElement;
+  var _n=React.useState(''),name=_n[0],setName=_n[1];
+  var _k=React.useState('Home Cooked'),kind=_k[0],setKind=_k[1];
+  function save(e){if(e)e.preventDefault();var n=name.trim();if(n)props.onSave(n,kind);}
+  return h(MpSheet,{title:'Dinner on '+MB_LONG_[props.day],onClose:props.onClose},
+    h('form',{className:'mb-col mb-add',onSubmit:save},
+      h('input',{className:'mb-input mb-add-name',autoFocus:true,'aria-label':'What’s for dinner?',placeholder:'What’s for dinner?',value:name,onChange:function(e){setName(e.target.value);}}),
+      h('div',{className:'mb-row',role:'group','aria-label':'Kind'},Object.keys(MB_KINDS_).map(function(k){return h('button',{key:k,type:'button',className:'mb-chipbtn','aria-pressed':kind===k,onClick:function(){setKind(k);}},MB_KINDS_[k][1]+' '+MB_KINDS_[k][0]);})),
+      h('button',{type:'submit',className:'mb-btn mb-gold mb-add-save',disabled:!name.trim()},'Add to '+MB_LONG_[props.day])),
+    props.ideas.length?h('div',{className:'mb-col'},h('span',{className:'mb-lbl'},'Or pick an idea'),
+      h('div',{className:'mb-row'},props.ideas.map(function(x){return h('button',{key:x.name,type:'button',className:'mb-chipbtn mb-add-idea',onClick:function(){props.onSave(x.name,x.type||'Home Cooked');}},mbKind_(x.type)[1]+' '+x.name);}))):null);}
+
+// Rename a dinner (inside ⋯).
+function MbRename(props){var h=React.createElement;var _n=React.useState(props.name),name=_n[0],setName=_n[1];
+  return h('form',{className:'mb-row',onSubmit:function(e){e.preventDefault();var n=name.trim();if(n&&n!==props.name)props.onSave(n);}},
+    h('input',{className:'mb-input mb-rename',style:{flex:'1 1 160px',width:'auto'},'aria-label':'Dinner name',value:name,onChange:function(e){setName(e.target.value);}}),
+    h('button',{type:'submit',className:'mb-btn',disabled:!name.trim()||name.trim()===props.name},'Rename'));}
+
+// Ideas & groceries.
+function MbIdeas(props){var h=React.createElement,wk=props.week,call=props.call;
+  var _s=React.useState('picks'),sub=_s[0],setSub=_s[1];
+  var _p=React.useState(MB_PICKS_[wk.weekStart]||null),picks=_p[0],setPicks=_p[1];
+  var _pe=React.useState(''),pErr=_pe[0],setPErr=_pe[1];
+  var _g=React.useState(null),ing=_g[0],setIng=_g[1];
+  var _sel=React.useState({}),sel=_sel[0],setSel=_sel[1];
+  var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
+  var first=React.useRef(true);
+  React.useEffect(function(){props.loadRecipes();},[]);
+  React.useEffect(function(){if(first.current){first.current=false;return;}setPicks(MB_PICKS_[wk.weekStart]||null);setPErr('');setIng(null);setSel({});},[wk.weekStart]);
+  React.useEffect(function(){if(sub==='picks'&&!picks&&!pErr)getPicks();if(sub==='shop'&&!ing)getIng();},[sub,picks,pErr,ing]);
+  function getPicks(){setPicks({loading:true});
+    Promise.resolve(call('suggest_week',{weekStart:wk.weekStart})).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'No picks came back.');
+      var v={days:r.days||[],stillToBuy:r.stillToBuy||[],noAi:!!r.noAi};MB_PICKS_[wk.weekStart]=v;setPicks(v);})
+    .catch(function(e){setPicks(null);setPErr(e.message||String(e));});}
+  function apply(list,msg){if(!list.length||busy)return;setBusy(true);
+    Promise.resolve(props.post({action:'meal_apply',weekStart:wk.weekStart,picks:list})).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'That didn’t save.');
+      var v=Object.assign({},picks,{days:picks.days.filter(function(d){return list.indexOf(d)===-1;})});MB_PICKS_[wk.weekStart]=v;setPicks(v);props.say(msg);props.reload();})
+    .catch(function(e){props.say('Couldn’t plan it: '+(e.message||e));}).then(function(){setBusy(false);});}
+  function getIng(){setIng({loading:true});
+    Promise.resolve(call('meal_ingredients',{weekStart:wk.weekStart})).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'The ingredients didn’t load.');setIng(r);setSel({});})
+    .catch(function(e){setIng({error:e.message||String(e)});});}
+  function addIng(){var p=mbIngPicked_(ing.stores,sel);if(!p.items.length||busy)return;setBusy(true);
+    Promise.resolve(props.post({action:'meal_ingredients_add',items:p.items})).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'That didn’t save.');
+      var per=Object.keys(r.perStore||{});props.say('Added '+(r.added||0)+(per.length?' to '+per.join(' and '):'')+(r.skipped?' · '+r.skipped+' already there':'')+'.');getIng();props.reload();})
+    .catch(function(e){props.say('Couldn’t add them: '+(e.message||e));}).then(function(){setBusy(false);});}
+  function used(x){Promise.resolve(call('onhand_set',{id:x.id,status:'used'})).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'That didn’t save.');props.say('Used: '+x.item+'.');props.reload();}).catch(function(e){props.say('Couldn’t change “'+x.item+'”: '+(e.message||e));});}
+  var photos=mbPhotos_(props.recipes);
+  var thisWeek=props.weeks[0]||{days:[]},isThis=wk.weekStart===thisWeek.weekStart;
+  var SUBS=[['picks','✨ Picks'],['soon','🥬 Use soon'],['try','📖 To try'],['shop','🛒 Ingredients']];
+  var body=null;
+  if(sub==='picks'){
+    body=h('div',{className:'mb-col mb-picks'},
+      h('p',{className:'mb-note'},picks&&picks.noAi?'AI is off, so these come from your history: dinners you’d have again, your recipes and past weeks.':'For the open nights from today on, built around what’s on hand and what you cook often.'),
+      pErr?h('div',{className:'mb-row'},h('span',{className:'mb-err',role:'status'},pErr),h('button',{type:'button',className:'mb-btn',onClick:function(){setPErr('');}},'Try again')):null,
+      picks&&picks.loading?h('p',{className:'mb-note'},'Thinking about your week…'):null,
+      picks&&picks.days&&!picks.days.length?h('p',{className:'mb-note'},'Every night left in this week has a dinner.'):null,
+      picks&&picks.days&&picks.days.length?h('div',{className:'mb-list'},picks.days.map(function(d){
+        return h('div',{key:d.day+d.meal,className:'mb-idea mb-pick-row'},h(MbThumb,{small:true,type:d.type,photo:photos[String(d.meal).toLowerCase().trim()]}),
+          h('span',null,h('span',{className:'mb-name'},d.meal),h('span',{className:'mb-why'},[MB_LONG_[d.day],d.why].filter(Boolean).join(' · '))),
+          h('button',{type:'button',className:'mb-btn mb-pick-plan',disabled:busy,onClick:function(){apply([d],d.meal+' is on '+MB_LONG_[d.day]+'.');}},'Plan for '+d.day));})):null,
+      picks&&picks.days&&picks.days.length>1?h('button',{type:'button',className:'mb-btn mb-gold mb-fill',disabled:busy,onClick:function(){apply(picks.days,'Planned '+picks.days.length+' dinners.');}},'✨ Fill the open nights ('+picks.days.length+')'):null,
+      picks&&picks.stillToBuy&&picks.stillToBuy.length?h('div',{className:'mb-card'},h('span',{className:'mb-note'},h('b',null,'Still to buy: '),picks.stillToBuy.join(', ')),h(MpSendToList,{call:call,items:picks.stillToBuy,label:'Add '+picks.stillToBuy.length})):null);
+  } else if(sub==='soon'){
+    var cov=mpCoverage_(thisWeek.days),soon=(props.onHand||[]).filter(function(x){return x.status==='on hand'&&x.useSoon;});
+    body=h('div',{className:'mb-col mb-soon'},
+      !isThis?h('p',{className:'mb-note'},'On hand is for this week.'):null,
+      h('p',{className:'mb-note'},'On hand and going off soon. Plan a dinner that uses it, or mark it used.'),
+      soon.length?h('div',{className:'mb-list'},soon.map(function(x){return h('div',{key:x.id,className:'mb-idea mb-soon-row'},h(MbThumb,{small:true,emoji:'🥬'}),
+        h('span',null,h('span',{className:'mb-name'},x.item),h('span',{className:'mb-why mb-amber'},cov[x.id]?'in '+MB_LONG_[cov[x.id]]+'’s dinner':'use soon · no dinner yet')),
+        h('span',{className:'mb-row'},h('button',{type:'button',className:'mb-btn mb-soon-plan',onClick:props.onCook},'Plan a dinner'),h('button',{type:'button',className:'mb-btn mb-soon-used',onClick:function(){used(x);}},'✓ Used')));})):
+        h('p',{className:'mb-note'},'Nothing marked use soon. Tap the circle on anything below that needs eating first.'),
+      h(MpOnHand,{items:props.onHand,days:thisWeek.days,weekStart:thisWeek.weekStart,call:call,reload:props.reload,onSuggest:props.onSuggest,onCook:props.onCook}));
+  } else if(sub==='try'){
+    var tryList=mbToTry_(props.recipes);
+    body=h('div',{className:'mb-col mb-try'},h('p',{className:'mb-note'},'Recipes you saved and haven’t made yet.'),
+      props.recipes===null?h('p',{className:'mb-note'},'Loading your recipes…'):!tryList.length?h('p',{className:'mb-note'},'You’ve made every recipe you saved. New ones go in Kitchen › Recipes.'):
+      h('div',{className:'mb-list'},tryList.map(function(r){return h('div',{key:r.row||r.name,className:'mb-idea mb-try-row'},h(MbThumb,{small:true,photo:r.photo,emoji:'📖'}),
+        h('span',null,h('span',{className:'mb-name'},r.name),h('span',{className:'mb-why'},[r.cuisine,r.prepTime&&'⏱ '+mbMins_(r.prepTime)].filter(Boolean).join(' · ')||'Never made')),
+        h('button',{type:'button',className:'mb-btn mb-try-plan',onClick:function(){props.onPlan(r.name,'Home Cooked');}},'Plan it'));})));
+  } else {
+    var picked=ing&&ing.stores?mbIngPicked_(ing.stores,sel):{items:[],lists:0};
+    body=h('div',{className:'mb-col mb-shop'},
+      h('p',{className:'mb-note'},'What '+(isThis?'this':'next')+' week’s home-cooked dinners need, minus what’s on hand. Each goes to the store you usually buy it at; change the store on any item.'),
+      ing&&ing.loading?h('p',{className:'mb-note'},'Reading your recipes and lists…'):null,
+      ing&&ing.error?h('div',{className:'mb-row'},h('span',{className:'mb-err',role:'status'},ing.error),h('button',{type:'button',className:'mb-btn',onClick:getIng},'Try again')):null,
+      ing&&ing.stores&&!ing.stores.length?h('p',{className:'mb-note'},'Nothing to buy: no planned home-cooked dinner has a recipe with ingredients, or you have it all.'):null,
+      ing&&ing.stores?ing.stores.map(function(s){var left=s.items.filter(function(it){return !it.onList;}).length;
+        return h('section',{key:s.tabId,className:'mb-card mb-store','aria-label':s.store},h('div',{className:'mb-storeh'},h('b',null,'🛒 '+s.store),h('span',{className:'mb-note'},left?left+' to add':'all on the list')),
+          s.items.map(function(it){var c=sel[it.name]||{};
+            return h('div',{key:it.name,className:'mb-ing'},
+              h('input',{type:'checkbox','aria-label':(it.onList?'On the list: ':'Add ')+it.name,checked:it.onList||!c.off,disabled:it.onList,onChange:function(e){var n=Object.assign({},sel);n[it.name]=Object.assign({},c,{off:!e.target.checked});setSel(n);}}),
+              h('span',null,h('span',null,it.name),h('small',null,'For '+(it.for||[]).join(', '))),
+              it.onList?h('span',{className:'mb-have'},'On list'):h('select',{'aria-label':'Store for '+it.name,value:c.tabId||s.tabId,onChange:function(e){var n=Object.assign({},sel);n[it.name]=Object.assign({},c,{tabId:e.target.value});setSel(n);}},
+                (ing.lists||[]).map(function(l){return h('option',{key:l.tabId,value:l.tabId},l.store);})));}));}):null,
+      ing&&ing.stores&&ing.stores.length?h('button',{type:'button',className:'mb-btn mb-gold mb-ing-add',disabled:busy||!picked.items.length,onClick:addIng},picked.items.length?'🛒 Add '+picked.items.length+' to '+picked.lists+' list'+(picked.lists===1?'':'s'):'Everything is on a list'):null);
+  }
+  return h('div',{className:'mb-col mb-ideas'},
+    h('div',{className:'mb-sub',role:'group','aria-label':'Ideas'},SUBS.map(function(x){return h('button',{key:x[0],type:'button',className:'mb-sub-'+x[0],'aria-pressed':sub===x[0],onClick:function(){setSub(x[0]);}},x[1]);})),
+    body);}
+
+function MealBoard(props){var h=React.createElement,call=props.call,post=props.post;
+  var today=mbIso_(new Date());
+  var _t=React.useState(function(){try{return localStorage.getItem('vera_mb_tab')==='ideas'?'ideas':'plan';}catch(e){return 'plan';}}),tab=_t[0],setTabS=_t[1];
+  var _w=React.useState(null),weeks=_w[0],setWeeks=_w[1];
+  var _i=React.useState(0),wi=_i[0],setWi=_i[1];
+  var _e=React.useState(''),err=_e[0],setErr=_e[1];
+  var _s=React.useState(null),sheet=_s[0],setSheet=_s[1];
+  var _o=React.useState(null),toast=_o[0],setToast=_o[1];
+  var _p=React.useState(false),showPast=_p[0],setShowPast=_p[1];
+  var _r=React.useState(null),recipes=_r[0],setRecipes=_r[1];
+  var toastT=React.useRef(null),drag=React.useRef(null),root=React.useRef(null),moveRef=React.useRef(null),justDragged=React.useRef(0),askedRecipes=React.useRef(false);
+  function setTab(t){setTabS(t);try{localStorage.setItem('vera_mb_tab',t);}catch(e){}}
+  function load(){return Promise.resolve(call('meal_plan',{weeks:2})).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'The meal plan didn’t load.');setWeeks(r.weeks||[]);})
+    .catch(function(e){setErr(e.message||String(e));setWeeks(function(w){return w||[];});});}
+  function loadRecipes(){if(askedRecipes.current)return;askedRecipes.current=true;
+    Promise.resolve(call('recipes',{})).then(function(r){setRecipes((r&&r.recipes)||[]);}).catch(function(){setRecipes([]);});}
+  React.useEffect(function(){load();return function(){clearTimeout(toastT.current);if(D.current)D.current.stop();};},[]);
+  function say(msg,undo){clearTimeout(toastT.current);setToast({msg:msg,undo:undo||null});toastT.current=setTimeout(function(){setToast(null);},6000);}
+  // Every write goes through here: a failure is shown, never swallowed, and the plan is read again either way.
+  function write(action,params,okMsg,undo){setErr('');
+    return Promise.resolve(call(action,params)).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'That didn’t save.');if(okMsg)say(okMsg,undo);})
+      .catch(function(e){setErr(e.message||String(e));}).then(load);}
+  function weekOf(ws){return (weeks||[]).filter(function(w){return w.weekStart===ws;})[0]||null;}
+  function move(ws,from,toWs,to){if(ws===toWs&&from===to)return;var a=mbDay_((weekOf(ws)||{}).days,from);if(!a)return;var b=mbDay_((weekOf(toWs)||{}).days,to);
+    if(ws===toWs)setWeeks(weeks.map(function(w){return w.weekStart===ws?Object.assign({},w,{days:mbSwap_(w.days,from,to)}):w;}));
+    var label=(b?'Swapped with '+b.mealName+' · ':'')+a.mealName+' → '+MB_LONG_[to]+(toWs===ws?'':toWs>ws?' next week':' this week');
+    write('move_meal',{fromWeekStart:ws,fromDay:from,toWeekStart:toWs,toDay:to},label,function(){write('move_meal',{fromWeekStart:toWs,fromDay:to,toWeekStart:ws,toDay:from},'Put back.');});}
+  moveRef.current=move;
+  // ---- Drag by the ⋮⋮ handle: pointer events, so a finger and a mouse both work (HTML5 drag fires nothing on touch).
+  var D=React.useRef(null);
+  if(!D.current){var dd={};
+    dd.scroller=function(){var n=root.current&&root.current.parentElement;while(n&&n!==document.body&&n!==document.documentElement){var s=getComputedStyle(n).overflowY;if((s==='auto'||s==='scroll')&&n.scrollHeight>n.clientHeight)return n;n=n.parentElement;}return null;};
+    dd.move=function(e){var d=drag.current;if(!d)return;
+      if(!d.ghost){if(Math.abs(e.clientX-d.x0)+Math.abs(e.clientY-d.y0)<6)return;var g=d.card.cloneNode(true);g.classList.add('mb-ghost');g.style.width=d.w+'px';document.body.appendChild(g);d.ghost=g;d.card.classList.add('mb-lifted');}
+      d.ghost.style.left=(e.clientX-d.dx)+'px';d.ghost.style.top=(e.clientY-d.dy)+'px';
+      var el=document.elementFromPoint(e.clientX,e.clientY),slot=el&&el.closest?el.closest('[data-mb-day]'):null;
+      if(slot&&(!root.current||!root.current.contains(slot)||slot.getAttribute('data-mb-day')===d.day))slot=null;
+      if(d.over&&d.over!==slot)d.over.classList.remove('mp-target');if(slot)slot.classList.add('mp-target');d.over=slot;
+      var edge=64,step=16,dy=e.clientY<edge?-step:e.clientY>window.innerHeight-edge?step:0;if(dy){if(d.sc)d.sc.scrollTop+=dy;else window.scrollBy(0,dy);}};
+    dd.stop=function(){var d=drag.current;drag.current=null;window.removeEventListener('pointermove',dd.move);window.removeEventListener('pointerup',dd.up);window.removeEventListener('pointercancel',dd.stop);
+      if(!d)return null;if(d.ghost)d.ghost.remove();d.card.classList.remove('mb-lifted');if(d.over)d.over.classList.remove('mp-target');return d;};
+    dd.up=function(){var d=dd.stop();if(!d||!d.ghost)return;justDragged.current=Date.now();if(d.over)moveRef.current(d.ws,d.day,d.ws,d.over.getAttribute('data-mb-day'));};
+    dd.grab=function(e,ws,day){if(e.button!=null&&e.button!==0)return;var card=e.currentTarget.closest('.mb-meal');if(!card)return;e.preventDefault();dd.stop();
+      var r=card.getBoundingClientRect();drag.current={ws:ws,day:day,card:card,x0:e.clientX,y0:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,w:r.width,ghost:null,over:null,sc:dd.scroller()};
+      window.addEventListener('pointermove',dd.move);window.addEventListener('pointerup',dd.up);window.addEventListener('pointercancel',dd.stop);};
+    D.current=dd;}
+  var style=h('style',null,MB_CSS_);
+  if(weeks===null)return h('div',{className:'mb-root',ref:root},style,h('p',{className:'mb-note',style:{padding:16}},'Loading meal plan…'));
+  var wk=weeks[wi]||weeks[0]||{weekStart:mbMonday_(),days:[]},days=wk.days||[],first=weeks[0]||wk;
+  var onHand=first.onHand;
+  function suggestWeek(weekStart){setSheet({kind:'suggest',weekStart:weekStart});}
+  function openCook(){setSheet({kind:'cook',weekStart:first.weekStart});}
+  function openAdd(ws,day){loadRecipes();setSheet({kind:'add',ws:ws,day:day});}
+  function addIdeas(ws){var p=(MB_PICKS_[ws]||{}).days||[],out=p.map(function(d){return {name:d.meal,type:d.type};});
+    mbToTry_(recipes).concat((recipes||[]).slice().sort(function(a,b){return String(a.lastMade||'').localeCompare(String(b.lastMade||''));})).forEach(function(r){if(out.length<4&&!out.some(function(x){return x.name===r.name;}))out.push({name:r.name,type:'Home Cooked'});});return out.slice(0,4);}
+  function addMealIngredients(ws,meal){Promise.resolve(call('meal_ingredients',{weekStart:ws})).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'The ingredients didn’t load.');
+      var items=[];(r.stores||[]).forEach(function(s){s.items.forEach(function(it){if(!it.onList&&(it.for||[]).indexOf(meal)!==-1)items.push({name:it.name,tabId:s.tabId});});});
+      if(!items.length){say('Everything '+meal+' needs is on a list or on hand.');return null;}
+      return Promise.resolve(post({action:'meal_ingredients_add',items:items})).then(function(a){if(!a||a.ok===false)throw new Error((a&&a.error)||'That didn’t save.');var per=Object.keys(a.perStore||{});say('Added '+(a.added||0)+' for '+meal+(per.length?' to '+per.join(' and '):'')+'.');load();});})
+    .catch(function(e){setErr('Couldn’t add the ingredients: '+(e.message||e));});}
+  function jump(day,iso){if(iso<today&&!showPast)setShowPast(true);setTimeout(function(){var el=document.getElementById('mb-d-'+day);if(el&&el.scrollIntoView)el.scrollIntoView({block:'start'});},30);}
+  function dayGrid(onPick,cur,allowTaken){return h('div',{className:'mb-col'},weeks.map(function(w,i){return h('div',{key:w.weekStart,className:'mb-col'},h('span',{className:'mb-lbl'},i===0?'This week':'Next week'),
+    h('div',{className:'mb-grid7'},MB_DAYS_.map(function(day){var m=mbDay_(w.days,day),iso=mbDateFor_(w.weekStart,day),here=!!cur&&cur.ws===w.weekStart&&cur.day===day;
+      return h('button',{key:day,type:'button',className:'mb-pick','data-week':i,'data-day':day,'aria-pressed':here,disabled:here||iso<today||(!allowTaken&&!!m),onClick:function(){onPick(w.weekStart,day);}},
+        h('b',null,day+' '+Number(iso.slice(8))),h('small',null,here?'here now':m?(allowTaken?'swap · ':'')+m.mealName:'open'));})));}));}
+  function mealCard(m,day){var k=mbKind_(m.type),st=String(m.status||'');
+    return h('div',{className:'mb-meal'+(st==='Cooked'?' mb-cooked':st==='Skipped'?' mb-skipped':'')},
+      h('button',{type:'button',className:'mb-grip mp-handle','aria-label':'Move '+m.mealName,title:'Drag to another day, or tap to pick one',
+        onPointerDown:function(e){D.current.grab(e,wk.weekStart,day);},onClick:function(){if(Date.now()-justDragged.current<500)return;setSheet({kind:'move',ws:wk.weekStart,day:day});}},'⋮⋮'),
+      h(MbThumb,{photo:m.photo,type:m.type}),
+      h('span',{className:'mb-body'},h('span',{className:'mb-name'},m.mealName),
+        h('span',{className:'mb-meta'},h('span',{className:'mb-chip '+k[2]},k[0]),m.mins?h('span',null,'⏱ '+mbMins_(m.mins)):null,
+          m.ingredients&&!mbDone_(m)?h('span',{className:'mb-onlist'+(m.ingredients.onList>=m.ingredients.total?' mb-ok':'')},'🛒 On list '+m.ingredients.onList+'/'+m.ingredients.total):null,
+          st==='Cooked'?h('span',{className:'mb-st-ok'},'✓ Cooked'):st==='Skipped'?h('span',{className:'mb-st-no'},'Skipped'):null)),
+      h('button',{type:'button',className:'mb-more','aria-label':'More for '+m.mealName,onClick:function(){setSheet({kind:'more',ws:wk.weekStart,day:day});}},'⋯'));}
+  function moreSheet(){var w=weekOf(sheet.ws),m=w&&mbDay_(w.days,sheet.day);if(!m)return null;var iso=mbDateFor_(sheet.ws,sheet.day),st=String(m.status||'Planned'),ws=sheet.ws,day=sheet.day,kind=m.type||'Home Cooked';
+    function close(){setSheet(null);}
+    function act(action,params,msg,undo){close();write(action,Object.assign({weekStart:ws,day:day},params),msg,undo);}
+    function status(s,msg){act('update_meal_status',{status:s},msg,function(){write('update_meal_status',{weekStart:ws,day:day,status:st},'Put back.');});}
+    return h(MpSheet,{title:m.mealName,onClose:close},
+      h('span',{className:'mb-note'},MB_LONG_[day]+', '+mbShort_(iso)+' · '+mbKind_(m.type)[0]+' · '+st),
+      h('div',{className:'mb-col mb-more-acts'},
+        h('button',{type:'button',className:'mb-btn mb-more-move',onClick:function(){setSheet({kind:'move',ws:ws,day:day});}},'↔ Move to another day'),
+        st!=='Cooked'?h('button',{type:'button',className:'mb-btn mb-more-cooked',onClick:function(){status('Cooked','Cooked: '+m.mealName+'.');}},'✓ Cooked'):h('button',{type:'button',className:'mb-btn mb-more-planned',onClick:function(){status('Planned',m.mealName+' is planned again.');}},'Not cooked yet'),
+        st!=='Skipped'?h('button',{type:'button',className:'mb-btn mb-more-skipped',onClick:function(){status('Skipped','Skipped: '+m.mealName+'.');}},'✕ Skipped'):null,
+        m.ingredients&&kind==='Home Cooked'?h('button',{type:'button',className:'mb-btn mb-more-list',onClick:function(){close();addMealIngredients(ws,m.mealName);}},'🛒 Add its ingredients to the list'):null),
+      h('span',{className:'mb-lbl'},'Kind'),
+      h('div',{className:'mb-row',role:'group','aria-label':'Kind'},Object.keys(MB_KINDS_).map(function(k){return h('button',{key:k,type:'button',className:'mb-chipbtn mb-more-kind','aria-pressed':kind===k,onClick:function(){if(kind!==k)act('set_meal',{type:k},m.mealName+' is now '+MB_KINDS_[k][0].toLowerCase()+'.');}},MB_KINDS_[k][1]+' '+MB_KINDS_[k][0]);})),
+      h(MbRename,{name:m.mealName,onSave:function(n){act('set_meal',{mealName:n},'Renamed to '+n+'.');}}),
+      h(MpDayHand,{entry:m,weekStart:ws,isPast:iso<today,items:ws===first.weekStart?onHand:null,call:call,reload:load}),
+      h('button',{type:'button',className:'mb-btn mb-danger mb-more-remove',onClick:function(){act('set_meal',{mealName:'',type:'',status:'Planned'},'Removed '+m.mealName+'.',function(){write('set_meal',{weekStart:ws,day:day,mealName:m.mealName,type:kind,status:st},'Put back.');});}},'Remove from the plan'));}
+  var sheetEl=null;
+  if(sheet&&(sheet.kind==='suggest'||sheet.kind==='cook'))sheetEl=h(sheet.kind==='suggest'?MpSuggestSheet:MpCookSheet,{weekStart:sheet.weekStart,items:sheet.weekStart===first.weekStart?(onHand||[]):[],call:call,post:post,reload:load,onClose:function(){setSheet(null);}});
+  else if(sheet&&sheet.kind==='more')sheetEl=moreSheet();
+  else if(sheet&&sheet.kind==='move'){var mv=mbDay_((weekOf(sheet.ws)||{}).days,sheet.day);
+    sheetEl=mv?h(MpSheet,{title:'Move '+mv.mealName,onClose:function(){setSheet(null);}},h('p',{className:'mb-note'},'Pick a day. A day that has a dinner swaps with it.'),
+      dayGrid(function(ws,day){var from=sheet;setSheet(null);move(from.ws,from.day,ws,day);},{ws:sheet.ws,day:sheet.day},true)):null;}
+  else if(sheet&&sheet.kind==='add')sheetEl=h(MbAddSheet,{day:sheet.day,ideas:addIdeas(sheet.ws),onClose:function(){setSheet(null);},
+    onSave:function(n,k){var s=sheet;setSheet(null);write('set_meal',{weekStart:s.ws,day:s.day,mealName:n,type:k,status:'Planned'},n+' is on '+MB_LONG_[s.day]+'.',function(){write('set_meal',{weekStart:s.ws,day:s.day,mealName:'',type:'',status:'Planned'},'Taken off.');});}});
+  else if(sheet&&sheet.kind==='plan')sheetEl=h(MpSheet,{title:'Plan '+sheet.name,onClose:function(){setSheet(null);}},h('p',{className:'mb-note'},'Pick an open night.'),
+    dayGrid(function(ws,day){var s=sheet;setSheet(null);write('set_meal',{weekStart:ws,day:day,mealName:s.name,type:s.type,status:'Planned'},s.name+' is on '+MB_LONG_[day]+'.',function(){write('set_meal',{weekStart:ws,day:day,mealName:'',type:'',status:'Planned'},'Taken off.');});},null,false));
+  var sum=mbSummary_(days,wk.weekStart===first.weekStart?onHand:null);
+  var pastDays=MB_DAYS_.filter(function(d){return mbDateFor_(wk.weekStart,d)<today;});
+  var shown=MB_DAYS_.filter(function(d){return showPast||pastDays.indexOf(d)===-1;});
+  var plan=h('div',{className:'mb-col mb-plan'},
+    h('section',{className:'mb-card mp-week','aria-label':'The week'},
+      h('div',{className:'mb-wkhead'},
+        h('button',{type:'button',className:'mb-icon mb-prev','aria-label':'Previous week',disabled:wi===0,onClick:function(){setWi(wi-1);setShowPast(false);}},'‹'),
+        h('b',{className:'mb-wklabel'},(wi===0?'This week':wi===1?'Next week':'Week of '+mbShort_(wk.weekStart))+' · '+mbShort_(wk.weekStart)+' – '+mbShort_(mbDateFor_(wk.weekStart,'Sun'))),
+        h('button',{type:'button',className:'mb-icon mb-next','aria-label':'Following week',disabled:wi>=weeks.length-1,onClick:function(){setWi(wi+1);setShowPast(false);}},'›')),
+      h('div',{className:'mb-progress','aria-hidden':true},MB_DAYS_.map(function(d){return h('i',{key:d,className:mbDay_(days,d)?'on':''});})),
+      h('div',{className:'mb-sum'},h('span',{className:'mb-sum-planned'},h('b',null,sum.planned),' of 7 dinners planned'),
+        sum.home?h('span',null,h('b',null,sum.home),' home cooked'):null,
+        sum.toList?h('span',null,'🛒 ',h('b',null,sum.toList),' not on a list yet'):null,
+        sum.soon?h('span',null,'🥬 ',h('b',null,sum.soon),' to use soon'):null),
+      h('div',{className:'mb-strip'},MB_DAYS_.map(function(day){var iso=mbDateFor_(wk.weekStart,day),m=mbDay_(days,day);
+        return h('button',{key:day,type:'button',className:'mb-sday'+(iso===today?' mb-today':''),'aria-label':MB_LONG_[day]+' '+mbShort_(iso)+': '+(m?m.mealName:'open'),onClick:function(){jump(day,iso);}},
+          h('span',null,day),h('b',null,Number(iso.slice(8))),h('span',{className:'mb-dot'+(m?' on':'')}));})),
+      h('div',{className:'mb-row mb-actions'},
+        h('button',{type:'button',className:'mb-btn mb-gold mp-suggest',onClick:function(){suggestWeek(wk.weekStart);}},'✨ Suggest the rest of the week'),
+        h('button',{type:'button',className:'mb-btn mb-cook',onClick:openCook},'🥘 What can I make?'))),
+    h('div',{className:'mb-days'},
+      pastDays.length?h('button',{type:'button',className:'mb-link mp-past-toggle',onClick:function(){setShowPast(!showPast);}},(showPast?'▾ Hide ':'▸ ')+pastDays.length+' earlier day'+(pastDays.length===1?'':'s')):null,
+      shown.map(function(day){var m=mbDay_(days,day),iso=mbDateFor_(wk.weekStart,day);
+        return h('div',{key:wk.weekStart+day,id:'mb-d-'+day,className:'mb-day'+(iso<today?' mb-past':'')},
+          h('div',{className:'mb-dayh'},h('b',null,MB_LONG_[day]),h('span',null,mbShort_(iso)),iso===today?h('span',{className:'mb-tag'},'Today'):null),
+          h('div',{className:'mb-slot','data-mb-day':day},m?mealCard(m,day):h('button',{type:'button',className:'mb-empty',onClick:function(){openAdd(wk.weekStart,day);}},h('b',null,'+ Add dinner'),h('span',null,'or drop one here'))));})));
+  return h('div',{className:'mb-root',ref:root},style,
+    h('div',{className:'mb-seg',role:'group','aria-label':'Meal Plan'},
+      h('button',{type:'button',className:'mb-tab-plan','aria-pressed':tab==='plan',onClick:function(){setTab('plan');}},'🗓️ Plan'),
+      h('button',{type:'button',className:'mb-tab-ideas','aria-pressed':tab==='ideas',onClick:function(){setTab('ideas');}},'💡 Ideas & groceries')),
+    err?h('div',{className:'mb-err mp-error',role:'status'},err):null,
+    tab==='plan'?plan:h(MbIdeas,{week:wk,weeks:weeks,onHand:onHand,recipes:recipes,loadRecipes:loadRecipes,call:call,post:post,reload:load,say:say,
+      onSuggest:function(){suggestWeek(wk.weekStart);},onCook:openCook,onPlan:function(name,type){setSheet({kind:'plan',name:name,type:type});}}),
+    sheetEl,
+    toast?h('div',{className:'mb-toast',role:'status'},h('span',null,toast.msg),toast.undo?h('button',{type:'button',className:'mb-undo',onClick:function(){var u=toast.undo;clearTimeout(toastT.current);setToast(null);u();}},'Undo'):null):null);}
+// ---- /MealBoard ----
+
+function MealPlanSubTab({apiUrl,apiToken}){var mpCall=function(action,params){return apiGet(apiUrl,apiToken,Object.assign({action:action},params||{}));};var mpPost=function(body){return apiPost(apiUrl,apiToken,body);};return React.createElement(MealBoard,{call:mpCall,post:mpPost});}// ---- CouponsTab (Issue #173) -------------------------------------------------
 // ---- CpExpiredGroup (shared: app.js and dashboard-lite.html, byte-identical) ----
 // Coupons past their date: scratched off under Expired for the grace week (couponState_ on the server), then gone.
 function cpExpired_(c){if(c.expired===true)return true;if(c.expired===false)return false;if(!c.Expires)return false;var t=new Date();t.setHours(0,0,0,0);var d=Math.round((new Date(c.Expires+'T00:00:00')-t)/864e5);return !isNaN(d)&&d<0;}
