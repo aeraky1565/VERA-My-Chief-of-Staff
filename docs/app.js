@@ -17412,7 +17412,7 @@ function liteNeedsYou_(d, now) {
     if (String(x.active || 'Yes') !== 'Yes' || String(x.person || '') !== String(d.who || 'Victoria')) return;
     var n = liteDays_(String(x.refillDate || '').slice(0, 10), now);
     if (n == null || n > 7) return;
-    out.push({ kind: 'rx', id: String(x.id || ''), title: 'Refill ' + (x.medication || 'a prescription'), sub: [x.dosage, x.pharmacy].filter(Boolean).join(' · ') || 'Prescription', days: n, tick: false, go: ['family', 'prescriptions'] });
+    out.push({ kind: 'rx', id: String(x.id || ''), title: 'Refill ' + (x.medication || 'a prescription'), sub: [x.dosage, x.pharmacy].filter(Boolean).join(' · ') || 'Prescription', days: n, tick: false, go: ['health', 'prescriptions'] });
   });
   ((d.chores || {}).chores || []).forEach(function(x) {
     var u = x.upkeep;

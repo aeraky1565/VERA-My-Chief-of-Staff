@@ -23,7 +23,7 @@ console.log('\nthe shared block');
 check('both dashboards carry it, word for word', block(APP).length > 2000 && block(APP) === block(LITE));
 check('Budget mounts BudgetTab in both dashboards',
   APP.indexOf("sub==='budget'&&React.createElement(BudgetTab,{apiUrl:apiUrl,apiToken:apiToken})") !== -1
-  && LITE.indexOf("{activeFinanceTab === 'fin_budget' && <BudgetTab apiUrl={apiUrl} apiToken={apiToken} />}") !== -1);
+  && LITE.indexOf("case 'fin_budget': return <BudgetTab apiUrl={apiUrl} apiToken={apiToken} />;") !== -1);
 
 // the payload budget_model sends, worked out with the engine as the dashboards carry it
 const E = vm.createContext({});

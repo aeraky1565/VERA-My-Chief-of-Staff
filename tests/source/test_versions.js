@@ -158,7 +158,9 @@ console.log('\nOne Access tab per version');
   const s1 = run(e, 'webAccessSync_({ catalog: [{ id: "full:home", area: "Home", tab: "(main tab)" }, { id: "full:life", area: "Life", tab: "(main tab)" }, { id: "lite:overview", area: "Today", tab: "(main tab)" }] })');
   const F = () => e.__sheets['Access · Full'], L = () => e.__sheets['Access · Lite'];
   check('the first sync splits once and renames the old tab "Access (old)"', s1.ok && s1.split === true && !!F() && !!L() && e.__sheets['Access (old)'] === legacy && !e.__sheets.Access && e.__logs.some(l => /split into Access · Full and Access · Lite/.test(l[2])));
-  check('…then adds the new page to its version’s tab, ticked', F().v[F().v.length - 1][2] === 'life' && F().v[F().v.length - 1].slice(3).every(x => x === true) && s1.addedRows === 1);
+  // Rows follow the catalog's order (home, life), so the new page sits right after Home.
+  const lifeRow = F().v.filter(r => r[2] === 'life')[0];
+  check('…then adds the new page to its version’s tab, ticked', !!lifeRow && F().v.indexOf(lifeRow) === F().v.map(r => r[2]).indexOf('home') + 1 && lifeRow.slice(3).every(x => x === true) && s1.addedRows === 1, J(F().v.map(r => r[2])));
   check('…and a second sync doesn’t split again', run(e, 'webAccessSync_({ catalog: [] })').split === false);
   e.veraIdentify_('ROBN-ROBN-ROBN-ROBN');
   const after = run(e, 'webWhoami_({ parameter: { dash: "lite" } })');

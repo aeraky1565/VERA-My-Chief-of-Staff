@@ -63,7 +63,7 @@ console.log('\nthe block and the wiring');
 {
   const blk = s => { const a = s.indexOf('// ---- PtoStrategyView'), b = s.indexOf('// ---- end PtoStrategyView ----'); return a === -1 ? '' : s.slice(a, b); };
   check('the shared block is byte-identical in both dashboards', blk(APP).length > 1000 && blk(APP) === blk(LITE));
-  check('PTO Planner has a third subtab, Next year', /\{id:'nextyear',label:'📅 Next year'/.test(APP) && /ptoSub==='nextyear'&&React\.createElement\(PtoStrategyView,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP));
+  check('PTO Planner has a third subtab, Next year', /\{id:'nextyear',label:'📅 Next year'/.test(APP) && /ptoCur==='nextyear'&&React\.createElement\(PtoStrategyView,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP));
   check('Go to it from a PTO plan flag lands there', /\['PTOPLAN\|','pto','nextyear'\]/.test(APP) && /veraTakeGoto_\('pto','ahmed'\)/.test(APP));
   check('lite: the Time off card on Today', /\{activeTab === 'overview' && <PtoStrategyView apiUrl=\{apiUrl\} apiToken=\{apiToken\} compact=\{true\} me="victoria" \/>\}/.test(LITE));
   check('each person’s own view shows their plan', /stats\.plan&&stats\.plan\.breaks&&stats\.plan\.breaks\.length>0&&React\.createElement\(PtoPersonPlan/.test(APP));

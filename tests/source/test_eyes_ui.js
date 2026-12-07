@@ -17,7 +17,7 @@ console.log('\nthe shared block and where it lives');
 check('both dashboards carry it, word for word', block(APP).length > 3000 && block(APP) === block(LITE));
 check('Eyes sits after Coverage under Health › Care, in both', /items:\['coverage','eyes','prescriptions','appointments'\]/.test(APP) && /items:\['coverage','eyes','prescriptions','appointments'\]/.test(LITE)
   && /sub==='eyes'&&React\.createElement\(EyesTab,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP));
-check('…and on lite’s Family tab', /\{ id: 'eyes', label: '👓 Eyes' \}/.test(LITE) && /familySub === 'eyes' && <EyesTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
+check('…and on lite’s Health tab', /\{ id: 'eyes', label: '👓 Eyes' \}/.test(LITE) && /healthSub === 'eyes' && <EyesTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
 
 const EYES = { ok: true, today: '2026-11-20', people: ['Pat', 'Sam'],
   current: [{ id: 'G1', person: 'Pat', kind: 'glasses', exam: '2025-03-12', expires: '2027-03-12', doctor: 'Dr. Lee', odSph: '-2.25', odCyl: '-0.50', odAxis: '180', odAdd: '', osSph: '-2.00', osCyl: '-0.75', osAxis: '170', osAdd: '', pd: '63', photo: 'F1', copy: 'OD -2.25 -0.50 x180 · OS -2.00 -0.75 x170 · PD 63 · expires 2027-03-12' },

@@ -21,7 +21,7 @@ console.log('\nthe shared block');
 check('both dashboards carry the HealthAcct block, word for word', block(APP).length > 4000 && block(APP) === block(LITE));
 check('both put it in Finances as "FSA & HSA"',
   /\{id:'hsafsa',label:'🩺 FSA & HSA'/.test(APP) && /sub==='hsafsa'&&\/\*#__PURE__\*\/React\.createElement\(HealthAcctTab,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP)
-  && /\{ id: 'fin_hsafsa',   label: '🩺 FSA & HSA' \}/.test(LITE) && /activeFinanceTab === 'fin_hsafsa'   && <HealthAcctTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
+  && /\{ id: 'fin_hsafsa',   label: '🩺 FSA & HSA' \}/.test(LITE) && /case 'fin_hsafsa': return <HealthAcctTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>;/.test(LITE));
 
 const FSA = { id: 'HA-1', type: 'FSA', year: 2026, provider: '', election: 3400, balance: 778.28, source: 'sheet', balanceAsOf: '2026-09-12', spent: 2621.72,
   rule: 'carry', useBy: '2026-12-31', daysLeft: 64, carryover: 680, atRisk: 98.28, warn: true, stale: false,

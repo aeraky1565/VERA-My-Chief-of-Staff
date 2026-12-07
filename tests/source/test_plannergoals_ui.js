@@ -17,7 +17,7 @@ const A = '// ---- PlannerGoalsTab (Finances', B = '// ---- end PlannerGoalsTab 
 console.log('\nthe shared block');
 check('both dashboards carry the Goals block, word for word', !!cut(APP, A, B) && cut(APP, A, B) === cut(LITE, A, B));
 check('Ahmed\'s Finances › Goals shows it', /sub==='goals'&&React\.createElement\(PlannerGoalsTab,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP));
-check('Victoria\'s Finances › Goals shows it too', /activeFinanceTab === 'fin_goals' +&& <PlannerGoalsTab +apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
+check('Victoria\'s Finances › Goals shows it too', /case 'fin_goals': return <PlannerGoalsTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>;/.test(LITE));
 
 const DATA = { ok: true, configured: true, status: 'ok', calculated: 'Nov 1, 2026', asOf: '2026-09-20', plansAvailable: true,
   plannerUrl: 'https://docs.google.com/spreadsheets/d/SHEET/edit',

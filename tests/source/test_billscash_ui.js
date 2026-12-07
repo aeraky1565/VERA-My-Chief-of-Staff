@@ -22,7 +22,7 @@ check('Bills and Cashflow are one subtab in the full dashboard, and Victoria’s
   APP.indexOf("{id:'billscash',label:'🧾 Bills & cashflow'}") !== -1 && !/\{id:'bills',label:'🧾 Bills'\}/.test(APP) && !/\{id:'cashflow',label:'💰 Cashflow'\}/.test(APP)
   && LITE.indexOf("{ id: 'fin_billscash', label: '🧾 Bills & cashflow' }") !== -1 && LITE.indexOf("{ id: 'fin_bills',") === -1);
 check('…mounting BillsCashflowTab', APP.indexOf("sub==='billscash'&&React.createElement(BillsCashflowTab,{apiUrl:apiUrl,apiToken:apiToken})") !== -1
-  && LITE.indexOf("{activeFinanceTab === 'fin_billscash' && <BillsCashflowTab apiUrl={apiUrl} apiToken={apiToken} />}") !== -1);
+  && LITE.indexOf("case 'fin_billscash': return <BillsCashflowTab apiUrl={apiUrl} apiToken={apiToken} />;") !== -1);
 
 // the payload bills_schedule sends, worked out with the real code
 const E = vm.createContext({});

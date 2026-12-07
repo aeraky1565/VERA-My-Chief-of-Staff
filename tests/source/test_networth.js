@@ -438,7 +438,7 @@ console.log('\nboth dashboards carry the same NetWorthTab, byte for byte');
   check('registered as a Finances sub-tab in the full dashboard',
         /\{id:'networth',label:'📈 Net Worth'/.test(APP) && /sub==='networth'&&\/\*#__PURE__\*\/React\.createElement\(NetWorthTab,/.test(APP));
   check('registered in dashboard-lite',
-        /\{ id: 'fin_networth', label: '📈 Net Worth' \}/.test(LITE) && /activeFinanceTab === 'fin_networth' && <NetWorthTab /.test(LITE));
+        /\{ id: 'fin_networth', label: '📈 Net Worth' \}/.test(LITE) && /case 'fin_networth': return <NetWorthTab /.test(LITE));
 }
 
 console.log('\nthe slicer adds up, every way round');

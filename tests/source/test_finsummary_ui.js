@@ -22,7 +22,7 @@ console.log('\nthe wiring');
 check('both dashboards carry it, word for word', block(APP).length > 3000 && block(APP) === block(LITE));
 check('Summary mounts it, with each dashboard’s own cards behind Details',
   /sub==='summary'&&React\.createElement\(FinSummary,\{apiUrl:apiUrl,apiToken:apiToken,onOpenTab:setSub,\n  transferCard:React\.createElement\(FinanceSummaryTab,\{part:'transfer',/.test(APP) && /checkpointsCard:React\.createElement\(FinanceSummaryTab,\{part:'checkpoints',/.test(APP)
-  && /\{activeFinanceTab === 'fin_summary' && <FinSummary apiUrl=\{apiUrl\} apiToken=\{apiToken\} onOpenTab=\{setActiveFinanceTab\}/.test(LITE) && /transferCard=\{<FinSummaryLiteTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} part="transfer" \/>\}/.test(LITE));
+  && /case 'fin_summary': return <FinSummary apiUrl=\{apiUrl\} apiToken=\{apiToken\} onOpenTab=\{open\}/.test(LITE) && /\{finEl\(activeFinanceTab, setActiveFinanceTab\)\}/.test(LITE) && /transferCard=\{<FinSummaryLiteTab apiUrl=\{apiUrl\} apiToken=\{apiToken\} part="transfer" \/>\}/.test(LITE));
 check('the bills strip and the budget-health card are gone', APP.indexOf('// ── Bills status strip') === -1 && APP.indexOf('// ── Budget health + bills due this week') === -1);
 check('decisions live on the server, the same for both dashboards (nothing kept in the browser)', !/localStorage/.test(block(APP)) && /action:'checkin_decision_save'/.test(block(APP)));
 

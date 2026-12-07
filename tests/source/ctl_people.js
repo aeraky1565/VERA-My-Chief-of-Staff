@@ -23,7 +23,7 @@ const CONTROLS = [
   ['a taken guest name allowed', b => ({ [P]: swap(b[P], "return 'Use letters, numbers, spaces or dashes';\n  if ((people || []).some(function(p) { return p.name.toLowerCase() === n.toLowerCase(); })) return n + ' is already listed';\n", "return 'Use letters, numbers, spaces or dashes';\n") }), 'test_versions.js'],
   ['a taken name allowed', b => ({ [P]: swap(b[P], "return 'Use letters, spaces, apostrophes or hyphens';\n  if ((people || []).some(function(p) { return p.name.toLowerCase() === n.toLowerCase(); })) return n + ' is already listed';\n", "return 'Use letters, spaces, apostrophes or hyphens';\n") }), NODE],
   ['ambiguous letters in codes', b => ({ [P]: swap(b[P], "var PEOPLE_CODE_ALPHABET_ = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';", "var PEOPLE_CODE_ALPHABET_ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';") }), NODE],
-  ['a sync overwrites ticks', b => ({ [P]: swap(b[P], "    if (!c || !c.id || ids[c.id]) return;", "    if (!c || !c.id) return;") }), NODE],
+  ['a sync overwrites ticks', b => ({ [P]: swap(b[P], "    var at = c.id in byId ? byId[c.id] : -1;", "    var at = -1;") }), NODE],
   ['a new person starts unticked', b => ({ [P]: swap(b[P], "r.push(i === 0 ? n : i === 1 ? '' : true);", "r.push(i === 0 ? n : i === 1 ? '' : false);") }), NODE],
   ['FALSE as text is ticked', b => ({ [P]: swap(b[P], "return !(cell === false || String(cell).trim().toUpperCase() === 'FALSE');", "return cell !== false;") }), NODE],
   ['the owner can lock itself out', b => ({ [P]: swap(b[P], " && !(owner && PEOPLE_OWNER_KEEPS_.indexOf(id) !== -1)", "") }), NODE],

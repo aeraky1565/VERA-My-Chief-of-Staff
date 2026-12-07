@@ -27,7 +27,7 @@ check('Finances › Groceries: the button at the top of the card, refreshing it 
   && /GroceriesCard,\{apiUrl:apiUrl,apiToken:apiToken,who:'Ahmed'\}/.test(APP) && /<GroceriesCard apiUrl=\{apiUrl\} apiToken=\{apiToken\} who="Victoria" \/>/.test(LITE));
 // Lite (simplified): the run starts from Shopping › Lists, above the lists, not from Today.
 check('Home (yours): a quick action under the ARIA banner, beside Away mode; lite: at the top of Lists', /React\.createElement\(AriaBookBanner,\{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate\}\),React\.createElement\("div",\{className:"fh-acts"\},React\.createElement\(GroceryRunButton,\{apiUrl:apiUrl,apiToken:apiToken,who:'Ahmed',variant:'tile'\}\)/.test(APP)
-  && /\{activeTab === 'shopping' && shopSub === 'lists' && <GroceryRunButton apiUrl=\{apiUrl\} apiToken=\{apiToken\} who="Victoria" variant="tile" \/>\}/.test(LITE));
+  && /const shopListsEl = \(\n    <React\.Fragment>\n      <GroceryRunButton apiUrl=\{apiUrl\} apiToken=\{apiToken\} who="Victoria" variant="tile" \/>\n      <ShoppingTab/.test(LITE) && /\{activeTab === 'shopping' && shopSub === 'lists' && !lay\('shopping'\) && shopListsEl\}/.test(LITE));
 check('Life › Quick capture: a Receipt chip', /'File it'\)\),h\(GroceryRunButton,\{apiUrl:apiUrl,apiToken:apiToken,who:'Ahmed',variant:'chip'\}\)/.test(APP));
 check('Done shopping is untouched on the Shopping tab', /className:'shop-done-btn'/.test(APP) && !/GroceryRunButton/.test(APP.slice(APP.indexOf('// ---- ShopList'), APP.indexOf('// ---- ShopList') + 40000)));
 

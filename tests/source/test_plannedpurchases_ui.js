@@ -16,7 +16,7 @@ console.log('\nthe shared block');
 check('both dashboards carry the block', !!block(APP) && !!block(LITE));
 check('…and the two copies match', block(APP) === block(LITE));
 check('Finances has the subtab in both', /\{id:'planned',label:'🛒 Planned Purchases'/.test(APP) && /sub==='planned'&&React\.createElement\(PlannedPurchasesPanel,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP) &&
-      /\{ id: 'fin_planned',  label: '🛒 Planned Purchases' \}/.test(LITE) && /activeFinanceTab === 'fin_planned'   && <PlannedPurchasesPanel apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
+      /\{ id: 'fin_planned',  label: '🛒 Planned Purchases' \}/.test(LITE) && /case 'fin_planned': return <PlannedPurchasesPanel apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>;/.test(LITE));
 
 const opt = (o) => Object.assign({ store: '', link: '', prices: [], checks: {}, delivery: '', leadDays: null, returns: '', returnDays: null, notes: '', ruledOut: false, orderBy: '' }, o);
 const couch = { id: 'PP-1', item: 'Living room couch', forWho: 'Shared', why: 'for the living room', budget: 2200, needBy: '2026-11-26', needNote: 'Thanksgiving guests', goalId: 'G-HOME',

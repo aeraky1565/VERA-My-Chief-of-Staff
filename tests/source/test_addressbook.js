@@ -1979,7 +1979,7 @@ console.log('\nThe dashboards');
 
   check('the lite dashboard has the Address Book, under Family › Contacts',
         /\{ id: 'contacts', label: '📒 Address Book' \}/.test(SRC.Lite) && /people: \['family', 'contacts'\]/.test(SRC.Lite));
-  check('…and renders the same view', /activeTab === 'family' && familySub === 'contacts' && <AddressBookView/.test(SRC.Lite));
+  check('…and renders the same view', /activeTab === 'family' && !lay\('family'\) && familySub === 'contacts' && <AddressBookView/.test(SRC.Lite));
 
   ['docs/app.js', 'docs/dashboard-lite.html'].forEach((label, i) => {
     const s = [SRC.App, SRC.Lite][i];
