@@ -102,7 +102,7 @@ console.log('\nwhoami sends the layout to Lite');
   c._veraWho_ = { name: 'Robin', owner: false, view: 'lite' };
   vm.runInContext('_veraWho_ = { name: "Robin", owner: false, view: "lite" }; peopleRead_ = function() { return { people: [] }; }; accessAll_ = function() { return { full: [], lite: [], guest: [], legacy: [] }; };', c);
   const lite = run(c, 'webWhoami_({ parameter: { dash: "lite" } })'), full = run(c, 'webWhoami_({ parameter: { dash: "full" } })');
-  check('dash=lite: their layout', lite.ok && J(lite.layout.mains.map(m => m.id)) === J(['health']), J(lite.layout));
+  check('dash=lite: their layout', lite.ok && !!lite.layout && J(lite.layout.mains.map(m => m.id)) === J(['health']), J(lite.layout));
   check('dash=full: none', !('layout' in full));
 }
 
