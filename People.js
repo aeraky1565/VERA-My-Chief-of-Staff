@@ -150,11 +150,41 @@ function peopleNameProblem_(name, people) {
 /**
  * Pure: the Access grid after a sync. values: the tab as it is (row 1 = Area, Tab, Id,
  * then one column per person; row 2 = the Opens on row), or [] for a new tab;
- * catalog: [{ id, area, tab }]; names: everyone, owner first. Existing rows and
- * ticks are kept as they are; a missing row is added ticked for everyone; a missing
- * person gets a column ticked everywhere. → { values, addedRows, addedCols }
+ * catalog: [{ id, area, tab, was? }] in the dashboard's order; names: everyone, owner first.
+ * Rows follow the catalog's order, so each section's rows sit together; every tick is kept
+ * (rows are matched by Id). A row whose page moved (was: its old Id) keeps the old row's ticks.
+ * Area and Tab follow the catalog. A missing row is added ticked for everyone; rows the
+ * catalog no longer has stay at the end as they are; a missing person gets a column ticked
+ * everywhere. An empty catalog changes no rows.
+ * → { values, addedRows, addedCols, moved, changed }
  */
 function accessSyncPlan_(values, catalog, names) {
+  var base = accessSyncAppend_(values, [], names), v = base.values;
+  if (!catalog || !catalog.length) { base.moved = 0; base.changed = !(values && values.length) || base.addedCols.length > 0; return base; }
+  var cols = v[0].length, byId = {}, inCat = {}, used = {}, taken = {}, addedRows = 0, moved = 0;
+  v.forEach(function(r, i) { var id = String(r[2]); if (i > 1 && id && !(id in byId)) byId[id] = i; });
+  catalog.forEach(function(c) { if (c && c.id) inCat[c.id] = true; });
+  var out = [v[0], v[1]];
+  catalog.forEach(function(c) {
+    if (!c || !c.id || used[c.id]) return;
+    used[c.id] = true;
+    var at = c.id in byId ? byId[c.id] : -1;
+    // A moved page takes its old row (and ticks), unless the old Id is still a page of its own.
+    if (at === -1 && c.was && (c.was in byId) && !used[c.was] && !inCat[c.was]) { at = byId[c.was]; used[c.was] = true; moved++; }
+    if (at !== -1) { taken[at] = true; var r = v[at].slice(); r[0] = c.area || r[0]; r[1] = c.tab || r[1]; r[2] = c.id; out.push(r); return; }
+    var row = [c.area || '', c.tab || '', c.id];
+    for (var k = 3; k < cols; k++) row.push(true);
+    out.push(row);
+    addedRows++;
+  });
+  // Rows the dashboards no longer have (or typed by hand) stay, at the end, as they are.
+  v.forEach(function(r, i) { if (i > 1 && !taken[i]) out.push(r); });
+  var changed = JSON.stringify(out) !== JSON.stringify(values || []);
+  return { values: out, addedRows: addedRows, addedCols: base.addedCols, moved: moved, changed: changed };
+}
+
+/** Pure: rows kept where they are, new ones added at the bottom (the sync's first step). */
+function accessSyncAppend_(values, catalog, names) {
   var v = (values && values.length) ? values.map(function(r) { return r.slice(); }) : [['Area', 'Tab', 'Id'], ['Opens on', '(their first tab)', ACCESS_OPENS_ID_]];
   if (!v[1] || String(v[1][2]) !== ACCESS_OPENS_ID_) v.splice(1, 0, ['Opens on', '(their first tab)', ACCESS_OPENS_ID_]);
   var width = v[0].length;
@@ -243,7 +273,7 @@ function accessSplitPlan_(values, people) {
 /** Pure: the dashboard's catalog for one version, ids without their prefix. */
 function accessCatalogFor_(cat, version) {
   return (cat || []).filter(function(c) { return String(c.id).indexOf(version + ':') === 0; })
-    .map(function(c) { return { id: String(c.id).slice(version.length + 1), area: c.area, tab: c.tab }; });
+    .map(function(c) { var o = { id: String(c.id).slice(version.length + 1), area: c.area, tab: c.tab }; if (c.was) o.was = c.was; return o; });
 }
 
 /** Pure: who has a column in a version's tab: the owner first, then everyone on that version. */
@@ -374,7 +404,7 @@ function accessSplitOnce_(people) {
 function accessSyncTab_(version, cat, people) {
   var name = ACCESS_TABS_[version], had = accessSheet_(false, name);
   var plan = accessSyncPlan_(accessValues_(name), cat, accessNamesFor_(people, version));
-  var changed = plan.addedRows || plan.addedCols.length || !had;
+  var changed = plan.addedRows || plan.addedCols.length || plan.changed || !had;
   if (version === 'guest') {
     plan.addedCols.forEach(function(n) {
       var g = people.filter(function(p) { return p.name === n; })[0];
@@ -415,6 +445,7 @@ function webWhoami_(e) {
     if (p && (!p.lastSeen || Date.now() - new Date(p.lastSeen).getTime() > 3600000)) { p.lastSeen = new Date().toISOString(); peopleWrite_(d); }
   } catch (x) {}
   var out = { ok: true, name: who.name, owner: who.owner, view: who.view, canSwitch: !!who.owner, opensOn: opensOn, hidden: hidden };
+  if (dash === 'lite') { try { out.layout = liteLayoutRead_(who.name); } catch (x) { out.layout = null; } }   // LiteLayout.js
   if (who.owner && split !== null) out.accessSplit = split;   // false: the old Access tab isn't split yet, so the dashboard syncs now
   return out;
 }
@@ -643,7 +674,11 @@ var ACCESS_CATALOG_KEY_ = 'ACCESS_CATALOG';
 /** Pure: only well-formed catalog entries, at most 400. */
 function accessCleanCatalog_(list) {
   return (list || []).filter(function(c) { return c && /^(full|lite):[a-z_]+(\/[a-z_]+)?$/.test(String(c.id || '')); })
-    .slice(0, 400).map(function(c) { return { id: String(c.id), area: String(c.area || '').slice(0, 60), tab: String(c.tab || '').slice(0, 80) }; });
+    .slice(0, 400).map(function(c) {
+      var o = { id: String(c.id), area: String(c.area || '').slice(0, 60), tab: String(c.tab || '').slice(0, 80) };
+      if (/^[a-z_]+(\/[a-z_]+)?$/.test(String(c.was || ''))) o.was = String(c.was);   // the row it moved from (no prefix)
+      return o;
+    });
 }
 
 function accessCatalogRead_() {
@@ -673,12 +708,14 @@ function accessSyncWith_(cat, source) {
         addedRows += plan.addedRows;
         plan.addedCols.forEach(function(n) { if (addedCols.indexOf(n) === -1) addedCols.push(n); });
       });
+      var layoutMade = false;
+      try { layoutMade = liteLayoutEnsure_(accessCatalogFor_(cat, 'lite'), d.people); } catch (x) {}   // LiteLayout.js: made once
       if (d.people.some(function(p) { return peopleView_(p) === 'guest'; }) || accessSheet_(false, ACCESS_TABS_.guest)) {
         var g = accessSyncTab_('guest', GUEST_CATALOG_, d.people);
         addedRows += g.addedRows;
         g.addedCols.forEach(function(n) { if (addedCols.indexOf(n) === -1) addedCols.push(n); });
       }
-      return { ok: true, addedRows: addedRows, addedCols: addedCols, split: split, removedGuests: gone };
+      return { ok: true, addedRows: addedRows, addedCols: addedCols, split: split, removedGuests: gone, layoutMade: layoutMade };
     } catch (e) {
       try { veraLog_('accessSync', 'System', 'Warning', 'Access tabs couldn’t be written (' + source + '): ' + e.message, 0); } catch (x) {}
       return { ok: false, error: 'The Access tabs couldn’t be written: ' + e.message };

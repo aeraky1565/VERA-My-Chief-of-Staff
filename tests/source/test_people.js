@@ -168,9 +168,10 @@ console.log('\nThe Access tab');
   w.veraIdentify_('tok');
   const sync = run(w, 'webAccessSync_({ catalog: [{ id: "full:life/goals", area: "Life", tab: "Grow › goals" }, { id: "bad id!", area: "x" }] })');
   const full = w.__sheet('Access · Full');
+  // Rows follow the dashboard's catalog; rows it doesn't list (home, flags here) stay, at the end.
   check('the owner’s first sync splits the old tab (#261): Access · Full has the full rows, ids without "full:", and the owner’s column only (Robin is on Lite)',
-        sync.ok && sync.split === true && !!full && J(full.v.map(r => r[2])) === J(['Id', 'opens_on', 'home', 'flags', 'life/goals']) && J(full.v[0].slice(3)) === J(['Sam']) && full.v[1][3] === 'home', J(full && full.v));
-  check('…a malformed id is dropped; the new row is ticked; the checkboxes go on the person cells only', sync.addedRows === 1 && full.v[4][3] === true && J(full.boxes) === J([3, 4, 3, 1]), J(full.boxes));
+        sync.ok && sync.split === true && !!full && J(full.v.map(r => r[2])) === J(['Id', 'opens_on', 'life/goals', 'home', 'flags']) && J(full.v[0].slice(3)) === J(['Sam']) && full.v[1][3] === 'home', J(full && full.v));
+  check('…a malformed id is dropped; the new row is ticked; the checkboxes go on the person cells only', sync.addedRows === 1 && full.v[2][3] === true && J(full.boxes) === J([3, 4, 3, 1]), J(full.boxes));
   check('…Access · Lite keeps Robin’s first page; the old tab is kept as "Access (old)"', w.__sheet('Access · Lite').v[0][4] === 'Robin' && w.__sheet('Access · Lite').v[1][4] === 'overview' && !w.__sheet('Access') && w.__sheet('Access (old)') === sh);
 }
 
@@ -238,7 +239,7 @@ console.log('\nThe dashboards');
         && /const goTo=veraVersionTarget_\(d,'full',veraHomePref_\(\)\);if\(goTo\)\{veraGo_\(goTo,apiToken\);return;\}/.test(APP) && /who\.opensOn&&ok\.indexOf\(who\.opensOn\)!==-1\)\{setActiveTab\(who\.opensOn\)/.test(APP));
   // Lite's bottom bar and All screen (no top tab bar any more) open only what veraCan_ allows.
   check('lite: the main tabs filtered and the first tab', /tab === 'settings' \|\| tab === 'all'\) return true;\n\s+if \(!veraCan_\(tab\)\) return false;/.test(LITE)
-        && /const items = LITE_BAR\.filter\(b => liteCanOpen_\(b\.id, b\.sub\)\);/.test(LITE) && /const items = g\.items\.filter\(it => liteCanOpen_\(it\[2\], it\[3\]\)\);/.test(LITE) && /VERA_ACCESS = \{ dash: 'lite', hidden: hid \};/.test(LITE) && /if \(who\.opensOn && ok\.indexOf\(who\.opensOn\) !== -1\) \{ setActiveTabRaw\(who\.opensOn\)/.test(LITE));
+        && /const items = liteBarItems_\(plan\)\.filter\(b => liteCanOpen_\(b\.id, b\.sub\)\);/.test(LITE) && /: liteCanOpen_\(it\[2\], it\[3\]\)\);/.test(LITE) && /VERA_ACCESS = \{ dash: 'lite', hidden: hid \};/.test(LITE) && /if \(who\.opensOn && ok\.indexOf\(who\.opensOn\) !== -1\) \{ setActiveTabRaw\(who\.opensOn\)/.test(LITE));
   check('the lists the catalog uses match the real tab bars', (() => {
     const lite = (LITE.match(/const TOP_TABS = \[([\s\S]*?)\];/) || [])[1] || '';
     const liteIds = (lite.match(/id: '([a-z_]+)'/g) || []).map(x => x.slice(5, -1));

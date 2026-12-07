@@ -48,7 +48,8 @@ check('each subtab finds its group; an unknown one finds none',
 check('lite: Shopping, Travel and Family groups are Victoria’s own',
   ids('lite_shopping', T(['lists', 'cheat', 'coupons'])) === 'lists:lists cheat:cheat coupons:coupons'
   && ids('lite_travel', T(['trips', 'gifts'])) === 'trips:trips gifts:gifts'
-  && ids('lite_family', T(['planning', 'prescriptions', 'wishlists', 'contacts'])) === 'planning:planning health:prescriptions gifts:wishlists contacts:contacts');
+  && ids('lite_family', T(['planning', 'prescriptions', 'wishlists', 'contacts'])) === 'planning:planning gifts:wishlists contacts:contacts'
+  && ids('lite_health', T(['prescriptions', 'coverage', 'eyes'])) === 'care:prescriptions+coverage+eyes');
 
 console.log('\nwho uses it');
 check('the full dashboard puts Career, System, Life, Travel, Health and People on it',
@@ -59,9 +60,9 @@ check('the lite dashboard puts Shopping, Travel and Family on it',
 
 console.log('\nthe lite dashboard (Victoria)');
 const tops = ((LITE.match(/const TOP_TABS = \[[\s\S]*?\];/) || [''])[0].match(/id: '(\w+)'/g) || []).map(x => x.slice(5, -1));
-check('eight top tabs, Chat right after Today', tops.join() === 'overview,chat,shopping,home_front,travel,finances,family,projects', tops.join());
+check('eight top tabs, Chat right after Today', tops.join() === 'overview,chat,shopping,home_front,travel,finances,family,health,projects', tops.join());
 check('old top tabs still land in the right place',
-  /cards: \['finances', 'fin_cards'\]/.test(LITE) && /coupons: \['shopping', 'coupons'\]/.test(LITE) && /prescriptions: \['family', 'prescriptions'\]/.test(LITE)
+  /cards: \['finances', 'fin_cards'\]/.test(LITE) && /coupons: \['shopping', 'coupons'\]/.test(LITE) && /prescriptions: \['health', 'prescriptions'\]/.test(LITE)
   && /wishlists: \['family', 'wishlists'\]/.test(LITE) && /people: \['family', 'contacts'\]/.test(LITE) && /household: \['home_front', ''\]/.test(LITE)
   && /var to = sub != null && sub !== '' \? \[id, sub\] : LITE_OLD_TABS\[id\];/.test(LITE));
 // Card Hub: Shopping › Which card is the one-row list; Money › Our cards is the reference.

@@ -28,9 +28,9 @@ const CONTROLS = [
   ['Overview shows a subtab row', both("cur.tabs.length>1?h('div',{role:'tablist'", "cur.tabs.length>0?h('div',{role:'tablist'")],
   ['the full dashboard has no Groceries subtab', full("{id:'billscash',label:'🧾 Bills & cashflow'},{id:'groceries',label:'🛒 Groceries'},", "{id:'billscash',label:'🧾 Bills & cashflow'},")],
   ['the full Groceries subtab is empty', full("sub==='groceries'&&React.createElement(GroceriesCard,{apiUrl:apiUrl,apiToken:apiToken,who:'Ahmed'}),", "")],
-  ['the lite Groceries subtab is empty', b => ({ [L]: swap(b[L], "            {activeFinanceTab === 'fin_groceries' && <GroceriesCard apiUrl={apiUrl} apiToken={apiToken} who=\"Victoria\" />}\n", "") })],
+  ['the lite Groceries subtab is empty', b => ({ [L]: swap(b[L], "      case 'fin_groceries': return <GroceriesCard apiUrl={apiUrl} apiToken={apiToken} who=\"Victoria\" />;\n", "") })],
   ['Paperwork loses its icon', both("{id:'paper',label:'Paperwork',icon:'🗂️'", "{id:'paper',label:'Paperwork',icon:''")],
-  ['the lite Finances keeps the flat row', b => ({ [L]: swap(b[L], "<FinNav tabs={FINANCE_TABS} groups={FIN_GROUPS_LITE} sub={activeFinanceTab} onPick={setActiveFinanceTab} />", "<div>{FINANCE_TABS.map(t => <button key={t.id} className=\"subtab-btn\" onClick={() => setActiveFinanceTab(t.id)}>{t.label}</button>)}</div>") })],
+  ['the lite Finances keeps the flat row', b => ({ [L]: swap(b[L], "<FinNav tabs={FINANCE_TABS} groups={FIN_GROUPS_LITE} menu=\"lite_finances\" sub={activeFinanceTab} onPick={setActiveFinanceTab} />", "<div>{FINANCE_TABS.map(t => <button key={t.id} className=\"subtab-btn\" onClick={() => setActiveFinanceTab(t.id)}>{t.label}</button>)}</div>") })],
 ];
 
 const HAS_BROWSER = (() => {

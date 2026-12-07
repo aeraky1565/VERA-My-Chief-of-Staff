@@ -41,7 +41,7 @@
 var SS_NAVY_  = '#1a1a2e';
 var SS_WHITE_ = '#ffffff';
 var SS_BAND_  = '#f3f6fb';
-var SS_SKIP_  = ['Config', 'Access'];
+var SS_SKIP_  = ['Config', 'Access', 'Lite Layout'];   // Lite Layout has two header rows of its own
 
 // Tab names are matched without regard to case, the way Google's getSheetByName
 // matches them: the live sheet calls its Config tab "CONFIG", and an exact match

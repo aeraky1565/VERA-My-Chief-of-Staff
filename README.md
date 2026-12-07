@@ -4987,6 +4987,16 @@ Each person has **one version**: Full, Lite or Guest. The sign-in code says who 
 - The first time the owner opens a dashboard (or the nightly run goes), the old single **Access** tab is split, keeping every tick, and renamed **Access (old)**.
 - Moving someone to another version in People & access adds their column to the new tab, all ticked. The old column is kept in case they move back.
 
+**Every page is listed.** Each Access tab has a row for every main tab and every subtab of its dashboard, Home Front, Finances and PTO Planner included (Lite: Home, Money and Health). Unticking any of them hides it: the menus (VeraTileNav, HfNav, FinNav, PTO's buttons) leave it out and move off it when it was open.
+- The rows follow the dashboard's own order (each main tab, then its subtabs, group by group), so each section's coloured band stays together. Every sync puts them back in that order; ticks are matched by Id, so nothing is lost. Rows the dashboards no longer have stay, at the end.
+- A page that moves keeps its ticks: Lite's **Prescriptions** moved from Family to the new **Health** tab (`lite_family/prescriptions` → `lite_health/prescriptions`, via `VERA_ACCESS_WAS`).
+
+**The Lite Layout tab** (LiteLayout.js) says *where* each person's Lite pages sit; Access · Lite still says *whether* they show. VERA makes it once, filled with today's layout for everyone on Lite, and after that only reads it. Two sections:
+- **Main tabs:** Person | Main tab | Label | Icon | Order | Top row | Bottom bar. Order sets the order (top row, All). Ticking **Top row** adds a row of tabs along the top. **Bottom bar** is a slot from 1 to 4; All is always last and the middle button is the big centre one. Label and Icon rename a tab for that person.
+- **Screens:** Person | Screen | Main tab | Group | Order | Label | Note. Change **Main tab** or **Group** to move a screen (for example `shopping/cheat` → `finances`, Group `Cards`); **Order** sorts it; **Label** renames it.
+- A screen with no row stays where it is; a person with no rows gets the standard Lite. Screen ids are `<tab>/<screen>`: `shopping/lists`, `home_front/meal_plan`, `finances/budget`, `travel/trips`, `family/contacts`, `health/eyes`, and so on.
+- whoami sends the person's layout to dashboard-lite, which applies it (`liteLayoutPlan_`). A tab that gains or loses a screen is drawn with its own tiles; the others are unchanged.
+
 **Guests** are added in **System › Settings › People & access**, which is grouped *Full dashboard · Lite dashboard · Guests*. **＋ Add a guest** asks for:
 - Who (a label like *Sitter – Dec trip*).
 - **From** and **Code ends after**, which are the stay dates the guest sees.

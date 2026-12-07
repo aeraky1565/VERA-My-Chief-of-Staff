@@ -289,6 +289,13 @@
     .lite-bar-btn.on .ic { filter: none; opacity: 1; }
     .lite-bar-btn.center .ic { width: 44px; height: 44px; margin-top: -18px; border-radius: 50%; background: #c9a84c; display: grid; place-items: center;
                                filter: none; opacity: 1; box-shadow: 0 6px 14px -6px rgba(0,0,0,.6); }
+    /* The Lite Layout's top row: the main tabs ticked "Top row", one scrolling row of chips. */
+    .lite-top { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 14px; padding-bottom: 2px; scrollbar-width: none; }
+    .lite-top::-webkit-scrollbar { display: none; }
+    .lite-top-btn { flex: 0 0 auto; background: #0d1528; border: 1px solid #1c2a48; color: #aab6d6; border-radius: 999px; padding: 8px 14px; min-height: 40px;
+                    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .lite-top-btn.on { background: #1d1a0c; border-color: #c9a84c; color: #e3c46a; }
+    .lite-top-btn:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 2px; }
     .lite-bar-btn:focus-visible, .lite-tile:focus-visible, .lite-app:focus-visible, .lite-need-go:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 2px; }
     .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
     .chat-wrap { height: calc(100vh - 230px - env(safe-area-inset-bottom, 0px)); }
@@ -5555,16 +5562,25 @@ var HF_GROUPS=[
   {id:'kitchen',label:'Kitchen',icon:'🍽️',items:['meal_plan','recipes','pantry','takeouts']},
   {id:'hosting',label:'Hosting',icon:'🎉',items:['guests','gatherings','guide']},
   {id:'savings',label:'Savings',icon:'💰',items:['subscriptions','coupons','giftcards','resell']}];
+// Lite's Home: kitchen first (what she uses most), no Savings group (resell sits under Hosting).
+var HF_GROUPS_LITE=[
+  {id:'kitchen',label:'Kitchen',icon:'🍽️',items:['meal_plan','recipes','pantry','takeouts']},
+  {id:'house',label:'House',icon:'🏠',items:['household','steward','vehicles','neighborhood_watch','leaving_home']},
+  {id:'chores',label:'Chores',icon:'🧹',items:['chores','chores_for_others']},
+  {id:'hosting',label:'Hosting',icon:'🎉',items:['guests','gatherings','guide','resell']}];
 // Pure: the groups that have sections on offer, each with those sections in group order ({id,label} from tabs).
-function hfGroupsFor_(tabs,groups){var by={};(tabs||[]).forEach(function(t){by[t.id]=t;});
-  return (groups||HF_GROUPS).map(function(g){return {id:g.id,label:g.label,icon:g.icon,tabs:g.items.filter(function(id){return by[id];}).map(function(id){return by[id];})};})
+function hfGroupsFor_(tabs,groups,menu){var by={};(tabs||[]).forEach(function(t){by[t.id]=t;});
+  return (groups||HF_GROUPS).map(function(g){return {id:g.id,label:g.label,icon:g.icon,tabs:g.items.filter(function(id){return by[id]&&(!menu||veraCan_(menu+'/'+id));}).map(function(id){return by[id];})};})
     .filter(function(g){return g.tabs.length>0;});}
 // Pure: the group a section is in ('' when none).
 function hfGroupOf_(id,groups){var g=(groups||HF_GROUPS).filter(function(x){return x.items.indexOf(id)!==-1;})[0];return g?g.id:'';}
-function HfNav(props){var h=React.createElement;var groups=hfGroupsFor_(props.tabs,props.groups);
+// menu: the Access name ('home_front' full, 'lite_home_front' lite); a section that person can't see is left out.
+function HfNav(props){var h=React.createElement;var groups=hfGroupsFor_(props.tabs,props.groups,props.menu);
   var _l=React.useState({}),last=_l[0],setLast=_l[1];
   var gid=hfGroupOf_(props.sub,props.groups),cur=groups.filter(function(g){return g.id===gid;})[0]||groups[0];
   React.useEffect(function(){if(gid)setLast(function(p){if(p[gid]===props.sub)return p;var n=Object.assign({},p);n[gid]=props.sub;return n;});},[props.sub]);
+  var subHidden=!!(props.menu&&props.sub&&gid&&!veraCan_(props.menu+'/'+props.sub));
+  React.useEffect(function(){if(subHidden&&groups[0])props.onPick(groups[0].tabs[0].id);},[subHidden]);
   if(!cur)return null;
   var pickGroup=function(g){var keep=last[g.id];var to=g.tabs.some(function(t){return t.id===keep;})?keep:g.tabs[0].id;props.onPick(to);};
   return h('div',{className:'hf-nav',style:{display:'flex',flexDirection:'column',gap:10,marginBottom:14}},
@@ -5923,10 +5939,8 @@ function HfComingUp(props){var h=React.createElement;var _d=React.useState(null)
 // ---- /HfNav ----
 // ---- HomeFrontLiteTab -------------------------------------------------------
 
-function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub }) {
-  const feat = features || {};
-  // Grouped by HfNav (House, Chores, Kitchen, Hosting, Savings); Household first, and where Home Front opens.
-  const ALL_SUBTABS = [
+// Lite's Home sections (HomeFrontLiteTab, and the Lite Layout's list of screens).
+const LITE_HOME_TABS = [
     { id:'household', label:'🏡 Household' },
     { id:'steward',   label:'🛡️ Warranties & Service' },
     { id:'vehicles',  label:'🚗 Vehicles'  },
@@ -5948,6 +5962,12 @@ function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub 
     { id:'coupons',            label:'🎟️ Coupons'            },
     { id:'resell',             label:'💰 Resell'             },
   ];
+
+// bare: one section only, with no group menu (the Lite Layout put it under another tab).
+function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub, bare }) {
+  const feat = features || {};
+  // Grouped by HfNav (House, Chores, Kitchen, Hosting, Savings); Household first, and where Home Front opens.
+  const ALL_SUBTABS = LITE_HOME_TABS;
   const SUBTABS = ALL_SUBTABS.filter(function(t) {
     return !t.featureKey || feat[t.featureKey] !== false;
   });
@@ -6143,7 +6163,7 @@ function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub 
 
   return (
     <div>
-      <HfNav tabs={SUBTABS} groups={HF_GROUPS_LITE} sub={sub} onPick={setSub} />
+      {!bare && <HfNav tabs={SUBTABS} groups={HF_GROUPS_LITE} menu="lite_home_front" sub={sub} onPick={setSub} />}
 
       {sub === 'household' && (
         <>
@@ -12910,7 +12930,8 @@ var[form,setForm]=React.useState({});// Group by name
 var groups={};(profiles||[]).forEach(function(p){var n=p.name||'Unknown';if(!groups[n])groups[n]=[];groups[n].push(p);});var names=Object.keys(groups).sort();function openNew(defaultName){setForm({name:defaultName||'',passportCountry:'',passportExpiry:'',specialDocs:'',notes:''});setModal('new');}function openEdit(p){setForm(Object.assign({},p));setModal(p);}function closeModal(){setModal(null);setForm({});}async function handleSave(){if(!form.name||!form.passportCountry)return;await onSave(Object.assign({},form,{id:modal==='new'?'':modal.id}));closeModal();}var INP={width:'100%',padding:'8px 10px',borderRadius:8,background:'#0d1b3e',border:'1px solid #1e3060',color:'#dde1f0',fontSize:13};var LBL={display:'block',fontSize:11,color:'#8a9abf',marginBottom:4,textTransform:'uppercase',letterSpacing:1};return/*#__PURE__*/React.createElement("div",null,/*#__PURE__*/React.createElement("div",{className:"toolbar",style:{marginBottom:16}},/*#__PURE__*/React.createElement("button",{className:"btn btn-primary",style:{fontSize:12},onClick:function(){openNew();},disabled:busy},"＋ Add Person"),/*#__PURE__*/React.createElement("span",{className:"count-badge"},names.length," travelers")),loading&&/*#__PURE__*/React.createElement("div",{className:"loading-text"},"Loading profiles…"),!loading&&names.length===0&&/*#__PURE__*/React.createElement("div",{className:"empty-state"},/*#__PURE__*/React.createElement("div",{style:{fontSize:32,marginBottom:10}},"🛂"),/*#__PURE__*/React.createElement("div",null,"No traveler profiles yet."),/*#__PURE__*/React.createElement("div",{style:{fontSize:12,color:'#4d6080',marginTop:6}},"Add a person and their passport(s) to track expiry and enable visa checking.")),names.map(function(name){var passports=groups[name];// initials avatar
 var initials=name.split(' ').map(function(w){return w[0];}).join('').slice(0,2).toUpperCase();return/*#__PURE__*/React.createElement("div",{key:name,className:"card",style:{padding:0,marginBottom:14,overflow:'hidden'}},/*#__PURE__*/React.createElement("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'14px 18px',borderBottom:passports.length?'1px solid #1e3060':'none'}},/*#__PURE__*/React.createElement("div",{style:{display:'flex',alignItems:'center',gap:12}},/*#__PURE__*/React.createElement("div",{style:{width:36,height:36,borderRadius:'50%',background:'#1a2a4a',border:'1px solid #2a3a5a',display:'flex',alignItems:'center',justifyContent:'center',fontSize:13,fontWeight:700,color:'#5c9eff',flexShrink:0}},initials),/*#__PURE__*/React.createElement("div",{style:{fontWeight:700,color:'#dde1f0',fontSize:15}},name)),/*#__PURE__*/React.createElement("button",{onClick:function(){openNew(name);},disabled:busy,style:{padding:'5px 12px',borderRadius:8,background:'#1a2a4a',border:'1px solid #2a3a5a',color:'#8a9abf',cursor:'pointer',fontSize:12}},"＋ Passport")),passports.map(function(p,pi){var expiry=p.passportExpiry?new Date(p.passportExpiry+'T12:00:00'):null;var daysLeft=expiry?Math.ceil((expiry-new Date())/86400000):null;var expiryLabel,expiryBg,expiryColor;if(daysLeft===null){expiryLabel=null;}else if(daysLeft<0){expiryLabel='⚠ EXPIRED';expiryBg='#f8717122';expiryColor='#f87171';}else if(daysLeft<180){expiryLabel='⚠ '+daysLeft+'d left';expiryBg='#f8717122';expiryColor='#f87171';}else if(daysLeft<365){expiryLabel='Expiring · '+daysLeft+'d';expiryBg='#fbbf2422';expiryColor='#fbbf24';}else{expiryLabel='Valid · '+daysLeft+'d';expiryBg='#4ade8022';expiryColor='#4ade80';}return/*#__PURE__*/React.createElement("div",{key:p.id,style:{padding:'12px 18px',borderTop:pi>0?'1px solid #1e3060':'none',display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:12}},/*#__PURE__*/React.createElement("div",{style:{flex:1,minWidth:0}},/*#__PURE__*/React.createElement("div",{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:p.specialDocs||p.notes?6:0}},/*#__PURE__*/React.createElement(CountryFlag,{name:p.passportCountry,size:18}),/*#__PURE__*/React.createElement("span",{style:{fontSize:14,fontWeight:600,color:'#dde1f0'}},p.passportCountry),expiryLabel&&/*#__PURE__*/React.createElement("span",{style:{fontSize:11,padding:'2px 9px',borderRadius:10,background:expiryBg,color:expiryColor,border:'1px solid '+expiryColor+'55',fontWeight:600}},expiryLabel)),p.specialDocs&&/*#__PURE__*/React.createElement("div",{style:{marginBottom:p.notes?4:0}},/*#__PURE__*/React.createElement("span",{style:{fontSize:11,padding:'2px 8px',borderRadius:8,background:'#1a2a4a',color:'#8ab4f8',border:'1px solid #2a3a5a'}},"📋 ",p.specialDocs)),p.notes&&/*#__PURE__*/React.createElement("div",{style:{fontSize:12,color:'#6b7fa8',marginTop:2}},p.notes)),/*#__PURE__*/React.createElement("div",{style:{display:'flex',gap:4,flexShrink:0}},/*#__PURE__*/React.createElement("button",{onClick:function(){openEdit(p);},style:{background:'none',border:'none',color:'#5c6a8a',cursor:'pointer',fontSize:14,padding:'0 4px'},title:"Edit"},"✎"),/*#__PURE__*/React.createElement("button",{onClick:function(){if(window.confirm('Remove '+p.passportCountry+' passport for '+p.name+'?'))onDelete(p.id);},disabled:busy,style:{background:'none',border:'none',color:'#5c6a8a',cursor:'pointer',fontSize:16,padding:'0 4px'}},"×")));}));}),modal&&/*#__PURE__*/React.createElement("div",{className:"modal-overlay",onClick:closeModal},/*#__PURE__*/React.createElement("div",{className:"modal-box",style:{maxWidth:440},onClick:function(e){e.stopPropagation();}},/*#__PURE__*/React.createElement("div",{style:{fontWeight:700,fontSize:15,color:'#dde1f0',marginBottom:16}},modal==='new'?'Add Passport':'Edit Passport'),/*#__PURE__*/React.createElement("div",{style:{marginBottom:12}},/*#__PURE__*/React.createElement("label",{style:LBL},"Person Name *"),/*#__PURE__*/React.createElement("input",{value:form.name||'',placeholder:"e.g. Ahmed",onChange:function(e){var v=e.target.value;setForm(function(p){return Object.assign({},p,{name:v});});},style:INP})),/*#__PURE__*/React.createElement("div",{style:{marginBottom:12}},/*#__PURE__*/React.createElement("label",{style:LBL},"Passport Country *"),/*#__PURE__*/React.createElement("input",{value:form.passportCountry||'',placeholder:"e.g. Egypt",onChange:function(e){var v=e.target.value;setForm(function(p){return Object.assign({},p,{passportCountry:v});});},style:INP})),/*#__PURE__*/React.createElement("div",{style:{marginBottom:12}},/*#__PURE__*/React.createElement("label",{style:LBL},"Expiry Date"),/*#__PURE__*/React.createElement("input",{type:"date",value:form.passportExpiry||'',onChange:function(e){var v=e.target.value;setForm(function(p){return Object.assign({},p,{passportExpiry:v});});},style:INP})),/*#__PURE__*/React.createElement("div",{style:{marginBottom:12}},/*#__PURE__*/React.createElement("label",{style:LBL},"Special Docs"),/*#__PURE__*/React.createElement("input",{value:form.specialDocs||'',placeholder:"e.g. US Green Card, UK Ancestry Visa",onChange:function(e){var v=e.target.value;setForm(function(p){return Object.assign({},p,{specialDocs:v});});},style:INP})),/*#__PURE__*/React.createElement("div",{style:{marginBottom:20}},/*#__PURE__*/React.createElement("label",{style:LBL},"Notes"),/*#__PURE__*/React.createElement("textarea",{value:form.notes||'',placeholder:"e.g. Renewed 2024",onChange:function(e){var v=e.target.value;setForm(function(p){return Object.assign({},p,{notes:v});});},rows:2,style:Object.assign({},INP,{resize:'vertical'})})),/*#__PURE__*/React.createElement("div",{style:{display:'flex',gap:8,justifyContent:'flex-end'}},/*#__PURE__*/React.createElement("button",{type:"button",onClick:closeModal,style:{padding:'7px 16px',borderRadius:8,background:'#1e2a3a',border:'1px solid #2a3a4a',color:'#6b7fa8',cursor:'pointer',fontSize:13}},"Cancel"),/*#__PURE__*/React.createElement("button",{type:"button",disabled:busy||!form.name||!form.passportCountry,onClick:handleSave,style:{padding:'7px 16px',borderRadius:8,background:'#5c9eff',border:'none',color:'#fff',fontWeight:600,fontSize:13,cursor:busy||!form.name||!form.passportCountry?'not-allowed':'pointer',opacity:busy||!form.name||!form.passportCountry?0.5:1}},busy?'Saving…':'Save')))));}
 
-function TravelLiteTab({ apiUrl, apiToken, openSub }) {
+// bare: one screen only, with no tile menu (the Lite Layout put it under another tab).
+function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
   const [pto, setPto]               = useState(null);
   const [ptoLoading, setPtoLoading] = useState(false);
   const [itineraries, setItineraries]   = useState({});
@@ -13299,7 +13320,7 @@ function TravelLiteTab({ apiUrl, apiToken, openSub }) {
       {/* ARIA's "book now" lives here now, at the top of Trips (it was a banner on Today). */}
       <AriaBookBanner apiUrl={apiUrl} apiToken={apiToken} />
 
-      <VeraTileNav name="lite_travel" label="Travel" tabs={LITE_TRAVEL_TABS} sub={travSub} onPick={setTravSub} />
+      {!bare && <VeraTileNav name="lite_travel" label="Travel" tabs={LITE_TRAVEL_TABS} sub={travSub} onPick={setTravSub} />}
 
       {travSub === 'countries' && (
         <CountriesVisitedPanel
@@ -15606,8 +15627,15 @@ var VN_GROUPS={
   // dashboard-lite (Victoria): only what she uses, one tap down
   lite_shopping:[{id:'lists',label:'Lists',icon:'🛒',items:['lists']},{id:'cheat',label:'Which card',icon:'💳',items:['cheat']},{id:'coupons',label:'Coupons',icon:'🎟️',items:['coupons']}],
   lite_travel:[{id:'trips',label:'My Trips',icon:'✈️',items:['trips']},{id:'bucketlist',label:'Bucket List',icon:'🪣',items:['bucketlist']},{id:'travelers',label:'Travelers',icon:'🎒',items:['profiles','bags']},{id:'gifts',label:'Gifts',icon:'🎁',items:['gifts']}],
-  lite_family:[{id:'planning',label:'Planning',icon:'👶',items:['planning']},{id:'health',label:'Health',icon:'💊',items:['prescriptions']},
-    {id:'gifts',label:'Gifts',icon:'🎄',items:['wishlists']},{id:'contacts',label:'Contacts',icon:'📒',items:['contacts']}]};
+  lite_family:[{id:'planning',label:'Planning',icon:'👶',items:['planning']},
+    {id:'gifts',label:'Gifts',icon:'🎄',items:['wishlists']},{id:'contacts',label:'Contacts',icon:'📒',items:['contacts']}],
+  lite_health:[{id:'care',label:'Care',icon:'🩺',items:['prescriptions','coverage','eyes']}]};
+// PTO Planner's subtabs, for the Access tab (PTOTab draws its own buttons).
+var VERA_PTO_GROUPS=[{id:'pto',label:'PTO',icon:'🌴',items:['ahmed','victoria','nextyear']}];
+// A row that moved: its new Access id ← the old one, so its ticks follow it (Prescriptions left Family for Health).
+var VERA_ACCESS_WAS={'lite:lite_health/prescriptions':'lite_family/prescriptions'};
+// The menus that don't live in VN_GROUPS (their own navs): Home Front, Finances and PTO; Lite's Home and Money.
+function veraAccessMenus_(dash){return dash==='lite'?{lite_home_front:HF_GROUPS_LITE,lite_finances:FIN_GROUPS_LITE}:{home_front:HF_GROUPS,finances:FIN_GROUPS,pto:VERA_PTO_GROUPS};}
 // What this person may see (#218): set from whoami as {dash:'full'|'lite',hidden:{id:true}}; unset = everything.
 // Ids are '<dash>:<tab>' for a main tab and '<dash>:<menu>/<subtab>' for a subtab (the Access tab's Id column).
 var VERA_ACCESS=null;
@@ -15615,9 +15643,13 @@ var VERA_ACCESS=null;
 var VERA_FEATURE_OFF=null;
 function veraCan_(id){if(VERA_FEATURE_OFF&&VERA_FEATURE_OFF[id])return false;var a=VERA_ACCESS;return !(a&&a.hidden&&a.hidden[a.dash+':'+id]);}
 // The tabs this dashboard has, for the Access tab: mains [{id,label}] plus every menu's subtabs.
-function veraAccessCatalog_(dash,mains){var out=[],lab={};(mains||[]).forEach(function(m){lab[m.id]=m.label;out.push({id:dash+':'+m.id,area:m.label,tab:'(main tab)'});});
-  Object.keys(VN_GROUPS).forEach(function(name){if((name.indexOf('lite_')===0)!==(dash==='lite'))return;var area=lab[name.replace(/^lite_/,'')]||name.replace(/^lite_/,'');
-    VN_GROUPS[name].forEach(function(g){g.items.forEach(function(id){out.push({id:dash+':'+name+'/'+id,area:area,tab:g.label+' › '+id.replace(/_/g,' ')});});});});return out;}
+// In the dashboard's order: every main tab, then each main tab's subtabs in turn, so a section's rows sit together.
+function veraAccessCatalog_(dash,mains){var out=[],done={},menus=veraAccessMenus_(dash),pre=dash==='lite'?'lite_':'';
+  (mains||[]).forEach(function(m){out.push({id:dash+':'+m.id,area:m.label,tab:'(main tab)'});});
+  var add=function(name,area){if(done[name])return;done[name]=true;(menus[name]||VN_GROUPS[name]||[]).forEach(function(g){g.items.forEach(function(id){
+    var e={id:dash+':'+name+'/'+id,area:area,tab:g.label+' › '+id.replace(/_/g,' ')};if(VERA_ACCESS_WAS[e.id])e.was=VERA_ACCESS_WAS[e.id];out.push(e);});});};
+  (mains||[]).forEach(function(m){add(pre+m.id,m.label);});
+  Object.keys(VN_GROUPS).forEach(function(name){if((name.indexOf('lite_')===0)===(dash==='lite'))add(name,name.replace(/^lite_/,''));});return out;}
 // Pure: the groups that have subtabs on offer, each with those subtabs in group order ({id,label} from tabs).
 function vnGroupsFor_(name,tabs){var by={};(tabs||[]).forEach(function(t){by[t.id]=t;});
   return (VN_GROUPS[name]||[]).map(function(g){return {id:g.id,label:g.label,icon:g.icon,tabs:g.items.filter(function(id){return by[id]&&veraCan_(name+'/'+id);}).map(function(id){return by[id];})};})
@@ -15728,25 +15760,18 @@ const TOP_TABS = [
   { id: 'travel',        label: '✈️ Travel'   },
   { id: 'finances',      label: '💰 Money'    },
   { id: 'family',        label: '👪 Family'   },
+  { id: 'health',        label: '🩺 Health'   },
   { id: 'projects',      label: '🏗️ Projects' },
 ];
-const LITE_OLD_TABS = { cards: ['finances', 'fin_cards'], coupons: ['shopping', 'coupons'], prescriptions: ['family', 'prescriptions'],
+const LITE_OLD_TABS = { cards: ['finances', 'fin_cards'], coupons: ['shopping', 'coupons'], prescriptions: ['health', 'prescriptions'],
   wishlists: ['family', 'wishlists'], people: ['family', 'contacts'], household: ['home_front', ''] };
 const LITE_SHOP_TABS = [{ id: 'lists', label: '🛒 Lists' }, { id: 'cheat', label: '🥇 Which card' }, { id: 'coupons', label: '🎟️ Coupons' }];
-const LITE_FAMILY_TABS = [{ id: 'planning', label: '👶 Family Planning' }, { id: 'coverage', label: '🩺 Coverage' }, { id: 'eyes', label: '👓 Eyes' }, { id: 'prescriptions', label: '💊 Prescriptions' }, { id: 'wishlists', label: '🎄 Wish Lists' }, { id: 'contacts', label: '📒 Address Book' }];
+const LITE_FAMILY_TABS = [{ id: 'planning', label: '👶 Family Planning' }, { id: 'wishlists', label: '🎄 Wish Lists' }, { id: 'contacts', label: '📒 Address Book' }];
+// Health: prescriptions, insurance coverage and eyes, together (they were under Family).
+const LITE_HEALTH_TABS = [{ id: 'prescriptions', label: '💊 Prescriptions' }, { id: 'coverage', label: '🩺 Coverage' }, { id: 'eyes', label: '👓 Eyes' }];
 const LITE_TRAVEL_TABS = [{ id: 'trips', label: '✈️ My Trips' }, { id: 'bucketlist', label: '🪣 Bucket List' }, { id: 'profiles', label: '👤 Profiles' }, { id: 'bags', label: '🧳 Our bags' }, { id: 'gifts', label: '🎁 Gifts' }];
 // Home Front, her way: Kitchen first; Coupons lives in Shopping, so Resell joins Hosting.
-const HF_GROUPS_LITE = [
-  { id: 'kitchen', label: 'Kitchen', icon: '🍽️', items: ['meal_plan', 'recipes', 'pantry', 'takeouts'] },
-  { id: 'house',   label: 'House',   icon: '🏠', items: ['household', 'steward', 'vehicles', 'neighborhood_watch', 'leaving_home'] },
-  { id: 'chores',  label: 'Chores',  icon: '🧹', items: ['chores', 'chores_for_others'] },
-  { id: 'hosting', label: 'Hosting', icon: '🎉', items: ['guests', 'gatherings', 'guide', 'resell'] }];
-// Money, her way: what this month costs, what we're saving toward, and the cards.
-const FIN_GROUPS_LITE = [
-  { id: 'month',  label: 'This month', icon: '🗓️', hint: 'where we stand', items: ['summary', 'budget', 'billscash', 'groceries', 'phone'] },
-  { id: 'saving', label: 'Saving',     icon: '🎯', hint: 'building toward', items: ['goals', 'planned', 'hsafsa', 'networth'] },
-  { id: 'cards',  label: 'Cards',      icon: '💳', hint: 'perks and rewards', items: ['cards'] },
-  { id: 'paper',  label: 'Paperwork',  icon: '🗂️', hint: 'set up once', items: ['accounts', 'contracts', 'tax'] }];
+// HF_GROUPS_LITE and FIN_GROUPS_LITE live in the shared HfNav and FinNav blocks (the full dashboard lists them in Access · Lite).
 
 // ---- BudgetEngine (Finances › Budget, issue #226) — SHARED VERBATIM by Budget.js, docs/app.js and docs/dashboard-lite.html ----
 // Reads the budget tracker's Household Split tab BY LABEL (never by cell position) and works the figures
@@ -16762,20 +16787,29 @@ var FIN_GROUPS=[
   {id:'day',label:'Day to day',icon:'🗓️',hint:'this month',items:['budget','billscash','groceries','phone']},
   {id:'long',label:'Long term',icon:'📈',hint:'building toward',items:['networth','goals','planned','hsafsa']},
   {id:'paper',label:'Paperwork',icon:'🗂️',hint:'set up once',items:['accounts','cards','contracts','tax']}];
+// Lite's Money, her way: what this month costs, what we're saving toward, and the cards.
+var FIN_GROUPS_LITE=[
+  {id:'month',label:'This month',icon:'🗓️',hint:'where we stand',items:['summary','budget','billscash','groceries','phone']},
+  {id:'saving',label:'Saving',icon:'🎯',hint:'building toward',items:['goals','planned','hsafsa','networth']},
+  {id:'cards',label:'Cards',icon:'💳',hint:'perks and rewards',items:['cards']},
+  {id:'paper',label:'Paperwork',icon:'🗂️',hint:'set up once',items:['accounts','contracts','tax']}];
 // Pure: a tab id's key ('fin_budget' → 'budget').
 function finKey_(id){return String(id||'').replace(/^fin_/,'');}
 // Pure: the groups that have subtabs on offer, each with those tabs in group order ({id,label} from tabs).
-function finGroupsFor_(tabs,groups){var by={};(tabs||[]).forEach(function(t){by[finKey_(t.id)]=t;});
-  return (groups||FIN_GROUPS).map(function(g){return {id:g.id,label:g.label,icon:g.icon,hint:g.hint,tabs:g.items.filter(function(k){return by[k];}).map(function(k){return by[k];})};})
+function finGroupsFor_(tabs,groups,menu){var by={};(tabs||[]).forEach(function(t){by[finKey_(t.id)]=t;});
+  return (groups||FIN_GROUPS).map(function(g){return {id:g.id,label:g.label,icon:g.icon,hint:g.hint,tabs:g.items.filter(function(k){return by[k]&&(!menu||veraCan_(menu+'/'+k));}).map(function(k){return by[k];})};})
     .filter(function(g){return g.tabs.length>0;});}
 // Pure: the group a tab id is in ('' when none).
 function finGroupOf_(id,groups){var k=finKey_(id);var g=(groups||FIN_GROUPS).filter(function(x){return x.items.indexOf(k)!==-1;})[0];return g?g.id:'';}
 function finLastRead_(){try{var v=JSON.parse(localStorage.getItem('vera_fin_last')||'{}');return v&&typeof v==='object'?v:{};}catch(e){return {};}}
 function finLastWrite_(v){try{localStorage.setItem('vera_fin_last',JSON.stringify(v));}catch(e){}}
-function FinNav(props){var h=React.createElement;var groups=finGroupsFor_(props.tabs,props.groups);
+// menu: the Access name ('finances' full, 'lite_finances' lite); a subtab that person can't see is left out.
+function FinNav(props){var h=React.createElement;var groups=finGroupsFor_(props.tabs,props.groups,props.menu);
   var _l=React.useState(finLastRead_),last=_l[0],setLast=_l[1];
   var gid=finGroupOf_(props.sub,props.groups),cur=groups.filter(function(g){return g.id===gid;})[0]||groups[0];
   React.useEffect(function(){if(gid)setLast(function(p){if(p[gid]===props.sub)return p;var n=Object.assign({},p);n[gid]=props.sub;finLastWrite_(n);return n;});},[props.sub]);
+  var subHidden=!!(props.menu&&props.sub&&gid&&!veraCan_(props.menu+'/'+finKey_(props.sub)));
+  React.useEffect(function(){if(subHidden&&groups[0])props.onPick(groups[0].tabs[0].id);},[subHidden]);
   if(!cur)return null;
   var pickGroup=function(g){var keep=last[g.id];var to=g.tabs.some(function(t){return t.id===keep;})?keep:g.tabs[0].id;props.onPick(to);};
   return h('div',{className:'fin-nav',style:{display:'flex',flexDirection:'column',gap:10,marginBottom:16}},
@@ -16959,15 +16993,141 @@ const LITE_ALL_GROUPS = [
   { label: 'Home',     items: [['🍽️', 'Kitchen', 'home_front', 'meal_plan'], ['🏠', 'House', 'home_front', 'household'], ['🧹', 'Chores', 'home_front', 'chores'], ['🎉', 'Hosting', 'home_front', 'guests']] },
   { label: 'Money',    items: [['🗓️', 'This month', 'finances', 'fin_summary'], ['🎯', 'Saving', 'finances', 'fin_goals'], ['📇', 'Our cards', 'finances', 'fin_cards'], ['📈', 'Net worth', 'finances', 'fin_networth'], ['🧾', 'Bills', 'finances', 'fin_billscash'], ['🗂️', 'Paperwork', 'finances', 'fin_accounts']] },
   { label: 'Travel',   items: [['✈️', 'My trips', 'travel', 'trips'], ['🪣', 'Bucket list', 'travel', 'bucketlist'], ['👤', 'Profiles', 'travel', 'profiles'], ['🎁', 'Gifts', 'travel', 'gifts']] },
-  { label: 'Family',   items: [['👶', 'Planning', 'family', 'planning'], ['💊', 'Prescriptions', 'family', 'prescriptions'], ['🎄', 'Wish lists', 'family', 'wishlists'], ['📒', 'Addresses', 'family', 'contacts']] },
+  { label: 'Family',   items: [['👶', 'Planning', 'family', 'planning'], ['🎄', 'Wish lists', 'family', 'wishlists'], ['📒', 'Addresses', 'family', 'contacts']] },
+  { label: 'Health',   items: [['💊', 'Prescriptions', 'health', 'prescriptions'], ['🩺', 'Coverage', 'health', 'coverage'], ['👓', 'Eyes', 'health', 'eyes']] },
   { label: 'More',     items: [['🏗️', 'Projects', 'projects', ''], ['⚙️', 'Settings', 'settings', '']] },
 ];
 // Pure: may this person open [tab, sub]? The tab, and a subtab that People & access lists (lite_<tab>/<sub>).
+// Home and Money have their own groups (HF_GROUPS_LITE, FIN_GROUPS_LITE; Money's ids carry fin_).
+function liteAccessId_(tab, sub) {
+  if (!sub) return '';
+  var nav = 'lite_' + tab, key = tab === 'finances' ? finKey_(sub) : sub;
+  var groups = VN_GROUPS[nav] || veraAccessMenus_('lite')[nav] || [];
+  return groups.some(function(g) { return g.items.indexOf(key) !== -1; }) ? nav + '/' + key : '';
+}
 function liteCanOpen_(tab, sub) {
   if (tab === 'settings' || tab === 'all') return true;
   if (!veraCan_(tab)) return false;
-  var nav = 'lite_' + tab;
-  return !sub || !vnGroupOf_(nav, sub) || veraCan_(nav + '/' + sub);
+  var id = liteAccessId_(tab, sub);
+  return !id || veraCan_(id);
+}
+
+// ---- Lite Layout (lite only): each person's tab order, top row, bottom bar and where screens sit ----
+// The Lite Layout tab in the VERA sheet (LiteLayout.js) comes with whoami as { mains, screens }.
+// Access · Lite still decides whether a screen shows (by its own Id, wherever it sits); this only moves it.
+const LITE_SCREEN_TABS = ['shopping', 'home_front', 'travel', 'finances', 'family', 'health'];
+// Pure: "💊 Prescriptions" → ['💊', 'Prescriptions'] (no icon: ['', label]).
+function liteSplitLabel_(label) {
+  var s = String(label || ''), i = s.indexOf(' ');
+  return i > 0 && !/[A-Za-z0-9]/.test(s.slice(0, i)) ? [s.slice(0, i), s.slice(i + 1)] : ['', s];
+}
+// Pure: every Lite screen in its standard place: { key: 'tab/screen', tab, sub (the tab's own id), label, icon, group: { label, icon }, n }.
+function liteScreens_() {
+  var src = { shopping: [VN_GROUPS.lite_shopping, LITE_SHOP_TABS], home_front: [HF_GROUPS_LITE, LITE_HOME_TABS], travel: [VN_GROUPS.lite_travel, LITE_TRAVEL_TABS],
+    finances: [FIN_GROUPS_LITE, FINANCE_TABS], family: [VN_GROUPS.lite_family, LITE_FAMILY_TABS], health: [VN_GROUPS.lite_health, LITE_HEALTH_TABS] };
+  var out = [];
+  LITE_SCREEN_TABS.forEach(function(tab) {
+    var n = 0;
+    (src[tab][0] || []).forEach(function(g) { g.items.forEach(function(k) {
+      var t = (src[tab][1] || []).filter(function(x) { return (tab === 'finances' ? finKey_(x.id) : x.id) === k; })[0];
+      if (!t) return;
+      var sp = liteSplitLabel_(t.label);
+      out.push({ key: tab + '/' + k, tab: tab, sub: t.id, label: t.label, icon: sp[0] || g.icon, group: { label: g.label, icon: g.icon }, n: ++n });
+    }); });
+  });
+  return out;
+}
+// Pure: a [tab, sub] the way the rest of Lite names it → the screen's key ('finances/budget'), or ''.
+function liteScreenKey_(tab, sub) { return sub ? tab + '/' + (tab === 'finances' ? finKey_(sub) : sub) : ''; }
+// Pure: may this person see this screen (its own Access row, wherever it sits)?
+function liteScreenCan_(s) { var id = liteAccessId_(s.tab, s.sub); return !id || veraCan_(id); }
+/**
+ * Pure: a person's layout → what Lite draws, or null (no layout: the standard Lite).
+ *   mains: [{ id, label, icon, top, bar }] in their order; top: those on the top row; bar: the bottom bar's
+ *   buttons (null: the standard bar); tabs[tab]: { changed, groups: [{ id, label, icon, items: [key] }], labels };
+ *   where[key]: the tab a screen sits under; byKey[key]: the screen.
+ * A tab is "changed" when a screen moved into or out of it, changed group or label, or changed order.
+ */
+function liteLayoutPlan_(layout, can) {
+  if (!layout || (!(layout.mains || []).length && !(layout.screens || []).length)) return null;
+  can = can || function() { return true; };
+  var screens = liteScreens_(), byKey = {}, place = {}, where = {};
+  screens.forEach(function(s) { byKey[s.key] = s; place[s.key] = { tab: s.tab, group: s.group.label, order: null, label: '' }; });
+  (layout.screens || []).forEach(function(r) {
+    var s = byKey[r.screen];
+    if (!s) return;
+    var tab = LITE_SCREEN_TABS.indexOf(r.main) !== -1 ? r.main : s.tab;
+    place[s.key] = { tab: tab, group: String(r.group || '').trim() || (tab === s.tab ? s.group.label : liteSplitLabel_(s.label)[1]), order: r.order != null ? r.order : null, label: String(r.label || '').trim() };
+  });
+  var tabs = {};
+  LITE_SCREEN_TABS.forEach(function(t) {
+    var rank = function(s) { var p = place[s.key]; return p.order != null ? p.order : (s.tab === t ? s.n : 1000 + s.n); };
+    var mine = screens.filter(function(s) { if (place[s.key].tab === t) where[s.key] = t; return place[s.key].tab === t && can(s); })
+      .sort(function(a, b) { return rank(a) - rank(b) || (a.tab === t ? a.n : 1000 + a.n) - (b.tab === t ? b.n : 1000 + b.n); });
+    var changed = screens.some(function(s) { var p = place[s.key];
+      return (s.tab === t || p.tab === t) && (p.tab !== s.tab || p.group.toLowerCase() !== s.group.label.toLowerCase() || p.label || (p.order != null && p.order !== s.n)); });
+    var groups = [], gi = {}, labels = {};
+    mine.forEach(function(s) {
+      var gl = place[s.key].group, gk = gl.toLowerCase();
+      if (!(gk in gi)) {
+        var std = screens.filter(function(x) { return x.tab === t && x.group.label.toLowerCase() === gk; })[0];
+        gi[gk] = groups.length;
+        groups.push({ id: 'g' + groups.length, label: gl, icon: std ? std.group.icon : s.icon, items: [] });
+      }
+      groups[gi[gk]].items.push(s.key);
+      labels[s.key] = place[s.key].label ? (liteSplitLabel_(s.label)[0] ? liteSplitLabel_(s.label)[0] + ' ' : '') + place[s.key].label : s.label;
+    });
+    tabs[t] = { changed: changed, groups: groups, labels: labels };
+  });
+  var rows = {};
+  (layout.mains || []).forEach(function(m) { if (m && m.id && !rows[m.id]) rows[m.id] = m; });
+  var mains = TOP_TABS.map(function(t, i) {
+    var sp = liteSplitLabel_(t.label), r = rows[t.id];
+    return { id: t.id, label: (r && r.label) || sp[1], icon: (r && r.icon) || sp[0], order: r && r.order != null ? r.order : 1000 + i, i: i, top: !!(r && r.top), bar: r && r.bar ? r.bar : null };
+  }).sort(function(a, b) { return a.order - b.order || a.i - b.i; });
+  var bar = null;
+  if ((layout.mains || []).length) {
+    var subs = {};
+    LITE_BAR.forEach(function(b) { if (b.sub) subs[b.id] = b.sub; });
+    bar = mains.filter(function(m) { return m.bar; }).sort(function(a, b) { return a.bar - b.bar || a.order - b.order; }).slice(0, 4)
+      .map(function(m) { return { id: m.id, sub: subs[m.id], icon: m.icon, label: m.label }; });
+  }
+  return { mains: mains, top: mains.filter(function(m) { return m.top; }), bar: bar, tabs: tabs, where: where, byKey: byKey };
+}
+// Pure: the bottom bar's buttons: the layout's (then All), or the standard bar. An odd count puts the middle one in the centre.
+function liteBarItems_(plan) {
+  if (!plan || !plan.bar) return LITE_BAR;
+  var items = plan.bar.concat([{ id: 'all', icon: '▦', label: 'All' }]);
+  return items.map(function(b, i) { return Object.assign({}, b, { center: items.length % 2 === 1 && items.length > 2 && i === (items.length - 1) / 2 }); });
+}
+// Pure: All's sections from a layout: each main tab's groups (opening its first screen), then More.
+function liteAllGroups_(plan) {
+  if (!plan) return LITE_ALL_GROUPS;
+  var out = [], more = [];
+  plan.mains.forEach(function(m) {
+    var t = plan.tabs[m.id];
+    if (!t) { if (m.id !== 'overview') more.push([m.icon, m.label, m.id, '']); return; }
+    var items = t.groups.map(function(g) { var s = plan.byKey[g.items[0]]; return [g.icon, g.label, s.tab, s.sub]; });
+    if (items.length) out.push({ label: m.label, tab: m.id, items: items });
+  });
+  more.push(['⚙️', 'Settings', 'settings', '']);
+  out.push({ label: 'More', items: more });
+  return out;
+}
+/** The top row: the main tabs the layout ticked "Top row", in its order. */
+function LiteTopRow({ items, active, onGo }) {
+  const shown = (items || []).filter(m => veraCan_(m.id));
+  if (!shown.length) return null;
+  return (
+    <nav className="lite-top" aria-label="Main tabs">
+      {shown.map(m => (
+        <button key={m.id} type="button" className={'lite-top-btn' + (active === m.id ? ' on' : '')} data-top={m.id}
+          aria-current={active === m.id ? 'page' : undefined} onClick={() => onGo(m.id)}>
+          <span aria-hidden="true">{m.icon}</span> {m.label}
+        </button>
+      ))}
+    </nav>
+  );
 }
 // ---- NeedsYou (lite Today and the full Home: what's due soonest) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // Pure: days from today to a 'yyyy-MM-dd…' date (local calendar days), or null.
@@ -17007,7 +17167,7 @@ function liteNeedsYou_(d, now) {
     if (String(x.active || 'Yes') !== 'Yes' || String(x.person || '') !== String(d.who || 'Victoria')) return;
     var n = liteDays_(String(x.refillDate || '').slice(0, 10), now);
     if (n == null || n > 7) return;
-    out.push({ kind: 'rx', id: String(x.id || ''), title: 'Refill ' + (x.medication || 'a prescription'), sub: [x.dosage, x.pharmacy].filter(Boolean).join(' · ') || 'Prescription', days: n, tick: false, go: ['family', 'prescriptions'] });
+    out.push({ kind: 'rx', id: String(x.id || ''), title: 'Refill ' + (x.medication || 'a prescription'), sub: [x.dosage, x.pharmacy].filter(Boolean).join(' · ') || 'Prescription', days: n, tick: false, go: ['health', 'prescriptions'] });
   });
   ((d.chores || {}).chores || []).forEach(function(x) {
     var u = x.upkeep;
@@ -17077,7 +17237,7 @@ function liteTiles_(d, stores, now) {
     if (next) { fl = 'Refill ' + next.r.medication + ' · ' + (next.n < 0 ? 'overdue' : next.n === 0 ? 'today' : next.n === 1 ? 'tomorrow' : next.n <= 6 ? wd(next.n) : next.r.refillDate.slice(5, 10).replace('-', '/')); fhot = next.n <= 3; }
     else fl = act.length ? act.length + ' active prescription' + (act.length === 1 ? '' : 's') : 'Planning, prescriptions, wish lists';
   }
-  T.push({ id: 'family', tab: 'family', sub: next && d.rx ? 'prescriptions' : 'planning', icon: '👪', title: 'Family', line: fl, hot: fhot });
+  T.push({ id: 'family', tab: next && d.rx ? 'health' : 'family', sub: next && d.rx ? 'prescriptions' : 'planning', icon: '👪', title: 'Family', line: fl, hot: fhot });
   var cl = null, chot = false;
   if (d.coupons) {
     var ex = (d.coupons.coupons || []).map(function(x) { return liteDays_(x.Expires || x.expires, now); }).filter(function(n) { return n != null && n >= 0 && n <= 7; });
@@ -17090,8 +17250,8 @@ function liteTiles_(d, stores, now) {
 }
 
 /** The bottom bar: Today, Lists, Chat, Trips and All. A tab this person can't see has no button. */
-function LiteBottomBar({ active, onGo }) {
-  const items = LITE_BAR.filter(b => liteCanOpen_(b.id, b.sub));
+function LiteBottomBar({ active, onGo, plan }) {
+  const items = liteBarItems_(plan).filter(b => liteCanOpen_(b.id, b.sub));
   return (
     <nav className="lite-bar" aria-label="Sections">
       <div className="lite-bar-in" style={{ '--n': items.length }}>
@@ -17107,12 +17267,13 @@ function LiteBottomBar({ active, onGo }) {
 }
 
 /** All: every area in one grid, grouped; each opens its tab and subtab. Your assistants sit at the end. */
-function LiteAllView({ onOpen, status }) {
+function LiteAllView({ onOpen, status, plan }) {
   return (
     <div className="lite-all">
       <div className="lite-hello"><div><small>Everything in VERA</small><h2>All</h2></div></div>
-      {LITE_ALL_GROUPS.map(g => {
-        const items = g.items.filter(it => liteCanOpen_(it[2], it[3]));
+      {liteAllGroups_(plan).map(g => {
+        if (g.tab && !veraCan_(g.tab)) return null;
+        const items = g.items.filter(it => plan ? (it[2] === 'settings' || veraCan_(it[2]) || plan.where[liteScreenKey_(it[2], it[3])] === g.tab) : liteCanOpen_(it[2], it[3]));
         if (!items.length) return null;
         return (
           <div key={g.label}>
@@ -17321,6 +17482,7 @@ function App() {
   const [activeTab,       setActiveTabRaw]    = useState('overview');
   const [shopSub,   setShopSub]   = useState('lists');
   const [familySub, setFamilySub] = useState('planning');
+  const [healthSub, setHealthSub] = useState('prescriptions');
   // Travel and Home keep their own subtab; the bar and All ask them to open one ({ id, at }).
   const [travOpen, setTravOpen] = useState(null);
   const [homeOpen, setHomeOpen] = useState(null);
@@ -17331,16 +17493,28 @@ function App() {
     if (id === 'settings') { setShowSettings(true); return; }
     try { window.scrollTo(0, 0); } catch (e) {}
     if (!to) { setActiveTabRaw(id); return; }
+    // The Lite Layout may have put this screen under another tab, or re-arranged its own.
+    var lk = plan ? liteScreenKey_(to[0], to[1]) : '', at = lk && plan.where[lk];
+    if (at && (at !== to[0] || plan.tabs[at].changed)) { setActiveTabRaw(at); setLaySub(function(p) { var n = Object.assign({}, p); n[at] = lk; return n; }); return; }
     setActiveTabRaw(to[0]);
     if (to[0] === 'finances') setActiveFinanceTab(to[1]);
     if (to[0] === 'shopping') setShopSub(to[1]);
     if (to[0] === 'family') setFamilySub(to[1]);
+    if (to[0] === 'health') setHealthSub(to[1]);
     if (to[0] === 'travel' && to[1]) setTravOpen({ id: to[1], at: Date.now() });
     if (to[0] === 'home_front' && to[1]) setHomeOpen({ id: to[1], at: Date.now() });
   };
   const [activeFinanceTab, setActiveFinanceTab] = useState('fin_summary');
   // Who's signed in (#218): their hidden tabs and first tab. Before whoami answers, everything shows.
   const [who, setWho] = useState(null);
+  // Their Lite Layout (LiteLayout.js): null is the standard Lite. laySub: the screen open in each re-arranged tab.
+  const [layout, setLayout] = useState(null);
+  const [laySub, setLaySub] = useState({});
+  const plan = React.useMemo(() => liteLayoutPlan_(layout, liteScreenCan_), [layout, who]);
+  if (plan) LITE_SCREEN_TABS.forEach(t => { VN_GROUPS['lay_' + t] = plan.tabs[t].groups; });
+  const lay = t => !!(plan && plan.tabs[t] && plan.tabs[t].changed);
+  const layCur = t => { const g = plan.tabs[t].groups, keys = [].concat.apply([], g.map(x => x.items)); return keys.indexOf(laySub[t]) !== -1 ? laySub[t] : keys[0]; };
+  const layTabs = t => [].concat.apply([], plan.tabs[t].groups.map(g => g.items)).map(k => ({ id: k, label: plan.tabs[t].labels[k] }));
   useEffect(() => {
     if (!apiUrl || !apiToken) return;
     let live = true;
@@ -17352,6 +17526,7 @@ function App() {
       // #261: a Full person or a guest is sent quietly to their own version; the owner stays.
       const goTo = veraVersionTarget_(d, 'lite', veraHomePref_());
       if (goTo) { veraGo_(goTo, apiToken); return; }
+      setLayout(d.layout || null);
       setWho(d);
     }).catch(() => { VERA_ACCESS = null; });
     return () => { live = false; };
@@ -17490,6 +17665,63 @@ function App() {
     }
   }
 
+  // Screens the Lite Layout can put under any tab: the lists (with the app's handlers), Money's screens, and the rest.
+  const shopListsEl = (
+    <React.Fragment>
+      <GroceryRunButton apiUrl={apiUrl} apiToken={apiToken} who="Victoria" variant="tile" />
+      <ShoppingTab
+        grocery={{ apiUrl, apiToken, who: 'Victoria' }}
+        stores={shopping}
+        onToggle={handleToggle}
+        onAddItem={(storeId) => setAddItemModal(storeId || true)}
+        onDelete={handleDeleteShoppingItem}
+        onEdit={handleUpdateShoppingItem}
+        busy={busy}
+        onAddText={handleAdd}
+        onMove={handleMoveShoppingItem}
+        onScanReceipt={(tabId, file) => resizeImage(file, 1600).then(img => apiPost(apiUrl, apiToken, { action: 'receipt_scan', tabId, image: img.base64, mime: img.mimeType }))}
+        onSaveReceipt={(tabId, items) => apiPost(apiUrl, apiToken, { action: 'receipt_log', tabId, items })}
+      />
+    </React.Fragment>
+  );
+  const finEl = (fid, open) => {
+    switch (fid) {
+      case 'fin_summary': return <FinSummary apiUrl={apiUrl} apiToken={apiToken} onOpenTab={open} tabId={k => k === 'tax' ? 'tax' : 'fin_' + k}
+        transferCard={<FinSummaryLiteTab apiUrl={apiUrl} apiToken={apiToken} part="transfer" />}
+        checkpointsCard={<FinSummaryLiteTab apiUrl={apiUrl} apiToken={apiToken} part="checkpoints" />}
+        groceriesCard={<GroceriesCard apiUrl={apiUrl} apiToken={apiToken} who="Victoria" />} />;
+      case 'fin_budget': return <BudgetTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_billscash': return <BillsCashflowTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_groceries': return <GroceriesCard apiUrl={apiUrl} apiToken={apiToken} who="Victoria" />;
+      case 'fin_phone': return <PhonePlanCard apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_bills': return <FinBillsLiteTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_cashflow': return <FinCashflowLiteTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_accounts': return <FinAccountsLiteTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_contracts': return <FinContractsLiteTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_planned': return <PlannedPurchasesPanel apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_goals': return <PlannerGoalsTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'tax': return <TaxTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_networth': return <NetWorthTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_hsafsa': return <HealthAcctTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'fin_cards': return <CardsTab apiUrl={apiUrl} apiToken={apiToken} part="ref" />;
+      default: return null;
+    }
+  };
+  const screenEl = key => {
+    const sc = plan && plan.byKey[key];
+    if (!sc) return null;
+    const sub = sc.sub, at = { id: sub, at: sub };
+    switch (sc.tab) {
+      case 'shopping': return sub === 'lists' ? shopListsEl : sub === 'cheat' ? <CardsTab apiUrl={apiUrl} apiToken={apiToken} part="cheat" /> : <CouponsLiteTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'finances': return finEl(sub, k => setActiveTab('finances', k));
+      case 'home_front': return <HomeFrontLiteTab apiUrl={apiUrl} apiToken={apiToken} features={status && status.features} onOpenProjects={() => setActiveTab('projects')} openSub={at} bare={true} />;
+      case 'travel': return <TravelLiteTab apiUrl={apiUrl} apiToken={apiToken} openSub={at} bare={true} />;
+      case 'family': return sub === 'planning' ? <FamilyPlanningPanel apiUrl={apiUrl} apiToken={apiToken} who="Victoria" /> : sub === 'wishlists' ? <WishListsView apiUrl={apiUrl} apiToken={apiToken} /> : <AddressBookView apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'health': return sub === 'prescriptions' ? <PrescriptionsTab apiUrl={apiUrl} apiToken={apiToken} /> : sub === 'coverage' ? <CoverageTab apiUrl={apiUrl} apiToken={apiToken} /> : <EyesTab apiUrl={apiUrl} apiToken={apiToken} />;
+      default: return null;
+    }
+  };
+
   return (
     <>
       {/* Header */}
@@ -17565,46 +17797,36 @@ function App() {
             who={who}
           />
         )}
-        {activeTab === 'all' && <LiteAllView onOpen={setActiveTab} status={status} />}
+        {plan && plan.top.length > 0 && <LiteTopRow items={plan.top} active={activeTab} onGo={id => setActiveTab(id)} />}
+        {activeTab === 'all' && <LiteAllView onOpen={setActiveTab} status={status} plan={plan} />}
         {activeTab === 'overview' && <PtoStrategyView apiUrl={apiUrl} apiToken={apiToken} compact={true} me="victoria" />}
 
         {activeTab === 'chat' && (
           <ChatLiteView apiUrl={apiUrl} apiToken={apiToken} />
         )}
 
-        {activeTab === 'shopping' && (
+        {activeTab === 'shopping' && !lay('shopping') && (
           <VeraTileNav name="lite_shopping" label="Shopping" tabs={LITE_SHOP_TABS} sub={shopSub} onPick={setShopSub} />
         )}
-        {activeTab === 'shopping' && shopSub === 'cheat' && <CardsTab apiUrl={apiUrl} apiToken={apiToken} part="cheat" />}
-        {activeTab === 'shopping' && shopSub === 'coupons' && <CouponsLiteTab apiUrl={apiUrl} apiToken={apiToken} />}
-        {activeTab === 'shopping' && shopSub === 'lists' && <GroceryRunButton apiUrl={apiUrl} apiToken={apiToken} who="Victoria" variant="tile" />}
-        {activeTab === 'shopping' && shopSub === 'lists' && (
-          <ShoppingTab
-            grocery={{ apiUrl, apiToken, who: 'Victoria' }}
-            stores={shopping}
-            onToggle={handleToggle}
-            onAddItem={(storeId) => setAddItemModal(storeId || true)}
-            onDelete={handleDeleteShoppingItem}
-            onEdit={handleUpdateShoppingItem}
-            busy={busy}
-            onAddText={handleAdd}
-            onMove={handleMoveShoppingItem}
-            onScanReceipt={(tabId, file) => resizeImage(file, 1600).then(img => apiPost(apiUrl, apiToken, { action: 'receipt_scan', tabId, image: img.base64, mime: img.mimeType }))}
-            onSaveReceipt={(tabId, items) => apiPost(apiUrl, apiToken, { action: 'receipt_log', tabId, items })}
-          />
-        )}
+        {activeTab === 'shopping' && !lay('shopping') && shopSub === 'cheat' && <CardsTab apiUrl={apiUrl} apiToken={apiToken} part="cheat" />}
+        {activeTab === 'shopping' && !lay('shopping') && shopSub === 'coupons' && <CouponsLiteTab apiUrl={apiUrl} apiToken={apiToken} />}
+        {activeTab === 'shopping' && shopSub === 'lists' && !lay('shopping') && shopListsEl}
 
-        {activeTab === 'family' && (
+        {activeTab === 'family' && !lay('family') && (
           <VeraTileNav name="lite_family" label="Family" tabs={LITE_FAMILY_TABS} sub={familySub} onPick={setFamilySub} />
         )}
-        {activeTab === 'family' && familySub === 'planning' && <FamilyPlanningPanel apiUrl={apiUrl} apiToken={apiToken} who="Victoria" />}
-        {activeTab === 'family' && familySub === 'coverage' && <CoverageTab apiUrl={apiUrl} apiToken={apiToken} />}
-        {activeTab === 'family' && familySub === 'eyes' && <EyesTab apiUrl={apiUrl} apiToken={apiToken} />}
-        {activeTab === 'family' && familySub === 'prescriptions' && <PrescriptionsTab apiUrl={apiUrl} apiToken={apiToken} />}
-        {activeTab === 'family' && familySub === 'wishlists' && <WishListsView apiUrl={apiUrl} apiToken={apiToken} />}
-        {activeTab === 'family' && familySub === 'contacts' && <AddressBookView apiUrl={apiUrl} apiToken={apiToken} />}
+        {activeTab === 'family' && !lay('family') && familySub === 'planning' && <FamilyPlanningPanel apiUrl={apiUrl} apiToken={apiToken} who="Victoria" />}
+        {activeTab === 'family' && !lay('family') && familySub === 'wishlists' && <WishListsView apiUrl={apiUrl} apiToken={apiToken} />}
+        {activeTab === 'family' && !lay('family') && familySub === 'contacts' && <AddressBookView apiUrl={apiUrl} apiToken={apiToken} />}
 
-        {activeTab === 'home_front' && (
+        {activeTab === 'health' && !lay('health') && (
+          <VeraTileNav name="lite_health" label="Health" tabs={LITE_HEALTH_TABS} sub={healthSub} onPick={setHealthSub} />
+        )}
+        {activeTab === 'health' && !lay('health') && healthSub === 'prescriptions' && <PrescriptionsTab apiUrl={apiUrl} apiToken={apiToken} />}
+        {activeTab === 'health' && !lay('health') && healthSub === 'coverage' && <CoverageTab apiUrl={apiUrl} apiToken={apiToken} />}
+        {activeTab === 'health' && !lay('health') && healthSub === 'eyes' && <EyesTab apiUrl={apiUrl} apiToken={apiToken} />}
+
+        {activeTab === 'home_front' && !lay('home_front') && (
           <HomeFrontLiteTab apiUrl={apiUrl} apiToken={apiToken} features={status && status.features} onOpenProjects={() => setActiveTab('projects')} openSub={homeOpen} />
         )}
 
@@ -17612,37 +17834,29 @@ function App() {
           <ProjectsLiteTab apiUrl={apiUrl} apiToken={apiToken} />
         )}
 
-        {activeTab === 'travel' && (
+        {activeTab === 'travel' && !lay('travel') && (
           <TravelLiteTab apiUrl={apiUrl} apiToken={apiToken} openSub={travOpen} />
         )}
 
-        {activeTab === 'finances' && (
+        {/* A tab the Lite Layout re-arranged: its own groups (screens from any tab), then the open screen. */}
+        {plan && LITE_SCREEN_TABS.map(t => activeTab === t && lay(t) ? (
+          <div key={'lay-' + t} className={'lay-tab lay-' + t}>
+            <VeraTileNav name={'lay_' + t} label={(plan.mains.filter(m => m.id === t)[0] || {}).label} tabs={layTabs(t)} sub={layCur(t)}
+              onPick={k => setLaySub(p => Object.assign({}, p, { [t]: k }))} />
+            {screenEl(layCur(t))}
+          </div>
+        ) : null)}
+
+        {activeTab === 'finances' && !lay('finances') && (
           <div>
-            <FinNav tabs={FINANCE_TABS} groups={FIN_GROUPS_LITE} sub={activeFinanceTab} onPick={setActiveFinanceTab} />
-            {activeFinanceTab === 'fin_summary' && <FinSummary apiUrl={apiUrl} apiToken={apiToken} onOpenTab={setActiveFinanceTab} tabId={k => k === 'tax' ? 'tax' : 'fin_' + k}
-              transferCard={<FinSummaryLiteTab apiUrl={apiUrl} apiToken={apiToken} part="transfer" />}
-              checkpointsCard={<FinSummaryLiteTab apiUrl={apiUrl} apiToken={apiToken} part="checkpoints" />}
-              groceriesCard={<GroceriesCard apiUrl={apiUrl} apiToken={apiToken} who="Victoria" />} />}
-            {activeFinanceTab === 'fin_budget' && <BudgetTab apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_billscash' && <BillsCashflowTab apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_groceries' && <GroceriesCard apiUrl={apiUrl} apiToken={apiToken} who="Victoria" />}
-            {activeFinanceTab === 'fin_phone' && <PhonePlanCard apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_bills'    && <FinBillsLiteTab    apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_cashflow' && <FinCashflowLiteTab apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_accounts'  && <FinAccountsLiteTab  apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_contracts' && <FinContractsLiteTab apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_planned'   && <PlannedPurchasesPanel apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_goals'     && <PlannerGoalsTab     apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'tax'         && <TaxTab            apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_networth' && <NetWorthTab apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_hsafsa'   && <HealthAcctTab apiUrl={apiUrl} apiToken={apiToken} />}
-            {activeFinanceTab === 'fin_cards'    && <CardsTab apiUrl={apiUrl} apiToken={apiToken} part="ref" />}
+            <FinNav tabs={FINANCE_TABS} groups={FIN_GROUPS_LITE} menu="lite_finances" sub={activeFinanceTab} onPick={setActiveFinanceTab} />
+            {finEl(activeFinanceTab, setActiveFinanceTab)}
           </div>
         )}
       </div>
 
       {/* The bottom bar: Today, Lists, Chat, Trips, All. Lists is Shopping; the bar marks the tab you're in. */}
-      <LiteBottomBar active={activeTab} onGo={setActiveTab} />
+      <LiteBottomBar active={activeTab} onGo={setActiveTab} plan={plan} />
 
       {/* Settings modal */}
       {showSettings && (

@@ -17,9 +17,10 @@ console.log('\nthe source');
 check('the page runs to the screen edges on iPhone', /<meta name="viewport" content="width=device-width, initial-scale=1\.0, viewport-fit=cover" \/>/.test(LITE));
 check('the bar pads itself clear of the home indicator', /\.lite-bar \{[^}]*calc\(8px \+ env\(safe-area-inset-bottom, 0px\)\)/.test(LITE)
       && /\.lite-main \{[^}]*calc\(96px \+ env\(safe-area-inset-bottom, 0px\)\)/.test(LITE));
-check('no row of tabs across the top any more', !/\{\/\* Tab bar \*\/\}/.test(LITE) && /<LiteBottomBar active=\{activeTab\} onGo=\{setActiveTab\} \/>/.test(LITE));
-check('the tab ids People & access knows are unchanged', ((LITE.match(/const TOP_TABS = \[[\s\S]*?\];/) || [''])[0].match(/id: '(\w+)'/g) || []).join() === "id: 'overview',id: 'chat',id: 'shopping',id: 'home_front',id: 'travel',id: 'finances',id: 'family',id: 'projects'");
-check('ARIA’s banner moved to Trips, the grocery run to Lists', /<AriaBookBanner apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>\s*\n\s*<VeraTileNav name="lite_travel"/.test(LITE)
+// No top row unless the person's Lite Layout ticks one (LiteTopRow; test_litelayout_ui.js).
+check('no row of tabs across the top any more', !/\{\/\* Tab bar \*\/\}/.test(LITE) && /<LiteBottomBar active=\{activeTab\} onGo=\{setActiveTab\} plan=\{plan\} \/>/.test(LITE) && /\{plan && plan\.top\.length > 0 && <LiteTopRow /.test(LITE));
+check('the tab ids People & access knows are unchanged', ((LITE.match(/const TOP_TABS = \[[\s\S]*?\];/) || [''])[0].match(/id: '(\w+)'/g) || []).join() === "id: 'overview',id: 'chat',id: 'shopping',id: 'home_front',id: 'travel',id: 'finances',id: 'family',id: 'health',id: 'projects'");   // Health joined (Prescriptions, Coverage, Eyes)
+check('ARIA’s banner moved to Trips, the grocery run to Lists', /<AriaBookBanner apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>\s*\n\s*\{!bare && <VeraTileNav name="lite_travel"/.test(LITE)
       && !/AriaBookBanner|GroceryRunButton/.test((LITE.match(/function OverviewLiteTab[\s\S]*?\nfunction App\(\)/) || [''])[0]));
 
 const D = '2027-01-25';
@@ -172,7 +173,7 @@ const noSideScroll = page => page.evaluate(() => document.documentElement.scroll
     await page.click('.lite-bar-btn[data-bar="all"]');
     await page.waitForTimeout(300);
     const groups = await txt(page, '.lite-all .lite-sect');
-    check('All: every area, grouped', J(groups) === J(['Everyday', 'Home', 'Money', 'Travel', 'Family', 'More']) && (await page.$$('.lite-app')).length === 24, J(groups));
+    check('All: every area, grouped', J(groups) === J(['Everyday', 'Home', 'Money', 'Travel', 'Family', 'Health', 'More']) && (await page.$$('.lite-app')).length === 26, J(groups));
     check('…and Your assistants at the end', (await page.$('.lite-all .vera-roster, .lite-all [class*="roster"]')) !== null || /assistant/i.test(await page.textContent('.lite-all')));
     await shot(page, label, 'all');
     check('no sideways scroll on All', await noSideScroll(page));
