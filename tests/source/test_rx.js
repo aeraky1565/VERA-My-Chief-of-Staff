@@ -65,7 +65,7 @@ check('the shared block is the same in both dashboards', blk(APP).length > 500 &
   const rx = { prescriptions: [{ id: 'B', person: 'Victoria', medication: 'Inhaler', dosage: '90 mcg', pharmacy: 'Corner Pharmacy', refillDate: plus(3), active: 'Yes' },
     { id: 'A', person: 'Ahmed', medication: 'Statin', refillDate: plus(2), active: 'Yes' }, { id: 'E', person: 'Victoria', medication: 'Vitamin D', refillDate: plus(20), active: 'Yes' }, { id: 'F', person: 'Victoria', medication: 'Paused', refillDate: plus(1), active: 'No' }] };
   const rows = L.liteNeedsYou_({ rx }, new Date()).filter(r => r.kind === 'rx');
-  check('Victoria’s refills within 7 days, not Ahmed’s, not paused', J(rows.map(r => r.id)) === J(['B']) && rows[0].title === 'Refill Inhaler' && rows[0].sub === '90 mcg · Corner Pharmacy' && J(rows[0].go) === J(['family', 'prescriptions']), J(rows));
+  check('Victoria’s refills within 7 days, not Ahmed’s, not paused', J(rows.map(r => r.id)) === J(['B']) && rows[0].title === 'Refill Inhaler' && rows[0].sub === '90 mcg · Corner Pharmacy' && J(rows[0].go) === J(['health', 'prescriptions']), J(rows));
   check('…without rx, none (the full Home)', L.liteNeedsYou_({}, new Date()).filter(r => r.kind === 'rx').length === 0);
 }
 check('the lite Today passes rx; the full Home doesn’t', /liteNeedsYou_\(\{ cards: data\.cards, coupons: data\.coupons, chores: data\.chores, rx: data\.rx,/.test(LITE) && /liteNeedsYou_\(\{cards:ex\.cards,coupons:ex\.coupons,chores:ex\.chores\}/.test(APP));
