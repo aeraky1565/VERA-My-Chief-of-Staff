@@ -59,7 +59,23 @@ console.log('\nthe email and the sheet');
   check('confirmation numbers are out by default', m.stays[0].conf === '' && m.moves.every(v => v.conf === ''));
   check('notes are out by default', !m.days.some(d => d.rows.some(r => /Closed Mondays|Seats/.test(r.sub))));
   check('check-out shows on its day', m.days[3].rows[0].title === 'Check out · Alfama <hotel>');
-  check('a night with nothing booked says the address will follow; a night flight, a stay or home says nothing', m.days[0].tonight === '' && /^Tonight: Lisboa \(address to follow\)$/.test(m.days[3].tonight) && m.days[1].tonight === '' && m.days[4].tonight === '', JSON.stringify(m.days.map(d => d.tonight)));
+  check('tonight: on the plane, the hotel and its city, or the address will follow; nothing on the last day', m.days[0].tonight === 'Tonight: on the plane' && m.days[1].tonight === 'Tonight: Alfama <hotel>, Lisboa' && /^Tonight: Lisboa \(address to follow\)$/.test(m.days[3].tonight) && m.days[4].tonight === '', JSON.stringify(m.days.map(d => d.tonight)));
+  // #268: the redesign
+  check('a theme for each day: departure, arrival, exploring, home', JSON.stringify(m.days.map(d => d.theme)) === JSON.stringify(['Departure', 'Arrival', 'Exploring Lisboa', 'Exploring Lisboa', 'Home']), JSON.stringify(m.days.map(d => d.theme)));
+  check('the day after an overnight flight starts by landing', m.days[1].rows.some(r => r.title === 'Land in Lisboa' && r.time === '06:40') && m.days[0].where === 'In the air');
+  check('the overnight flight says it lands the next day', m.days[0].rows[0].sub === 'lands 06:40 next day', m.days[0].rows[0].sub);
+  check('a day is split into morning, afternoon and evening; an empty part is left out', JSON.stringify(m.days[2].parts.map(p => p.label)) === '["Morning","Afternoon"]' && m.days[2].parts[0].rows[0].title === 'Tile museum, the big one', JSON.stringify(m.days[2].parts.map(p => p.label)));
+  check('an item at 19:30 is evening, at 17:00 too; 12:00 is afternoon', (() => { S.tr4 = [{ id: 'e1', type: 'dining', title: 'Dinner', date: '2026-11-14', startTime: '19:30' }, { id: 'e2', type: 'activity', title: 'Sunset', date: '2026-11-14', startTime: '17:00' }, { id: 'e3', type: 'activity', title: 'Lunch', date: '2026-11-14', startTime: '12:00' }].concat(run('tripShareItems_(T.tripKey)'));
+    const p = run('tripShareModel_(T, tr4, {})').days[2].parts; const by = l => (p.find(x => x.label === l) || { rows: [] }).rows.map(r => r.title).join();
+    return JSON.stringify(p.map(x => x.label)) === '["Morning","Afternoon","Evening"]' && by('Evening') === 'Sunset,Dinner' && /Lunch/.test(by('Afternoon')); })());
+  check('an item with no time comes first, unlabelled (a check-in with no time)', m.days[1].parts[0].label === '' && /^Check in · Alfama/.test(m.days[1].parts[0].rows[0].title), JSON.stringify(m.days[1].parts));
+  check('with Both, an item for one person carries their name', m.days[2].rows.some(r => r.title === 'Spa (Victoria)'));
+  check('…but not on that person’s own copy', (() => { S.p2 = { who: 'Victoria' }; const v = run('tripShareModel_(T, tripShareItems_(T.tripKey), tripShareOpts_(p2))'); return v.days[2].rows.some(r => r.title === 'Spa'); })());
+  check('the flights table: number, route, overnight landing', m.flights.length === 2 && m.flights[0].num === 'TP 204' && m.flights[0].from === 'IAD' && m.flights[0].to === 'LIS' && m.flights[0].next === true && m.flights[1].next === false, JSON.stringify(m.flights[0]));
+  check('the route: each place you sleep with its nights', JSON.stringify(m.route) === '[{"city":"Lisboa","nights":2}]', JSON.stringify(m.route));
+  check('a train goes in its own table, not the flights', (() => { S.tr2 = [{ id: 't', type: 'train', title: 'Train · Lisbon → Porto', date: '2026-11-15', startTime: '11:00', endTime: '14:10' }].concat(run('tripShareItems_(T.tripKey)')); const g = run('tripShareModel_(T, tr2, {})'); return g.ground.length === 1 && g.ground[0].what === 'Train' && g.ground[0].to === 'Porto' && g.flights.length === 2 && g.days[3].theme === 'To Porto'; })());
+  check('a place away from where you sleep makes a day trip', (() => { S.tr3 = [{ id: 'd', type: 'activity', title: 'Pena Palace', date: '2026-11-14', startTime: '09:30', location: 'Estrada da Pena, Sintra, Portugal' }].concat(run('tripShareItems_(T.tripKey)').filter(i => i.id !== 'a1')); return run('tripShareModel_(T, tr3, {})').days[2].theme === 'Sintra day trip'; })());
+  check('the look is warm unless clean is asked for', run("tripShareOpts_({}).look") === 'warm' && run("tripShareOpts_({look:'clean'}).look") === 'clean' && run("tripShareOpts_({look:'neon'}).look") === 'warm');
   check('a travel day takes the city its move ends in', (() => { S.tr = [{ id: 't', type: 'train', title: 'Train · Lisbon → Porto', date: '2026-11-15', startTime: '11:00' }].concat(run('tripShareItems_(T.tripKey)')); const g = run('tripShareModel_(T, tr, {})').glance; return g[3].city === 'Porto'; })());
   S.p = { conf: '1', notes: '1', who: 'Ahmed', note: 'Call the hotel if you can\'t reach us.' };
   const full = run('tripShareModel_(T, tripShareItems_(T.tripKey), tripShareOpts_(p))');
@@ -71,7 +87,14 @@ console.log('\nthe email and the sheet');
   check('the HTML escapes what it is given', /Alfama &lt;hotel&gt;/.test(html) && !/<hotel>/.test(html));
   check('the HTML carries no links and no token', !/<a\s/i.test(html) && !/https?:\/\//.test(html) && !/token/i.test(html));
   check('the HTML says the calendar file is attached, and that times are local', /Attached: a calendar file/.test(html) && /All times are local/.test(html));
-  check('a plain-text copy for clients without HTML', /WHERE WE'RE STAYING/.test(run('tripShareText_(m)')) && /DAY BY DAY/.test(run('tripShareText_(m)')));
+  const warm = run("tripShareHtml_(m, { look: 'warm' })"), clean = run("tripShareHtml_(m, { look: 'clean' })"), print = run("tripShareHtml_(m, { look: 'clean', print: true })");
+  check('Warm and Clean look different: rust and a serif, or black and a sans', /#b5471f/.test(warm) && /Georgia/.test(warm) && !/#b5471f/.test(clean) && !/Georgia/.test(clean));
+  check('both say Travel Itinerary, and split the day', [warm, clean].every(x => /Travel<br>Itinerary/.test(x) && />Morning</.test(warm) && /Morning :/.test(clean)));
+  check('the email has no pictures or web fonts a mail app would drop', [warm, clean].every(x => !/<svg|<img|fonts\.googleapis/i.test(x)));
+  check('the printed sheet loads the real typeface', /fonts\.googleapis\.com\/css2\?family=Josefin\+Sans/.test(print));
+  check('the tables: flights, where we’re staying; confirmations only when asked', /Flights</.test(warm) && /Where we're staying</.test(warm) && /ABC123/.test(warm) && /Confirmation</.test(warm) && !/ABC123|Confirmation</.test(run("tripShareHtml_(tripShareModel_(T, tripShareItems_(T.tripKey), tripShareOpts_({})), {})")));
+  check('the sheet and the email follow the look chosen', /look: opts\.look/.test(run('webTripSheet_.toString()')) && /look: opts\.look/.test(run('webTripShareEmail_.toString()')));
+  check('a plain-text copy for clients without HTML', /WHERE WE'RE STAYING/.test(run('tripShareText_(m)')) && /DAY BY DAY/.test(run('tripShareText_(m)')) && /  MORNING/.test(run('tripShareText_(m)')) && /^FLIGHTS$/m.test(run('tripShareText_(m)')));
 }
 
 // ============ the calendar file ================================================
@@ -117,6 +140,7 @@ console.log('\nsending the email');
 // ============ wiring ============================================================
 console.log('\nwiring');
 check('GET trip_sheet and trip_ics are routed', /case 'trip_sheet':\s+return jsonOut_\(webTripSheet_\(e\.parameter\)\);/.test(WEB) && /case 'trip_ics':\s+return jsonOut_\(webTripIcs_\(e\.parameter\)\);/.test(WEB));
+check('the share window sends the look, offers it for email, print and PDF, and keeps it on the device (#268)', /look:f\.look==='clean'\?'clean':'warm'\}/.test(APP) && /whoRow,lookRow,/.test(APP) && /mode==='print'&&h\(React\.Fragment,null,whoRow,lookRow,/.test(APP) && /mode==='pdf'&&h\(React\.Fragment,null,lookRow,/.test(APP) && /localStorage\.setItem\('vera_share_look',v\)/.test(APP));
 check('POST trip_share_email is routed', /case 'trip_share_email':\s+return jsonOut_\(webTripShareEmail_\(body\)\);/.test(WEB));
 check('there is no calendar sync: VERA never writes a calendar it reads', !/Calendar\.Events\.(insert|update|remove)/.test(SHARE) && !/trip_calendar_sync/.test(WEB));
 check('the sheet logs nothing about recipients', !/Logger\.log\([^)]*(to|list)\b/.test(SHARE));

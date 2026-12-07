@@ -247,7 +247,7 @@ async function assertTripPanels(page, label) {
 // downloads all recorded instead of done.
 async function assertShare(page, lite) {
   await page.evaluate(([fx, lite]) => new Promise(done => {
-    window.__get = []; window.__post = []; window.__win = null; window.__blob = null;
+    window.__get = []; window.__post = []; window.__win = null; window.__blob = null; try { localStorage.removeItem('vera_share_look'); } catch (e) {}
     window.apiGet = (u, t, q) => { window.__get.push(q); return Promise.resolve(q.action === 'trip_sheet' ? { ok: true, title: 'Lisbon & Porto', html: '<div><b>Trip sheet</b></div>' }
       : q.action === 'trip_ics' ? { ok: true, filename: 'lisbon-porto.ics', ics: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n' } : { ok: false }); };
     window.apiPost = (u, t, b) => { window.__post.push(b); return Promise.resolve({ ok: true, sent: 2 }); };
@@ -275,6 +275,7 @@ async function assertShare(page, lite) {
   check('Send posts the trip, the addresses, the note and the defaults: no confirmations, no notes, calendar file attached',
         pb.action === 'trip_share_email' && String(pb.to).replace(/\s/g, '') === 'mom@example.test,dad@example.test' && pb.note === 'Here we are' && pb.tripKey === FX.trip.tripKey
         && pb.include.stays === true && pb.include.confirmations === false && pb.include.notes === false && pb.attachIcs === true && pb.who === 'Both', JSON.stringify(pb));
+  check('…in the Warm look unless another is picked (#268)', pb.look === 'warm' && (await page.$$('#shprobe .ts-look-warm[aria-pressed="true"]')).length === 1, JSON.stringify(pb.look));
   check('…and says who it went to', /Sent to 2 people\. You got a copy\./.test(st.msg || ''), st.msg);
   await page.evaluate(() => Array.from(document.querySelectorAll('#shprobe .ts-share-mode')).find(b => /Calendar file/.test(b.innerText)).click());
   await new Promise(r => setTimeout(r, 60));
@@ -284,10 +285,13 @@ async function assertShare(page, lite) {
   check('Calendar file downloads one .ics for the trip', st.get.length === 1 && st.get[0].tripKey === FX.trip.tripKey && st.blob === 'text/calendar' && /Downloaded lisbon-porto\.ics/.test(st.msg || ''), JSON.stringify(st));
   await page.evaluate(() => Array.from(document.querySelectorAll('#shprobe .ts-share-mode')).find(b => /Print/.test(b.innerText)).click());
   await new Promise(r => setTimeout(r, 60));
+  await tap(page, '#shprobe .ts-look-clean');
+  await new Promise(r => setTimeout(r, 60));
   await tap(page, '#shprobe .ts-share-print');
   await new Promise(r => setTimeout(r, 500));
   st = await page.evaluate(() => ({ get: window.__get.filter(q => q.action === 'trip_sheet'), win: window.__win && { printed: window.__win.printed, written: window.__win.written } }));
   check('Print opens the trip sheet in its own window and prints it, without confirmations', st.get.length === 1 && st.get[0].conf === '0' && st.win.printed && /Trip sheet/.test(st.win.written), JSON.stringify(st.get));
+  check('…in the look picked, Clean here, and the pick is kept on this device', st.get[0].look === 'clean' && (await page.evaluate(() => localStorage.getItem('vera_share_look'))) === 'clean', JSON.stringify(st.get[0]));
   await page.evaluate(() => Array.from(document.querySelectorAll('#shprobe .ts-share-mode')).find(b => /Save offline/.test(b.innerText)).click());
   await new Promise(r => setTimeout(r, 60));
   await tap(page, '#shprobe .ts-share-pdf');

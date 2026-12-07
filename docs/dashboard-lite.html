@@ -9146,7 +9146,7 @@ function TsAgendaToolbar(props){var h=React.createElement;var _o=React.useState(
 // Email a clean copy, download a calendar file, print a trip sheet, or keep a
 // PDF. The backend (TripShare.js) builds every one from the trip's own items.
 function tsShareParams_(trip,f){return {tripKey:trip.tripKey||(trip.startDate+'|'+trip.label),label:trip.label||'',startDate:trip.startDate||'',endDate:trip.endDate||'',
-  who:f.who||'Both',stays:f.stays?'1':'0',moves:f.moves?'1':'0',conf:f.confirmations?'1':'0',notes:f.notes?'1':'0'};}
+  who:f.who||'Both',stays:f.stays?'1':'0',moves:f.moves?'1':'0',conf:f.confirmations?'1':'0',notes:f.notes?'1':'0',look:f.look==='clean'?'clean':'warm'};}
 // A sheet opens in its own window, which must be opened inside the tap or the browser blocks it.
 function tsOpenSheet_(apiUrl,apiToken,params,print,onError){var w=window.open('','_blank');if(!w){onError('Your browser blocked the new window. Allow pop-ups for this page and try again.');return;}
   w.document.write('<p style="font-family:sans-serif;padding:24px">Preparing the trip sheet…</p>');
@@ -9155,9 +9155,9 @@ function tsOpenSheet_(apiUrl,apiToken,params,print,onError){var w=window.open(''
     w.document.close();if(print)setTimeout(function(){w.focus();w.print();},300);}).catch(function(e){w.close();onError(e.message);});}
 function TsShareModal(props){var h=React.createElement;var trip=props.trip||{};
   var _m=React.useState('email'),mode=_m[0],setMode=_m[1];
-  var _f=React.useState({to:'',who:props.who||'Both',stays:true,moves:true,confirmations:false,notes:false,ics:true,note:''}),f=_f[0],setF=_f[1];
+  var _f=React.useState(function(){var lk='warm';try{lk=localStorage.getItem('vera_share_look')==='clean'?'clean':'warm';}catch(e){}return {to:'',who:props.who||'Both',stays:true,moves:true,confirmations:false,notes:false,ics:true,note:'',look:lk};}),f=_f[0],setF=_f[1];
   var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _s=React.useState(null),msg=_s[0],setMsg=_s[1];
-  var set=function(k,v){var n=Object.assign({},f);n[k]=v;setF(n);setMsg(null);};
+  var set=function(k,v){var n=Object.assign({},f);n[k]=v;setF(n);setMsg(null);if(k==='look'){try{localStorage.setItem('vera_share_look',v);}catch(e){}}};
   var err=function(t){setBusy(false);setMsg({bad:true,text:t});};
   var send=function(){setBusy(true);setMsg(null);
     apiPost(props.apiUrl,props.apiToken,Object.assign({action:'trip_share_email',to:f.to,note:f.note,attachIcs:f.ics,include:{stays:f.stays,moves:f.moves,confirmations:f.confirmations,notes:f.notes}},tsShareParams_(trip,f)))
@@ -9176,6 +9176,10 @@ function TsShareModal(props){var h=React.createElement;var trip=props.trip||{};
   var whoRow=h('div',{style:{display:'flex',flexDirection:'column',gap:6}},h('span',{style:{fontSize:12,color:'#9aa9cc'}},'Whose plans'),
     h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},['Both','Ahmed','Victoria'].map(function(w){var on=f.who===w;return h('button',{key:w,type:'button',onClick:function(){set('who',w);},'aria-pressed':on,
       style:{minHeight:36,padding:'0 12px',borderRadius:999,border:'1px solid '+(on?'#8ab4f8':'#24386a'),background:on?'#13264d':'#0d1b3e',color:on?'#cfe0ff':'#9aa9cc',fontSize:12,fontWeight:600,cursor:'pointer'}},w);})));
+  // #268: what goes out comes in two looks; the choice is kept on this device.
+  var lookRow=h('div',{className:'ts-share-look',style:{display:'flex',flexDirection:'column',gap:6}},h('span',{style:{fontSize:12,color:'#9aa9cc'}},'Look'),
+    h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},[['warm','Warm','serif, rust accents'],['clean','Clean','black and white']].map(function(x){var on=f.look===x[0];return h('button',{key:x[0],type:'button',className:'ts-look-'+x[0],onClick:function(){set('look',x[0]);},'aria-pressed':on,
+      style:{minHeight:36,padding:'0 12px',borderRadius:999,border:'1px solid '+(on?'#8ab4f8':'#24386a'),background:on?'#13264d':'#0d1b3e',color:on?'#cfe0ff':'#9aa9cc',fontSize:12,fontWeight:600,cursor:'pointer'}},x[1],h('span',{style:{fontWeight:400,marginLeft:6,opacity:.8}},x[2]));})));
   return h('div',{className:'ts-share-overlay',onClick:function(e){if(e.target===e.currentTarget)props.onClose();},
       style:{position:'fixed',inset:0,background:'rgba(4,9,20,.8)',zIndex:1000,display:'flex',alignItems:'flex-start',justifyContent:'center',padding:16,overflowY:'auto',boxSizing:'border-box'}},
     h('div',{role:'dialog','aria-label':'Share or export',className:'ts-share',style:{width:'100%',maxWidth:460,boxSizing:'border-box',padding:18,borderRadius:16,background:'#0d1b3e',border:'1px solid #2a3f6f',display:'flex',flexDirection:'column',gap:14,color:'#dde1f0'}},
@@ -9190,7 +9194,7 @@ function TsShareModal(props){var h=React.createElement;var trip=props.trip||{};
       mode==='email'&&h(React.Fragment,null,
         h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:12,color:'#9aa9cc'}},'Send to',
           h('input',{type:'email',multiple:true,className:'ts-share-to',value:f.to,onChange:function(e){set('to',e.target.value);},placeholder:'name@example.com, another@example.com',style:field})),
-        whoRow,
+        whoRow,lookRow,
         h('div',{style:{display:'flex',flexDirection:'column',gap:6}},chk('stays','Where we’re staying','Hotel names and addresses'),chk('moves','Flights, trains and transfers','Numbers and times'),
           chk('confirmations','Confirmation numbers','Off by default: only for people who’ll manage bookings'),chk('notes','Notes and open decisions','Off by default: the plan, not the planning'),
           chk('ics','Attach a calendar file (.ics)','So they can add every day in one go')),
@@ -9203,9 +9207,9 @@ function TsShareModal(props){var h=React.createElement;var trip=props.trip||{};
       mode==='cal'&&h(React.Fragment,null,whoRow,
         h('span',{style:{fontSize:13,color:'#c8d2ea'}},'One file with every item, in local times. Open it to add the trip to your calendar, or import it into a new shared calendar for family. It’s a snapshot: after changes, download it again.'),
         btn(busy?'Making the file…':'Download .ics',ics,'ts-share-ics')),
-      mode==='print'&&h(React.Fragment,null,whoRow,h('span',{style:{fontSize:13,color:'#c8d2ea'}},'Each day’s plan, where you sleep, flights and trains. Opens in a new window and prints from there.'),
+      mode==='print'&&h(React.Fragment,null,whoRow,lookRow,h('span',{style:{fontSize:13,color:'#c8d2ea'}},'Each day’s plan, where you sleep, flights and trains. Opens in a new window and prints from there.'),
         btn('Print trip sheet',function(){sheet(true,false);},'ts-share-print')),
-      mode==='pdf'&&h(React.Fragment,null,h('span',{style:{fontSize:13,color:'#c8d2ea'}},'The trip sheet with confirmation numbers and notes, to keep on your phone for when there’s no signal. In the print window, choose Save as PDF.'),
+      mode==='pdf'&&h(React.Fragment,null,lookRow,h('span',{style:{fontSize:13,color:'#c8d2ea'}},'The trip sheet with confirmation numbers and notes, to keep on your phone for when there’s no signal. In the print window, choose Save as PDF.'),
         btn('Open for PDF',function(){sheet(true,true);},'ts-share-pdf')),
       msg&&h('div',{role:'status',className:'ts-share-msg'+(msg.bad?' bad':''),style:{fontSize:13,padding:'8px 10px',borderRadius:8,background:msg.bad?'#3a1218':'#173a24',color:msg.bad?'#ffb0b0':'#8fe0a8'}},msg.text)));}
 // The end of a day: a red slot for a night with nowhere to sleep, amber for a

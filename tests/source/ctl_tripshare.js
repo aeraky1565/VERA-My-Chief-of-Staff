@@ -31,6 +31,22 @@ const CONTROLS = [
   ['no copy to you', b => ({ [T]: swap(b[T], "if (me && rcp.list.indexOf(me) === -1) options.bcc = me;", '') })],
   ['the attachment ignores its switch', b => ({ [T]: swap(b[T], "var attach = body.attachIcs !== false && body.attachIcs !== 'false';", 'var attach = true;') })],
   ['the email route is missing', b => ({ [W]: swap(b[W], "      case 'trip_share_email':           return jsonOut_(webTripShareEmail_(body));\n", '') })],
+  // #268: the redesign
+  ['the morning-after landing line is gone', b => ({ [T]: swap(b[T], "      rows.push({ time: it.endTime, title: 'Land'", "      if (false) rows.push({ time: it.endTime, title: 'Land'") })],
+  ['no morning / afternoon / evening split', b => ({ [T]: swap(b[T], "['Afternoon', function(t) { return t >= '12:00' && t < '17:00'; }], ['Evening', function(t) { return t >= '17:00'; }]]", "['Afternoon', function(t) { return t >= '12:00'; }]]") })],
+  ['an overnight flight doesn’t say it lands the next day', b => ({ [T]: swap(b[T], "ov ? 'lands ' + it.endTime + ' next day' : ", "") })],
+  ['a night on the plane reads as unbooked', b => ({ [T]: swap(b[T], " : inAir[d] ? 'Tonight: on the plane' : ", " : ") })],
+  ['an address in the city you sleep in becomes a day trip', b => ({ [T]: swap(b[T], "      .filter(function(x) { return x.location && here && String(x.location).toLowerCase().indexOf(String(here).toLowerCase()) === -1; })\n", "") })],
+  ['a travel day isn’t called To <city>', b => ({ [T]: swap(b[T], "? 'To ' + cities[i]", "? 'Exploring ' + cities[i]") })],
+  ['one person’s item loses their name on Both', b => ({ [T]: swap(b[T], "return both && tv && tv !== 'Both' ? ' (' + tv + ')' : '';", "return '';") })],
+  ['a train goes in the flights table', b => ({ [T]: swap(b[T], "var flights = moveIts.filter(function(it) { return it.type === 'flight'; })", "var flights = moveIts.filter(function(it) { return true; })") })],
+  ['confirmations show in the tables when not asked', b => ({ [T]: swap(b[T], "  var C = m.confirmations;", "  var C = true;") })],
+  ['Clean comes out Warm', b => ({ [T]: swap(b[T], "var L = SHARE_LOOKS_[opts.look === 'clean' ? 'clean' : 'warm']", "var L = SHARE_LOOKS_.warm") })],
+  ['the email loads web fonts', b => ({ [T]: swap(b[T], "  if (opts.print) H('<link rel=\"stylesheet\"", "  if (true) H('<link rel=\"stylesheet\"") })],
+  ['the sheet ignores the look chosen', b => ({ [T]: swap(b[T], "html: tripShareHtml_(m, { print: true, look: opts.look })", "html: tripShareHtml_(m, { print: true })") })],
+  ['the look defaults to Clean', b => ({ [T]: swap(b[T], "look: p.look === 'clean' ? 'clean' : 'warm' };", "look: p.look === 'warm' ? 'warm' : 'clean' };") })],
+  ['the share window never sends the look', b => ({ 'docs/app.js': swap(b['docs/app.js'], ",look:f.look==='clean'?'clean':'warm'};}", "};}") })],
+  ['Print has no Look choice', b => ({ 'docs/app.js': swap(b['docs/app.js'], "mode==='print'&&h(React.Fragment,null,whoRow,lookRow,", "mode==='print'&&h(React.Fragment,null,whoRow,") })],
   ['the sheet reads cities its own way', b => ({ [T]: swap(b[T], "  if (parts.length >= 3 && !/\\d/.test(parts[parts.length - 1]) && parts[parts.length - 1].length > 2) parts.pop();\n", '') })],
 ];
 
