@@ -206,12 +206,12 @@ const CONTROLS = {
       '  ensureSheet(ss, ADDRESS_BOOK_MAILINGS_,   MAILING_HEADERS);\n', ''),
   }),
   'the read drops mailings': b => ({
-    'WebApp.js': b['WebApp.js'].replace('           mailings: mailings, events: events, favorites: favorites, dates: dates };',
-                                        '           mailings: [], events: events, favorites: favorites, dates: dates };'),
+    'WebApp.js': b['WebApp.js'].replace('           mailings: mailings, events: events, favorites: favorites, dates: dates,\n',
+                                        '           mailings: [], events: events, favorites: favorites, dates: dates,\n'),
   }),
   'the event vocabulary is dropped': b => ({
-    'WebApp.js': b['WebApp.js'].replace('           mailings: mailings, events: events, favorites: favorites, dates: dates };',
-                                        '           mailings: mailings, events: [], favorites: favorites, dates: dates };'),
+    'WebApp.js': b['WebApp.js'].replace('           mailings: mailings, events: events, favorites: favorites, dates: dates,\n',
+                                        '           mailings: mailings, events: [], favorites: favorites, dates: dates,\n'),
   }),
   'the event list is not deduplicated': b => ({
     'WebApp.js': b['WebApp.js'].replace(
@@ -340,9 +340,8 @@ const CONTROLS = {
 
   // ---- the dashboards: the card run -------------------------------------
   'the card run no longer carries the list forward': b => eachDoc(b, s =>
-    s.replace(/forEvent\(h\.id, event\)\.length > 0/g, 'false')),
-  'the still-to-send toggle is gone': b => eachDoc(b, s =>
-    s.replace(/unsentOnly === 'year'/g, 'false')),
+    s.replace('var onList=households.filter(function(x){return forEvent(x.id).length>0;});',
+              'var onList=households.filter(function(x){return false;});')),
   'a mis-tick can no longer be undone': b => eachDoc(b, s =>
     s.replace(/action:\s*'delete_mailing'/g, "action:'save_mailing'")),
   'the Add-someone path is removed (a new event is unreachable)': b => eachDoc(b, s =>
@@ -701,8 +700,8 @@ const CONTROLS = {
   }),
   'it adds every column again on every call': b => ({
     'AddressBook.js': b['AddressBook.js'].replace(
-      '  var adding = IMPORT_HEADERS.filter(function(h) { return !have[h]; });',
-      '  var adding = IMPORT_HEADERS.slice();'),
+      '  var adding = headers.filter(function(h) { return !have[h]; });',
+      '  var adding = headers.slice();'),
   }),
 
   // ---- the dashboards: planned, and the two buttons -------------------------
@@ -712,15 +711,8 @@ const CONTROLS = {
   // (Add Person, Add Idea, Add Chore…), so removing one and looking for the string
   // file-wide bit nothing at all until the assertions were scoped to the block.
   'the pool offers only + Sent again': b => eachDoc(b, s => s
-    .replace(/title=\{'Add to ' \+ event \+ ' — not sent yet'\}/, "title={'Sent'}")
-    .replace(/title: 'Add to ' \+ event \+ ' — not sent yet'/, "title: 'Sent'")
-    .replace(/＋ Add\n *<\/button>/, '✓ Sent\n              </button>')
-    .replace(/\}, "＋ Add"\)/, '}, "✓ Sent")')),
-  'un-ticking deletes the row again instead of going back to planned': b => eachDoc(b, s => s
-    .replace(/write\(\{ action:'save_mailing', id: sent\[0\]\.id, householdId:h\.id, event: event, planned:true \}\)/,
-             "write({ action:'delete_mailing', id: sent[0].id })")
-    .replace(/write\(\{\n *action: 'save_mailing',\n *id: sent\[0\]\.id,\n *householdId: h\.id,\n *event: event,\n *planned: true\n *\}\)/,
-             "write({ action: 'delete_mailing', id: sent[0].id })")),
+    .replace("title:'Add to '+event+' — not sent yet',onClick:function(){write({action:'save_mailing',householdId:x.id,event:event,planned:true});}},'＋ Add')",
+             "title:'Sent',onClick:function(){write({action:'save_mailing',householdId:x.id,event:event});}},'✓ Sent')")),
   // Babel drops the inner parens, so the JSX and the two compiled copies differ:
   // `String((m && m.sent) || '')` against `String(m && m.sent || '')`.
   'a planned row counts as sent': b => eachDoc(b, s =>
@@ -729,12 +721,10 @@ const CONTROLS = {
   'nothing tells you a named event is not saved yet': b => eachDoc(b, s =>
     s.replace(/Nothing is saved for/g, 'No cards yet for')),
   'taking a household off an event needs no confirmation': b => eachDoc(b, s =>
-    s.replace(/if \(!window\.confirm\(msg\)\) return;/, 'if (false) return;')),
-  'the removals fire together and race their reloads': b => eachDoc(b, s => s
-    .replace(/for \(const m of rows\) \{\n *if \(!await write\(\{ action:'delete_mailing', id:m\.id \}\)\) return;[^\n]*\n *\}/,
-             "rows.forEach(m => write({ action:'delete_mailing', id:m.id }));")
-    .replace(/for \(const m of rows\) \{\n *if \(!\(await write\(\{\n *action: 'delete_mailing',\n *id: m\.id\n *\}\)\)\) return;[\s\S]*?\n *\}/,
-             "rows.forEach(m => write({ action: 'delete_mailing', id: m.id }));")),
+    s.replace('  if(!confirm(msg))return false;', '  if(false)return false;')),
+  'the removals fire together and race their reloads': b => eachDoc(b, s =>
+    s.replace("  for (const m of rows) { if (!(await write({action:'delete_mailing',id:m.id}))) return false; }",
+              "  rows.forEach(function(m){write({action:'delete_mailing',id:m.id});});")),
 
   // ---- unique ids, and the repair -----------------------------------------
   // THE BUG ITSELF: a thousand possible ids per millisecond.
@@ -767,7 +757,7 @@ const CONTROLS = {
   }),
   'duplicate person and mailing ids are left alone': b => ({
     'WebApp.js': b['WebApp.js'].replace(
-      "      r[tab.cols['ID'] - 1] = newAddressBookId_(pair[2] === 'people' ? 'P' : 'M');\n", ''),
+      "      r[tab.cols['ID'] - 1] = newAddressBookId_(pair[2] === 'people' ? 'P' : pair[2] === 'runs' ? 'R' : 'M');\n", ''),
   }),
   'a stranded mailing is not reported': b => ({
     'WebApp.js': b['WebApp.js'].replace(/  if \(mStranded\) \{\n[\s\S]*?\n  \}\n/, ''),
@@ -783,7 +773,7 @@ const CONTROLS = {
   }),
   'a clean book is reported as having been repaired': b => ({
     'WebApp.js': b['WebApp.js'].replace(
-      '  var clean = !hhFixed && !pFixed && !mFixed && !pRelinked && !flagged.length;',
+      '  var clean = !hhFixed && !pFixed && !mFixed && !rFixed && !pRelinked && !flagged.length;',
       '  var clean = false;'),
   }),
   // The read-only guarantee moved into the helper every endpoint call now goes
