@@ -17,8 +17,8 @@ const blk = s => { const a = s.indexOf('// ---- AbBook'), b = s.indexOf('// ----
 console.log('\nThe block, the wiring and the pure parts');
 {
   check('AbBook is the same in both dashboards', blk(APP).length > 5000 && blk(APP) === blk(LITE));
-  check('full: People uses it, with dates and gift ideas', /!event && React\.createElement\(AbBook, \{data: data, dates: dates, ideas: ideas, busy: busy, write: write,/.test(APP));
-  check('lite: Family › Address book uses it', /\{!event && <AbBook data=\{data\} busy=\{busy\} write=\{write\}/.test(LITE));
+  check('full: People uses it, with dates and gift ideas', /!event && abTab !== 'runs' && React\.createElement\(AbBook, \{data: data, dates: dates, ideas: ideas, busy: busy, write: write,/.test(APP));
+  check('lite: Family › Address book uses it', /\{!event && abTab !== 'runs' && <AbBook data=\{data\} busy=\{busy\} write=\{write\}/.test(LITE));
   check('the old per-group lists are gone from both', !/groupNames\.map\(g =>/.test(APP) && !/\{!event && groupNames\.map\(g =>/.test(LITE));
   check('server: address_book sends favorites and dates; address_fav saves ★', /favorites: favorites, dates: dates,\s+runs: runs, cardDays: cardDays \}/.test(WEB) && /case 'address_fav':\s+return jsonOut_\(webAddressFav_\(body\)\)/.test(WEB) && /ADDRESS:\s+\['AB_FAVS'\]/.test(SET));
   const C = { console }; vm.createContext(C); vm.runInContext(blk(APP).replace(/function AbBook\(props\)[\s\S]*$/, ''), C);

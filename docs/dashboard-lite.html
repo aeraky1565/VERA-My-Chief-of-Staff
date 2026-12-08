@@ -15142,6 +15142,7 @@ function AddressBookView({ apiUrl, apiToken }) {
   const [query,   setQuery]   = React.useState('');
   // '' = the address book. Anything else = the card run for that event.
   const [event,   setEvent]   = React.useState('');
+  const [abTab,   setAbTab]   = React.useState('people');   // People › People | Card runs (AbNav)
   const [newEvent, setNewEvent] = React.useState('');
   // Which households the card run shows: those not sent this event THIS YEAR (right
   // for anything annual) or those never sent it at all (right for a one-off burst).
@@ -15192,18 +15193,6 @@ function AddressBookView({ apiUrl, apiToken }) {
       setError('');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
-  }
-
-  // Entering a card run — including one for an event nobody has ever been sent.
-  function startEvent(choice) {
-    if (choice !== '__new__') { setEvent(choice); setAddingTo(false); return; }
-    const name = (window.prompt('Name the event — for example "Christmas card" or "Wedding thank you"') || '').trim();
-    if (!name) return;                       // cancelled; stay where we were
-    setEvent(name);
-    // Nobody has had it yet, so open the pool straight away rather than showing an
-    // empty list and a hint about a button they would then have to find.
-    setAddingTo(true);
-    setUnsentOnly('year');
   }
 
   async function write(body) {
@@ -15268,32 +15257,7 @@ function AddressBookView({ apiUrl, apiToken }) {
 
   return (
     <div>
-      <div style={{ display:'flex', gap:8, flexWrap:'wrap', alignItems:'center', marginBottom:14 }}>
-        <select value={event} onChange={e => startEvent(e.target.value)}
-          title="Pick an event to run a card list for it, or start a new one"
-          style={Object.assign({}, inp, { maxWidth:190 })}>
-          <option value="">📒 Address book</option>
-          {/* A just-named event is not in `events` until its first mailing is saved,
-              so without an option carrying it the picker would sit blank while the
-              run for it is open. */}
-          {event && events.indexOf(event) === -1 &&
-            <option value={event}>✉️ {event}</option>}
-          {events.map(ev => <option key={ev} value={ev}>✉️ {ev}</option>)}
-          {/* Without this the UI is a closed loop: the event list is built from
-              mailings that already exist, and the only way to log the first one is
-              from inside a card run you cannot reach. */}
-          <option value="__new__">＋ New event…</option>
-        </select>
-        <button onClick={() => setHhForm(abBlankHousehold())} disabled={busy}
-          style={{ padding:'6px 14px', borderRadius:6, border:'none', background:'#8ab4f8',
-                   color:'#0d1117', fontWeight:600, cursor:'pointer', fontSize:13 }}>
-          + Household
-        </button>
-        <button onClick={() => setShowImport(v => !v)} disabled={busy}
-          className={'subtab-btn' + (showImport ? ' active' : '')}>
-          ⚙ Tools
-        </button>
-      </div>
+      <AbNav data={data} year={thisYear} tab={abTab} event={event} busy={busy} write={write} toolsOpen={showImport} onTools={() => setShowImport(v => !v)} onAddHousehold={() => setHhForm(abBlankHousehold())} onTab={t => { setEvent(''); setAddingTo(false); setAbTab(t); }} onOpenRun={(ev, add) => { setAbTab('runs'); setEvent(ev); setAddingTo(!!add); setUnsentOnly('year'); }} />
 
       {error && <div style={{ fontSize:12, color:'#f87171', marginBottom:10 }}>⚠️ {error}</div>}
 
@@ -15382,7 +15346,7 @@ function AddressBookView({ apiUrl, apiToken }) {
           busy={busy} thisYear={thisYear} write={write} />
       )}
 
-      {!event && <AbBook data={data} busy={busy} write={write}
+      {!event && abTab !== 'runs' && <AbBook data={data} busy={busy} write={write}
         onAddHousehold={() => setHhForm(abBlankHousehold())}
         onEditHousehold={h => setHhForm(Object.assign({}, h))}
         onDeleteHousehold={h => { const n = membersOf(h.id).length, k = mailingsOf(h.id).length, bits = [];
@@ -15563,6 +15527,101 @@ function AbRun(props){var h=React.createElement;abrStyle_();
     msg&&h('div',{className:'abr-sm',role:'status',style:{marginTop:8}},msg));
 }
 // ---- end AbRun ----
+// ---- AbNav (People › People | Card runs: the tabs, active runs on top, the run list, ＋ Card run) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Two tabs instead of the old "📒 Address book ▾" picker. Both tabs keep the ACTIVE runs on top:
+// a run is active while it has an open row (planned or written, not sent), or has had cards sent
+// this year with households still to go, or was just started with nobody on it yet. Everything
+// else is an earlier run, folded away on the Card runs tab. ＋ Card run names a run, takes an
+// optional receive-by date and who it starts with (nobody, your ★ favorites, or everyone on an
+// earlier run), saves it in one call (card_run_start) and opens it. Inside a run, ‹ Card runs and
+// ‹ People take you back. Uses AbRun's helpers (abrStage_, abrPostBy_, abrLines_, abrNice_).
+var ABN_CSS='.abn-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}'+
+'.abn-seg{display:flex;background:#111b31;border:1px solid #22304f;border-radius:12px;padding:4px;flex:1 1 15em}'+
+'.abn-seg button{flex:1;background:none;border:0;border-radius:9px;padding:8px 10px;cursor:pointer;font-weight:600;color:#8a97b8;min-height:40px;display:flex;gap:6px;align-items:center;justify-content:center;font-size:14px}'+
+'.abn-seg button.on{background:#16223c;color:#e8c96a;box-shadow:inset 0 0 0 1px #5a4c22}'+
+'.abn-n{font-size:12px;font-weight:600;background:#22304f;color:#e6e9f2;border-radius:999px;padding:0 7px}'+
+'.abn-btn{background:#16223c;border:1px solid #22304f;color:#dde1f0;border-radius:10px;padding:7px 13px;cursor:pointer;font-size:14px;min-height:40px;white-space:nowrap}'+
+'.abn-btn.pri{background:#8ab4f8;color:#0b1220;border-color:#8ab4f8;font-weight:600}'+
+'.abn-btn.on{border-color:#e8c96a;color:#e8c96a}.abn-btn:disabled{opacity:.55;cursor:default}'+
+'.abn-lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a97b8;font-weight:600;margin:14px 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}'+
+'.abn-lbl button{letter-spacing:0;text-transform:none;font-size:13px;color:#8ab4f8;background:none;border:0;cursor:pointer;padding:4px}'+
+'.abn-runs{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:10px;margin-bottom:6px}'+
+'.abn-run{background:#111b31;border:1px solid #22304f;border-radius:14px;padding:12px 14px;text-align:left;cursor:pointer;display:grid;gap:4px;color:#e6e9f2;font:inherit}'+
+'.abn-run:hover{border-color:#e8c96a}.abn-run b{font-size:16px}.abn-run small{font-size:13px;color:#8a97b8}'+
+'.abn-due{font-size:12px;font-weight:600;color:#f0b429}.abn-due.ok{color:#4caf82}'+
+'.abn-prog{display:flex;height:6px;border-radius:3px;overflow:hidden;background:#22304f;margin-top:4px}.abn-prog i{display:block;height:100%}.abn-prog .s{background:#4caf82}.abn-prog .w{background:#e8c96a}'+
+'.abn-row{display:flex;justify-content:space-between;gap:10px;align-items:center;background:#111b31;border:1px solid #22304f;border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;text-align:left;width:100%;color:#e6e9f2;font:inherit}'+
+'.abn-row:hover{border-color:#e8c96a}.abn-row small{display:block;color:#8a97b8;font-size:13px}'+
+'.abn-pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #24533f;color:#4caf82;white-space:nowrap}'+
+'.abn-fold{background:none;border:0;color:#8a97b8;cursor:pointer;padding:6px 0;font-size:14px}'+
+'.abn-form{background:#111b31;border:1px solid #e8c96a;border-radius:14px;padding:14px;display:grid;gap:10px;margin:4px 0 12px}'+
+'.abn-form label{display:grid;gap:4px;font-size:13px;color:#8a97b8}'+
+'.abn-form input,.abn-form select{background:#0b1220;border:1px solid #22304f;border-radius:9px;padding:8px 10px;color:#e6e9f2;min-height:40px;font:inherit}'+
+'.abn-form .acts{display:flex;gap:8px;flex-wrap:wrap}.abn-err{color:#f87171;font-size:13px}'+
+'.abn-crumb{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.abn-dim{font-size:13px;color:#8a97b8;margin:6px 0}'+
+'.abn-seg button:focus-visible,.abn-btn:focus-visible,.abn-run:focus-visible,.abn-row:focus-visible{outline:2px solid #e8c96a;outline-offset:2px}';
+function abnStyle_(){if(typeof document==='undefined'||document.getElementById('abn-css'))return;var s=document.createElement('style');s.id='abn-css';s.textContent=ABN_CSS;document.head.appendChild(s);}
+// Pure: every run with its counts, post-by and whether it is active. Active first (soonest post-by,
+// then receive-by, then name), then earlier runs (most recently sent first).
+function abnRuns_(d,year,today){d=d||{};var hh=d.households||[],mail=d.mailings||[],cd=d.cardDays||{},zones=cd.zones||{};
+  var names={};(d.events||[]).forEach(function(e){var k=String(e||'').trim();if(k)names[k.toLowerCase()]=names[k.toLowerCase()]||k;});
+  (d.runs||[]).forEach(function(r){var k=String(r.event||'').trim();if(k)names[k.toLowerCase()]=names[k.toLowerCase()]||k;});
+  return Object.keys(names).map(function(k){var ev=names[k],run=(d.runs||[]).filter(function(r){return String(r.event||'').trim().toLowerCase()===k;})[0]||null,rb=run&&run.receiveBy||'';
+    var rows=mail.filter(function(m){return String(m.event||'').trim().toLowerCase()===k;}),by={},last='',open=false;
+    rows.forEach(function(m){(by[m.householdId]=by[m.householdId]||[]).push(m);var s=String(m.sent||'').trim();if(!s)open=true;else if(s>last)last=s;});
+    var on=hh.filter(function(x){return by[x.id];}),c={to:0,written:0,sent:0},pb=null;
+    on.forEach(function(x){var st=abrStage_(by[x.id],year).stage;c[st]=(c[st]||0)+1;
+      if(rb&&st!=='sent'&&abrLines_(x).length){var p=abrPostBy_(rb,zones[x.id]||(x.state?'domestic':'unknown'),cd);if(p&&(!pb||p.iso<pb))pb=p.iso;}});
+    var active=open||(c.sent>0&&c.sent<on.length)||(!rows.length&&!!run);
+    return {event:ev,onList:on.length,to:c.to,written:c.written,sent:c.sent,receiveBy:rb,postBy:pb,last:last,active:active};
+  }).sort(function(a,b){if(a.active!==b.active)return a.active?-1:1;
+    if(a.active)return String(a.postBy||a.receiveBy||'9999').localeCompare(String(b.postBy||b.receiveBy||'9999'))||a.event.localeCompare(b.event);
+    return String(b.last).localeCompare(String(a.last))||a.event.localeCompare(b.event);});}
+function AbNav(props){var h=React.createElement;abnStyle_();
+  var d=props.data||{},year=props.year||String(new Date().getFullYear()),today=props.today||abrIso_(new Date()),tab=props.tab||'people',event=props.event||'';
+  var runs=abnRuns_(d,year,today),act=runs.filter(function(r){return r.active;}),past=runs.filter(function(r){return !r.active;});
+  var _a=React.useState(false),adding=_a[0],setAdding=_a[1];var _e=React.useState(false),earlier=_e[0],setEarlier=_e[1];
+  var _f=React.useState({name:'',rb:'',from:''}),f=_f[0],setF=_f[1];var _x=React.useState(''),err=_x[0],setErr=_x[1];
+  var go=function(t){setAdding(false);props.onTab(t);};
+  var card=function(r){var n=Math.max(r.onList,1);return h('button',{key:r.event,type:'button',className:'abn-run','data-run':r.event,onClick:function(){props.onOpenRun(r.event,false);}},
+    h('b',null,r.event),h('small',null,r.sent+' sent · '+r.written+' written · '+r.to+' to write'),
+    h('span',{className:'abn-prog','aria-hidden':'true'},h('i',{className:'s',style:{width:(r.sent/n*100)+'%'}}),h('i',{className:'w',style:{width:(r.written/n*100)+'%'}})),
+    r.postBy?h('span',{className:'abn-due'+(r.postBy>today?' ok':'')},(r.postBy<today?'Post-by passed ('+abrNice_(r.postBy)+')':'Post by '+abrNice_(r.postBy))+' · receive by '+abrNice_(r.receiveBy))
+      :h('span',{className:'abn-due ok'},r.receiveBy?'Receive by '+abrNice_(r.receiveBy):'No receive-by date'));};
+  var create=async function(e){e.preventDefault();var name=String(f.name||'').trim();if(!name)return;
+    if(runs.some(function(r){return r.event.toLowerCase()===name.toLowerCase();})){setErr('There is already a run called '+name+'. Open it from the list instead.');return;}
+    var ok=await props.write({action:'card_run_start',event:name,receiveBy:f.rb||'',from:f.from||''});
+    if(ok===false)return;setErr('');setAdding(false);setF({name:'',rb:'',from:''});props.onOpenRun(name,!f.from);};
+  var bar=h('div',{className:'abn-bar'},
+    h('div',{className:'abn-seg',role:'tablist','aria-label':'People or card runs'},
+      [['people','👤 People',(d.households||[]).length],['runs','✉️ Card runs',runs.length]].map(function(t){var on=tab===t[0]&&!event;
+        return h('button',{key:t[0],type:'button',role:'tab','aria-selected':on,className:on?'on':'','data-tab':t[0],onClick:function(){go(t[0]);}},t[1],' ',h('span',{className:'abn-n'},t[2]));})),
+    tab==='runs'&&!event?h('button',{type:'button',className:'abn-btn pri abn-new',disabled:!!props.busy,onClick:function(){setAdding(!adding);setErr('');}},'＋ Card run')
+      :h('button',{type:'button',className:'abn-btn pri',disabled:!!props.busy,onClick:props.onAddHousehold},'＋ Household'),
+    h('button',{type:'button',className:'abn-btn abn-tools'+(props.toolsOpen?' on':''),disabled:!!props.busy,title:'Bulk import, export and id checks',onClick:props.onTools},'⚙ Tools'));
+  if(event)return h('div',null,bar,h('div',{className:'abn-crumb'},
+    h('button',{type:'button',className:'abn-btn abn-back-runs',onClick:function(){go('runs');}},'‹ Card runs'),
+    h('button',{type:'button',className:'abn-btn abn-back-people',onClick:function(){go('people');}},'‹ People')));
+  var activeBlock=act.length?h('div',{className:'abn-active'},h('div',{className:'abn-lbl'},h('span',null,'Active card runs'),tab==='people'?h('button',{type:'button',onClick:function(){go('runs');}},'All runs ›'):null),
+    h('div',{className:'abn-runs'},act.map(card))):null;
+  if(tab!=='runs')return h('div',null,bar,activeBlock);
+  return h('div',null,bar,
+    adding&&h('form',{className:'abn-form',onSubmit:create},h('b',null,'New card run'),
+      h('label',null,'Name',h('input',{className:'abn-in-name',required:true,value:f.name,placeholder:'e.g. 2027 Valentine’s cards',onChange:function(e){setF(Object.assign({},f,{name:e.target.value}));}})),
+      h('label',null,'Receive by (optional)',h('input',{className:'abn-in-rb',type:'date',value:f.rb,onChange:function(e){setF(Object.assign({},f,{rb:e.target.value}));}})),
+      h('label',null,'Start with',h('select',{className:'abn-in-from',value:f.from,onChange:function(e){setF(Object.assign({},f,{from:e.target.value}));}},
+        h('option',{value:''},'No one yet (add people in the run)'),h('option',{value:'favorites'},'My ★ favorites ('+(d.favorites||[]).length+')'),
+        runs.map(function(r){return h('option',{key:r.event,value:'run:'+r.event},'Everyone on '+r.event+' ('+r.onList+')');}))),
+      err&&h('div',{className:'abn-err'},err),
+      h('div',{className:'acts'},h('button',{type:'submit',className:'abn-btn pri',disabled:!!props.busy||!String(f.name).trim()},'Create and open'),h('button',{type:'button',className:'abn-btn',onClick:function(){setAdding(false);setErr('');}},'Cancel'))),
+    activeBlock,
+    !act.length&&!adding&&h('div',{className:'abn-dim'},'No active runs. Start one with ＋ Card run.'),
+    past.length>0&&h('div',{className:'abn-lbl'},h('span',null,'Earlier runs · '+past.length)),
+    past.length>0&&h('button',{type:'button',className:'abn-fold','aria-expanded':earlier,onClick:function(){setEarlier(!earlier);}},(earlier?'▾ Hide':'▸ Show')+' earlier runs'),
+    earlier&&past.map(function(r){return h('button',{key:r.event,type:'button',className:'abn-row','data-run':r.event,onClick:function(){props.onOpenRun(r.event,false);}},
+      h('span',null,h('b',null,r.event),h('small',null,r.onList+' on the list'+(r.last?' · last sent '+abrNice_(r.last.slice(0,10))+(r.last.slice(0,4)!==year?' '+r.last.slice(0,4):''):''))),
+      h('span',{className:'abn-pill'},'all sent'));}));}
+// ---- end AbNav ----
 // The run itself is the shared AbRun block (both dashboards); this keeps the old name.
 function CardRunView(props) { return React.createElement(AbRun, props); }
 function AddressBookModalShell({ title, children, onClose, onSave, busy, canSave }) {

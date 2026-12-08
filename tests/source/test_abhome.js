@@ -66,9 +66,10 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     }, { hh: HH, people: PEOPLE, mail: MAIL, events: EVENTS, dates: DATES, ideas: IDEAS });
     await page.waitForTimeout(250);
     try {
-      check('the card runs on top, the current one first', J(await page.$$eval('#ab .ab-run', ns => ns.map(n => [n.dataset.event, n.classList.contains('current')]))) === J([['Winter card', true], ['Thank you', false]]));
-      const run = await page.$eval('#ab .ab-run.current', n => n.innerText.replace(/\s+/g, ' '));
-      check('…saying how far it has got', /Current · 1 of 2 sent this year/.test(run), run);
+      // Active runs on top (AbNav): Winter card has an open row; Thank you was last year's.
+      check('the active card runs on top', J(await page.$$eval('#ab .abn-active .abn-run', ns => ns.map(n => n.dataset.run))) === J(['Winter card']));
+      const run = await page.$eval('#ab .abn-active .abn-run', n => n.innerText.replace(/\s+/g, ' '));
+      check('…saying how far it has got', /1 sent · 0 written · 1 to write/.test(run), run);
       // The households now list A–Z in the shared People block (AbBook); the card holds the details.
       const h1 = await page.$eval('#ab .abk-row[data-id="h1"]', n => n.innerText.replace(/\s+/g, ' '));
       check('household row: name, people, city', /The Fernsby family/.test(h1) && /Wren, Bo · Brookvale/.test(h1), h1);
@@ -82,11 +83,11 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
       await links[0].click(); await links[1].click(); await page.waitForTimeout(40);
       check('…opening Important Dates and Gift Ideas', J(await page.evaluate(() => window.__ev)) === J([['dates', 'Wren Fernsby'], ['gifts', 'Wren Fernsby']]));
       const close = await page.$('#ab .abk-close'); if (close) await close.click();
-      check('bulk import and Check ids are under ⚙ Tools, closed at first', !!(await page.$('#ab .ab-tools-btn')) && !(await page.$('#ab .ab-tools')));
-      await page.click('#ab .ab-tools-btn'); await page.waitForTimeout(40);
+      check('bulk import and Check ids are under ⚙ Tools, closed at first', !!(await page.$('#ab .abn-tools')) && !(await page.$('#ab .ab-tools')));
+      await page.click('#ab .abn-tools'); await page.waitForTimeout(40);
       check('…and open from it', await page.evaluate(() => /Bulk import/.test(document.querySelector('#ab .ab-tools').innerText) && /Check ids/.test(document.querySelector('#ab .ab-tools').innerText)));
-      await page.click('#ab .ab-run.current'); await page.waitForTimeout(60);
-      check('a card run opens the run', !(await page.$('#ab .ab-runs')) && /Add someone/.test(await page.$eval('#ab', n => n.innerText)));
+      await page.click('#ab .abn-active .abn-run'); await page.waitForTimeout(60);
+      check('a card run opens the run, with the way back', !(await page.$('#ab .abn-active')) && /Add someone/.test(await page.$eval('#ab', n => n.innerText)) && !!(await page.$('#ab .abn-back-people')));
     } catch (e) { check('the screen runs', false, e.message.split('\n')[0]); }
     check('no sideways scroll, no page errors', !(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) && !errs.length, errs.join(' | '));
     await page.close();

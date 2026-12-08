@@ -941,6 +941,7 @@ function doPost(e) {
       case 'address_fav':                return jsonOut_(webAddressFav_(body));   // ★ in People
       case 'mailing_written':            return jsonOut_(webMailingWritten_(body));   // card run: written, not posted
       case 'card_run_save':              return jsonOut_(webCardRunSave_(body));      // card run: receive-by date
+      case 'card_run_start':             return jsonOut_(webCardRunStart_(body));     // a new run and who it starts with
       // Neighborhood Watch — Flyer upload (Issue #179)
       case 'extract_flyer':              return jsonOut_(webExtractFlyer_(body));
       case 'save_flyer':                 return jsonOut_(webSaveFlyer_(body));
@@ -12613,6 +12614,10 @@ function webGetAddressBook_() {
       return { id: r['ID'], event: r['Event'], receiveBy: String(r['Receive By'] || '').slice(0, 10), notes: r['Notes'] };
     });
   } catch (eR) {}
+  // A run started with nobody on it yet has no mailings, so name it from Card Runs too
+  // (first: it is the one just begun).
+  var fresh = runs.map(function(r) { return String(r.event || '').trim(); }).filter(function(e) { return e && !seen[e.toLowerCase()]; });
+  if (fresh.length) events = fresh.concat(events);
   try { cardDays = abCardDays_(getConfigValues() || {}, households); } catch (eC) {}
   // Favorites (★ in People) and each person's next dates, so both dashboards can show them
   // without asking for Important Dates separately. Neither can fail the book.
@@ -12676,6 +12681,33 @@ function webCardRunSave_(body) {
   fields['Event'] = event;
   appendAddressBookRow_(sheet, CARD_RUN_HEADERS, fields);
   return { ok: true, id: fields['ID'], action: 'created' };
+}
+
+/**
+ * POST card_run_start { event, receiveBy, from } — a new run in one go: its Card Runs row,
+ * and a planned row for each household it starts with. from: '' (nobody yet),
+ * 'favorites' (the ★ households) or 'run:<event>' (everyone on that run).
+ */
+function webCardRunStart_(body) {
+  var b = body || {}, event = String(b.event || '').trim(), from = String(b.from || '').trim();
+  if (!event) throw new Error('Name the card run');
+  var ss = addressBookForWrite_(), mSheet = ss.getSheetByName(ADDRESS_BOOK_MAILINGS_);
+  var mail = readAddressBookTab_(mSheet, MAILING_HEADERS);
+  var low = event.toLowerCase(), already = {};
+  mail.forEach(function(m) { if (String(m['Event']).trim().toLowerCase() === low) already[m['Household ID']] = true; });
+  webCardRunSave_({ event: event, receiveBy: b.receiveBy || '' });
+  var ids = [];
+  if (from === 'favorites') ids = abFavorites_();
+  else if (from.indexOf('run:') === 0) {
+    var src = from.slice(4).trim().toLowerCase(), seen = {};
+    mail.forEach(function(m) { var h = m['Household ID']; if (String(m['Event']).trim().toLowerCase() === src && h && !seen[h]) { seen[h] = true; ids.push(h); } });
+  }
+  var hh = {}; readAddressBookTab_(ss.getSheetByName(ADDRESS_BOOK_HOUSEHOLDS_), HOUSEHOLD_HEADERS).forEach(function(h) { hh[h['ID']] = true; });
+  var rows = ids.filter(function(id) { return hh[id] && !already[id]; }).map(function(id) {
+    return { 'ID': newAddressBookId_('M'), 'Household ID': id, 'Event': event, 'Sent': '', 'Notes': '' };
+  });
+  appendAddressBookRows_(mSheet, MAILING_HEADERS, rows);
+  return { ok: true, event: event, added: rows.length };
 }
 
 // The export: the Import tab's layout (one row per person, household repeated), so it can be

@@ -23,6 +23,9 @@ const CONTROLS = [
   ['export lets a formula through', one('WebApp.js', "if (/^[=+\\-@]/.test(t)) t = \"'\" + t;", "")],
   ['the id check skips Card Runs', one('WebApp.js', ", [rr, rSheet, 'runs']].forEach", "].forEach")],
   ['date cells read back as "Thu Nov 26 2026 …"', one('AddressBook.js', "      if (Object.prototype.toString.call(v) === '[object Date]') v = abCellDate_(v);\n", '')],
+  ['a new run copies households that left the book', one('WebApp.js', "return hh[id] && !already[id];", "return !already[id];")],
+  ['a new run doubles households already on it', one('WebApp.js', "return hh[id] && !already[id];", "return hh[id];")],
+  ['a just-started run is not listed', one('WebApp.js', "  if (fresh.length) events = fresh.concat(events);\n", "")],
   ['home state not read from home_address', one('WebApp.js', "  var home = abHomeState_(cfg['home_address']);", "  var home = '';")],
 ];
 let allBit = true;

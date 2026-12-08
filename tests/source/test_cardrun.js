@@ -40,7 +40,8 @@ vm.runInContext([decl(BOOK, 'US_STATES_'), BOOK.slice(BOOK.indexOf('(function() 
   fn(BOOK, 'abCellDate_'), fn(BOOK, 'readAddressBookTab_'), fn(BOOK, 'findAddressBookRow_'), fn(BOOK, 'writeAddressBookRow_'), fn(BOOK, 'appendAddressBookRow_'),
   'var __id = 0; function newAddressBookId_(p) { return p + "-" + (++__id); }',
   fn(WEB, 'abCardDays_'), fn(WEB, 'abExportRows_'), fn(WEB, 'abCsv_'), decl(WEB, 'AB_EXPORT_HEADERS_'),
-  fn(WEB, 'findMailing_'), fn(WEB, 'webSaveMailing_'), fn(WEB, 'webMailingWritten_'), fn(WEB, 'webCardRunSave_')].join('\n'), S);
+  fn(WEB, 'findMailing_'), fn(WEB, 'webSaveMailing_'), fn(WEB, 'webMailingWritten_'), fn(WEB, 'webCardRunSave_'), fn(WEB, 'webCardRunStart_'), fn(BOOK, 'appendAddressBookRows_'), decl(BOOK, 'HOUSEHOLD_HEADERS'),
+  'var __favs = []; function abFavorites_() { return __favs; }'].join('\n'), S);
 
 console.log('\nWhere a card is going');
 check('home state from home_address: "…, Reston, VA 20190"', S.abHomeState_('12 Birchwood Ct, Reston, VA 20190') === 'VA');
@@ -141,6 +142,31 @@ function sheetsLike(rows) {
   check('sending the same date again finds the dated row instead of adding another', m2._data.filter(r => r[1] === 'HH-1').length === 2, J(m2._data));
   S.addressBookForWrite_ = keep;
 }
+
+console.log('\nStarting a run (card_run_start)');
+{
+  const m3 = sheet([['ID', 'Household ID', 'Event', 'Sent', 'Notes', 'Written'],
+    ['M-x1', 'HH-1', 'Christmas card', '2025-12-03', '', ''], ['M-x2', 'HH-2', 'Christmas card', '2025-12-04', '', ''], ['M-x3', 'HH-9', 'Christmas card', '2025-12-04', '', ''],
+    ['M-x4', 'HH-2', 'Valentines', '', '', '']]);
+  const r3 = sheet([['ID', 'Event', 'Receive By', 'Notes']]);
+  const h3 = sheet([['ID', 'Household'], ['HH-1', 'The Smiths'], ['HH-2', 'Ruth'], ['HH-3', 'Bo']]);
+  const t3 = { Mailings: m3, 'Card Runs': r3, Households: h3 };
+  const keep = S.addressBookForWrite_; S.addressBookForWrite_ = () => ({ getSheetByName: n => t3[n] });
+  const a = S.webCardRunStart_({ event: '2026 Christmas card', receiveBy: '2026-12-21', from: 'run:christmas CARD' });
+  const added = m3._data.filter(r => r[2] === '2026 Christmas card');
+  check('from a run: a planned row for each of its households still in the book (HH-9 is gone)', a.added === 2 && J(added.map(r => [r[1], r[3]])) === J([['HH-1', ''], ['HH-2', '']]), J(m3._data));
+  check('…and the run with its receive-by', r3._data.length === 2 && r3._data[1][1] === '2026 Christmas card' && r3._data[1][2] === '2026-12-21', J(r3._data));
+  S.__favs = ['HH-2', 'HH-3', 'HH-gone'];
+  const b = S.webCardRunStart_({ event: 'valentines', from: 'favorites' });
+  check('from ★ favorites, skipping one already on that run', b.added === 1 && m3._data.filter(r => String(r[2]).toLowerCase() === 'valentines').length === 2, J(m3._data));
+  const c = S.webCardRunStart_({ event: 'Thank yous', from: '' });
+  check('from nobody: just the run', c.added === 0 && r3._data.some(r => r[1] === 'Thank yous'));
+  let threw = false; try { S.webCardRunStart_({ event: '  ' }); } catch (e) { threw = /Name the card run/.test(e.message); }
+  check('a run needs a name', threw);
+  S.addressBookForWrite_ = keep;
+}
+check('the book names a run that has nobody on it yet (from Card Runs), first', /var fresh = runs\.map[\s\S]{0,200}if \(fresh\.length\) events = fresh\.concat\(events\);/.test(WEB));
+check('route: card_run_start', /case 'card_run_start':\s+return jsonOut_\(webCardRunStart_\(body\)\)/.test(WEB));
 
 console.log('\nTools keep working');
 check('bulk import never touches Mailings or Card Runs', !/MAILINGS_|RUNS_/.test(fn(WEB, 'addressBookImport_')));
