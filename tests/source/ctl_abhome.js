@@ -18,8 +18,8 @@ const CONTROLS = [
   ['given ideas count', swapIn(FULL, "return hit(i.Person) && !String(i['Given On'] || '').trim(); }).length;", "return hit(i.Person); }).length;")],
   ['past dates count', swapIn(FULL, "return hit(d.Person) && d.daysUntil != null && d.daysUntil >= 0; })", "return hit(d.Person); })")],
   ['no runs on top', swapIn(FULL, "}, \"⚠️ \", error), !event && runs.length > 0 && ", "}, \"⚠️ \", error), false && ")],
-  ['a link folds the household', swapIn(FULL, "className: \"ab-links\",\n      onClick: e => e.stopPropagation()", "className: \"ab-links\"")],
-  ['the date link opens Gift Ideas', swapIn(FULL, "onClick: () => onOpenDates && onOpenDates(l.name)", "onClick: () => onOpenGifts && onOpenGifts(l.name)")],
+  ['the card leaves out gift ideas', swapIn(FULL, "ideaN!=null&&h('div',{className:'abk-box'}", "false&&h('div',{className:'abk-box'}")],
+  ['the date link opens Gift Ideas', swapIn(FULL, "onClick:function(){props.onOpenDates(m[0]&&m[0].name);}", "onClick:function(){props.onOpenGifts(m[0]&&m[0].name);}")],
   ['PeopleTab passes no ideas', swapIn(FULL, "ideas:giftData&&giftData.ideas||[],onOpenDates:", "ideas:[],onOpenDates:")],
   ['Tools open at first', swapIn(FULL, "const [showImport, setShowImport] = React.useState(false);", "const [showImport, setShowImport] = React.useState(true);")],
 ];
