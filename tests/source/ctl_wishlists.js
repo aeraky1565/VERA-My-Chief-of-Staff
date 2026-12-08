@@ -54,7 +54,7 @@ const CONTROLS = {
     [WL]: swap(b[WL], "    var ticked = function(c) { return c.struck || ", "    var ticked = function(c) { return "),
   }),
   'struck wishes count as still wanted': b => ({
-    [WL]: swap(b[WL], "{ text: text, done: !!b.struck }", "{ text: text, done: false }"),
+    [WL]: swap(b[WL], "guessed: lk.guessed, done: !!b.struck }", "guessed: lk.guessed, done: false }"),
   }),
   'a one-cell year banner isn’t seen as a year': b => ({
     [WL]: swap(b[WL], "      if (b.rows.length === 1 && b.rows[0].length && wishYearOf_(b.rows[0][0].text) &&", "      if (false &&"),
@@ -86,7 +86,7 @@ const CONTROLS = {
     [WL]: swap(b[WL], "    w.state = g ? 'claimed' : w.done ? 'bought' : 'open';", "    w.state = g ? 'claimed' : 'open';"),
   }),
   'the claim carries no table row': b => ({
-    [WL]: swap(b[WL], "    w.match = g ? {", "    w.match = false ? {"),
+    [WL]: swap(b[WL], "    w.match = g ? view(g) : null;", "    w.match = null;"),
   }),
   'the year rolls over on Dec 26 instead of Jan 1': b => ({
     [WL]: swap(b[WL], "  return (today || new Date()).getFullYear();",
@@ -94,6 +94,29 @@ const CONTROLS = {
   }),
   'an empty template year counts as started': b => ({
     [WL]: swap(b[WL], "  return !sec || (!sec.wishlist.length && !sec.gifts.length && !sec.ideas.length);", "  return !sec;"),
+  }),
+
+  // ---- links and double-ups ---------------------------------------------------
+  'a link is matched on its address, not its words': b => ({
+    [WL]: swap(b[WL], "    var lk = wishLinkOf_(text, b.url);", "    var lk = { text: text + ' ' + (b.url || ''), url: b.url || '', guessed: false };"),
+  }),
+  'a pasted address stays in the words': b => ({
+    [WL]: swap(b[WL], "  if (bare) { u = u || bare[1]; t = t.replace(bare[1], '')", "  if (bare) { u = u || bare[1]; t = t.replace('', '')"),
+  }),
+  'an address with no words is not named': b => ({
+    [WL]: swap(b[WL], "  return { text: wishSlugName_(u) || 'A link, no description', url: u, guessed: true };", "  return { text: u, url: u, guessed: false };"),
+  }),
+  'any link is kept, not just web ones': b => ({
+    [WL]: swap(b[WL], "  if (!/^https?:\\/\\//i.test(u)) u = '';\n", ""),
+  }),
+  'only the first gift on a wish is kept (no double-up)': b => ({
+    [WL]: swap(b[WL], "    w.matches = gs.map(view);", "    w.matches = gs.slice(0, 1).map(view);"),
+  }),
+  'gifts on a wish are not marked': b => ({
+    [WL]: swap(b[WL], "    gs.forEach(function(x) { x.forWish = true; });", ""),
+  }),
+  'the link on a paragraph is dropped': b => ({
+    [WL]: swap(b[WL], "struck: wishStruck_(el), url: wishLink_(el) });", "struck: wishStruck_(el) });"),
   }),
 
   // ---- flags ----------------------------------------------------------------

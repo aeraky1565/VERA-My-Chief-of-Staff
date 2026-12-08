@@ -17,7 +17,7 @@ const CONTROLS = [
   ['full name only', swapIn(FULL, "return [f, f.split(/\\s+/)[0]]; };", "return [f]; };")],
   ['given ideas count', swapIn(FULL, "return hit(i.Person) && !String(i['Given On'] || '').trim(); }).length;", "return hit(i.Person); }).length;")],
   ['past dates count', swapIn(FULL, "return hit(d.Person) && d.daysUntil != null && d.daysUntil >= 0; })", "return hit(d.Person); })")],
-  ['no runs on top', swapIn(FULL, "}, \"⚠️ \", error), !event && runs.length > 0 && ", "}, \"⚠️ \", error), false && ")],
+  ['no runs on top', swapIn(FULL, "if(tab!=='runs')return h('div',null,bar,activeBlock);", "if(tab!=='runs')return h('div',null,bar);")],
   ['the card leaves out gift ideas', swapIn(FULL, "ideaN!=null&&h('div',{className:'abk-box'}", "false&&h('div',{className:'abk-box'}")],
   ['the date link opens Gift Ideas', swapIn(FULL, "onClick:function(){props.onOpenDates(m[0]&&m[0].name);}", "onClick:function(){props.onOpenGifts(m[0]&&m[0].name);}")],
   ['PeopleTab passes no ideas', swapIn(FULL, "ideas:giftData&&giftData.ideas||[],onOpenDates:", "ideas:[],onOpenDates:")],

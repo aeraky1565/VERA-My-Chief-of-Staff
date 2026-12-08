@@ -367,6 +367,7 @@ function doGet(e) {
       case 'delete_gift_idea':           return jsonOut_(webDeleteGiftIdea_(e));
       case 'update_gift_idea':           return jsonOut_(webUpdateGiftIdea_(e));
       case 'gift_given':                 return jsonOut_(webGiftGiven_(e));
+      case 'gift_bought':                return jsonOut_(webGiftBought_(e));   // idea → bought, for an occasion
       // Important Dates (Issue #80)
       case 'get_important_dates':        return jsonOut_(webGetImportantDates_());
       case 'add_important_date':         return jsonOut_(webAddImportantDate_(e));

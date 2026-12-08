@@ -7224,27 +7224,82 @@ function GenInputsBanner(props) {
 // dashboard-lite's Babel script. It loads its own data (get_wish_lists); with no
 // URL or token passed it uses the ones the dashboard stored.
 //
-// The server (WishLists.js) reads each family Christmas doc by its structure and
-// returns every year. This opens on the upcoming Christmas; earlier years sit behind
-// the picker. Cards show one person each; the table shows every gift at once.
-var WL_C_ = { card: '#161926', line: '#2a2f45', fg: '#dde1f0', muted: '#8a9abf', faint: '#6b7fa8',
-              accent: '#5c9eff', gold: '#e8d9b0', warn: '#f0b429', ok: '#4caf82', ours: 'rgba(92,158,255,0.10)' };
+// The server (WishLists.js) reads each family Christmas doc by its structure and returns
+// every year. Years are chips (the upcoming one first). A ribbon of gift tags switches
+// between Everyone, each person (a ring for how far their list has got), Ours to buy and
+// the Table. A person's card: each wish with where it is (claimed by → bought → wrapped,
+// "ours" when Ahmed or Victoria is buying, ⚠ when two people are buying it, "needs a buyer"
+// for a gift-table row with no purchaser), then the gifts that answer no wish (Also getting,
+// 🧦 Stocking), Ideas for next year, and last year's ideas as a nudge. Linked entries open
+// their page; a ↗ chip names the shop.
+var WL_CSS_ = '.wl-view{color:#e6e9f2}.wl-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}'+
+'.wl-title{font-size:20px;font-weight:700;color:#e8c96a}.wl-title small{font-size:12px;color:#6b7fa8;font-weight:400;margin-left:8px}'+
+'.wl-years{display:flex;gap:6px;flex-wrap:wrap;align-items:center}'+
+'.wl-yr,.wl-refresh{background:#111b31;border:1px solid #22304f;color:#dde1f0;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:34px}'+
+'.wl-yr.on{border-color:#e8c96a;color:#e8c96a;font-weight:600}'+
+'.wl-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin-bottom:12px}'+
+'.wl-stat{background:#111b31;border:1px solid #22304f;border-radius:12px;padding:9px 12px}.wl-stat b{display:block;font-size:20px}.wl-stat span{font-size:12px;color:#8a97b8}.wl-stat.warn b{color:#f0b429}'+
+'.wl-ribbon{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px}'+
+'.wl-tag{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:86px;padding:9px 6px;border-radius:14px;background:#111b31;border:1px solid #22304f;cursor:pointer;color:#e6e9f2;font:inherit}'+
+'.wl-tag.on{border-color:#e8c96a;background:#16223c}.wl-tag small{font-size:12px;text-align:center;line-height:1.2;overflow-wrap:anywhere}.wl-tag em{font-size:11px;color:#8a97b8;font-style:normal;text-align:center;line-height:1.2}.wl-tag em.w{color:#f0b429}'+
+'.wl-ring{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;position:relative;flex:none}.wl-ring i{position:absolute;inset:5px;border-radius:50%;background:#111b31;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:14px}.wl-tag.on .wl-ring i{background:#16223c}'+
+'.wl-main{display:grid;gap:14px}@media(min-width:960px){.wl-main.two{grid-template-columns:minmax(0,1fr) 300px;align-items:start}}'+
+'.wl-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}'+
+'.wl-card{background:#111b31;border:1px solid #22304f;border-radius:16px;padding:16px;min-width:0}'+
+'.wl-ph{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.wl-ph h3{margin:0;font-size:20px;flex:1;color:#e6e9f2}'+
+'.wl-lbl{font-size:12px;color:#8a97b8;font-weight:600;margin:14px 0 6px}.wl-lbl span{font-weight:400;color:#6b7fa8}'+
+'.wl-steps{display:flex;gap:2px;margin-top:6px}.wl-steps span{flex:1;height:6px;border-radius:3px;background:#22304f}.wl-steps .on{background:#e8c96a}.wl-steps .ok{background:#4caf82}'+
+'.wl-wish,.wl-gift{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;border-top:1px solid #22304f}'+
+'.wl-gift{padding:8px;border-top:0;border-radius:8px}.wl-gift.wl-ours{background:rgba(92,158,255,.12)}'+
+'.wl-t{font-weight:500;overflow-wrap:anywhere}.wl-t.done,.wl-t.done a{text-decoration:line-through;color:#6b7fa8}'+
+'.wl-s{font-size:12px;color:#8a97b8}.wl-dup{font-size:12px;color:#f0b429;margin-top:3px}.wl-nb{color:#f0b429}'+
+'.wl-r{text-align:right}.wl-pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #22304f;white-space:nowrap;display:inline-block}'+
+'.wl-pill.open{color:#f0b429;border-color:#5a4a1a}.wl-pill.claimed{color:#8ab4f8;border-color:#2a3f6a}.wl-pill.bought{color:#4caf82;border-color:#24533f}.wl-pill.wrapped{color:#0b1220;background:#4caf82;border-color:#4caf82}.wl-pill.ours{color:#8ab4f8;background:rgba(92,158,255,.12);border-color:#2a3f6a}'+
+'.wl-ladder{display:flex;gap:4px;font-size:11px;color:#6b7fa8;flex-wrap:wrap;justify-content:flex-end;margin-top:4px}.wl-ladder .y{color:#4caf82}'+
+'.wl-lk{color:inherit;text-decoration:underline;text-decoration-color:#6b7fa8;text-underline-offset:3px}.wl-lk.guess{font-style:italic}'+
+'.wl-shop{font-size:11px;color:#8ab4f8;text-decoration:none;border:1px solid #2a3f6a;border-radius:999px;padding:1px 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}'+
+'.wl-idea{font-size:14px;color:#8a97b8;padding:2px 0}.wl-hint{background:#1a2410;border:1px solid #3b4a1d;border-radius:12px;padding:9px 12px;font-size:13px;color:#cfe3a6;margin-top:12px}'+
+'.wl-empty{color:#8a97b8;padding:12px 0}.wl-err{color:#f0b429;font-size:13px;margin-top:6px}'+
+'.wl-line{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #22304f}.wl-line:first-of-type{border-top:0}.wl-line span:last-child{color:#8a97b8;text-align:right}'+
+'.wl-mini{text-align:left;cursor:pointer;color:#e6e9f2;font:inherit;width:100%}.wl-mini:hover{border-color:#e8c96a}'+
+'.wl-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.wl-fb,.wl-fperson{background:#16223c;border:1px solid #22304f;color:#dde1f0;border-radius:9px;padding:5px 11px;font-size:13px;cursor:pointer;min-height:34px}.wl-fb.on{border-color:#e8c96a;color:#e8c96a}'+
+'.wl-table{border-collapse:collapse;width:100%;font-size:13px}.wl-table th{text-align:left;color:#6b7fa8;font-size:12px;padding:6px 8px;white-space:nowrap}.wl-table td{padding:7px 8px;border-top:1px solid #22304f;vertical-align:top}.wl-table tr.wl-ours td{background:rgba(92,158,255,.12)}'+
+'.wl-unmapped,.wl-note{font-size:12px;color:#8a97b8;margin:10px 0}.wl-note{color:#f0b429;border:1px solid rgba(240,180,41,.3);border-radius:8px;padding:12px 14px;font-size:13px}'+
+'.wl-yr:focus-visible,.wl-tag:focus-visible,.wl-mini:focus-visible,.wl-fb:focus-visible,.wl-lk:focus-visible,.wl-shop:focus-visible{outline:2px solid #e8c96a;outline-offset:2px}';
+var WL_OURS_ = ['Ahmed', 'Victoria'];
+function wlStyle_() { if (typeof document === 'undefined' || document.getElementById('wl-css')) return; var s = document.createElement('style'); s.id = 'wl-css'; s.textContent = WL_CSS_; document.head.appendChild(s); }
 
 function wlConn_(props) {
   var url = props.apiUrl, tok = props.apiToken;
   try { url = url || localStorage.getItem('vera_url'); tok = tok || localStorage.getItem(VERA_TOKEN_KEY); } catch (e) {}
   return { url: url, tok: tok };
 }
-
-function wlWho_(g) {
-  return (g.names && g.names.length ? g.names.join(' & ') : '—') + (g.stocking ? ' · stocking' : '');
+function wlHost_(u) { var m = /^https?:\/\/(?:www\.)?([^\/?#]+)/i.exec(String(u || '')); return m ? m[1] : 'link'; }
+// Pure: one person's year as the screen needs it. Each wish gets a state:
+// open (nobody on it; nobody: a gift row with no purchaser) / claimed / bought / wrapped.
+function wlYear_(s) {
+  if (!s) return null;
+  var gifts = (s.gifts || []).map(function(g) { var nb = !(g.names && g.names.length); return Object.assign({}, g, { nobody: nb, stage: g.wrapped ? 'wrapped' : g.purchased ? 'bought' : 'to buy' }); });
+  var wish = (s.wishlist || []).map(function(w) {
+    var m = w.match, nb = !!m && !(m.names && m.names.length);
+    var state = m ? (nb ? 'open' : m.wrapped ? 'wrapped' : m.purchased ? 'bought' : 'claimed') : w.state === 'bought' ? 'bought' : 'open';
+    return Object.assign({}, w, { ui: state, nobody: nb, dup: (w.matches || []).length > 1 });
+  });
+  var ord = { 'to buy': 0, bought: 1, wrapped: 2 }, sort = function(a) { return a.slice().sort(function(x, y) { return (y.nobody - x.nobody) || (ord[x.stage] - ord[y.stage]); }); };
+  var extra = gifts.filter(function(g) { return !g.forWish; });
+  return { wish: wish, gifts: gifts, extra: sort(extra.filter(function(g) { return !g.stocking; })), stock: sort(extra.filter(function(g) { return g.stocking; })), ideas: s.ideas || [],
+    open: wish.filter(function(w) { return w.ui === 'open'; }).length, done: wish.filter(function(w) { return w.ui === 'bought' || w.ui === 'wrapped'; }).length,
+    dups: wish.filter(function(w) { return w.dup; }).length, nobodyExtra: extra.filter(function(g) { return g.nobody; }).length };
 }
+function wlEmpty_(s) { return !s || (!s.wish.length && !s.gifts.length && !s.ideas.length); }
+function wlRing_(y) { var n = y ? y.wish.length : 0; if (!n) return 'conic-gradient(#22304f 0 100%)'; var a = Math.round((n - y.open) / n * 100), b = Math.round(y.done / n * 100);
+  return 'conic-gradient(#4caf82 0 ' + b + '%,#e8c96a ' + b + '% ' + a + '%,#22304f ' + a + '% 100%)'; }
 
 function WishListsView(props) {
-  var e = React.createElement, C = WL_C_;
+  var e = React.createElement; wlStyle_();
   var st = React.useState(null), data = st[0], setData = st[1];
   var yr = React.useState(null), year = yr[0], setYear = yr[1];
-  var vw = React.useState('cards'), view = vw[0], setView = vw[1];
+  var vw = React.useState(''), view = vw[0], setView = vw[1];
   var fp = React.useState('all'), fPerson = fp[0], setFPerson = fp[1];
   var fb = React.useState('all'), fBuyer = fb[0], setFBuyer = fb[1];
 
@@ -7258,129 +7313,151 @@ function WishListsView(props) {
   }
   React.useEffect(load, []);
 
-  var box = function(kids) { return e('div', { className: 'wl-view', style: { color: C.fg } }, kids); };
-  if (!data) return box(e('div', { style: { fontSize: 13, color: C.faint, padding: 16 } }, 'Loading wish lists…'));
-  if (data.failed) return box(e('div', { className: 'wl-failed', style: { fontSize: 13, color: C.warn, padding: 16 } }, data.failed));
-  if (data.note) {
-    return box(e('div', { className: 'wl-note', style: { padding: '12px 14px', borderRadius: 8, border: '1px solid rgba(240,180,41,0.3)', color: C.warn, fontSize: 13 } },
-      data.note, e('div', { style: { color: C.muted, fontSize: 12, marginTop: 6 } },
-        'Add a Config row like wishlist_mom with the Google Doc’s ID as its value.')));
-  }
+  var box = function(kids) { return e('div', { className: 'wl-view' }, kids); };
+  if (!data) return box(e('div', { className: 'wl-empty' }, 'Loading wish lists…'));
+  if (data.failed) return box(e('div', { className: 'wl-failed wl-err' }, data.failed));
+  if (data.note) return box(e('div', { className: 'wl-note' }, data.note, e('div', { style: { color: '#8a97b8', fontSize: 12, marginTop: 6 } }, 'Add a Config row like wishlist_mom with the Google Doc’s ID as its value.')));
 
-  var people = data.people || [];
-  var upcoming = data.upcomingYear;
-  var years = [upcoming];
+  var people = data.people || [], upcoming = data.upcomingYear, years = [upcoming];
   people.forEach(function(p) { (p.years || []).forEach(function(y) { if (years.indexOf(y) === -1) years.push(y); }); });
   years.sort(function(a, b) { return b - a; });
-  var shown = year || upcoming;
-  var sec = function(p) { return p.sections && p.sections[shown]; };
-  var empty = function(s) { return !s || (!s.wishlist.length && !s.gifts.length && !s.ideas.length); };
+  var shown = year || upcoming, isUp = shown === upcoming;
+  var yOf = function(p, y) { return p.sections ? wlYear_(p.sections[y]) : null; };
+  var cur = function(p) { return yOf(p, shown); };
+  var at = view || (people[0] ? 'p:' + people[0].person : 'everyone');
 
-  var btn = function(on, label, onClick, cls) {
-    return e('button', { className: cls, onClick: onClick, style: { padding: '5px 12px', borderRadius: 7, fontSize: 12, cursor: 'pointer',
-      fontWeight: 600, border: '1px solid ' + (on ? '#2a5aa0' : C.line), background: on ? '#1a3a6e' : 'transparent', color: on ? '#8ab4f8' : C.muted } }, label);
+  var link = function(text, url, guessed, cls) {
+    if (!url) return e('span', { className: cls || '' }, text);
+    return e('span', { className: cls || '' }, e('a', { className: 'wl-lk' + (guessed ? ' guess' : ''), href: url, target: '_blank', rel: 'noopener noreferrer', title: guessed ? 'Named from the link; add words in the doc to change it' : url }, text),
+      e('a', { className: 'wl-shop', href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Open ' + text + ' on ' + wlHost_(url) }, '↗ ' + wlHost_(url)));
   };
-  var chip = function(on, label) {
-    return e('span', { className: on ? 'wl-on' : 'wl-off', style: { fontSize: 11, padding: '1px 7px', borderRadius: 10, whiteSpace: 'nowrap',
-      color: on ? C.ok : C.faint, border: '1px solid ' + (on ? 'rgba(76,175,130,0.4)' : C.line) } }, (on ? '✓ ' : '') + label);
+  var who = function(g) { return g.nobody ? e('span', { className: 'wl-nb' }, 'needs a buyer') : (g.names || []).join(' & '); };
+  var ladder = function(steps, at) { return e('span', { className: 'wl-ladder' }, steps.map(function(x, i) { return e('b', { key: x, className: i <= at ? 'y' : '' }, (i <= at ? '✓ ' : '○ ') + x); })); };
+
+  // The year at a glance.
+  var tot = { n: 0, open: 0, dups: 0, buy: 0, wrap: 0 };
+  people.forEach(function(p) { var y = cur(p); if (!y) return; tot.n += y.wish.length; tot.open += y.open + y.nobodyExtra; tot.dups += y.dups;
+    y.gifts.forEach(function(g) { if (g.ours && !g.purchased) tot.buy++; if (g.ours && g.purchased && !g.wrapped) tot.wrap++; }); });
+  var stats = [[tot.n, 'wishes', ''], [tot.open, 'not claimed', 'warn']].concat(tot.dups ? [[tot.dups, 'doubled up', 'warn']] : [], [[tot.buy, 'ours to buy', ''], [tot.wrap, 'ours to wrap' + (isUp ? ' · by Dec 20' : ''), '']]);
+
+  var tag = function(id, label, inner, sub, warn) {
+    return e('button', { key: id, type: 'button', role: 'tab', 'aria-selected': at === id, className: 'wl-tag' + (at === id ? ' on' : ''), 'data-tag': id, onClick: function() { setView(id); } },
+      inner, e('small', null, label), e('em', { className: warn ? 'w' : '' }, sub));
   };
-  var label = function(t) {
-    return e('div', { style: { fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: C.faint, margin: '12px 0 6px' } }, t);
-  };
+  var ring = function(bg, txt) { return e('span', { className: 'wl-ring', style: { background: bg } }, e('i', null, txt)); };
 
-  var header = e('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 14 } },
-    e('div', { style: { fontSize: 15, fontWeight: 700, color: C.gold, flex: '1 1 auto' } },
-      '🎄 Christmas ' + shown, shown !== upcoming ? e('span', { style: { fontSize: 12, color: C.faint, fontWeight: 400, marginLeft: 8 } }, 'past year') : null),
-    e('select', { className: 'wl-year', value: shown, onChange: function(ev) { setYear(Number(ev.target.value)); },
-      style: { background: '#0d1b3e', color: C.fg, border: '1px solid ' + C.line, borderRadius: 7, padding: '5px 8px', fontSize: 12 } },
-      years.map(function(y) { return e('option', { key: y, value: y }, y === upcoming ? y + ' (upcoming)' : String(y)); })),
-    btn(view === 'cards', 'Cards', function() { setView('cards'); }, 'wl-toggle wl-to-cards'),
-    btn(view === 'table', 'Table', function() { setView('table'); }, 'wl-toggle wl-to-table'),
-    btn(false, '↻', load, 'wl-refresh'));
-
-  var unmapped = (data.unmappedInitials || []).length
-    ? e('div', { className: 'wl-unmapped', style: { fontSize: 12, color: C.muted, marginBottom: 12 } },
-        'Initials with no name yet: ' + data.unmappedInitials.join(', ') + '. Add Config rows like gift_initials_' +
-        data.unmappedInitials[0] + ' = <name> to show names instead.')
-    : null;
-
-  function card(p) {
-    var s = sec(p), kids = [e('div', { key: 'h', style: { fontWeight: 700, fontSize: 15, color: C.gold } }, '🎁 ' + p.person)];
-    if (p.error) kids.push(e('div', { key: 'err', style: { fontSize: 12, color: C.warn, marginTop: 6 } }, p.error));
-    else if (empty(s)) {
-      kids.push(e('div', { key: 'ns', className: 'wl-notstarted', style: { fontSize: 13, color: C.faint, marginTop: 8 } },
-        shown === upcoming ? 'Not started yet' : 'Nothing for ' + shown));
-    } else {
-      if (s.wishlist.length) {
-        kids.push(e('div', { key: 'wl' }, label('Asked for'), s.wishlist.map(function(w, i) {
-          return e('div', { key: i, className: 'wl-wish', style: { fontSize: 13, padding: '3px 0', display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' } },
-            e('span', { style: { textDecoration: w.done ? 'line-through' : 'none', color: w.done ? C.faint : C.fg } }, w.text),
-            w.state === 'bought' ? e('span', { className: 'wl-state wl-bought' }, chip(true, 'bought'))
-              : w.state === 'claimed' || (w.claimed && w.match) ? e('span', { className: 'wl-state wl-claimed', style: { display: 'inline-flex', gap: 6, alignItems: 'baseline', flexWrap: 'wrap' } },
-                  e('span', { style: { fontSize: 11, color: '#8ab4f8' } }, 'claimed' + (w.match && w.match.names && w.match.names.length ? ' by ' + w.match.names.join(' & ') : '')),
-                  w.match && w.match.purchased ? chip(true, 'bought') : null, w.match && w.match.wrapped ? chip(true, 'wrapped') : null)
-              : !w.claimed ? e('span', { className: 'wl-unclaimed', style: { fontSize: 11, color: C.warn } }, 'not claimed') : null);
-        })));
-      }
-      if (s.gifts.length) {
-        kids.push(e('div', { key: 'g' }, label('Gifts'), s.gifts.map(function(g, i) {
-          return e('div', { key: i, className: 'wl-gift' + (g.ours ? ' wl-ours' : ''), style: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center',
-            padding: '5px 6px', borderRadius: 6, background: g.ours ? C.ours : 'transparent', fontSize: 13 } },
-            e('span', { style: { flex: '1 1 140px', minWidth: 0, overflowWrap: 'anywhere' } }, g.item),
-            e('span', { style: { fontSize: 12, color: g.ours ? '#8ab4f8' : C.muted } }, wlWho_(g)),
-            chip(g.purchased, 'bought'), chip(g.wrapped, 'wrapped'));
-        })));
-      }
-      if (s.ideas.length) {
-        kids.push(e('div', { key: 'i' }, label('Ideas for next year'), s.ideas.map(function(t, i) {
-          return e('div', { key: i, className: 'wl-idea', style: { fontSize: 13, color: C.muted, padding: '2px 0' } }, '· ' + t);
-        })));
-      }
-    }
-    return e('div', { key: p.person, className: 'wl-card', style: { background: C.card, border: '1px solid ' + C.line, borderRadius: 12,
-      padding: 16, flex: '1 1 260px', minWidth: 0, maxWidth: '100%' } }, kids);
+  function personCard(p) {
+    var y = cur(p), last = isUp ? yOf(p, shown - 1) : null;
+    var hint = last && last.ideas.length ? e('div', { className: 'wl-hint' }, '💡 Last year’s ideas for ' + p.person + ': ' + last.ideas.join(' · ')) : null;
+    var doc = /^https:\/\//.test(p.docUrl || '') ? e('a', { className: 'wl-doc wl-lk', href: p.docUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Open doc ↗') : null;
+    var head = function(extra) { return e('div', { className: 'wl-ph' }, e('h3', null, '🎁 ' + p.person), extra, doc); };
+    if (p.error) return e('div', { className: 'wl-card wl-person' }, head(null), e('div', { className: 'wl-err' }, p.error));
+    if (wlEmpty_(y)) return e('div', { className: 'wl-card wl-person' }, head(null), e('div', { className: 'wl-empty wl-notstarted' }, isUp ? 'Not started yet. Their doc has no ' + shown + ' section.' : 'Nothing for ' + shown + '.'), hint);
+    var giftRow = function(g, i) {
+      var at = g.wrapped ? 1 : g.purchased ? 0 : -1;
+      return e('div', { key: i, className: 'wl-gift' + (g.ours ? ' wl-ours' : '') },
+        e('div', null, link(g.item, g.url, g.guessed, 'wl-t'), e('div', { className: 'wl-s' }, who(g))),
+        e('div', { className: 'wl-r' }, g.nobody ? e('span', { className: 'wl-pill open' }, 'needs a buyer') : e('span', { className: 'wl-pill ' + (g.stage === 'to buy' ? '' : g.stage) }, g.stage),
+          g.ours ? e('span', { className: 'wl-pill ours', style: { marginLeft: 4 } }, 'ours') : null,
+          e('span', { className: 'wl-ladder' }, e('b', { className: g.nobody ? '' : 'y' }, (g.nobody ? '○' : '✓') + ' claimed'), ['bought', 'wrapped'].map(function(x, k) { return e('b', { key: x, className: k <= at ? 'y' : '' }, (k <= at ? '✓ ' : '○ ') + x); }))));
+    };
+    return e('div', { className: 'wl-card wl-person', 'data-person': p.person },
+      head(e('span', { className: 'wl-pill ' + (y.open ? 'open' : 'bought') }, y.open ? y.open + ' not claimed' : 'all claimed')),
+      y.wish.length ? e('div', { className: 'wl-steps', 'aria-hidden': 'true' }, y.wish.map(function(w, i) { return e('span', { key: i, className: w.ui === 'wrapped' || (w.ui === 'bought' && !w.match) ? 'ok' : w.ui !== 'open' ? 'on' : '' }); })) : null,
+      y.wish.length ? e('div', null, e('div', { className: 'wl-lbl' }, 'Asked for · ' + y.wish.length), y.wish.map(function(w, i) {
+        var m = w.match, steps = ['claimed', 'bought', 'wrapped'], lv = w.ui === 'open' ? -1 : steps.indexOf(w.ui);
+        return e('div', { key: i, className: 'wl-wish', 'data-state': w.ui },
+          e('div', null, link(w.text, w.url, w.guessed, 'wl-t' + (w.done ? ' done' : '')),
+            e('div', { className: 'wl-s' }, m ? (w.nobody ? e('span', { className: 'wl-nb' }, 'in the gift table, nobody buying') : 'claimed by ' + m.names.join(' & ') + (m.stocking ? ' · stocking' : ''))
+              : w.ui === 'bought' ? 'crossed off in the doc (bought outside the table)' : 'nobody has it yet',
+              m && String(m.item).toLowerCase() !== String(w.text).toLowerCase() ? ' · as “' + m.item + '”' : ''),
+            w.dup ? e('div', { className: 'wl-dup' }, '⚠ ' + w.matches.length + ' people are buying this: ' + w.matches.map(function(x) { return x.item + ' (' + (x.names.length ? x.names.join(' & ') : 'needs a buyer') + ')'; }).join(', ')) : null),
+          e('div', { className: 'wl-r' }, e('span', { className: 'wl-pill ' + w.ui }, w.ui === 'open' ? (w.nobody ? 'needs a buyer' : 'not claimed') : w.ui),
+            m && m.ours ? e('span', { className: 'wl-pill ours', style: { marginLeft: 4 } }, 'ours') : null,
+            w.ui === 'open' ? null : ladder(steps, w.ui === 'bought' && !m ? 1 : lv)));
+      })) : null,
+      y.extra.length ? e('div', null, e('div', { className: 'wl-lbl' }, 'Also getting · ' + y.extra.length + ' ', e('span', null, 'not on their list')), y.extra.map(giftRow)) : null,
+      y.stock.length ? e('div', null, e('div', { className: 'wl-lbl' }, '🧦 Stocking · ' + y.stock.length), y.stock.map(giftRow)) : null,
+      y.ideas.length ? e('div', null, e('div', { className: 'wl-lbl' }, 'Ideas for next year'), y.ideas.map(function(t, i) { return e('div', { key: i, className: 'wl-idea' }, '· ' + t); })) : null,
+      hint);
   }
-
+  function side(p) {
+    var past = years.filter(function(y) { return y < shown && !wlEmpty_(yOf(p, y)); }), y = cur(p);
+    return e('div', { className: 'wl-side' },
+      e('div', { className: 'wl-card' }, e('div', { className: 'wl-lbl', style: { marginTop: 0 } }, p.person + ' in past years'),
+        past.length ? past.map(function(yy) { var s = yOf(p, yy); return e('div', { key: yy, className: 'wl-line' }, e('span', null, yy + ': ' + (s.gifts.map(function(g) { return g.item; }).join(', ') || s.wish.map(function(w) { return w.text; }).join(', '))), e('span', null, s.gifts.length + (s.gifts.length === 1 ? ' gift' : ' gifts'))); })
+          : e('div', { className: 'wl-line' }, e('span', null, 'No earlier years in the doc'), e('span', null, ''))),
+      e('div', { className: 'wl-card', style: { marginTop: 12 } }, e('div', { className: 'wl-lbl', style: { marginTop: 0 } }, 'Who’s buying for ' + p.person + ' in ' + shown),
+        y && y.gifts.length ? y.gifts.map(function(g, i) { return e('div', { key: i, className: 'wl-line' }, e('span', null, who(g)), e('span', null, g.item)); })
+          : e('div', { className: 'wl-line' }, e('span', null, 'Nobody yet'), e('span', null, ''))));
+  }
+  function mini(p) {
+    var y = cur(p), n = y && !wlEmpty_(y) ? y : null;
+    return e('button', { key: p.person, type: 'button', className: 'wl-card wl-mini', 'data-person': p.person, onClick: function() { setView('p:' + p.person); } },
+      e('div', { className: 'wl-ph' }, ring(wlRing_(y), p.person.charAt(0)), e('h3', { style: { fontSize: 17 } }, p.person), n && n.open ? e('span', { className: 'wl-pill open' }, n.open + ' not claimed') : null),
+      e('div', { className: 'wl-s', style: { marginTop: 8, fontSize: 13 } }, p.error ? p.error : !n ? (isUp ? 'Not started yet' : 'Nothing for ' + shown) : n.wish.length + ' asked · ' + n.gifts.length + (n.gifts.length === 1 ? ' gift' : ' gifts') + ' · ' + n.gifts.filter(function(g) { return g.wrapped; }).length + ' wrapped'),
+      n ? e('div', { style: { fontSize: 13, marginTop: 6 } }, n.wish.filter(function(w) { return w.ui === 'open'; }).map(function(w, i) { return e('div', { key: 'o' + i }, '⚠ ' + w.text + (w.nobody ? ' · needs a buyer' : '')); })
+        .concat(n.wish.filter(function(w) { return w.dup; }).map(function(w, i) { return e('div', { key: 'd' + i, className: 'wl-nb' }, '⚠ ' + w.text + ' · doubled up'); }))) : null);
+  }
+  function ours() {
+    var by = {};
+    people.forEach(function(p) { var y = cur(p); if (y) y.gifts.forEach(function(g) { if (!g.ours) return; (g.names || []).filter(function(n) { return WL_OURS_.indexOf(n) !== -1; }).forEach(function(n) { (by[n] = by[n] || []).push({ p: p.person, g: g }); }); }); });
+    var names = WL_OURS_.filter(function(n) { return by[n]; });
+    if (!names.length) return e('div', { className: 'wl-card wl-empty' }, 'Nothing you two are buying for ' + shown + '.');
+    return e('div', { className: 'wl-grid' }, names.map(function(n) {
+      var rows = by[n].slice().sort(function(a, b) { return (a.g.purchased - b.g.purchased) || (a.g.wrapped - b.g.wrapped); });
+      return e('div', { key: n, className: 'wl-card wl-ourcard', 'data-buyer': n },
+        e('div', { className: 'wl-ph' }, e('h3', { style: { fontSize: 17 } }, '🛍️ ' + n + ' is buying'),
+          e('span', { className: 'wl-pill' }, rows.filter(function(r) { return !r.g.purchased; }).length + ' to buy · ' + rows.filter(function(r) { return r.g.purchased && !r.g.wrapped; }).length + ' to wrap')),
+        rows.map(function(r, i) { var others = r.g.names.filter(function(x) { return x !== n; });
+          return e('div', { key: i, className: 'wl-line' }, e('span', null, link(r.g.item, r.g.url, r.g.guessed), e('span', { style: { color: '#8a97b8' } }, ' for ' + r.p + (others.length ? ' (with ' + others.join(' & ') + ')' : ''))),
+            e('span', null, r.g.wrapped ? '✓ wrapped' : r.g.purchased ? 'bought, wrap it' : 'to buy')); }));
+    }));
+  }
   function table() {
     var rows = [];
     people.forEach(function(p) {
       if (fPerson !== 'all' && p.person !== fPerson) return;
-      var s = sec(p);
-      (s ? s.gifts : []).forEach(function(g) {
-        var names = g.names || [];
+      var y = cur(p);
+      (y ? y.gifts : []).forEach(function(g) {
         if (fBuyer === 'ours' && !g.ours) return;
-        if (fBuyer !== 'all' && fBuyer !== 'ours' && names.indexOf(fBuyer) === -1) return;
+        if (fBuyer === 'nobody' && !g.nobody) return;
+        if (['all', 'ours', 'nobody'].indexOf(fBuyer) === -1 && (g.names || []).indexOf(fBuyer) === -1) return;
         rows.push({ p: p.person, g: g });
       });
     });
-    var th = function(t) { return e('th', { style: { textAlign: 'left', padding: '6px 8px', fontSize: 11, color: C.faint, fontWeight: 700, whiteSpace: 'nowrap' } }, t); };
-    var td = function(k, v) { return e('td', { key: k, style: { padding: '6px 8px', fontSize: 13, borderTop: '1px solid ' + C.line, verticalAlign: 'top' } }, v); };
-    return e('div', null,
-      e('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10, alignItems: 'center' } },
-        e('select', { className: 'wl-fperson', value: fPerson, onChange: function(ev) { setFPerson(ev.target.value); },
-          style: { background: '#0d1b3e', color: C.fg, border: '1px solid ' + C.line, borderRadius: 7, padding: '5px 8px', fontSize: 12 } },
+    rows.sort(function(a, b) { return (b.g.nobody - a.g.nobody) || (a.g.purchased - b.g.purchased) || (a.g.wrapped - b.g.wrapped); });
+    return e('div', { className: 'wl-card' },
+      e('div', { className: 'wl-filters' },
+        e('select', { className: 'wl-fperson', value: fPerson, 'aria-label': 'Whose gifts', onChange: function(ev) { setFPerson(ev.target.value); } },
           [e('option', { key: 'all', value: 'all' }, 'Everyone')].concat(people.map(function(p) { return e('option', { key: p.person, value: p.person }, p.person); }))),
-        [['all', 'All buyers'], ['ours', 'Ours'], ['Ahmed', 'Ahmed'], ['Victoria', 'Victoria']].map(function(o) {
-          return e('span', { key: o[0] }, btn(fBuyer === o[0], o[1], function() { setFBuyer(o[0]); }, 'wl-fbuyer wl-fbuyer-' + o[0]));
-        })),
-      rows.length
-        ? e('div', { style: { overflowX: 'auto' } },
-            e('table', { className: 'wl-table', style: { width: '100%', borderCollapse: 'collapse' } },
-              e('thead', null, e('tr', null, th('For'), th('Gift'), th('Buying'), th('Bought'), th('Wrapped'))),
-              e('tbody', null, rows.map(function(r, i) {
-                return e('tr', { key: i, className: 'wl-row' + (r.g.ours ? ' wl-ours' : ''), style: { background: r.g.ours ? C.ours : 'transparent' } },
-                  td('p', r.p), td('g', r.g.item), td('w', wlWho_(r.g)), td('b', r.g.purchased ? '✓' : ''), td('x', r.g.wrapped ? '✓' : ''));
-              }))))
-        : e('div', { className: 'wl-none', style: { fontSize: 13, color: C.faint, padding: '8px 0' } },
-            'No gifts for ' + shown + (fPerson !== 'all' || fBuyer !== 'all' ? ' with these filters.' : ' yet.')));
+        [['all', 'All buyers'], ['ours', 'Ours'], ['Ahmed', 'Ahmed'], ['Victoria', 'Victoria'], ['nobody', 'Needs a buyer']].map(function(o) {
+          return e('button', { key: o[0], type: 'button', className: 'wl-fb wl-fbuyer-' + o[0] + (fBuyer === o[0] ? ' on' : ''), onClick: function() { setFBuyer(o[0]); } }, o[1]); })),
+      rows.length ? e('div', { style: { overflowX: 'auto' } }, e('table', { className: 'wl-table' },
+        e('thead', null, e('tr', null, ['For', 'Gift', 'Buying', 'Bought', 'Wrapped'].map(function(t) { return e('th', { key: t }, t); }))),
+        e('tbody', null, rows.map(function(r, i) {
+          return e('tr', { key: i, className: 'wl-row' + (r.g.ours ? ' wl-ours' : '') }, e('td', null, r.p),
+            e('td', null, link(r.g.item, r.g.url, r.g.guessed), e('div', { style: { fontSize: 11, color: '#6b7fa8' } }, r.g.forWish ? 'from their list' : r.g.stocking ? '🧦 stocking' : 'not on their list')),
+            e('td', null, who(r.g), r.g.stocking && !r.g.nobody ? ' · stocking' : ''), e('td', null, r.g.purchased ? '✓' : ''), e('td', null, r.g.wrapped ? '✓' : ''));
+        }))))
+        : e('div', { className: 'wl-none wl-empty' }, 'No gifts for ' + shown + (fPerson !== 'all' || fBuyer !== 'all' ? ' with these filters.' : ' yet.')));
   }
 
+  var sel = at.indexOf('p:') === 0 ? people.filter(function(p) { return 'p:' + p.person === at; })[0] : null;
+  var body = sel ? [personCard(sel), side(sel)] : at === 'ours' ? ours() : at === 'table' ? table() : e('div', { className: 'wl-grid' }, people.map(mini));
   return box([
-    e('div', { key: 'h' }, header),
-    e('div', { key: 'u' }, unmapped),
-    view === 'cards'
-      ? e('div', { key: 'c', className: 'wl-cards', style: { display: 'flex', flexWrap: 'wrap', gap: 14 } }, people.map(card))
-      : e('div', { key: 't' }, table()),
+    e('div', { key: 'top', className: 'wl-top' }, e('div', { className: 'wl-title' }, '🎄 Christmas ' + shown, isUp ? null : e('small', null, 'past year')),
+      e('div', { className: 'wl-years' }, years.map(function(y) { return e('button', { key: y, type: 'button', className: 'wl-yr' + (y === shown ? ' on' : ''), 'data-year': y, onClick: function() { setYear(y); } }, y === upcoming ? y + ' · upcoming' : String(y)); }),
+        e('button', { type: 'button', className: 'wl-refresh', title: 'Refresh', 'aria-label': 'Refresh', onClick: load }, '↻'))),
+    e('div', { key: 'sum', className: 'wl-sum' }, stats.map(function(s, i) { return e('div', { key: i, className: 'wl-stat ' + s[2] }, e('b', null, s[0]), e('span', null, s[1])); })),
+    e('div', { key: 'rib', className: 'wl-ribbon', role: 'tablist', 'aria-label': 'Whose list' },
+      tag('everyone', 'Everyone', ring('#16223c', '👪'), people.length + ' lists'),
+      people.map(function(p) { var y = cur(p), em = wlEmpty_(y);
+        return tag('p:' + p.person, p.person, ring(wlRing_(y), p.person.charAt(0)), p.error ? 'can’t open' : em ? (isUp ? 'not started' : 'nothing') : y.dups ? '⚠ doubled up' : y.open ? y.open + ' not claimed' : 'all claimed', !em && (y.open > 0 || y.dups > 0)); }),
+      tag('ours', 'Ours to buy', ring('rgba(92,158,255,.12)', '🛍️'), tot.buy + ' to buy'),
+      tag('table', 'Table', ring('#16223c', '▦'), 'all gifts')),
+    e('div', { key: 'main', className: 'wl-main' + (sel ? ' two' : '') }, body),
+    (data.unmappedInitials || []).length ? e('div', { key: 'u', className: 'wl-unmapped' }, 'Initials with no name yet: ' + data.unmappedInitials.join(', ') + '. Add Config rows like gift_initials_' + data.unmappedInitials[0] + ' = <name> to show names instead.') : null,
   ]);
 }
 // ---- /WishListsView ----

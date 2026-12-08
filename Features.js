@@ -92,7 +92,7 @@ var FEATURES_ = [
   { k: 'tax_docs', n: 'Tax documents', e: '🧾', a: 'Money', kind: 'Background checks', d: 'Tracks forms as they arrive and flags one that’s late.', t: ['Nightly step', 'Flag'], v: 'hidden', steps: ['checkTaxDocuments_', 'checkTaxLate_'] },
   // People & gifts
   { k: 'important_dates', n: 'Important dates', e: '🎂', a: 'People & gifts', kind: 'Background checks', d: 'Birthdays and anniversaries, synced with the calendar, with reminders.', t: ['Nightly step', 'Flag', 'Calendar'], v: 'sees',
-    steps: ['syncCalendarBirthdaysToImportantDates_', 'syncImportantDatesToCalendar_', 'checkImportantDates_', 'checkNoGiftIdea_'],
+    steps: ['syncCalendarBirthdaysToImportantDates_', 'syncImportantDatesToCalendar_', 'checkImportantDates_', 'checkNoGiftIdea_', 'giAutoGiven_'],
     cfg: [{ c: 'dates_default_lead_time', l: 'Start reminding', type: 'num', def: '30', u: 'days before' }, { c: 'dates_medium_urgency_days', l: 'Medium from', type: 'num', def: '7', u: 'days before' }, { c: 'dates_high_urgency_days', l: 'High from', type: 'num', def: '1', u: 'day before' }] },
   { k: 'wish_list', n: 'Wish List', e: '🛍', a: 'People & gifts', kind: 'Screens', d: 'Your own wish list screen.', t: ['Screen'], v: 'sees' },
   { k: 'wishlists', n: 'Family wish lists', e: '🎄', a: 'People & gifts', kind: 'Screens', d: 'Reads each family member’s wish list sheet.', t: ['Screen', 'Sheets'], v: 'sees', steps: ['checkWishListGifts_'], screens: ['people/wishlists'],

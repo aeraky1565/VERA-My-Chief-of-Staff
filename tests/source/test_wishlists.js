@@ -115,7 +115,7 @@ const doc = vm.runInContext('parseWishDoc_(blocks)', S);
 check('every year found: 2026 (table banner), 2025, 2019 (paragraph banner)', Object.keys(doc.years).sort().join(',') === '2019,2025,2026', Object.keys(doc.years).join(','));
 check('the title before the first year is ignored', !JSON.stringify(doc).includes('Robin’s Christmas List'));
 const y25 = doc.years[2025];
-check('the wishlist, with what’s taken care of', JSON.stringify(y25.wishlist) === JSON.stringify([
+check('the wishlist, with what’s taken care of', JSON.stringify(y25.wishlist.map(w => ({ text: w.text, done: w.done }))) === JSON.stringify([
   { text: 'Yoga Matt', done: true }, { text: 'Hiking Socks', done: false }, { text: 'Ceramic Teapot', done: false }]), JSON.stringify(y25.wishlist));
 check('the gift table: blank template rows dropped', y25.gifts.length === 5, y25.gifts.map(g => g.item).join(','));
 check('…ticked boxes read', y25.gifts[0].purchased && !y25.gifts[0].wrapped && y25.gifts[2].purchased && y25.gifts[2].wrapped && !y25.gifts[1].purchased);
@@ -326,6 +326,37 @@ check('the view is one block, identical in both dashboards', block(APP).length >
 check('the full dashboard hands it the API settings, and no longer pre-loads every doc',
       /React\.createElement\(WishListsView,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP) && !/loadWishListsData\(apiUrl,apiToken\);\}/.test(APP));
 check('dashboard-lite has Wish Lists, under Family › Gifts', /\{ id: 'wishlists', label: '🎄 Wish Lists' \}/.test(LITE) && /activeTab === 'family' && !lay\('family'\) && familySub === 'wishlists' && <WishListsView apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
+
+console.log('\nLinks in the doc');
+{
+  const L = (t, u) => JSON.stringify(vm.runInContext('wishLinkOf_(' + JSON.stringify(t) + ',' + JSON.stringify(u || '') + ')', S));
+  check('a hyperlinked entry: its words, and the address', L('Cashmere scarf', 'https://www.nordstrom.com/s/cashmere') === JSON.stringify({ text: 'Cashmere scarf', url: 'https://www.nordstrom.com/s/cashmere', guessed: false }));
+  check('a Markdown link: the words, not the brackets', L('[Le Creuset dutch oven](https://lecreuset.com/x)') === JSON.stringify({ text: 'Le Creuset dutch oven', url: 'https://lecreuset.com/x', guessed: false }));
+  check('words then a pasted address: the address comes off the words', L('Golf rangefinder - https://www.rei.com/p/1') === JSON.stringify({ text: 'Golf rangefinder', url: 'https://www.rei.com/p/1', guessed: false }));
+  check('only an address: named from it', L('https://www.amazon.com/LEGO-Creator-Medieval-Castle-31120/dp/B0BBSDNPQK') === JSON.stringify({ text: 'LEGO Creator Medieval Castle 31120', url: 'https://www.amazon.com/LEGO-Creator-Medieval-Castle-31120/dp/B0BBSDNPQK', guessed: true }));
+  check('…a short link says so', JSON.parse(L('https://bit.ly/3kQ9xYz')).text === 'A link, no description' && JSON.parse(L('https://bit.ly/3kQ9xYz')).guessed === true);
+  check('…a hyperlinked address as its own words is treated the same', JSON.parse(L('https://bit.ly/3kQ9xYz', 'https://bit.ly/3kQ9xYz')).text === 'A link, no description');
+  check('plain words stay as they are', L('Wool socks') === JSON.stringify({ text: 'Wool socks', url: '', guessed: false }));
+  check('a non-web link is dropped', JSON.parse(L('Socks', 'javascript:alert(1)')).url === '');
+  S.linked = [{ t: 'table', rows: [[{ text: '2026' }]] }, { t: 'p', text: 'Wishlist', list: false },
+    { t: 'p', text: 'Scarf', list: true, struck: false, url: 'https://www.nordstrom.com/s/cashmere-scarf' },
+    { t: 'p', text: 'Dutch oven https://www.nordstrom.com/s/dutch-oven', list: true, struck: false },
+    { t: 'p', text: 'Night light', list: true, struck: false },
+    { t: 'table', rows: [[{ text: 'Item' }, { text: 'Purchaser' }, { text: 'Purchased' }, { text: 'Wrapped' }],
+      [{ text: 'Cashmere scarf (grey)', url: 'https://www.nordstrom.com/s/cashmere-scarf' }, { text: 'VV' }, { text: 'x' }, { text: '' }],
+      [{ text: 'Grey scarf' }, { text: 'Ange' }, { text: '' }, { text: '' }],
+      [{ text: 'Fuzzy socks' }, { text: 'Stocking VV' }, { text: '' }, { text: '' }],
+      [{ text: 'Lincoln biography' }, { text: '' }, { text: '' }, { text: '' }]] }];
+  const v = vm.runInContext('wishPersonView_("Mom", linked, { VV: "Victoria" }, 2026)', S).sections[2026];
+  check('the wish keeps its link', v.wishlist[0].url === 'https://www.nordstrom.com/s/cashmere-scarf' && v.wishlist[1].text === 'Dutch oven' && v.wishlist[1].url === 'https://www.nordstrom.com/s/dutch-oven');
+  check('matching uses the words, not the address (two Nordstrom links are not the same gift)', v.wishlist[1].state === 'open', JSON.stringify(v.wishlist[1]));
+  check('every gift row on a wish is kept: two people buying the scarf', v.wishlist[0].matches.length === 2 && v.wishlist[0].matches[0].names[0] === 'Victoria' && v.wishlist[0].matches[1].names[0] === 'Ange', JSON.stringify(v.wishlist[0].matches));
+  check('…the first is still the match, with its link', v.wishlist[0].match.item === 'Cashmere scarf (grey)' && v.wishlist[0].match.url === 'https://www.nordstrom.com/s/cashmere-scarf' && v.wishlist[0].match.ours === true);
+  check('gifts on a wish are marked; the others are not', v.gifts.map(g => g.forWish).join() === 'true,true,false,false', v.gifts.map(g => g.item + ':' + g.forWish).join());
+  check('a gift with no purchaser has no names (needs a buyer)', v.gifts[3].names.length === 0 && v.gifts[3].purchaserRaw === '');
+  check('each person carries their doc’s address for Open doc', /v\.docUrl = 'https:\/\/docs\.google\.com\/document\/d\/' \+ encodeURIComponent\(entry\.docId\) \+ '\/edit';/.test(WL));
+  check('the block reader keeps a link on a paragraph and a cell', /url: wishLink_\(el\)/.test(WL) && /if \(!url\) url = wishLink_\(ch\);/.test(WL));
+}
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

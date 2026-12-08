@@ -1,9 +1,11 @@
 // Drives the REAL WishListsView in BOTH dashboards, at phone and desktop widths, over a
 // stubbed get_wish_lists. Invented people and gifts only.
 //
-// What matters: it opens on the upcoming Christmas with earlier years behind the
-// picker; a person whose doc has nothing for that year reads "Not started yet";
-// unclaimed wishes are marked; our gifts stand out; the table filters by person and
+// What matters: it opens on the upcoming Christmas with earlier years as chips; the ribbon
+// switches people (Everyone, each person, Ours to buy, Table); each wish says where it is —
+// not claimed / claimed by / bought / wrapped, ours, ⚠ two people buying it, needs a buyer;
+// a gift is shown once (on its wish, or under Also getting / Stocking); linked entries open
+// their page with a shop chip; last year's ideas nudge; the table filters by person and
 // buyer; a failed load says so; nothing scrolls sideways on a phone.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -14,20 +16,28 @@ let pass = 0, fail = 0;
 const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n))
                              : (fail++, console.log('  FAIL ' + n + (d !== undefined ? '  — ' + d : '')));
 
-const G = (item, names, ours, purchased, wrapped, stocking) => ({ item, names, ours, purchased, wrapped, stocking: !!stocking });
+const G = (item, names, ours, purchased, wrapped, stocking, forWish, url) => ({ item, names, ours, purchased, wrapped, stocking: !!stocking, forWish: !!forWish, url: url || '', purchaserRaw: names.join(' ') });
+const M = g => ({ item: g.item, url: g.url, names: g.names, purchased: g.purchased, wrapped: g.wrapped, stocking: g.stocking, ours: g.ours });
+const yoga = G('Yoga Mat', ['Victoria'], true, true, false, false, true), garlic = G('Garlic press', ['Ahmed'], true, true, true, false, true),
+      lamp1 = G('Reading lamp', ['Jordan'], false, false, false, false, true), lamp2 = G('Brass lamp', ['Victoria'], true, false, false, false, true),
+      light = G('Night light', [], false, false, false, false, true);
 const DATA = {
   ok: true, upcomingYear: 2026, unmappedInitials: ['QX'],
   people: [
-    { person: 'Robin', years: [2026, 2025], notStarted: false, error: null, sections: {
-      2026: { wishlist: [{ text: 'Ceramic Teapot', done: false, claimed: false, state: 'open' }, { text: 'Yoga Matt', done: true, claimed: true, state: 'claimed', match: { item: 'Yoga Mat', names: ['Victoria'], purchased: true, wrapped: false } },
-                         { text: 'Shower seat', done: true, claimed: true, state: 'bought', match: null },
-                         { text: 'Garlic press', done: false, claimed: true, state: 'claimed', match: { item: 'Garlic press', names: ['Ahmed'], purchased: true, wrapped: true } }],
-              gifts: [G('Yoga Mat', ['Victoria'], true, true, false), G('Scarf', ['Jordan'], false, false, false),
-                      G('Hiking Socks', ['Ahmed'], true, false, false, true)],
-              ideas: ['Pottery class'] },
-      2025: { wishlist: [], gifts: [G('Old Lamp', ['QX'], false, true, true)], ideas: [] } } },
+    { person: 'Robin', docUrl: 'https://docs.google.com/document/d/DOC123/edit', years: [2026, 2025], notStarted: false, error: null, sections: {
+      2026: { wishlist: [
+          { text: 'Ceramic Teapot', url: 'https://www.potterybarn.com/teapot', guessed: false, done: false, claimed: false, state: 'open', match: null, matches: [] },
+          { text: 'Yoga Matt', done: true, claimed: true, state: 'claimed', match: M(yoga), matches: [M(yoga)] },
+          { text: 'Shower seat', done: true, claimed: true, state: 'bought', match: null, matches: [] },
+          { text: 'Garlic press', done: false, claimed: true, state: 'claimed', match: M(garlic), matches: [M(garlic)] },
+          { text: 'LEGO Creator Medieval Castle 31120', url: 'https://www.amazon.com/LEGO-Creator-Medieval-Castle-31120/dp/B0B', guessed: true, done: false, claimed: false, state: 'open', match: null, matches: [] },
+          { text: 'Lamp', done: false, claimed: true, state: 'claimed', match: M(lamp1), matches: [M(lamp1), M(lamp2)] },
+          { text: 'Night light', done: false, claimed: true, state: 'claimed', match: M(light), matches: [M(light)] }],
+        gifts: [yoga, garlic, lamp1, lamp2, light, G('Scarf', ['Jordan'], false, false, false), G('Hiking Socks', ['Ahmed'], true, false, false, true)],
+        ideas: ['Pottery class'] },
+      2025: { wishlist: [], gifts: [G('Old Lamp', ['QX'], false, true, true)], ideas: ['Teapot', 'A cooking class'] } } },
     { person: 'Sam', years: [2025], notStarted: true, error: null, sections: {
-      2025: { wishlist: [{ text: 'A very long wish that goes on and on and on and on and on', done: false, claimed: false }],
+      2025: { wishlist: [{ text: 'A very long wish that goes on and on and on and on and on', done: false, claimed: false, state: 'open', matches: [] }],
               gifts: [G('Candle', ['Ahmed', 'Victoria'], true, true, true)], ideas: [] } } },
   ],
 };
@@ -78,37 +88,53 @@ const click = (page, sel) => page.$eval('#wlprobe ' + sel, b => b.click());
 
       await mount(page, DATA);
       let t = await text(page);
-      check('opens on the upcoming Christmas', /Christmas 2026/.test(t) && !/past year/.test(t), t.split('\n')[0]);
-      check('…with earlier years behind the picker', (await page.$eval('#wlprobe .wl-year', s => Array.from(s.options).map(o => o.value).join(','))) === '2026,2025');
-      check('one card per person', (await count(page, '.wl-card')) === 2);
-      check('a person with nothing for 2026 reads "Not started yet"', (await count(page, '.wl-notstarted')) === 1 && /Sam[\s\S]*Not started yet/.test(t));
-      check('crossed and not in the table: bought', /Shower seat\s*✓ bought/.test(t) && (await count(page, '.wl-wish .wl-bought')) === 1, t);
-      check('crossed and in the table: claimed by who, with the table’s bought', /Yoga Matt\s*claimed by Victoria\s*✓ bought/.test(t) && !/Yoga Matt\s*claimed by Victoria\s*✓ bought\s*✓ wrapped/.test(t) && (await count(page, '.wl-wish .wl-claimed')) === 2, t);
-      check('ticked in the table as bought and wrapped: both show on the wish', /Garlic press\s*claimed by Ahmed\s*✓ bought\s*✓ wrapped/.test(t), t);
-      check('the unclaimed wish is marked, the struck one isn’t', (await count(page, '.wl-unclaimed')) === 1 && /Ceramic Teapot\s*not claimed/.test(t), t);
-      check('our gifts stand out', (await count(page, '.wl-gift.wl-ours')) === 2 && (await count(page, '.wl-gift')) === 3);
-      check('who is buying, by name, with the stocking noted', /Ahmed · stocking/.test(t) && /Jordan/.test(t));
-      check('ideas for next year', /Ideas for next year/i.test(t) && /Pottery class/.test(t));
+      check('opens on the upcoming Christmas', (await page.$eval('#wlprobe .wl-title', n => n.innerText)) === '🎄 Christmas 2026', t.split('\n')[0]);
+      check('…with the years as chips, upcoming first', (await page.$$eval('#wlprobe .wl-yr', ns => ns.map(n => n.innerText).join('|'))) === '2026 · upcoming|2025');
+      check('the year at a glance: wishes, not claimed, doubled up, ours to buy and wrap', (await page.$eval('#wlprobe .wl-sum', n => n.innerText.replace(/\s+/g, ' '))) === '7 wishes 3 not claimed 1 doubled up 2 ours to buy 1 ours to wrap · by Dec 20', await page.$eval('#wlprobe .wl-sum', n => n.innerText.replace(/\s+/g, ' ')));
+      check('the ribbon: Everyone, each person, Ours to buy, Table', (await page.$$eval('#wlprobe .wl-tag', ns => ns.map(n => n.dataset.tag).join(','))) === 'everyone,p:Robin,p:Sam,ours,table');
+      check('…the first person is open, their tag says what needs doing', /Robin/.test(await page.$eval('#wlprobe .wl-tag.on', n => n.innerText)) && /doubled up/.test(await page.$eval('#wlprobe .wl-tag[data-tag="p:Robin"]', n => n.innerText)) && /not started/.test(await page.$eval('#wlprobe .wl-tag[data-tag="p:Sam"]', n => n.innerText)));
+      const st = await page.$$eval('#wlprobe .wl-person .wl-wish', ns => ns.map(n => n.dataset.state).join(','));
+      check('each wish says where it is', st === 'open,bought,bought,wrapped,open,claimed,open', st);
+      t = await text(page);
+      check('claimed by whom, "as" the table words it, and ours', /Yoga Matt[\s\S]{0,60}claimed by Victoria · as “Yoga Mat”[\s\S]{0,40}bought[\s\S]{0,10}ours/.test(t), t);
+      check('crossed off with no table row: bought outside the table', /Shower seat\s*crossed off in the doc/.test(t));
+      check('a gift row with nobody buying: needs a buyer', /Night light\s*in the gift table, nobody buying\s*needs a buyer/.test(t), t);
+      check('two people on one wish: a warning naming both', /⚠ 2 people are buying this: Reading lamp \(Jordan\), Brass lamp \(Victoria\)/.test(t));
+      check('a linked wish opens its page, with the shop', (await page.$eval('#wlprobe .wl-wish .wl-lk', a => a.getAttribute('href') + '|' + a.target + '|' + a.rel)) === 'https://www.potterybarn.com/teapot|_blank|noopener noreferrer' && /↗ potterybarn\.com/.test(t));
+      check('…a link with no words is named from it, in italics', (await page.$$eval('#wlprobe .wl-lk.guess', ns => ns.map(n => n.textContent).join())) === 'LEGO Creator Medieval Castle 31120');
+      check('gifts on a wish are not listed again', (await count(page, '.wl-gift')) === 2 && /Also getting · 1/.test(t) && /Scarf/.test(t) && /🧦 Stocking · 1/.test(t) && /Hiking Socks/.test(t));
+      check('…our gift stands out', (await count(page, '.wl-gift.wl-ours')) === 1);
+      check('ideas for next year, and last year’s as a nudge', /Ideas for next year/i.test(t) && /Pottery class/.test(t) && /Last year’s ideas for Robin: Teapot · A cooking class/.test(t));
+      check('past years and who is buying, beside the card', /Robin in past years/.test(t) && /2025: Old Lamp/.test(t) && /Who’s buying for Robin in 2026/.test(t));
+      check('Open doc goes to their Google Doc', (await page.$eval('#wlprobe .wl-doc', a => a.href)) === 'https://docs.google.com/document/d/DOC123/edit');
       check('the setup note names initials with no name yet', /Initials with no name yet: QX/.test(t));
 
-      // ---- an earlier year ----
-      await page.$eval('#wlprobe .wl-year', s => { const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, '2025'); s.dispatchEvent(new Event('change', { bubbles: true })); });
-      await page.waitForTimeout(80);
+      await click(page, '.wl-tag[data-tag="p:Sam"]'); await page.waitForTimeout(50);
+      check('Sam: nothing for 2026 reads "Not started yet"', (await count(page, '.wl-notstarted')) === 1 && /Not started yet/.test(await text(page)));
+      await click(page, '.wl-tag[data-tag="everyone"]'); await page.waitForTimeout(50);
       t = await text(page);
-      check('picking 2025 shows 2025, labelled as a past year', /Christmas 2025/.test(t) && /past year/.test(t) && /Old Lamp/.test(t) && /Candle/.test(t), t.split('\n')[0]);
-      check('…and Sam has content there', (await count(page, '.wl-notstarted')) === 0);
+      check('Everyone: a card each, with what is open', (await count(page, '.wl-mini')) === 2 && /⚠ Ceramic Teapot/.test(t) && /⚠ Night light · needs a buyer/.test(t) && /⚠ Lamp · doubled up/.test(t));
+      await click(page, '.wl-mini[data-person="Robin"]'); await page.waitForTimeout(50);
+      check('…a card opens that person', /Robin/.test(await page.$eval('#wlprobe .wl-tag.on', n => n.innerText)));
+      await click(page, '.wl-tag[data-tag="ours"]'); await page.waitForTimeout(50);
+      t = await text(page);
+      check('Ours to buy: by buyer, still-to-buy first', (await page.$$eval('#wlprobe .wl-ourcard', ns => ns.map(n => n.dataset.buyer).join())) === 'Ahmed,Victoria' && /Victoria is buying\s*1 to buy · 1 to wrap\s*Brass lamp for Robin\s*to buy\s*Yoga Mat for Robin\s*bought, wrap it/.test(t), t);
+
+      // ---- an earlier year ----
+      await click(page, '.wl-yr[data-year="2025"]'); await page.waitForTimeout(80);
+      t = await text(page);
+      check('2025 is a past year, with its gifts', /Christmas 2025\s*past year/.test(await page.$eval('#wlprobe .wl-title', n => n.innerText)) && /Candle/.test(t) && !/by Dec 20/.test(t), t.split('\n')[0]);
 
       // ---- the table ----
-      await page.$eval('#wlprobe .wl-year', s => { const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, '2026'); s.dispatchEvent(new Event('change', { bubbles: true })); });
-      await click(page, '.wl-to-table');
-      await page.waitForTimeout(80);
-      check('the table: every 2026 gift', (await count(page, '.wl-row')) === 3);
-      await click(page, '.wl-fbuyer-ours');
-      await page.waitForTimeout(50);
-      check('…"Ours" keeps only what we’re buying', (await count(page, '.wl-row')) === 2);
-      await click(page, '.wl-fbuyer-Ahmed');
-      await page.waitForTimeout(50);
-      check('…"Ahmed" keeps only his', (await count(page, '.wl-row')) === 1 && /Hiking Socks/.test(await text(page)));
+      await click(page, '.wl-yr[data-year="2026"]'); await click(page, '.wl-tag[data-tag="table"]'); await page.waitForTimeout(80);
+      check('the table: every 2026 gift, nobody-buying first', (await count(page, '.wl-row')) === 7 && /Night light/.test(await page.$eval('#wlprobe .wl-row', n => n.innerText)));
+      check('…saying which came from their list', /from their list/.test(await text(page)) && /not on their list/.test(await text(page)) && /🧦 stocking/.test(await text(page)));
+      await click(page, '.wl-fbuyer-ours'); await page.waitForTimeout(50);
+      check('…"Ours" keeps only what we’re buying', (await count(page, '.wl-row')) === 4);
+      await click(page, '.wl-fbuyer-Ahmed'); await page.waitForTimeout(50);
+      check('…"Ahmed" keeps only his', (await count(page, '.wl-row')) === 2 && /Hiking Socks/.test(await text(page)));
+      await click(page, '.wl-fbuyer-nobody'); await page.waitForTimeout(50);
+      check('…"Needs a buyer"', (await count(page, '.wl-row')) === 1 && /Night light/.test(await page.$eval('#wlprobe .wl-row', n => n.innerText)));
       await click(page, '.wl-fbuyer-all');
       await page.$eval('#wlprobe .wl-fperson', s => { const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, 'Sam'); s.dispatchEvent(new Event('change', { bubbles: true })); });
       await page.waitForTimeout(50);

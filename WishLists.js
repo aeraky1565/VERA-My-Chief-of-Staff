@@ -45,6 +45,16 @@ function wishStruck_(el) {
   return false;
 }
 
+/** The first hyperlink on an element's text ('' if none). A linked entry reads as its words in getText(). */
+function wishLink_(el) {
+  try { var u = el.getLinkUrl && el.getLinkUrl(); if (u) return String(u); } catch (e) {}
+  try {
+    var t = el.editAsText(), idx = t.getTextAttributeIndices ? t.getTextAttributeIndices() : [0];
+    for (var i = 0; i < idx.length; i++) { var v = t.getLinkUrl(idx[i]); if (v) return String(v); }
+  } catch (e) {}
+  return '';
+}
+
 /**
  * The body as a list of blocks, in order:
  *   { t: 'p', text, list: bool, struck: bool }
@@ -73,18 +83,19 @@ function wishDocBlocks_(body) {
   for (var i = 0; i < body.getNumChildren(); i++) {
     var el = body.getChild(i), type = el.getType();
     if (type === T.PARAGRAPH || type === T.LIST_ITEM) {
-      out.push({ t: 'p', text: String(el.getText() || '').trim(), list: type === T.LIST_ITEM, struck: wishStruck_(el) });
+      out.push({ t: 'p', text: String(el.getText() || '').trim(), list: type === T.LIST_ITEM, struck: wishStruck_(el), url: wishLink_(el) });
     } else if (type === T.TABLE) {
       var tbl = el.asTable(), rows = [];
       for (var r = 0; r < tbl.getNumRows(); r++) {
         var row = tbl.getRow(r), cells = [];
         for (var c = 0; c < row.getNumCells(); c++) {
-          var cell = row.getCell(c), struck = false;
+          var cell = row.getCell(c), struck = false, url = '';
           for (var k = 0; k < cell.getNumChildren(); k++) {
             var ch = cell.getChild(k);
             if (ch.getType() === T.LIST_ITEM && wishStruck_(ch)) struck = true;
+            if (!url) url = wishLink_(ch);
           }
-          cells.push({ text: String(cell.getText() || '').trim(), struck: struck });
+          cells.push({ text: String(cell.getText() || '').trim(), struck: struck, url: url });
         }
         rows.push(cells);
       }
@@ -168,6 +179,44 @@ function wishDocMarkdown_(docId) {
 }
 
 // ============================================================
+// LINKS  (pure)
+// ============================================================
+//
+// An entry can be a hyperlink (its words come through as text, the address as url), a
+// Markdown link "[words](https://…)", or a pasted address with or without words beside it.
+// What is shown and matched is always the words; with none at all, a name is made from the
+// page address the way shops write it (/LEGO-Creator-Medieval-Castle-31120/dp/B0B… →
+// "LEGO Creator Medieval Castle 31120"), or "A link, no description" for a short link.
+
+var WISH_URL_RE_ = /(https?:\/\/[^\s)\]]+)/;
+
+/** Pure: a name from a page address, '' when the address says nothing. */
+function wishSlugName_(url) {
+  var path = String(url || '').replace(/^https?:\/\/[^\/]+/i, '').replace(/[?#].*$/, '');
+  var best = '';
+  path.split('/').forEach(function(seg) {
+    var x = seg; try { x = decodeURIComponent(seg); } catch (e) {}
+    x = x.replace(/\.(html?|aspx?|php)$/i, '');
+    if (!/[-_+]/.test(x) || (x.match(/[a-z]{3,}/gi) || []).length < 2) return;
+    if (x.length > best.length) best = x;
+  });
+  return best ? best.replace(/[-_+]+/g, ' ').replace(/\b[a-z]/g, function(c) { return c.toUpperCase(); }).trim() : '';
+}
+
+/** Pure: (text, url) → { text, url, guessed } — the words to show and match, and the link. */
+function wishLinkOf_(text, url) {
+  var t = String(text || '').trim(), u = String(url || '').trim();
+  var md = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/.exec(t);
+  if (md) { t = t.replace(md[0], md[1]).trim(); u = u || md[2]; }
+  var bare = WISH_URL_RE_.exec(t);
+  if (bare) { u = u || bare[1]; t = t.replace(bare[1], '').replace(/\s+[-–:]?\s*$/, '').replace(/^\s*[-–:]\s*/, '').trim(); }
+  if (!/^https?:\/\//i.test(u)) u = '';
+  if (t) return { text: t, url: u, guessed: false };
+  if (!u) return { text: '', url: '', guessed: false };
+  return { text: wishSlugName_(u) || 'A link, no description', url: u, guessed: true };
+}
+
+// ============================================================
 // PLAIN BLOCKS → YEARS  (pure)
 // ============================================================
 
@@ -199,7 +248,8 @@ function wishParseGiftTable_(rows) {
   var gifts = [];
   rows.slice(1).forEach(function(row) {
     var cell = function(i) { return i >= 0 && row[i] ? row[i] : { text: '', struck: false }; };
-    var item = cell(cItem).text.replace(/\s+/g, ' ').trim();
+    var lk = wishLinkOf_(cell(cItem).text.replace(/\s+/g, ' '), cell(cItem).url);
+    var item = lk.text;
     if (!item || /^total\b/i.test(item)) return;
     var who = cell(cWho).text.replace(/\s+/g, ' ').trim();
     var ticked = function(c) { return c.struck || /^(yes|y|x|✓|✔|done)$/i.test(c.text); };
@@ -209,7 +259,7 @@ function wishParseGiftTable_(rows) {
     if (/\bpurchased\b/i.test(who)) purchased = true;
     who = who.replace(/\b(purchased|wrapped)\b/ig, ' ').replace(/^[\s\-–—]+|[\s\-–—]+$/g, '')
              .replace(/\s*[\-–—]\s*/g, ' ').replace(/\s+/g, ' ').trim();
-    gifts.push({ item: item, purchaserRaw: who, purchased: purchased, wrapped: wrapped });
+    gifts.push({ item: item, url: lk.url, guessed: lk.guessed, purchaserRaw: who, purchased: purchased, wrapped: wrapped });
   });
   return gifts;
 }
@@ -246,8 +296,9 @@ function parseWishDoc_(blocks) {
       return;
     }
     if (!cur || !text) return;
-    if (mode === 'wish')  cur.wishlist.push({ text: text, done: !!b.struck });
-    if (mode === 'ideas') cur.ideas.push(text);
+    var lk = wishLinkOf_(text, b.url);
+    if (mode === 'wish')  cur.wishlist.push({ text: lk.text, url: lk.url, guessed: lk.guessed, done: !!b.struck });
+    if (mode === 'ideas') cur.ideas.push(lk.text);
   });
   return { years: years };
 }
@@ -319,10 +370,16 @@ function wishMatches_(a, b) {
  * claimed is true for all but open.
  */
 function wishMarkClaims_(sec) {
+  var view = function(g) { return { item: g.item, url: g.url || '', names: g.names || [], purchaserRaw: g.purchaserRaw, purchased: !!g.purchased, wrapped: !!g.wrapped, stocking: !!g.stocking, ours: !!g.ours }; };
+  sec.gifts.forEach(function(g) { g.forWish = false; });
   sec.wishlist.forEach(function(w) {
-    var g = sec.gifts.filter(function(x) { return wishMatches_(w.text, x.item); })[0];
+    // Every gift row that answers the wish: two is a double-up (two people buying it).
+    var gs = sec.gifts.filter(function(x) { return wishMatches_(w.text, x.item); });
+    gs.forEach(function(x) { x.forWish = true; });
+    var g = gs[0];
     w.state = g ? 'claimed' : w.done ? 'bought' : 'open';
-    w.match = g ? { item: g.item, names: g.names || [], purchaserRaw: g.purchaserRaw, purchased: !!g.purchased, wrapped: !!g.wrapped } : null;
+    w.match = g ? view(g) : null;
+    w.matches = gs.map(view);
     w.claimed = w.state !== 'open';
   });
   return sec;
@@ -396,10 +453,11 @@ function webGetFamilyWishLists_() {
     try {
       var blocks = wishApplyTicks_(wishDocAllBlocks_(DocumentApp.openById(entry.docId)), wishMdTicks_(wishDocMarkdown_(entry.docId)));
       var v = wishPersonView_(entry.person, blocks, initials, upcoming);
+      v.docUrl = 'https://docs.google.com/document/d/' + encodeURIComponent(entry.docId) + '/edit';   // "Open doc ↗" on their card
       v.unmapped.forEach(function(u) { unmapped[u] = true; });
       return v;
     } catch (err) {
-      return { person: entry.person, years: [], sections: {}, notStarted: true, unmapped: [],
+      return { person: entry.person, docUrl: 'https://docs.google.com/document/d/' + encodeURIComponent(entry.docId) + '/edit', years: [], sections: {}, notStarted: true, unmapped: [],
                error: 'Couldn’t open the doc: ' + err.message };
     }
   });

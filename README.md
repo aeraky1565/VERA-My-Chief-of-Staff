@@ -766,7 +766,7 @@ Runs on the 1st of each month. Assembles a structured review of the prior month 
 
 ### Important Dates + Birthday Auto-Sync (`ImportantDates.js`)
 
-Nightly Step 0a scans the "Joint Chaos" shared Google Calendar for birthday events arriving within the next 30 days and auto-adds any new entries to the `Important Dates` tab (recurring, lead time 30 days). The nightly flag engine generates advance-warning flags for all important dates (birthdays, anniversaries, meaningful dates) within the configured lead-time window.
+Nightly Step 0a scans the "Joint Chaos" shared Google Calendar for birthday events in the coming year and auto-adds any new entries to the `Important Dates` tab (recurring, lead time 30 days); a person is matched by their whole name, so Luca is not Lucas. The nightly flag engine gives the full 30/7/1-day reminders (with gift suggestions at 7 days) for people with a card in Gift Ideas and for dates with no person; everyone else gets one plain note on the day.
 
 ### Gym Tracker (`GymTracker.js`)
 
@@ -1020,7 +1020,7 @@ Private quick capture. Notes live in a Google Doc (Config `notes_doc_id`, then r
 
 Set **Everyone should have it by** on the run (saved per run in the address book's `Card Runs` tab: `ID | Event | Receive By | Notes`) and each household gets a **post-by** day, counted back from that date in delivery days, skipping Sundays and federal holidays: 2 within your state, 3 for a bordering state, `card_days_domestic` (Config, default 5) anywhere else in the US or when the state can't be read, `card_days_international` (Config, default 21) abroad, plus 2 when the day falls in December. Your state comes from Config `home_address`. The run shows the earliest post-by day and when US cards can wait until, sorts To write and Written by post-by day, and marks anything past its day.
 
-Routes: `mailing_written` (POST `{householdId, event, written}`: a date, or blank to undo; adds the household as planned if it wasn't on the run), `card_run_save` (POST `{event, receiveBy}`), and `save_mailing` with `sent` for another day. `address_book` returns `runs` and `cardDays` (the days, your home state, each household's zone, the holidays).
+Routes: `mailing_written` (POST `{householdId, event, written}`: a date, or blank to undo; adds the household as planned if it wasn't on the run), `card_run_save` (POST `{event, receiveBy}`), and `save_mailing` with `sent` for another day; `card_run_start` (POST `{event, receiveBy, from}`: `from` is `''`, `favorites` or `run:<event>`) starts a run. `address_book` returns `runs` and `cardDays` (the days, your home state, each household's zone, the holidays).
 
 **Tools.** Mailings and Card Runs are VERA's own tabs: a column missing from an existing tab (Written) is added at its right-hand edge on first use, nothing moved. Bulk import is unchanged (it only writes Households and People). Check ids also re-issues duplicate Card Runs ids. **Export** (`address_export`) downloads the whole book as a CSV: one row per person in the Import tab's columns (so it can be pasted back), plus Address Confirmed, Favorite and each household's cards; a leading `= + - @` is prefixed with `'` so a spreadsheet won't run it.
 
@@ -1234,20 +1234,9 @@ whole history for that event and not just this year's.
 > tab; an event becomes real on the first household added to it, and the run says so
 > in as many words until then.
 
-**Starting the first event.** The picker is built from the mailings that already
-exist, so on an empty address book it offers *＋ New event…*: it asks what to call
-the event, then opens its run with the add-someone pool already showing, because by
-definition nobody has had it yet.
+**Getting to a run.** People › People has two tabs, **👤 People** and **✉️ Card runs** (`AbNav`, shared by both dashboards). Both keep the **active runs on top**, a card each with sent / written / to write and the post-by day; a run is active while it has an open row (planned or written, not sent), or cards sent this year with households still to go, or was just started with nobody on it. The Card runs tab lists the earlier runs below, folded away. Inside a run, **‹ Card runs** and **‹ People** go back.
 
-> Without that option the feature was a **closed loop** — the event list came from
-> history, and the only control that can create the first piece of history lived
-> inside a run you could not reach. Every test seeded the event list, so none of
-> them ever stood where Ahmed was standing. The fix is pinned by running the real
-> `startEvent` out of all three shipped dashboard copies.
-
-> The still-to-send filter is a **toggle**, not an inference: *not sent this year*
-> (right for anything annual) or *everyone on the list*. Guessing an event's cadence
-> from its own history would be right most of the time and inexplicable the rest.
+**Starting a run.** **＋ Card run** (on the Card runs tab) takes a name, an optional receive-by date and who it starts with: nobody (the run opens with the add-someone pool showing), your ★ favorites, or everyone on an earlier run. One call, `card_run_start`, saves the Card Runs row and a planned row for each of those households, so a run exists before anyone is on it; the book names it from Card Runs until it has mailings. A name already in use is refused.
 
 `ensureAddressBookTabs_` adds any of those tabs that are missing and **touches
 nothing else in that document** — it reuses `ensureSheet`, which only writes headers
@@ -2785,7 +2774,7 @@ Private quick capture. Notes live in a Google Doc (Config `notes_doc_id`, then r
 
 Set **Everyone should have it by** on the run (saved per run in the address book's `Card Runs` tab: `ID | Event | Receive By | Notes`) and each household gets a **post-by** day, counted back from that date in delivery days, skipping Sundays and federal holidays: 2 within your state, 3 for a bordering state, `card_days_domestic` (Config, default 5) anywhere else in the US or when the state can't be read, `card_days_international` (Config, default 21) abroad, plus 2 when the day falls in December. Your state comes from Config `home_address`. The run shows the earliest post-by day and when US cards can wait until, sorts To write and Written by post-by day, and marks anything past its day.
 
-Routes: `mailing_written` (POST `{householdId, event, written}`: a date, or blank to undo; adds the household as planned if it wasn't on the run), `card_run_save` (POST `{event, receiveBy}`), and `save_mailing` with `sent` for another day. `address_book` returns `runs` and `cardDays` (the days, your home state, each household's zone, the holidays).
+Routes: `mailing_written` (POST `{householdId, event, written}`: a date, or blank to undo; adds the household as planned if it wasn't on the run), `card_run_save` (POST `{event, receiveBy}`), and `save_mailing` with `sent` for another day; `card_run_start` (POST `{event, receiveBy, from}`: `from` is `''`, `favorites` or `run:<event>`) starts a run. `address_book` returns `runs` and `cardDays` (the days, your home state, each household's zone, the holidays).
 
 **Tools.** Mailings and Card Runs are VERA's own tabs: a column missing from an existing tab (Written) is added at its right-hand edge on first use, nothing moved. Bulk import is unchanged (it only writes Households and People). Check ids also re-issues duplicate Card Runs ids. **Export** (`address_export`) downloads the whole book as a CSV: one row per person in the Import tab's columns (so it can be pasted back), plus Address Confirmed, Favorite and each household's cards; a leading `= + - @` is prefixed with `'` so a spreadsheet won't run it.
 
@@ -2999,20 +2988,9 @@ whole history for that event and not just this year's.
 > tab; an event becomes real on the first household added to it, and the run says so
 > in as many words until then.
 
-**Starting the first event.** The picker is built from the mailings that already
-exist, so on an empty address book it offers *＋ New event…*: it asks what to call
-the event, then opens its run with the add-someone pool already showing, because by
-definition nobody has had it yet.
+**Getting to a run.** People › People has two tabs, **👤 People** and **✉️ Card runs** (`AbNav`, shared by both dashboards). Both keep the **active runs on top**, a card each with sent / written / to write and the post-by day; a run is active while it has an open row (planned or written, not sent), or cards sent this year with households still to go, or was just started with nobody on it. The Card runs tab lists the earlier runs below, folded away. Inside a run, **‹ Card runs** and **‹ People** go back.
 
-> Without that option the feature was a **closed loop** — the event list came from
-> history, and the only control that can create the first piece of history lived
-> inside a run you could not reach. Every test seeded the event list, so none of
-> them ever stood where Ahmed was standing. The fix is pinned by running the real
-> `startEvent` out of all three shipped dashboard copies.
-
-> The still-to-send filter is a **toggle**, not an inference: *not sent this year*
-> (right for anything annual) or *everyone on the list*. Guessing an event's cadence
-> from its own history would be right most of the time and inexplicable the rest.
+**Starting a run.** **＋ Card run** (on the Card runs tab) takes a name, an optional receive-by date and who it starts with: nobody (the run opens with the add-someone pool showing), your ★ favorites, or everyone on an earlier run. One call, `card_run_start`, saves the Card Runs row and a planned row for each of those households, so a run exists before anyone is on it; the book names it from Card Runs until it has mailings. A name already in use is refused.
 
 `ensureAddressBookTabs_` adds any of those tabs that are missing and **touches
 nothing else in that document** — it reuses `ensureSheet`, which only writes headers
@@ -4372,19 +4350,19 @@ The `Prescriptions` tab tracks active medications for Ahmed and Victoria: medica
 
 ### Important Dates
 
-The `Important Dates` tab stores birthdays, anniversaries, and meaningful dates with: ID, Date (MM-DD for recurring), Label, Person, Recurring flag, Lead Time Days (default 30), Notes, and Last Actioned Year. VERA generates advance-warning flags within the lead-time window and automatically marks items as actioned each year after flagging.
+The `Important Dates` tab stores birthdays, anniversaries, and meaningful dates with: ID, Date (MM-DD for recurring), Label, Person, Recurring flag, Lead Time Days (default 30), Notes, and Last Actioned Year. VERA generates advance-warning flags within the lead-time window and automatically marks items as actioned each year after flagging. Those are for the people you buy for, the ones with a card in **Gift Ideas** (the Gift People tab), and for dates with no person; anyone else gets a single Low note on the day (`importantDatesWantsReminders_`). Days are counted from midnight, so a date that is today still reads as today in an afternoon run.
 
 **People › Important Dates** (`DatesHome`) opens on the **next 30 days** as cards with a countdown, who, and the age someone turns or the anniversary's years (when the date has a year); a birthday or anniversary within 14 days with no open gift idea says **No gift idea yet · Add one**, which opens Gift Ideas. **By month** lists the next 12 months; **By person** is the full editor (add, edit, rules, calendar import) as before. The nightly `checkNoGiftIdea_` (`GiftNudge.js`, after `checkImportantDates_`) raises a **Low flag** for the same case, which closes once an idea is added.
 
 ### Auto-sync from Joint Chaos Calendar
 
-Nightly Step 0a scans the "Joint Chaos" shared Google Calendar for birthday events arriving within the next 30 days. Any birthday not already in the Important Dates tab is auto-added with recurring=true and a 30-day lead time. The calendar name match is case-insensitive; if no "Joint Chaos" calendar is found, the step is skipped gracefully.
+Nightly Step 0a scans the "Joint Chaos" shared Google Calendar for birthday events in the coming year (it was 30 days, so a birthday added just after it passed waited eleven months). Any birthday not already in the Important Dates tab, by the person's whole name, is auto-added with recurring=true and a 30-day lead time. The calendar name match is case-insensitive; if no "Joint Chaos" calendar is found, the step is skipped gracefully.
 
 ### Gift Ideas
 
 The `Gift People` tab holds one row per person (default: Ahmed, Victoria). The `Gift Ideas` tab holds individual ideas linked to a person. The dashboard People tab shows per-person idea lists. Chat can add ideas via natural language.
 
-**Price, link, given** (`Gifts.js`): the Gift Ideas tab gains **`Price`**, **`Link`**, **`Given On`** and **`Occasion`** after Added Date (named on first write). **People › Gift Ideas** orders people by their next occasion (Important Dates), shows each idea as a chip with its price and a ↗ link (tap to edit), and **🎁 Bought** keeps it as given with the occasion filled in ("Birthday 2026"); the card says **Last: …** and folds the given ones (↺ to undo). Near an occasion with no idea, the card says so. Fixed along the way: a new idea disappeared from the list after saving.
+**Price, link, bought, given** (`Gifts.js`): the Gift Ideas tab gains **`Price`**, **`Link`**, **`Given On`**, **`Occasion`**, **`Bought On`** and **`Give On`** after Added Date (named on first write). An idea walks **idea → bought → given**: 🎁 asks for the occasion (the next one filled in) and **🛍 Bought** keeps it for that occasion with its day as Give On (only when it's the filled-in occasion); the bought chip reads "🛍 Board game · for Birthday 2026 · Sat Dec 26", with ✓ to give it now and ↺ to undo. The night after its Give On day, `giAutoGiven_` (after `checkNoGiftIdea_`) marks it given on that day. **✓ Already given** still skips straight to given. **Coming up** at the top lists the next 30 days' occasions for the people on Gift Ideas, each saying *No idea yet*, *Idea, not bought*, *Bought* or *Given*, with a Christmas card pointing to the Christmas lists from Nov 25; tap one to jump to the card. An idea that repeats something already given to that person says so ("⚠ Scooter helmet: you gave Scooter for Birthday 2025"). **People › Gift Ideas** orders people by their next occasion (Important Dates), shows each idea as a chip with its price and a ↗ link (tap to edit), and **🎁 Bought** keeps it as given with the occasion filled in ("Birthday 2026"); the card says **Last: …** and folds the given ones (↺ to undo). Near an occasion with no idea, the card says so. Fixed along the way: a new idea disappeared from the list after saving.
 
 ---
 
@@ -4527,6 +4505,10 @@ The full screen (Home Front › Savings › Coupons) has counters (**Expire this
 ### Christmas wish lists: what each wish shows
 
 On each person's wish list (People › Wish lists, `WishLists.js` `wishMarkClaims_`), a wish in the year's gift table is **claimed by <who>**, crossed out or not, and carries the table's **✓ bought** and **✓ wrapped** ticks. A wish crossed out but not in the table shows **✓ bought**. Anything else shows **not claimed**.
+
+**The screen** (`WishListsView`, shared by both dashboards): years are chips, the upcoming one first. A ribbon of gift tags switches between **Everyone**, each person (a ring for how far their list has got and "2 not claimed" or "⚠ doubled up"), **Ours to buy** (what Ahmed and Victoria are buying, by buyer, still-to-buy first) and the **Table** (filters: person; all buyers, ours, Ahmed, Victoria, needs a buyer). Above it, the year at a glance: wishes, not claimed, doubled up, ours to buy, ours to wrap (by Dec 20). A person's card shows each wish as not claimed / claimed / bought / wrapped with a claimed → bought → wrapped ladder, "ours", **⚠ N people are buying this** when two gift rows match one wish (`w.matches`), and **needs a buyer** for a gift row with no purchaser. A gift that answers a wish shows on the wish only ("as 'Yoga Mat'" when the table words it differently); the rest are under **Also getting** and **🧦 Stocking**. Last year's "Ideas for next year" show as a nudge, with the person's past years and who's buying beside the card, and **Open doc ↗**.
+
+**Links.** A hyperlinked entry comes through the Docs API as its words; `wishLink_` keeps its address. A Markdown link or a pasted address is split the same way (`wishLinkOf_`): the words are shown and matched, the address opens in a new tab with a ↗ chip naming the shop. An entry that is only an address is named from it (`wishSlugName_`: "/LEGO-Creator-Medieval-Castle-31120/dp/…" → "LEGO Creator Medieval Castle 31120", in italics), or reads "A link, no description" for a short link. Matching never uses the address, so two links to one shop are not the same gift.
 
 A ticked checkbox's line-through isn't real strikethrough: Apps Script and the Docs API return a ticked and an unticked item alike. So VERA also reads each doc's Markdown export (Drive `files.export`, `text/markdown`), where a ticked item is `- [x]`, and counts those items, and ticked boxes in the gift table, as crossed out (`wishMdTicks_`, `wishApplyTicks_`). If the export fails, it falls back to strikethrough only.
 
@@ -5212,7 +5194,8 @@ Career writes are POST actions (`body.action`): `career_save_constraints` (write
 | `get_gift_data` | — | Gift people + ideas (with Price, Link, Given On, Occasion) |
 | `add_gift_idea` | `person`, `idea`, `price`, `link` | Adds an idea |
 | `update_gift_idea` | `id`, `idea`, `price`, `link` | Changes an idea |
-| `gift_given` | `id`, `occasion`, `undo` | Keeps it as given (or moves it back) |
+| `gift_given` | `id`, `occasion`, `undo` | Keeps it as given (undo: back to an idea) |
+| `gift_bought` | `id`, `occasion`, `giveOn`, `undo` | Keeps it as bought for an occasion, due on Give On (or moves it back) |
 | `add_gift_person` / `delete_gift_person` | `name` | Manage gift people |
 | `add_gift_idea` / `delete_gift_idea` | `person`, `idea` | Manage gift ideas |
 | `get_important_dates` | — | All important dates |

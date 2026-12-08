@@ -55,6 +55,7 @@ function nightlySteps_() {
     S('syncImportantDatesToCalendar_', 1, function() { syncImportantDatesToCalendar_(); }),
     S('checkImportantDates_', 1, function() { checkImportantDates_(); }),
     S('checkNoGiftIdea_', 1, function() { checkNoGiftIdea_(); }),
+    S('giAutoGiven_', 1, function() { giAutoGiven_(); }),
     S('checkExpiringCoupons_', 1, function() { checkExpiringCoupons_(); }),
     S('morningRoutineReset', 1, function() { morningRoutineReset_(); }),
     S('resetChoresByCadence_', 1, function() { resetChoresByCadence_(); }),
