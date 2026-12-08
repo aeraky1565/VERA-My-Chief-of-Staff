@@ -172,7 +172,7 @@ const sideways = page => page.evaluate(() => Array.from(document.querySelectorAl
         return { nested: secs.filter(s => s.parentElement && s.parentElement.closest('.pto-section')).length, siblings: !!(hol && trv && hol.parentElement === trv.parentElement && !hol.contains(trv)) };
       });
       check(L + ': PTO: Holidays and Travel are separate cards, nothing nested', nest.nested === 0 && nest.siblings, JSON.stringify(nest));
-      check(L + ': PTO: Events folded by default, with the count', /▸[\s\S]*PTO Events \(2026\)[\s\S]*1/i.test(await text(page, "#yr .pto-events")) && !/Beach/.test(await text(page, '#yr .pto-events')));
+      check(L + ': PTO: Events folded by default, with the count', /PTO Events \(2026\)[\s\S]*1[\s\S]*▼/i.test(await text(page, "#yr .pto-events")) && !/Beach/.test(await text(page, '#yr .pto-events')));
       await page.click('#yr .pto-events .pto-collapse-btn'); await wait(80);
       check(L + ': PTO: tapping opens the events, remembered', /Beach/.test(await text(page, '#yr .pto-events')) && (await page.evaluate(() => localStorage.getItem('vera_pto_events_open'))) === '1');
     }
