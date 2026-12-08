@@ -937,6 +937,7 @@ function doPost(e) {
       case 'preview_perk_event_purge':   return jsonOut_(webPreviewPerkEventPurge_());
       case 'run_perk_event_purge':       return jsonOut_(webRunPerkEventPurge_());
       case 'confirm_address':            return jsonOut_(webConfirmAddress_(body));
+      case 'address_fav':                return jsonOut_(webAddressFav_(body));   // ★ in People
       // Neighborhood Watch — Flyer upload (Issue #179)
       case 'extract_flyer':              return jsonOut_(webExtractFlyer_(body));
       case 'save_flyer':                 return jsonOut_(webSaveFlyer_(body));
@@ -12600,8 +12601,40 @@ function webGetAddressBook_() {
   });
   var events = Object.keys(seen).map(function(k) { return seen[k]; });
 
+  // Favorites (★ in People) and each person's next dates, so both dashboards can show them
+  // without asking for Important Dates separately. Neither can fail the book.
+  var favorites = [], dates = [];
+  try { favorites = abFavorites_(); } catch (eF) {}
+  try {
+    dates = (webGetImportantDates_().dates || []).filter(function(d) { return String(d.Person || '').trim() && d.nextDate; })
+      .map(function(d) { return { Person: String(d.Person), Label: String(d.Label || ''), nextDate: d.nextDate, daysUntil: d.daysUntil }; });
+  } catch (eD) {}
   return { ok: true, configured: true, households: households, people: people,
-           mailings: mailings, events: events };
+           mailings: mailings, events: events, favorites: favorites, dates: dates };
+}
+
+/** The household ids marked ★ in People (VERA State, shared by everyone who uses the book). */
+function abFavorites_() {
+  var raw = veraStateGet_('ADDRESS').AB_FAVS || '[]', out = [];
+  try { out = JSON.parse(raw); } catch (e) { out = []; }
+  return Array.isArray(out) ? out.map(String) : [];
+}
+
+/** Pure: favorites after marking or unmarking one id (no duplicates, order kept). */
+function abFavToggle_(list, id, on) {
+  var out = (list || []).map(String).filter(function(x) { return x && x !== String(id); });
+  if (on) out.unshift(String(id));
+  return out.slice(0, 200);
+}
+
+/** POST address_fav { id, on } → { ok, favorites }. */
+function webAddressFav_(body) {
+  var b = body || {}, id = String(b.id || '').trim();
+  if (!id) throw new Error('id is required');
+  var on = b.on === true || String(b.on) === 'true';
+  var next = abFavToggle_(abFavorites_(), id, on);
+  veraStateSet_('ADDRESS', { AB_FAVS: JSON.stringify(next) });
+  return { ok: true, favorites: next };
 }
 
 /** Opens the book for a write, or throws with a message the dashboard can show. */

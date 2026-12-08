@@ -206,12 +206,12 @@ const CONTROLS = {
       '  ensureSheet(ss, ADDRESS_BOOK_MAILINGS_,   MAILING_HEADERS);\n', ''),
   }),
   'the read drops mailings': b => ({
-    'WebApp.js': b['WebApp.js'].replace('           mailings: mailings, events: events };',
-                                        '           mailings: [], events: events };'),
+    'WebApp.js': b['WebApp.js'].replace('           mailings: mailings, events: events, favorites: favorites, dates: dates };',
+                                        '           mailings: [], events: events, favorites: favorites, dates: dates };'),
   }),
   'the event vocabulary is dropped': b => ({
-    'WebApp.js': b['WebApp.js'].replace('           mailings: mailings, events: events };',
-                                        '           mailings: mailings, events: [] };'),
+    'WebApp.js': b['WebApp.js'].replace('           mailings: mailings, events: events, favorites: favorites, dates: dates };',
+                                        '           mailings: mailings, events: [], favorites: favorites, dates: dates };'),
   }),
   'the event list is not deduplicated': b => ({
     'WebApp.js': b['WebApp.js'].replace(
@@ -435,7 +435,7 @@ const CONTROLS = {
       "{activeTab === 'family' && !lay('family') && familySub === 'contacts' && <AddressBookView apiUrl={apiUrl} apiToken={apiToken} />}", ''),
   }),
   'an empty household goes back to dead "0 people" text': b => eachDoc(b, s =>
-    s.replace(/\+ Add the names/g, '0 people')),
+    s.replace(/Nobody listed yet\./g, '0 people')),
 
   // ---- the dead end: reaching an event nobody has ever been sent -----------
   // Each of these puts back the shipped version of the closed loop, in which the
@@ -461,7 +461,7 @@ const CONTROLS = {
   'switching events leaves the add-someone pool open': b => eachDoc(b, s =>
     s.replace(/setEvent\(choice\);\s*setAddingTo\(false\);/, 'setEvent(choice);')),
   'only the small triangle opens a household again': b => eachDoc(b, s =>
-    s.replace(/Open to add people and see what has been sent/g, '')),
+    s.replace(/onClick:function\(\)\{open\(x\.id\);\}\},\s*h\('span',\{className:'abk-av'/g, "onClick:null},h('span',{className:'abk-av'")),
   'the dashboards write through apiGet again': b => {
     const o = {};
     DOCS.forEach(f => {

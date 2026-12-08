@@ -2028,8 +2028,10 @@ console.log('\nThe dashboards');
           (s.match(/function abIsSent/g) || []).length === 1 &&
           /String\(\(?m && m\.sent\)? \|\| ''\)\.trim\(\) !== ''/.test(ab),
           '"has this gone?" must not be answerable two ways in two views');
+    // The household card (AbBook, the shared People block) lists every card, sent or planned.
+    const abk = s.slice(s.indexOf('// ---- AbBook'), s.indexOf('// ---- end AbBook ----'));
     check(label + ': the full history renders under a household',
-          /SENT/.test(ab) && /m\.event/.test(ab) && /m\.sent/.test(ab));
+          /'Cards'/.test(abk) && /mm\.event/.test(abk) && /mm\.sent/.test(abk));
     // THE DEAD END THIS SHIPPED WITH, and the blind spot that let it through.
     // `events` is derived from the mailings that already exist, so on an address
     // book with no history the picker offered only "📒 Address book" — and the one
@@ -2052,10 +2054,10 @@ console.log('\nThe dashboards');
     // being a 4px triangle, which reads as broken rather than empty. Both halves of
     // the fix are pinned: the row opens on click, and an empty one says what to do.
     check(label + ': an empty household prompts instead of reading "0 people"',
-          /\+ Add the names/.test(ab),
+          /No names yet/.test(abk) && /Nobody listed yet\./.test(abk) && /\+ Add a person/.test(abk),
           'dead text next to a hidden control is how a working feature looks broken');
     check(label + ': …and the whole row opens it, not just the triangle',
-          /cursor:\s*'pointer'[\s\S]{0,120}?Open to add people|Open to add people/.test(ab),
+          /className:'abk-row'[\s\S]{0,140}onClick:function\(\)\{open\(x\.id\);\}/.test(abk),
           'clicking the name to see who is in a household is what anyone tries first');
 
     // The retired controls must be gone, not merely unused.
@@ -2252,7 +2254,7 @@ console.log('\nThe dashboards');
           (s.match(/label:\s*"Notes"|label="Notes"/g) || []).length === 2,
           'one for the household, one for the person');
     check(label + ': the household note is SHOWN in the list, not just stored',
-          /h\.notes\s*&&/.test(s),
+          /x\.notes&&h\('div',\{className:'abk-box'\}/.test(s),
           'a field you can type into but never see again is not a field');
     check(label + ': …and the person note too', /p\.notes\s*&&/.test(s));
   });

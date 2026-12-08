@@ -163,6 +163,8 @@ var VERA_STATE_BUNDLES_ = {
                       // Away mode (Away.js, #246): the manual switch, when it began, and what it held.
                       'AWAY_MANUAL', 'AWAY_UNTIL', 'AWAY_TRIP', 'AWAY_ENDED_TRIP', 'AWAY_STARTED', 'AWAY_HELD', 'AWAY_BACK'],
   // + how many suggestions in a row you deleted, and until when VERA holds back (PTO.js).
+  // People › ★ favorites: household ids, shared by both dashboards (WebApp.js webAddressFav_).
+  ADDRESS:           ['AB_FAVS'],
   // The PTO year close per person (PTOYear.js): last year closed, what VERA wrote, final yet.
   PTO_YEAR:          ['PTO_CLOSE'],
   PTO_BUFFER:        ['PTO_BUFFER_EVENT_ID', 'PTO_BUFFER_EVENT_DATE', 'PTO_BUFFER_DECLINED_UNTIL', 'PTO_BUFFER_DECLINES', 'PTO_BUFFER_BACKOFF_UNTIL'],

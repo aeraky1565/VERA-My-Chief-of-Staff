@@ -1007,6 +1007,15 @@ Private quick capture. Notes live in a Google Doc (Config `notes_doc_id`, then r
 
 ### Address Book (`AddressBook.js`, `WebApp.js`)
 
+**The People screen (both dashboards: People › 👤 People in Full, Family › Address Book in Lite)** is one shared block, `AbBook`:
+- one search across names, cities, addresses, phones, emails and notes;
+- three views, remembered on the device: **A–Z** (filed under the name, so "The Alvarez Family" is under A and "Grandma Ruth" under R) with a letter rail to jump, **By group** (the Relationship column; each group folds) and **Rolodex** (cards to flick through);
+- filters: ★ Favorites, Recently opened (this device), Needs a check (address never confirmed or over a year old), and one per group;
+- **Coming up**: the next birthdays and anniversaries (from Important Dates, matched on a member's full or first name);
+- a card per household: the address first (Copy address, Copy mailing label, Map, Still right), each person (call, text, email, copy, edit, remove), their dates, open gift ideas (Full), cards sent or planned, and notes, plus Edit and Delete. On a phone the card slides up over the list; on a computer it sits beside it.
+
+★ is shared by both of you: `address_fav` (POST `{id, on}`) keeps the ids in VERA State (`ADDRESS` › `AB_FAVS`), and `address_book` returns `favorites` and `dates` with the book. Card runs, the household and person forms, and ⚙ Tools (import, id checks) are unchanged.
+
 The shared list of people we send things to — Christmas cards, birthday cards,
 invitations to the children's things. Lives under **People → 👤 People** in the main
 dashboard and as its own **📒 Address Book** tab in the mobile one.
@@ -2754,6 +2763,15 @@ Private quick capture. Notes live in a Google Doc (Config `notes_doc_id`, then r
 - **Related to** (Edit › Also show on) links a note to a person, trip or project: their Gift Ideas card, the trip's Summary, or under the Projects board. A Vault note never shows there.
 
 ### Address Book (`AddressBook.js`, `WebApp.js`)
+
+**The People screen (both dashboards: People › 👤 People in Full, Family › Address Book in Lite)** is one shared block, `AbBook`:
+- one search across names, cities, addresses, phones, emails and notes;
+- three views, remembered on the device: **A–Z** (filed under the name, so "The Alvarez Family" is under A and "Grandma Ruth" under R) with a letter rail to jump, **By group** (the Relationship column; each group folds) and **Rolodex** (cards to flick through);
+- filters: ★ Favorites, Recently opened (this device), Needs a check (address never confirmed or over a year old), and one per group;
+- **Coming up**: the next birthdays and anniversaries (from Important Dates, matched on a member's full or first name);
+- a card per household: the address first (Copy address, Copy mailing label, Map, Still right), each person (call, text, email, copy, edit, remove), their dates, open gift ideas (Full), cards sent or planned, and notes, plus Edit and Delete. On a phone the card slides up over the list; on a computer it sits beside it.
+
+★ is shared by both of you: `address_fav` (POST `{id, on}`) keeps the ids in VERA State (`ADDRESS` › `AB_FAVS`), and `address_book` returns `favorites` and `dates` with the book. Card runs, the household and person forms, and ⚙ Tools (import, id checks) are unchanged.
 
 The shared list of people we send things to — Christmas cards, birthday cards,
 invitations to the children's things. Lives under **People → 👤 People** in the main

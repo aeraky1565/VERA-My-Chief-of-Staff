@@ -13314,6 +13314,162 @@ function WishListsView(props) {
   ]);
 }
 // ---- /WishListsView ----
+// ---- AbBook (People › address book: A–Z, by group, rolodex, a card per household) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// One search over names, cities, phones, emails and notes; three views (A–Z with a letter rail,
+// by group, a rolodex to flick through); filters (★ Favorites, Recently opened, Needs a check, each
+// group); Coming up (the next birthdays and anniversaries of people in the book); and a card per
+// household: the address first (Copy address, Copy mailing label, Map, Still right), then each
+// person (call, text, email, copy), their dates, gift ideas, cards sent or planned, and notes.
+// ★ is shared (address_fav, VERA State); the view and Recently opened are kept on this device.
+var ABK_COLS={family:'#d9548f',friends:'#3d7be0',work:'#7b5cd6',neighbour:'#2e9d5b',neighbours:'#2e9d5b',neighbors:'#2e9d5b',neighbor:'#2e9d5b',other:'#8a94a6'};
+var ABK_SPARE=['#e07b39','#1f9e9e','#c9a84c','#b65fd0'];
+function abkCol_(rel){var k=String(rel||'Other').trim().toLowerCase();if(ABK_COLS[k])return ABK_COLS[k];var n=0;for(var i=0;i<k.length;i++)n=(n*31+k.charCodeAt(i))%997;return ABK_SPARE[n%ABK_SPARE.length];}
+// Pure: the name a household files under: "The Alvarez Family" under A, "Grandma Ruth" under R.
+function abkKey_(h){return String((h&&h.household)||'').trim().replace(/^(the|dr\.?|mr\.?|mrs\.?|ms\.?|uncle|aunt|auntie|grandma|grandpa|cousin)\s+/i,'').toUpperCase()||'#';}
+function abkLetter_(h){var c=abkKey_(h).charAt(0);return /[A-Z]/.test(c)?c:'#';}
+function abkInitials_(h){return abkKey_(h).split(/[\s&,]+/).filter(Boolean).slice(0,2).map(function(w){return w.charAt(0);}).join('');}
+// Pure: the address as envelope lines.
+function abkLines_(h){var town=[h.city,h.state].filter(Boolean).join(', ')+(h.postalCode?' '+h.postalCode:'');return [h.address1,h.address2,town.trim(),h.country].map(function(x){return String(x||'').trim();}).filter(Boolean);}
+// Pure: never confirmed, or confirmed more than a year before today ("yyyy-MM-dd").
+function abkStale_(h,today){var c=String((h&&h.addressConfirmed)||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(c))return true;var y=Number(today.slice(0,4))-1;return c<y+today.slice(4,10);}
+// Pure: everything search looks at for a household.
+function abkHay_(h,members){return [h.household,h.address1,h.address2,h.city,h.state,h.postalCode,h.country,h.relationship,h.notes].concat((members||[]).map(function(p){return [p.name,p.email,p.phone,p.notes].join(' ');})).join(' ').toLowerCase();}
+// Pure: a date belongs to a household when its Person is a member's full or first name.
+function abkDatesFor_(members,dates){var keys={};(members||[]).forEach(function(p){var f=String(p.name||'').trim().toLowerCase();if(f){keys[f]=1;keys[f.split(/\s+/)[0]]=1;}});
+  return (dates||[]).filter(function(d){var w=String(d.Person||'').trim().toLowerCase();return w&&keys[w]&&d.daysUntil!=null&&d.daysUntil>=0;}).sort(function(a,b){return a.daysUntil-b.daysUntil;});}
+// Pure: the households shown: search, then the filter. chip: all | fav | recent | stale | rel:<name>.
+function abkShown_(hs,people,q,chip,favs,recent,today){q=String(q||'').trim().toLowerCase();var mem=function(id){return (people||[]).filter(function(p){return p.householdId===id;});};
+  var L=(hs||[]).filter(function(h){return !q||abkHay_(h,mem(h.id)).indexOf(q)!==-1;});
+  if(chip==='fav')L=L.filter(function(h){return (favs||[]).indexOf(String(h.id))!==-1;});
+  else if(chip==='stale')L=L.filter(function(h){return abkStale_(h,today);});
+  else if(chip==='recent')return (recent||[]).map(function(id){return L.filter(function(h){return String(h.id)===String(id);})[0];}).filter(Boolean);
+  else if(String(chip).indexOf('rel:')===0){var r=chip.slice(4).toLowerCase();L=L.filter(function(h){return String(h.relationship||'Other').trim().toLowerCase()===r;});}
+  return L.slice().sort(function(a,b){return abkKey_(a)<abkKey_(b)?-1:abkKey_(a)>abkKey_(b)?1:0;});}
+function abkFmt_(iso){var p=String(iso).slice(0,10).split('-').map(Number);if(!p[1])return String(iso||'');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][p[1]-1]+' '+p[2]+', '+p[0];}
+function abkLs_(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v));}catch(e){}return null;}
+function abkToday_(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+var ABK_CSS='.abk{--k-card:#111b31;--k-card2:#16223c;--k-line:#22304f;--k-ink:#e6e9f2;--k-muted:#8a97b8;--k-faint:#5f6d8f;--k-gold:#c9a84c;color:var(--k-ink)}'+
+'.abk *{box-sizing:border-box;min-width:0}.abk button{font:inherit;color:inherit}'+
+'.abk-shell{display:grid;gap:16px}@media(min-width:1000px){.abk-shell.has{grid-template-columns:minmax(0,1fr) 400px;align-items:start}.abk-card{position:sticky;top:12px}}'+
+'.abk-search{display:flex;gap:8px;align-items:center;background:var(--k-card);border:1px solid var(--k-line);border-radius:12px;padding:0 12px;min-height:46px}'+
+'.abk-search input{flex:1;background:none;border:0;color:var(--k-ink);font-size:16px;outline:none;min-height:44px}'+
+'.abk-seg{display:inline-flex;background:var(--k-card);border:1px solid var(--k-line);border-radius:10px;padding:3px;margin:12px 0}'+
+'.abk-seg button{background:none;border:0;padding:7px 12px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--k-muted);min-height:36px}.abk-seg button.on{background:var(--k-card2);color:var(--k-ink);font-weight:600}'+
+'.abk-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}'+
+'.abk-chip{flex:none;display:inline-flex;align-items:center;gap:6px;background:var(--k-card);border:1px solid var(--k-line);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;min-height:34px;white-space:nowrap}.abk-chip.on{border-color:var(--k-gold);color:var(--k-gold)}'+
+'.abk-dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}'+
+'.abk-lbl{font-size:13px;color:var(--k-muted);margin:12px 0 6px;font-weight:600}'+
+'.abk-soon{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.abk-soon button{flex:none;background:var(--k-card);border:1px solid var(--k-line);border-radius:12px;padding:8px 12px;font-size:12px;cursor:pointer;text-align:left;color:var(--k-muted)}.abk-soon b{display:block;font-size:14px;color:var(--k-ink)}'+
+'.abk-listbox{display:grid;grid-template-columns:minmax(0,1fr) 20px;gap:6px;margin-top:10px}'+
+'.abk-rail{display:flex;flex-direction:column;align-items:center;gap:1px;position:sticky;top:12px;align-self:start;font-size:11px;font-weight:700}.abk-rail button{background:none;border:0;color:var(--k-faint);padding:1px 3px;cursor:default}.abk-rail button.has{color:var(--k-gold);cursor:pointer}'+
+'.abk-sech{position:sticky;top:0;z-index:2;background:#0b1220;padding:6px 2px;font-weight:700;color:var(--k-gold);font-size:13px;display:flex;justify-content:space-between}.abk-sech.grp{cursor:pointer;color:var(--k-ink);font-size:14px}'+
+'.abk-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--k-card);border:1px solid var(--k-line);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer;width:100%;text-align:left}.abk-row:hover,.abk-row.sel{border-color:var(--k-gold)}'+
+'.abk-av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#0b1220;flex:none}'+
+'.abk-nm{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.abk-sub{display:block;font-size:13px;color:var(--k-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+'.abk-meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px;color:var(--k-muted)}'+
+'.abk-tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--k-line);white-space:nowrap}.abk-tag.warn{color:#ffd28a;border-color:#5a4a1a}.abk-tag.bd{color:#f6a6c8;border-color:#5a2a40}'+
+'.abk-rolo{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:18px 2px 10px}'+
+'.abk-rc{flex:0 0 min(300px,82%);scroll-snap-align:center;background:#f4efe1;color:#1d2433;border:0;border-radius:6px 6px 10px 10px;padding:16px;position:relative;cursor:pointer;text-align:left;box-shadow:0 2px 0 #c9bfa3}'+
+'.abk-rc .t{position:absolute;top:-14px;left:16px;background:#e6dcc0;color:#5b4b1d;font-weight:800;font-size:12px;padding:2px 10px;border-radius:6px 6px 0 0}'+
+'.abk-rc b{display:block;font-size:18px}.abk-rc small{color:#6b6250}.abk-rc .ad{margin:10px 0;font-size:14px;line-height:1.4;border-top:1px dashed #cfc4a6;padding-top:8px}.abk-rc .pp{font-size:13px}'+
+'.abk-btn{background:var(--k-card2);border:1px solid var(--k-line);border-radius:9px;padding:8px 12px;cursor:pointer;font-size:13px;min-height:40px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;color:var(--k-ink)}.abk-btn.gold{background:var(--k-gold);border:0;color:#1a1405;font-weight:600}.abk-btn.red{color:#ff9b9b}'+
+'.abk-card{background:var(--k-card);border:1px solid var(--k-line);border-radius:16px;padding:16px}'+
+'.abk-ch{display:flex;gap:12px;align-items:center}.abk-ch h3{margin:0;font-size:20px;line-height:1.2}'+
+'.abk-box{border-top:1px solid var(--k-line);padding-top:12px;margin-top:12px}.abk-box .abk-lbl{margin-top:0}'+
+'.abk-addr{font-size:16px;line-height:1.45}.abk-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}'+
+'.abk-pp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:8px 0;border-bottom:1px solid var(--k-line)}.abk-pp:last-of-type{border-bottom:0}'+
+'.abk-pp .c{font-size:13px;color:var(--k-muted);overflow-wrap:anywhere}.abk-pp a,.abk-link{color:#8ab4f8;text-decoration:none;background:none;border:0;padding:0;cursor:pointer;font-size:13px}'+
+'.abk-hist{font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;color:var(--k-muted)}.abk-hist b{color:var(--k-ink);font-weight:500}'+
+'.abk-x{background:none;border:0;color:#ef4444;cursor:pointer;font-size:14px;padding:4px}'+
+'.abk-empty{color:var(--k-muted);padding:20px;text-align:center}'+
+'.abk-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--k-gold);color:#1a1405;padding:8px 14px;border-radius:999px;font-weight:600;font-size:13px;z-index:60}'+
+'@media(max-width:999px){.abk-card.sheet{position:fixed;left:0;right:0;bottom:0;max-height:86svh;overflow:auto;border-radius:18px 18px 0 0;z-index:50;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px #000a}.abk-card:not(.sheet){display:none}.abk-scrim{position:fixed;inset:0;background:#0009;z-index:49}}'+
+'@media(min-width:1000px){.abk-scrim{display:none}}';
+function abkStyle_(){if(typeof document==='undefined'||document.getElementById('abk-css'))return;var s=document.createElement('style');s.id='abk-css';s.textContent=ABK_CSS;document.head.appendChild(s);}
+function AbBook(props){var h=React.createElement;abkStyle_();
+  var d=props.data||{},hs=d.households||[],people=d.people||[],mailings=d.mailings||[],favs=(d.favorites||[]).map(String),dates=props.dates||d.dates||[],ideas=props.ideas||null,busy=!!props.busy,today=props.today||abkToday_();
+  var _q=React.useState(''),q=_q[0],setQ=_q[1];
+  var _v=React.useState(function(){return abkLs_('vera_ab_view')||'az';}),view=_v[0],setView=_v[1];
+  var _c=React.useState('all'),chip=_c[0],setChip=_c[1];
+  var _s=React.useState(null),sel=_s[0],setSel=_s[1];
+  var _sh=React.useState(false),sheet=_sh[0],setSheet=_sh[1];
+  var _r=React.useState(function(){return abkLs_('vera_ab_recent')||[];}),recent=_r[0],setRecent=_r[1];
+  var _g=React.useState({}),shut=_g[0],setShut=_g[1];
+  var _t=React.useState(''),toast=_t[0],setToast=_t[1];
+  var listRef=React.useRef(null),roloRef=React.useRef(null);
+  React.useEffect(function(){if(!toast)return;var t=setTimeout(function(){setToast('');},1600);return function(){clearTimeout(t);};},[toast]);
+  var mem=function(id){return people.filter(function(p){return p.householdId===id;});};
+  var pick=function(v){setView(v);abkLs_('vera_ab_view',v);};
+  var open=function(id){setSel(id);setSheet(true);var n=[String(id)].concat(recent.filter(function(x){return x!==String(id);})).slice(0,8);setRecent(n);abkLs_('vera_ab_recent',n);};
+  var copy=function(t,what){try{navigator.clipboard.writeText(t).then(function(){setToast(what+' copied');},function(){setToast('Couldn’t copy here');});}catch(e){setToast('Couldn’t copy here');}};
+  if(!hs.length)return h('div',{className:'abk'},h('div',{className:'abk-empty'},'Add the people you send cards to, one entry per envelope.'),props.onAddHousehold&&h('div',{style:{textAlign:'center'}},h('button',{type:'button',className:'abk-btn gold',onClick:props.onAddHousehold},'+ Household')));
+  var L=abkShown_(hs,people,q,chip,favs,recent,today);
+  var rels={};hs.forEach(function(x){var r=String(x.relationship||'Other').trim()||'Other';rels[r.toLowerCase()]=rels[r.toLowerCase()]||r;});
+  var relOrder=(typeof AB_RELATIONSHIPS!=='undefined'?AB_RELATIONSHIPS:[]).map(function(r){return r.toLowerCase();});
+  var relKeys=Object.keys(rels).sort(function(a,b){var ia=relOrder.indexOf(a),ib=relOrder.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)||(a<b?-1:1);});
+  var staleN=hs.filter(function(x){return abkStale_(x,today);}).length;
+  var chips=[['all','All'],['fav','★ Favorites'],['recent','Recently opened'],['stale','Needs a check · '+staleN]].concat(relKeys.map(function(k){return ['rel:'+k,rels[k]];}));
+  var soon=[];hs.forEach(function(x){abkDatesFor_(mem(x.id),dates).forEach(function(dt){if(dt.daysUntil<=60)soon.push({d:dt,h:x});});});soon.sort(function(a,b){return a.d.daysUntil-b.d.daysUntil;});soon=soon.slice(0,8);
+  var row=function(x){var m=mem(x.id),next=abkDatesFor_(m,dates)[0],st=abkStale_(x,today),fav=favs.indexOf(String(x.id))!==-1;
+    return h('button',{key:x.id,type:'button',className:'abk-row'+(sel===x.id?' sel':''),'data-id':x.id,onClick:function(){open(x.id);}},
+      h('span',{className:'abk-av',style:{background:abkCol_(x.relationship)}},abkInitials_(x)),
+      h('span',null,h('span',{className:'abk-nm'},fav?'★ ':'',x.household),h('span',{className:'abk-sub'},(m.map(function(p){return String(p.name||'').split(' ')[0];}).join(', ')||'No names yet')+(x.city||x.country?' · '+(x.city||x.country):''))),
+      h('span',{className:'abk-meta'},next&&next.daysUntil<=30&&h('span',{className:'abk-tag bd'},'🎂 '+(next.daysUntil===0?'today':'in '+next.daysUntil+'d')),st&&h('span',{className:'abk-tag warn'},'Check address'),!(next&&next.daysUntil<=30)&&!st&&h('span',null,x.relationship||'Other')));};
+  var list;
+  if(!L.length)list=h('div',{className:'abk-empty'},chip==='recent'?'Nothing opened yet on this device.':'Nobody matches. Try a city, a phone number or a first name.');
+  else if(view==='rolo')list=h('div',null,h('div',{className:'abk-rolo',ref:roloRef},L.map(function(x){var m=mem(x.id),ln=abkLines_(x);
+      return h('button',{key:x.id,type:'button',className:'abk-rc','data-id':x.id,onClick:function(){open(x.id);}},h('span',{className:'t'},abkLetter_(x)),h('b',null,(favs.indexOf(String(x.id))!==-1?'★ ':'')+x.household),h('small',null,x.relationship||'Other'),
+        h('div',{className:'ad'},ln.length?ln.map(function(l,i){return h('div',{key:i},l);}):h('i',null,'No address on file')),h('div',{className:'pp'},m.map(function(p){return h('div',{key:p.id},p.name+(p.phone?' · '+p.phone:''));})));})),
+    h('div',{style:{display:'flex',gap:8,justifyContent:'center'}},['‹ Previous','Next ›'].map(function(t,i){return h('button',{key:t,type:'button',className:'abk-btn abk-rolo-'+(i?'next':'prev'),onClick:function(){var R=roloRef.current;if(R&&R.firstChild)R.scrollBy({left:(i?1:-1)*(R.firstChild.offsetWidth+14),behavior:'smooth'});}},t);})));
+  else if(view==='group'||chip==='recent'){if(chip==='recent')list=h('div',{style:{marginTop:10}},L.map(row));else{var G={};L.forEach(function(x){var k=String(x.relationship||'Other').trim().toLowerCase()||'other';(G[k]=G[k]||[]).push(x);});
+    list=h('div',{style:{marginTop:10}},relKeys.filter(function(k){return G[k];}).map(function(k){var o=!shut[k];return h('div',{key:k,className:'abk-sec'},h('div',{className:'abk-sech grp',role:'button',tabIndex:0,'aria-expanded':o,onClick:function(){var n=Object.assign({},shut);n[k]=o;setShut(n);}},h('span',null,h('span',{className:'abk-dot',style:{background:abkCol_(k),marginRight:8}}),rels[k]+' · '+G[k].length),h('span',null,o?'▲':'▼')),o&&G[k].map(row));}));}}
+  else{var byL={};L.forEach(function(x){var c=abkLetter_(x);(byL[c]=byL[c]||[]).push(x);});
+    list=h('div',{className:'abk-listbox'},h('div',{ref:listRef},Object.keys(byL).sort().map(function(c){return h('div',{key:c,className:'abk-sec','data-letter':c},h('div',{className:'abk-sech'},c,h('span',null,byL[c].length)),byL[c].map(row));})),
+      h('nav',{className:'abk-rail','aria-label':'Jump to a letter'},'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map(function(c){return h('button',{key:c,type:'button',className:byL[c]?'has':'',disabled:!byL[c],onClick:function(){var el=listRef.current&&listRef.current.querySelector('[data-letter="'+c+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}},c);})));}
+  var x=sel!=null&&hs.filter(function(y){return y.id===sel;})[0];
+  var card=null;
+  if(x){var m=mem(x.id),ln=abkLines_(x),st=abkStale_(x,today),fav=favs.indexOf(String(x.id))!==-1,ds=abkDatesFor_(m,dates),its=mailings.filter(function(mm){return mm.householdId===x.id;}).slice().sort(function(a,b){var ka=String(a.sent||'')||'9999',kb=String(b.sent||'')||'9999';return kb.localeCompare(ka);});
+    var ideaN=ideas?ideas.filter(function(i){var w=String(i.Person||'').trim().toLowerCase();return w&&!String(i['Given On']||'').trim()&&m.some(function(p){var f=String(p.name||'').trim().toLowerCase();return w===f||w===f.split(/\s+/)[0];});}).length:null;
+    card=h('div',{className:'abk-card'+(sheet?' sheet':''),role:'dialog','aria-label':x.household},
+      h('div',{className:'abk-ch'},h('span',{className:'abk-av',style:{width:50,height:50,fontSize:17,background:abkCol_(x.relationship)}},abkInitials_(x)),
+        h('div',{style:{flex:1}},h('h3',null,x.household),h('div',{style:{display:'flex',gap:6,marginTop:4,flexWrap:'wrap'}},h('span',{className:'abk-tag'},x.relationship||'Other'),h('span',{className:'abk-tag'},m.length+(m.length===1?' person':' people')))),
+        h('button',{type:'button',className:'abk-btn abk-fav','aria-label':fav?'Remove from favorites':'Add to favorites','aria-pressed':fav,disabled:busy,onClick:function(){props.write({action:'address_fav',id:x.id,on:!fav});}},fav?'★':'☆'),
+        h('button',{type:'button',className:'abk-btn abk-close','aria-label':'Close',onClick:function(){setSheet(false);setSel(null);}},'✕')),
+      h('div',{className:'abk-box'},h('div',{className:'abk-lbl'},'Address'),
+        ln.length?h('div',null,h('div',{className:'abk-addr'},ln.map(function(l,i){return h('div',{key:i},l);})),
+          h('div',{style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',marginTop:6}},h('span',{className:'abk-tag'+(st?' warn':'')},x.addressConfirmed?'Confirmed '+abkFmt_(x.addressConfirmed)+(st?' · over a year ago':''):'Never confirmed'),
+            h('button',{type:'button',className:'abk-btn abk-confirm',disabled:busy,onClick:function(){props.write({action:'confirm_address',id:x.id}).then(function(ok){if(ok)setToast('Address confirmed');});}},'Still right')),
+          h('div',{className:'abk-acts'},h('button',{type:'button',className:'abk-btn gold abk-copy',onClick:function(){copy(ln.join('\n'),'Address');}},'Copy address'),
+            h('button',{type:'button',className:'abk-btn abk-label',onClick:function(){copy([x.household].concat(ln).join('\n'),'Mailing label');}},'Copy mailing label'),
+            h('a',{className:'abk-btn abk-map',href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(ln.join(', ')),target:'_blank',rel:'noopener'},'Map'))):
+          h('div',{className:'abk-hist'},h('span',null,'No address on file'),h('button',{type:'button',className:'abk-btn',onClick:function(){props.onEditHousehold(x);}},'Add address'))),
+      h('div',{className:'abk-box'},h('div',{className:'abk-lbl'},'People'),!m.length&&h('div',{className:'abk-hist'},'Nobody listed yet.'),
+        m.map(function(p){return h('div',{key:p.id,className:'abk-pp','data-person':p.name},
+          h('div',null,h('div',{style:{fontWeight:600}},p.name,' ',h('span',{className:'abk-tag'},p.memberType||'Adult')),
+            h('div',{className:'c'},p.phone&&h('span',null,'📞 ',h('a',{href:'tel:'+p.phone},p.phone)),p.phone&&p.email?' · ':'',p.email&&h('span',null,'✉️ ',h('a',{href:'mailto:'+p.email},p.email)),!p.phone&&!p.email?'No phone or email':''),
+            p.notes&&h('div',{className:'c',style:{fontStyle:'italic'}},p.notes)),
+          h('div',{style:{display:'flex',gap:4,alignItems:'center',flexWrap:'wrap',justifyContent:'flex-end'}},p.phone&&h('a',{className:'abk-btn',href:'sms:'+p.phone},'Text'),(p.phone||p.email)&&h('button',{type:'button',className:'abk-btn',onClick:function(){copy(p.phone||p.email,p.phone?'Phone number':'Email');}},'Copy'),
+            h('button',{type:'button',className:'abk-btn','aria-label':'Edit '+p.name,disabled:busy,onClick:function(){props.onEditPerson(p);}},'✏️'),h('button',{type:'button',className:'abk-x','aria-label':'Remove '+p.name,disabled:busy,onClick:function(){props.onDeletePerson(p);}},'×')));}),
+        h('button',{type:'button',className:'abk-btn abk-addp',style:{marginTop:8},disabled:busy,onClick:function(){props.onAddPerson(x.id);}},'+ Add a person')),
+      h('div',{className:'abk-box'},h('div',{className:'abk-lbl'},'Dates'),ds.length?ds.map(function(dt,i){return h('div',{key:i,className:'abk-hist'},h('b',null,dt.Label||dt.Person),h('span',null,abkFmt_(dt.nextDate)+' · '+(dt.daysUntil===0?'today':'in '+dt.daysUntil+' days')));}):h('div',{className:'abk-hist'},'No birthdays or anniversaries yet'),
+        props.onOpenDates&&h('button',{type:'button',className:'abk-link',onClick:function(){props.onOpenDates(m[0]&&m[0].name);}},'Important Dates ›')),
+      ideaN!=null&&h('div',{className:'abk-box'},h('div',{className:'abk-lbl'},'Gift ideas'),h('div',{className:'abk-hist'},h('b',null,ideaN?ideaN+(ideaN===1?' idea':' ideas'):'None yet'),props.onOpenGifts&&h('button',{type:'button',className:'abk-link',onClick:function(){props.onOpenGifts(m[0]&&m[0].name);}},'Gift Ideas ›'))),
+      h('div',{className:'abk-box'},h('div',{className:'abk-lbl'},'Cards'),its.length?its.map(function(mm){return h('div',{key:mm.id,className:'abk-hist'},h('b',null,mm.event),h('span',{style:{display:'flex',gap:6,alignItems:'center'}},String(mm.sent||'').trim()?'Sent '+abkFmt_(mm.sent):h('span',{className:'abk-tag warn'},'Planned'),mm.notes?' · '+mm.notes:'',h('button',{type:'button',className:'abk-x','aria-label':'Remove '+mm.event,disabled:busy,onClick:function(){props.onDeleteMailing(mm);}},'×')));}):h('div',{className:'abk-hist'},'Not on any card list yet')),
+      x.notes&&h('div',{className:'abk-box'},h('div',{className:'abk-lbl'},'Notes'),h('div',{style:{fontSize:14}},x.notes)),
+      h('div',{className:'abk-box abk-acts'},h('button',{type:'button',className:'abk-btn abk-edit',disabled:busy,onClick:function(){props.onEditHousehold(x);}},'Edit household'),h('button',{type:'button',className:'abk-btn red abk-del',disabled:busy,onClick:function(){props.onDeleteHousehold(x);}},'Delete')));}
+  return h('div',{className:'abk'},
+    h('div',{className:'abk-shell'+(card?' has':'')},
+      h('div',null,
+        h('label',{className:'abk-search'},h('span',{'aria-hidden':'true'},'🔍'),h('input',{type:'search',value:q,placeholder:'Name, city, phone, email, notes…','aria-label':'Search people',onChange:function(e){setQ(e.target.value);}})),
+        h('div',{className:'abk-seg',role:'tablist'},[['az','A–Z'],['group','By group'],['rolo','Rolodex']].map(function(v){return h('button',{key:v[0],type:'button',role:'tab','aria-selected':view===v[0],className:view===v[0]?'on':'',onClick:function(){pick(v[0]);}},v[1]);})),
+        h('div',{className:'abk-chips'},chips.map(function(c){return h('button',{key:c[0],type:'button',className:'abk-chip'+(chip===c[0]?' on':''),'data-chip':c[0],onClick:function(){setChip(c[0]);}},c[0].indexOf('rel:')===0&&h('span',{className:'abk-dot',style:{background:abkCol_(c[1])}}),c[1]);})),
+        soon.length>0&&h('div',null,h('div',{className:'abk-lbl'},'Coming up'),h('div',{className:'abk-soon'},soon.map(function(s,i){return h('button',{key:i,type:'button','data-id':s.h.id,onClick:function(){open(s.h.id);}},h('b',null,s.d.Label||s.d.Person),abkFmt_(s.d.nextDate).replace(/, \d{4}$/,'')+' · '+(s.d.daysUntil===0?'today':'in '+s.d.daysUntil+' days')+' · '+s.h.household);}))),
+        list),
+      card),
+    card&&sheet&&h('div',{className:'abk-scrim',onClick:function(){setSheet(false);setSel(null);}}),
+    toast&&h('div',{className:'abk-toast',role:'status'},toast));
+}
+// ---- end AbBook ----
 // ---- AddressBookView ---------------------------------------------------------
 //
 // The shared list of people we send things to. A household is the unit a card is
@@ -13596,15 +13752,7 @@ function AddressBookView({
       alignItems: 'center',
       marginBottom: 14
     }
-  }, /*#__PURE__*/React.createElement("input", {
-    placeholder: "Search name, household, city…",
-    value: query,
-    onChange: e => setQuery(e.target.value),
-    style: Object.assign({}, inp, {
-      flex: 1,
-      minWidth: 160
-    })
-  }), /*#__PURE__*/React.createElement("select", {
+  }, /*#__PURE__*/React.createElement("select", {
     value: event,
     onChange: e => startEvent(e.target.value),
     title: "Pick an event to run a card list for it, or start a new one",
@@ -13791,355 +13939,17 @@ function AddressBookView({
     busy: busy,
     thisYear: thisYear,
     write: write
-  }), !event && households.length === 0 && /*#__PURE__*/React.createElement("div", {
-    className: "empty-state",
-    style: {
-      padding: 40
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 32,
-      marginBottom: 12
-    }
-  }, "📒"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: '#dde1f0'
-    }
-  }, "No households yet."), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: '#6b7fa8',
-      marginTop: 6
-    }
-  }, "Add the people you send cards to — one entry per envelope.")), !event && households.length > 0 && shown.length === 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: '#4d6080',
-      fontSize: 13,
-      textAlign: 'center',
-      padding: '24px 0'
-    }
-  }, "Nothing matches the current filter."), !event && groupNames.map(g => /*#__PURE__*/React.createElement("div", {
-    key: g,
-    style: {
-      marginBottom: 18
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: '#6b7280',
-      marginBottom: 6,
-      letterSpacing: '0.06em'
-    }
-  }, g.toUpperCase(), " · ", groups[g].length), groups[g].map(h => {
-    const members = membersOf(h.id);
-    // Split, because a planned row has no date: "last " + m.sent rendered with
-    // nothing after it, and counting the two together said a card had gone
-    // when it had only been put on a list.
-    const allItems = mailingsOf(h.id);
-    const sentItems = allItems.filter(m => abIsSent(m));
-    const planItems = allItems.filter(m => !abIsSent(m));
-    const isOpen = !!open[h.id];
-    // A confidently wrong address is the real failure of a card list, so an
-    // unconfirmed one is worth a quiet marker — not a flag, not an email.
-    const staleConfirm = abStale_(h);
-    const lastCard = abLastCard_(allItems);
-    const links = abPersonLinks_(members, dates, ideas);
-    return /*#__PURE__*/React.createElement("div", {
-      key: h.id,
-      style: {
-        background: '#101c33',
-        border: '1px solid #1e3060',
-        borderRadius: 10,
-        padding: 12,
-        marginBottom: 8
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 8,
-        flexWrap: 'wrap'
-      }
-    }, /*#__PURE__*/React.createElement("button", {
-      onClick: () => setOpen(o => Object.assign({}, o, {
-        [h.id]: !o[h.id]
-      })),
-      style: {
-        background: 'none',
-        border: 'none',
-        color: '#8ab4f8',
-        cursor: 'pointer',
-        fontSize: 14,
-        padding: 0,
-        flexShrink: 0
-      }
-    }, isOpen ? '▾' : '▸'), /*#__PURE__*/React.createElement("div", {
-      onClick: () => setOpen(o => Object.assign({}, o, {
-        [h.id]: !o[h.id]
-      })),
-      style: {
-        flex: 1,
-        minWidth: 150,
-        cursor: 'pointer'
-      },
-      title: isOpen ? 'Collapse' : 'Open to add people and see what has been sent'
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontWeight: 700,
-        fontSize: 14,
-        color: '#dde1f0'
-      }
-    }, h.household), abAddressLines(h).map((line, i) => /*#__PURE__*/React.createElement("div", {
-      key: i,
-      style: {
-        fontSize: 12,
-        color: '#a0a8c0'
-      }
-    }, line)), abAddressLines(h).length === 0 && /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: '#6b5a2a'
-      }
-    }, "No address on file"), h.notes && /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: '#9aa8c0',
-        marginTop: 3,
-        fontStyle: 'italic'
-      }
-    }, h.notes), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        color: '#4d6080',
-        marginTop: 4
-      }
-    }, members.length === 0 ? /*#__PURE__*/React.createElement("span", {
-      style: {
-        color: '#8ab4f8',
-        fontWeight: 600
-      }
-    }, "+ Add the names") : members.length + (members.length === 1 ? ' person' : ' people'), sentItems.length ? ' · ' + sentItems.length + (sentItems.length === 1 ? ' mailing' : ' mailings') : ' · nothing sent yet', planItems.length ? ' · ' + planItems.length + ' planned' : ''), /*#__PURE__*/React.createElement("div", {
-      className: "ab-chips"
-    }, (h.city || h.country) && /*#__PURE__*/React.createElement("span", {
-      className: "ab-chip"
-    }, "📍 ", h.city || h.country), /*#__PURE__*/React.createElement("span", {
-      className: "ab-chip"
-    }, "👥 ", members.length), lastCard ? /*#__PURE__*/React.createElement("span", {
-      className: "ab-chip ab-last"
-    }, "✉️ ", lastCard.event, " · ", lastCard.sent) : /*#__PURE__*/React.createElement("span", {
-      className: "ab-chip dim"
-    }, "✉️ No card yet"), staleConfirm && /*#__PURE__*/React.createElement("span", {
-      className: "ab-chip warn ab-stale",
-      title: "Worth checking this address is still right"
-    }, h.addressConfirmed ? 'Address confirmed ' + String(h.addressConfirmed).slice(0, 4) : 'Address never confirmed')), links.some(l => l.next || l.ideas) && /*#__PURE__*/React.createElement("div", {
-      className: "ab-links",
-      onClick: e => e.stopPropagation()
-    }, links.map(l => /*#__PURE__*/React.createElement("span", {
-      key: l.name,
-      className: "ab-person",
-      "data-person": l.name
-    }, l.next && /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: "ab-link ab-date",
-      onClick: () => onOpenDates && onOpenDates(l.name)
-    }, "📅 ", l.next.Label, " · ", l.next.daysUntil === 0 ? 'today' : l.next.daysUntil === 1 ? 'tomorrow' : 'in ' + l.next.daysUntil + ' d'), /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: "ab-link ab-ideas",
-      onClick: () => onOpenGifts && onOpenGifts(l.name)
-    }, "🎁 ", l.ideas ? l.ideas + (l.ideas === 1 ? ' idea' : ' ideas') + ' for ' + String(l.name).split(' ')[0] : 'No ideas for ' + String(l.name).split(' ')[0]))))), /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: 'flex',
-        gap: 6,
-        flexWrap: 'wrap'
-      }
-    }, /*#__PURE__*/React.createElement("button", {
-      onClick: () => write({
-        action: 'confirm_address',
-        id: h.id
-      }),
-      disabled: busy,
-      title: "I checked — this address is still right",
-      style: {
-        background: 'none',
-        border: '1px solid #2a3a50',
-        color: '#8ab4f8',
-        borderRadius: 6,
-        padding: '3px 9px',
-        fontSize: 11,
-        cursor: 'pointer'
-      }
-    }, "Confirm"), /*#__PURE__*/React.createElement("button", {
-      onClick: () => setHhForm(Object.assign({}, h)),
-      disabled: busy,
-      style: {
-        background: 'none',
-        border: 'none',
-        color: '#a0a8c0',
-        cursor: 'pointer',
-        fontSize: 12
-      }
-    }, "✏️"), /*#__PURE__*/React.createElement("button", {
-      disabled: busy,
-      onClick: () => {
-        const bits = [];
-        if (members.length) bits.push(members.length + ' ' + (members.length === 1 ? 'member' : 'members'));
-        if (allItems.length) bits.push(allItems.length + ' ' + (allItems.length === 1 ? 'mailing' : 'mailings'));
-        const msg = bits.length ? 'Delete ' + h.household + ' and its ' + bits.join(' and ') + '?' : 'Delete ' + h.household + '?';
-        if (window.confirm(msg)) write({
-          action: 'delete_household',
-          id: h.id
-        });
-      },
-      style: {
-        background: 'none',
-        border: 'none',
-        color: '#ef4444',
-        cursor: 'pointer',
-        fontSize: 14
-      }
-    }, "×"))), isOpen && /*#__PURE__*/React.createElement("div", {
-      style: {
-        marginTop: 10,
-        paddingTop: 10,
-        borderTop: '1px solid #1a2a40'
-      }
-    }, members.length === 0 && /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: '#4d6080',
-        marginBottom: 8
-      }
-    }, "Nobody listed yet."), members.map(p => /*#__PURE__*/React.createElement("div", {
-      key: p.id,
-      style: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        flexWrap: 'wrap',
-        marginBottom: 5
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 13,
-        color: '#dde1f0'
-      }
-    }, p.name), p.memberType === 'Child' && /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 10,
-        color: '#93c5fd',
-        background: '#14243f',
-        borderRadius: 4,
-        padding: '1px 5px'
-      }
-    }, "child"), p.email && /*#__PURE__*/React.createElement("a", {
-      href: 'mailto:' + p.email,
-      style: {
-        fontSize: 12,
-        color: '#8ab4f8'
-      }
-    }, p.email), p.phone && /*#__PURE__*/React.createElement("a", {
-      href: 'tel:' + p.phone,
-      style: {
-        fontSize: 12,
-        color: '#8ab4f8'
-      }
-    }, p.phone), p.notes && /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 11,
-        color: '#6b7fa8'
-      }
-    }, p.notes), /*#__PURE__*/React.createElement("button", {
-      onClick: () => setCForm(Object.assign({}, p)),
-      disabled: busy,
-      style: {
-        background: 'none',
-        border: 'none',
-        color: '#a0a8c0',
-        cursor: 'pointer',
-        fontSize: 11,
-        marginLeft: 'auto'
-      }
-    }, "✏️"), /*#__PURE__*/React.createElement("button", {
-      onClick: () => {
-        if (window.confirm('Remove ' + p.name + '?')) write({
-          action: 'delete_contact',
-          id: p.id
-        });
-      },
-      disabled: busy,
-      style: {
-        background: 'none',
-        border: 'none',
-        color: '#ef4444',
-        cursor: 'pointer',
-        fontSize: 13
-      }
-    }, "×"))), /*#__PURE__*/React.createElement("button", {
-      onClick: () => setCForm(abBlankContact(h.id)),
-      disabled: busy,
-      style: {
-        background: 'none',
-        border: '1px solid #2a3a50',
-        color: '#8ab4f8',
-        borderRadius: 6,
-        padding: '3px 10px',
-        fontSize: 11,
-        cursor: 'pointer',
-        marginTop: 4
-      }
-    }, "+ Person"), allItems.length > 0 && /*#__PURE__*/React.createElement("div", {
-      style: {
-        marginTop: 10,
-        paddingTop: 8,
-        borderTop: '1px solid #1a2a40'
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        color: '#6b7280',
-        marginBottom: 4
-      }
-    }, "SENT"), planItems.concat(sentItems).map(m => /*#__PURE__*/React.createElement("div", {
-      key: m.id,
-      style: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        marginBottom: 3
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 12,
-        color: '#dde1f0'
-      }
-    }, m.event), /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 11,
-        color: abIsSent(m) ? '#a0a8c0' : '#c9a84c'
-      }
-    }, abIsSent(m) ? m.sent : 'planned'), m.notes && /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 11,
-        color: '#6b7fa8'
-      }
-    }, m.notes), /*#__PURE__*/React.createElement("button", {
-      onClick: () => {
-        if (window.confirm('Remove this ' + m.event + '?')) write({
-          action: 'delete_mailing',
-          id: m.id
-        });
-      },
-      disabled: busy,
-      style: {
-        background: 'none',
-        border: 'none',
-        color: '#ef4444',
-        cursor: 'pointer',
-        fontSize: 12,
-        marginLeft: 'auto'
-      }
-    }, "×"))))));
-  }))), hhForm && /*#__PURE__*/React.createElement(AddressBookHouseholdModal, {
+  }), !event && React.createElement(AbBook, {data: data, dates: dates, ideas: ideas, busy: busy, write: write,
+    onAddHousehold: () => setHhForm(abBlankHousehold()),
+    onEditHousehold: h => setHhForm(Object.assign({}, h)),
+    onDeleteHousehold: h => { const n = membersOf(h.id).length, k = mailingsOf(h.id).length, bits = [];
+      if (n) bits.push(n + ' ' + (n === 1 ? 'member' : 'members')); if (k) bits.push(k + ' ' + (k === 1 ? 'mailing' : 'mailings'));
+      if (window.confirm(bits.length ? 'Delete ' + h.household + ' and its ' + bits.join(' and ') + '?' : 'Delete ' + h.household + '?')) write({ action: 'delete_household', id: h.id }); },
+    onAddPerson: id => setCForm(abBlankContact(id)),
+    onEditPerson: p => setCForm(Object.assign({}, p)),
+    onDeletePerson: p => { if (window.confirm('Remove ' + p.name + '?')) write({ action: 'delete_contact', id: p.id }); },
+    onDeleteMailing: m => { if (window.confirm('Remove this ' + m.event + '?')) write({ action: 'delete_mailing', id: m.id }); },
+    onOpenDates: onOpenDates, onOpenGifts: onOpenGifts }), hhForm && /*#__PURE__*/React.createElement(AddressBookHouseholdModal, {
     form: hhForm,
     setForm: setHhForm,
     busy: busy,
