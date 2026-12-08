@@ -66,7 +66,66 @@ var CONTACT_HEADERS   = ['ID', 'Household ID', 'Name', 'Email', 'Phone', 'Member
 // needs no column, no config and no deploy. The alternative — a pair of columns per
 // occasion on Households — grows the tab forever, and a one-off like wedding
 // thank-yous would widen it permanently for something that happens once.
-var MAILING_HEADERS   = ['ID', 'Household ID', 'Event', 'Sent', 'Notes'];
+var MAILING_HEADERS   = ['ID', 'Household ID', 'Event', 'Sent', 'Notes', 'Written'];
+
+// 'Written' (added Dec 2026): the date the card was written, while it waits to be posted.
+// A row goes To write (both blank) → Written (Written set, Sent blank) → Sent. Added at the
+// right-hand edge of an existing tab by ensureTabColumns_, never by moving a column.
+
+// One row per card run: when everyone should have it by. VERA works out each household's
+// post-by day from that and where the card is going (abPostZone_, CARD_DAYS_).
+var ADDRESS_BOOK_RUNS_ = 'Card Runs';
+var CARD_RUN_HEADERS   = ['ID', 'Event', 'Receive By', 'Notes'];
+
+// Delivery days by distance. Same state and bordering states are built in; the two
+// longer ones are Config rows (card_days_domestic, card_days_international). December
+// adds DEC days for holiday mail. Sundays and federal holidays don't count (dashboard).
+var CARD_DAYS_ = { same: 2, near: 3, domestic: 5, international: 21, december: 2 };
+
+// Bordering states (and DC), for "nearby" mail.
+var US_NEIGHBORS_ = {
+  AL:'FL GA MS TN', AZ:'CA CO NM NV UT', AR:'LA MO MS OK TN TX', CA:'AZ NV OR', CO:'AZ KS NE NM OK UT WY',
+  CT:'MA NY RI', DE:'MD NJ PA', DC:'MD VA', FL:'AL GA', GA:'AL FL NC SC TN', ID:'MT NV OR UT WA WY',
+  IL:'IA IN KY MO WI', IN:'IL KY MI OH', IA:'IL MN MO NE SD WI', KS:'CO MO NE OK', KY:'IL IN MO OH TN VA WV',
+  LA:'AR MS TX', ME:'NH', MD:'DC DE PA VA WV', MA:'CT NH NY RI VT', MI:'IN OH WI', MN:'IA ND SD WI',
+  MS:'AL AR LA TN', MO:'AR IA IL KS KY NE OK TN', MT:'ID ND SD WY', NE:'CO IA KS MO SD WY', NV:'AZ CA ID OR UT',
+  NH:'MA ME VT', NJ:'DE NY PA', NM:'AZ CO OK TX UT', NY:'CT MA NJ PA VT', NC:'GA SC TN VA', ND:'MN MT SD',
+  OH:'IN KY MI PA WV', OK:'AR CO KS MO NM TX', OR:'CA ID NV WA', PA:'DE MD NJ NY OH WV', RI:'CT MA',
+  SC:'GA NC', SD:'IA MN MT ND NE WY', TN:'AL AR GA KY MO MS NC VA', TX:'AR LA NM OK', UT:'AZ CO ID NM NV WY',
+  VT:'MA NH NY', VA:'DC KY MD NC TN WV', WA:'ID OR', WV:'KY MD OH PA VA', WI:'IA IL MI MN', WY:'CO ID MT NE SD UT',
+  AK:'', HI:''
+};
+
+/** Pure: a state cell → its 2-letter code, or '' ("Virginia", "va", "Va." → "VA"). */
+function abStateCode_(v) {
+  var t = String(v == null ? '' : v).trim().replace(/\./g, '');
+  if (!t) return '';
+  if (/^[A-Za-z]{2}$/.test(t) && US_NEIGHBORS_[t.toUpperCase()] != null) return t.toUpperCase();
+  return (typeof US_STATES_ !== 'undefined' && US_STATES_[t.toLowerCase()]) || '';
+}
+
+/** Pure: the state at the end of a one-line home address ("…, Reston, VA 20190" → "VA"). */
+function abHomeState_(addr) {
+  var t = String(addr || '').trim();
+  var m = /(?:,|\s)\s*([A-Za-z]{2}|[A-Za-z .]{4,})\s+\d{5}(?:-\d{4})?\s*(?:,?\s*(?:USA|US|United States))?\s*$/.exec(t);
+  if (m) { var c = abStateCode_(m[1].trim().split(/\s*,\s*/).pop()); if (c) return c; var words = m[1].trim().split(/\s+/); for (var i = 0; i < words.length; i++) { var c2 = abStateCode_(words.slice(i).join(' ')); if (c2) return c2; } }
+  var m2 = /,\s*([A-Za-z .]+?)\s*$/.exec(t);
+  return m2 ? abStateCode_(m2[1]) : '';
+}
+
+/**
+ * Pure: how far a household's card goes, from your home state. → 'same' | 'near' |
+ * 'domestic' | 'international' | 'unknown' (US, but the state can't be read).
+ */
+function abPostZone_(home, h) {
+  var country = String((h && h.country) || '').trim().toLowerCase();
+  if (country && !/^(us|usa|u\.s\.a?\.?|united states( of america)?|america)$/.test(country)) return 'international';
+  var st = abStateCode_(h && h.state);
+  if (!st || !home) return st ? 'domestic' : 'unknown';
+  if (st === home) return 'same';
+  return (' ' + (US_NEIGHBORS_[home] || '') + ' ').indexOf(' ' + st + ' ') !== -1 ? 'near' : 'domestic';
+}
+
 
 // The paste target for bulk entry: ONE ROW PER PERSON, with the household repeated.
 // That is the shape a contact list is already in and the shape a CSV export lands in,
@@ -143,7 +202,12 @@ function ensureAddressBookTabs_(ss) {
   ensureSheet(ss, ADDRESS_BOOK_PEOPLE_,     CONTACT_HEADERS);
   ensureSheet(ss, ADDRESS_BOOK_MAILINGS_,   MAILING_HEADERS);
   ensureSheet(ss, ADDRESS_BOOK_IMPORT_,     IMPORT_HEADERS);
+  ensureSheet(ss, ADDRESS_BOOK_RUNS_,       CARD_RUN_HEADERS);
   ensureImportColumns_(ss.getSheetByName(ADDRESS_BOOK_IMPORT_));
+  // Mailings is VERA's own tab too: a column added to its schema (Written) is added at the
+  // right-hand edge of a tab that already has rows, or every write to it would be dropped.
+  ensureTabColumns_(ss.getSheetByName(ADDRESS_BOOK_MAILINGS_), MAILING_HEADERS);
+  ensureTabColumns_(ss.getSheetByName(ADDRESS_BOOK_RUNS_), CARD_RUN_HEADERS);
 }
 
 /**
@@ -159,10 +223,13 @@ function ensureAddressBookTabs_(ss) {
  * Additive and BY NAME: existing headers are never moved, renamed or rewritten, so a
  * column Ahmed added himself, or one he reordered, is left exactly where it is.
  */
-function ensureImportColumns_(sheet) {
+function ensureImportColumns_(sheet) { return ensureTabColumns_(sheet, IMPORT_HEADERS); }
+
+/** The same, for any of VERA's own tabs and its headers. → the names added. */
+function ensureTabColumns_(sheet, headers) {
   if (!sheet) return [];
   var have   = addressBookCols_(sheet);
-  var adding = IMPORT_HEADERS.filter(function(h) { return !have[h]; });
+  var adding = headers.filter(function(h) { return !have[h]; });
   if (!adding.length) return [];
   // One write at the end of the header row, not one per column.
   var at = Math.max(sheet.getLastColumn(), 0) + 1;

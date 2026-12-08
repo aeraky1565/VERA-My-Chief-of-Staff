@@ -339,6 +339,7 @@ function doGet(e) {
       // Credit Card Hub (Issues #115 + #117)
       // Address Book — the shared list of people we send things to
       case 'address_book':               return jsonOut_(webGetAddressBook_());
+      case 'address_export':             return jsonOut_(webAddressExport_());   // People › Tools › Export (CSV)
       case 'cards':                      return jsonOut_(webGetCards_());
       case 'add_card':                   return jsonOut_(webAddCard_(e));
       case 'update_card':                return jsonOut_(webUpdateCard_(e));
@@ -938,6 +939,8 @@ function doPost(e) {
       case 'run_perk_event_purge':       return jsonOut_(webRunPerkEventPurge_());
       case 'confirm_address':            return jsonOut_(webConfirmAddress_(body));
       case 'address_fav':                return jsonOut_(webAddressFav_(body));   // ★ in People
+      case 'mailing_written':            return jsonOut_(webMailingWritten_(body));   // card run: written, not posted
+      case 'card_run_save':              return jsonOut_(webCardRunSave_(body));      // card run: receive-by date
       // Neighborhood Watch — Flyer upload (Issue #179)
       case 'extract_flyer':              return jsonOut_(webExtractFlyer_(body));
       case 'save_flyer':                 return jsonOut_(webSaveFlyer_(body));
@@ -12580,6 +12583,7 @@ function webGetAddressBook_() {
       event:       r['Event'],
       sent:        r['Sent'],
       notes:       r['Notes'],
+      written:     r['Written'],
     };
   });
 
@@ -12601,6 +12605,15 @@ function webGetAddressBook_() {
   });
   var events = Object.keys(seen).map(function(k) { return seen[k]; });
 
+  // Card runs: receive-by per event, and how far each household's card goes (post-by days).
+  var runs = [], cardDays = null;
+  try {
+    var rSheet = book.ss.getSheetByName(ADDRESS_BOOK_RUNS_);
+    runs = readAddressBookTab_(rSheet, CARD_RUN_HEADERS).map(function(r) {
+      return { id: r['ID'], event: r['Event'], receiveBy: String(r['Receive By'] || '').slice(0, 10), notes: r['Notes'] };
+    });
+  } catch (eR) {}
+  try { cardDays = abCardDays_(getConfigValues() || {}, households); } catch (eC) {}
   // Favorites (★ in People) and each person's next dates, so both dashboards can show them
   // without asking for Important Dates separately. Neither can fail the book.
   var favorites = [], dates = [];
@@ -12610,7 +12623,95 @@ function webGetAddressBook_() {
       .map(function(d) { return { Person: String(d.Person), Label: String(d.Label || ''), nextDate: d.nextDate, daysUntil: d.daysUntil }; });
   } catch (eD) {}
   return { ok: true, configured: true, households: households, people: people,
-           mailings: mailings, events: events, favorites: favorites, dates: dates };
+           mailings: mailings, events: events, favorites: favorites, dates: dates,
+           runs: runs, cardDays: cardDays };
+}
+
+/**
+ * The delivery days a card run counts back from its receive-by date: by distance from your
+ * home state (read from Config home_address), with the two longer numbers from Config
+ * (card_days_domestic, card_days_international), each household's zone, and the federal
+ * holidays (mail isn't delivered on them) for this year and next.
+ */
+function abCardDays_(cfg, households) {
+  var num = function(k, d) { var n = parseInt(String(cfg[k] == null ? '' : cfg[k]).trim(), 10); return isFinite(n) && n > 0 ? n : d; };
+  var home = abHomeState_(cfg['home_address']);
+  var zones = {};
+  (households || []).forEach(function(h) { zones[h.id] = abPostZone_(home, h); });
+  var y = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy')), hol = [];
+  if (typeof ptsFederalHolidays_ === 'function') [y - 1, y, y + 1].forEach(function(yy) { hol = hol.concat(Object.keys(ptsFederalHolidays_(yy))); });
+  return { homeState: home, same: CARD_DAYS_.same, near: CARD_DAYS_.near, domestic: num('card_days_domestic', CARD_DAYS_.domestic),
+           international: num('card_days_international', CARD_DAYS_.international), december: CARD_DAYS_.december, zones: zones, holidays: hol.sort() };
+}
+
+/**
+ * POST mailing_written { householdId, event, written } — the card is written (date), or not
+ * any more (''). Works on the household's not-yet-sent row for the event, adding one if the
+ * household wasn't on the run yet.
+ */
+function webMailingWritten_(body) {
+  var b = body || {}, event = String(b.event || '').trim(), householdId = String(b.householdId || '').trim();
+  if (!event || !householdId) throw new Error('A household and an event are required');
+  var written = String(b.written == null ? '' : b.written).trim();
+  if (written && !/^\d{4}-\d{2}-\d{2}$/.test(written)) throw new Error('Written must be a date (yyyy-MM-dd) or blank');
+  var ss = addressBookForWrite_(), sheet = ss.getSheetByName(ADDRESS_BOOK_MAILINGS_);
+  var id = findMailing_(sheet, householdId, event, '');
+  if (!id) id = webSaveMailing_({ householdId: householdId, event: event, planned: true }).id;
+  writeAddressBookRow_(sheet, findAddressBookRow_(sheet, id), { 'Written': written });
+  return { ok: true, id: id, written: written };
+}
+
+/** POST card_run_save { event, receiveBy, notes } — one row per run in Card Runs, by event name. */
+function webCardRunSave_(body) {
+  var b = body || {}, event = String(b.event || '').trim();
+  if (!event) throw new Error('An event is required');
+  var rb = String(b.receiveBy == null ? '' : b.receiveBy).trim();
+  if (rb && !/^\d{4}-\d{2}-\d{2}$/.test(rb)) throw new Error('Receive by must be a date (yyyy-MM-dd) or blank');
+  var ss = addressBookForWrite_(), sheet = ss.getSheetByName(ADDRESS_BOOK_RUNS_);
+  var rows = readAddressBookTab_(sheet, CARD_RUN_HEADERS), hit = rows.filter(function(r) { return String(r['Event']).trim().toLowerCase() === event.toLowerCase(); })[0];
+  var fields = { 'Receive By': rb };   // the run keeps the name it was first saved under
+  if (b.notes != null) fields['Notes'] = String(b.notes).trim();
+  if (hit) { writeAddressBookRow_(sheet, findAddressBookRow_(sheet, hit['ID']), fields); return { ok: true, id: hit['ID'], action: 'updated' }; }
+  fields['ID'] = newAddressBookId_('R');
+  fields['Event'] = event;
+  appendAddressBookRow_(sheet, CARD_RUN_HEADERS, fields);
+  return { ok: true, id: fields['ID'], action: 'created' };
+}
+
+// The export: the Import tab's layout (one row per person, household repeated), so it can be
+// pasted back in, plus the household's confirmed date, ★ and its card history.
+var AB_EXPORT_HEADERS_ = ['Household', 'Name', 'Member Type', 'Email', 'Phone', 'Address Line 1', 'Address Line 2',
+  'City', 'State', 'Postal Code', 'Country', 'Relationship', 'Household Notes', 'Person Notes', 'Address Confirmed', 'Favorite', 'Cards'];
+
+/** Pure: the book → rows of AB_EXPORT_HEADERS_ (a household with nobody listed gets one row). */
+function abExportRows_(households, people, mailings, favorites) {
+  var favs = {}; (favorites || []).forEach(function(f) { favs[String(f)] = true; });
+  var rows = [];
+  (households || []).forEach(function(h) {
+    var cards = (mailings || []).filter(function(m) { return m.householdId === h.id; }).map(function(m) {
+      return m.event + ': ' + (String(m.sent || '').trim() ? 'sent ' + m.sent : String(m.written || '').trim() ? 'written ' + m.written : 'planned');
+    }).join('; ');
+    var base = [h.household, '', '', '', '', h.address1, h.address2, h.city, h.state, h.postalCode, h.country, h.relationship, h.notes, '', h.addressConfirmed, favs[String(h.id)] ? 'Yes' : '', cards];
+    var mem = (people || []).filter(function(p) { return p.householdId === h.id; });
+    if (!mem.length) { rows.push(base); return; }
+    mem.forEach(function(p) { var r = base.slice(); r[1] = p.name; r[2] = p.memberType; r[3] = p.email; r[4] = p.phone; r[13] = p.notes; rows.push(r); });
+  });
+  return rows;
+}
+
+/** Pure: rows → CSV text (RFC 4180 quoting; a leading = + - @ is prefixed with ' so a sheet won't run it). */
+function abCsv_(headers, rows) {
+  var cell = function(v) { var t = String(v == null ? '' : v); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  return [headers].concat(rows).map(function(r) { return r.map(cell).join(','); }).join('\r\n');
+}
+
+/** GET address_export → { ok, csv, filename, households, people }. */
+function webAddressExport_() {
+  var d = webGetAddressBook_();
+  if (!d.configured) return { ok: false, error: 'No address book is connected.' };
+  var rows = abExportRows_(d.households, d.people, d.mailings, d.favorites);
+  var day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return { ok: true, csv: abCsv_(AB_EXPORT_HEADERS_, rows), filename: 'address-book-' + day + '.csv', households: d.households.length, people: d.people.length, rows: rows.length };
 }
 
 /** The household ids marked ★ in People (VERA State, shared by everyone who uses the book). */
@@ -13319,8 +13420,10 @@ function repairAddressBookIds_(dryRun) {
   var pSheet   = ss.getSheetByName(ADDRESS_BOOK_PEOPLE_);
   var mSheet   = ss.getSheetByName(ADDRESS_BOOK_MAILINGS_);
   var impSheet = ss.getSheetByName(ADDRESS_BOOK_IMPORT_);
+  var rSheet   = ss.getSheetByName(ADDRESS_BOOK_RUNS_);
 
   var hh  = repairRead_(hhSheet);
+  var rr  = repairRead_(rSheet);
   var pp  = repairRead_(pSheet);
   var mm  = repairRead_(mSheet);
   var imp = repairRead_(impSheet);
@@ -13384,15 +13487,16 @@ function repairAddressBookIds_(dryRun) {
   });
 
   // ---- 4. duplicate person and mailing ids: no children, so always safe ----
-  [[pp, pSheet, 'people'], [mm, mSheet, 'mailings']].forEach(function(pair) {
+  var rFixed = 0;
+  [[pp, pSheet, 'people'], [mm, mSheet, 'mailings'], [rr, rSheet, 'runs']].forEach(function(pair) {
     var tab = pair[0];
     var seen = {};
     tab.rows.forEach(function(r) {
       var id = repairCell_(r, tab.cols, 'ID');
       if (!id) return;
       if (!seen[id]) { seen[id] = true; return; }
-      r[tab.cols['ID'] - 1] = newAddressBookId_(pair[2] === 'people' ? 'P' : 'M');
-      if (pair[2] === 'people') pFixed++; else mFixed++;
+      r[tab.cols['ID'] - 1] = newAddressBookId_(pair[2] === 'people' ? 'P' : pair[2] === 'runs' ? 'R' : 'M');
+      if (pair[2] === 'people') pFixed++; else if (pair[2] === 'runs') rFixed++; else mFixed++;
     });
   });
 
@@ -13415,22 +13519,23 @@ function repairAddressBookIds_(dryRun) {
     repairWriteColumn_(pSheet,  pp.cols['ID'], pp.rows);
     repairWriteColumn_(pSheet,  pp.cols['Household ID'], pp.rows);
     repairWriteColumn_(mSheet,  mm.cols['ID'], mm.rows);
+    if (rFixed) repairWriteColumn_(rSheet, rr.cols['ID'], rr.rows);
   }
 
-  var clean = !hhFixed && !pFixed && !mFixed && !pRelinked && !flagged.length;
+  var clean = !hhFixed && !pFixed && !mFixed && !rFixed && !pRelinked && !flagged.length;
   messages.push(clean
     ? 'Nothing to repair — every id in the address book is unique.'
     : (dryRun ? 'Would repair: ' : 'Repaired: ') +
       hhFixed + ' household id' + (hhFixed === 1 ? '' : 's') + ' re-issued, ' +
       pRelinked + ' ' + (pRelinked === 1 ? 'person' : 'people') + ' re-linked, ' +
       pFixed + ' person and ' + mFixed + ' mailing id' + (mFixed === 1 ? '' : 's') +
-      ' re-issued.');
+      ' re-issued' + (rFixed ? ', ' + rFixed + ' card run id' + (rFixed === 1 ? '' : 's') + ' re-issued' : '') + '.');
   flagged.forEach(function(f) { messages.push('⚠ ' + f); });
   if (dryRun && !clean) messages.push('Nothing has been written. Press Repair to apply it.');
 
   return { ok: true, dryRun: !!dryRun, clean: clean,
            households: hhFixed, peopleRelinked: pRelinked,
-           peopleIds: pFixed, mailingIds: mFixed,
+           peopleIds: pFixed, mailingIds: mFixed, runIds: rFixed,
            flagged: flagged, messages: messages };
 }
 

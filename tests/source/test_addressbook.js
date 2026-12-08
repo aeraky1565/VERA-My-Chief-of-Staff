@@ -91,7 +91,7 @@ const decl = (src, name) => {
 const HH_H = ['ID', 'Household', 'Address Line 1', 'Address Line 2', 'City', 'State',
               'Postal Code', 'Country', 'Relationship', 'Address Confirmed', 'Notes'];
 const P_H  = ['ID', 'Household ID', 'Name', 'Email', 'Phone', 'Member Type', 'Notes'];
-const M_H  = ['ID', 'Household ID', 'Event', 'Sent', 'Notes'];
+const M_H  = ['ID', 'Household ID', 'Event', 'Sent', 'Notes', 'Written'];
 // The six columns a pasted address is split into; mirrors IMPORT_ADDRESS_PARTS_.
 const ADDR_PARTS = ['Address Line 1', 'Address Line 2', 'City', 'State',
                     'Postal Code', 'Country'];
@@ -228,6 +228,14 @@ function harness(opts) {
     decl(SRC.Book, 'ADDRESS_BOOK_ID_SEQ_'),
     extractFn(SRC.Book, 'newAddressBookId_'),
     extractFn(SRC.Book, 'ensureImportColumns_'),
+    extractFn(SRC.Book, 'ensureTabColumns_'),
+    decl(SRC.Book, 'ADDRESS_BOOK_RUNS_'),
+    decl(SRC.Book, 'CARD_RUN_HEADERS'),
+    decl(SRC.Book, 'CARD_DAYS_'),
+    decl(SRC.Book, 'US_NEIGHBORS_'),
+    extractFn(SRC.Book, 'abStateCode_'),
+    extractFn(SRC.Book, 'abHomeState_'),
+    extractFn(SRC.Book, 'abPostZone_'),
     decl(SRC.Book, 'US_STATES_'),
     // The self-registering block that maps each code to itself.
     SRC.Book.slice(SRC.Book.indexOf('(function() {\n  var codes'),
@@ -389,7 +397,7 @@ console.log('\nVERA adds its tabs and disturbs nothing else');
 
   const before = JSON.stringify(c._tabs['Households']._data);
   c.webGetAddressBook_();
-  check('a second call creates nothing new', c._created.length === 4, JSON.stringify(c._created));
+  check('a second call creates nothing new', c._created.length === 5, JSON.stringify(c._created));
   check('…and rewrites no headers', JSON.stringify(c._tabs['Households']._data) === before);
 }
 
@@ -2003,10 +2011,10 @@ console.log('\nThe dashboards');
           /events\.map\(ev=>/.test(ab),
           'picking an event is how you get to a card run');
     check(label + ': the card run carries the list forward from history',
-          /forEvent\(h\.id, event\)\.length > 0/.test(ab),
+          /households\.filter\(function\(x\)\{return forEvent\(x\.id\)\.length>0;\}\)/.test(ab),
           'on the list if ever sent — no flag anywhere to go stale');
-    check(label + ': …with a still-to-send toggle rather than an inference',
-          /unsentOnly === 'year'/.test(ab),
+    check(label + ': …with stages chosen by tab rather than an inference',
+          /\['to','To write',cnt\('to'\)\],\['written','Written',cnt\('written'\)\],\['sent','Sent in '\+year/.test(ab),
           "guessing an event's cadence would be right most of the time and " +
           'inexplicable the rest');
     check(label + ': a mis-tick is undoable', /action:\s*'delete_mailing'/.test(ab));
@@ -2143,14 +2151,15 @@ console.log('\nThe dashboards');
       };
       vm.createContext(ctx); loadSettings_(ctx);
       const done = vm.runInContext(extractFn(block, fnName) +
-        ';' + fnName + '({ id: "HH-1", household: "The Smith Family" });', ctx);
+        ';' + fnName + '({ id: "HH-1", household: "The Smith Family" }, ' + JSON.stringify(rows) + ', "' + EVENT + '", ' +
+        (fnName === 'abrToggle_' ? '"2026", write' : 'write, function(m) { return window.confirm(m); }') + ');', ctx);
       return { posts: posts, asked: asked, done: done };
     };
 
     const sentRow  = [{ id: 'M-9', sent: '2026-12-01' }];
     const plainRow = [{ id: 'M-8', sent: '' }];
 
-    const untick = runRow('toggle', sentRow, true);
+    const untick = runRow('abrToggle_', sentRow, true);
     check(label + ': un-ticking a sent household puts the row BACK TO PLANNED',
           untick.posts.length === 1 && untick.posts[0].action === 'save_mailing' &&
           untick.posts[0].id === 'M-9' && untick.posts[0].planned === true,
@@ -2159,7 +2168,7 @@ console.log('\nThe dashboards');
           !untick.posts.some(p => p.action === 'delete_mailing'),
           'dropping them off the event undoes far more than a mis-click means');
 
-    const tick = runRow('toggle', plainRow, true);
+    const tick = runRow('abrToggle_', plainRow, true);
     check(label + ': ticking a planned household marks it sent',
           tick.posts.length === 1 && tick.posts[0].action === 'save_mailing' &&
           !tick.posts[0].planned && !tick.posts[0].id,
@@ -2167,12 +2176,12 @@ console.log('\nThe dashboards');
     check(label + ': …letting the server take over the planned row by household+event',
           tick.posts[0].householdId === 'HH-1' && tick.posts[0].event === EVENT);
 
-    const off = runRow('removeFrom', sentRow.concat(plainRow), true);
+    const off = runRow('abrRemoveFrom_', sentRow.concat(plainRow), true);
     check(label + ': the ✕ asks first, and says it drops the whole history',
           off.asked.length === 1 && /not just this year/.test(off.asked[0]),
           JSON.stringify(off.asked));
     check(label + ': …and declining removes nothing',
-          runRow('removeFrom', sentRow, false).posts.length === 0);
+          runRow('abrRemoveFrom_', sentRow, false).posts.length === 0);
     pending.push(off.done.then(() => {
       check(label + ': the ✕ deletes every row for that event, not just this year\'s',
             off.posts.length === 2 && off.posts.every(p => p.action === 'delete_mailing'),

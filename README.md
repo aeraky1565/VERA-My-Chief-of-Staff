@@ -1016,6 +1016,14 @@ Private quick capture. Notes live in a Google Doc (Config `notes_doc_id`, then r
 
 ★ is shared by both of you: `address_fav` (POST `{id, on}`) keeps the ids in VERA State (`ADDRESS` › `AB_FAVS`), and `address_book` returns `favorites` and `dates` with the book. Card runs, the household and person forms, and ⚙ Tools (import, id checks) are unchanged.
 
+**Card runs (Dec 2026).** A run (one event, like "Christmas card") is the shared `AbRun` block in both dashboards. This year each household on it is **To write**, **Written** (the card is done, not posted: the Mailings `Written` date on its not-yet-sent row) or **Sent** (sent this year). Each row shows the address with Copy label, ✍ Written, ✓ Sent today and 📅 to mark it sent on another day; Undo puts a sent card back (never deletes it). Tick several for Copy labels, ✍ Written or ✓ Sent today; Copy labels for everything not sent; add one household, or **Add all <group>**.
+
+Set **Everyone should have it by** on the run (saved per run in the address book's `Card Runs` tab: `ID | Event | Receive By | Notes`) and each household gets a **post-by** day, counted back from that date in delivery days, skipping Sundays and federal holidays: 2 within your state, 3 for a bordering state, `card_days_domestic` (Config, default 5) anywhere else in the US or when the state can't be read, `card_days_international` (Config, default 21) abroad, plus 2 when the day falls in December. Your state comes from Config `home_address`. The run shows the earliest post-by day and when US cards can wait until, sorts To write and Written by post-by day, and marks anything past its day.
+
+Routes: `mailing_written` (POST `{householdId, event, written}`: a date, or blank to undo; adds the household as planned if it wasn't on the run), `card_run_save` (POST `{event, receiveBy}`), and `save_mailing` with `sent` for another day. `address_book` returns `runs` and `cardDays` (the days, your home state, each household's zone, the holidays).
+
+**Tools.** Mailings and Card Runs are VERA's own tabs: a column missing from an existing tab (Written) is added at its right-hand edge on first use, nothing moved. Bulk import is unchanged (it only writes Households and People). Check ids also re-issues duplicate Card Runs ids. **Export** (`address_export`) downloads the whole book as a CSV: one row per person in the Import tab's columns (so it can be pasted back), plus Address Confirmed, Favorite and each household's cards; a leading `= + - @` is prefixed with `'` so a spreadsheet won't run it.
+
 The shared list of people we send things to — Christmas cards, birthday cards,
 invitations to the children's things. Lives under **People → 👤 People** in the main
 dashboard and as its own **📒 Address Book** tab in the mobile one.
@@ -2772,6 +2780,14 @@ Private quick capture. Notes live in a Google Doc (Config `notes_doc_id`, then r
 - a card per household: the address first (Copy address, Copy mailing label, Map, Still right), each person (call, text, email, copy, edit, remove), their dates, open gift ideas (Full), cards sent or planned, and notes, plus Edit and Delete. On a phone the card slides up over the list; on a computer it sits beside it.
 
 ★ is shared by both of you: `address_fav` (POST `{id, on}`) keeps the ids in VERA State (`ADDRESS` › `AB_FAVS`), and `address_book` returns `favorites` and `dates` with the book. Card runs, the household and person forms, and ⚙ Tools (import, id checks) are unchanged.
+
+**Card runs (Dec 2026).** A run (one event, like "Christmas card") is the shared `AbRun` block in both dashboards. This year each household on it is **To write**, **Written** (the card is done, not posted: the Mailings `Written` date on its not-yet-sent row) or **Sent** (sent this year). Each row shows the address with Copy label, ✍ Written, ✓ Sent today and 📅 to mark it sent on another day; Undo puts a sent card back (never deletes it). Tick several for Copy labels, ✍ Written or ✓ Sent today; Copy labels for everything not sent; add one household, or **Add all <group>**.
+
+Set **Everyone should have it by** on the run (saved per run in the address book's `Card Runs` tab: `ID | Event | Receive By | Notes`) and each household gets a **post-by** day, counted back from that date in delivery days, skipping Sundays and federal holidays: 2 within your state, 3 for a bordering state, `card_days_domestic` (Config, default 5) anywhere else in the US or when the state can't be read, `card_days_international` (Config, default 21) abroad, plus 2 when the day falls in December. Your state comes from Config `home_address`. The run shows the earliest post-by day and when US cards can wait until, sorts To write and Written by post-by day, and marks anything past its day.
+
+Routes: `mailing_written` (POST `{householdId, event, written}`: a date, or blank to undo; adds the household as planned if it wasn't on the run), `card_run_save` (POST `{event, receiveBy}`), and `save_mailing` with `sent` for another day. `address_book` returns `runs` and `cardDays` (the days, your home state, each household's zone, the holidays).
+
+**Tools.** Mailings and Card Runs are VERA's own tabs: a column missing from an existing tab (Written) is added at its right-hand edge on first use, nothing moved. Bulk import is unchanged (it only writes Households and People). Check ids also re-issues duplicate Card Runs ids. **Export** (`address_export`) downloads the whole book as a CSV: one row per person in the Import tab's columns (so it can be pasted back), plus Address Confirmed, Favorite and each household's cards; a leading `= + - @` is prefixed with `'` so a spreadsheet won't run it.
 
 The shared list of people we send things to — Christmas cards, birthday cards,
 invitations to the children's things. Lives under **People → 👤 People** in the main

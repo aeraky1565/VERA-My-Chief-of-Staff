@@ -13469,6 +13469,15 @@ function AbBook(props){var h=React.createElement;abkStyle_();
     card&&sheet&&h('div',{className:'abk-scrim',onClick:function(){setSheet(false);setSel(null);}}),
     toast&&h('div',{className:'abk-toast',role:'status'},toast));
 }
+// People › Tools › Export: the whole book as a CSV (the Import tab's layout, one row per person,
+// plus the confirmed date, ★ and each household's cards), downloaded from the dashboard.
+function AbExport(props){var h=React.createElement;var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];
+  function go(){setBusy(true);setMsg('');apiGet(props.apiUrl,props.apiToken,{action:'address_export'}).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'Export failed');
+    var blob=new Blob(['\ufeff'+r.csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=r.filename||'address-book.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},2000);
+    setMsg('Downloaded '+r.households+' households, '+r.people+' people.');}).catch(function(e){setMsg('Couldn’t export: '+e.message);}).finally(function(){setBusy(false);});}
+  return h('div',{className:'ab-export',style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',marginBottom:12,paddingBottom:12,borderBottom:'1px solid #1e3060'}},
+    h('div',{style:{flex:'1 1 220px'}},h('div',{style:{fontSize:13,color:'#dde1f0',fontWeight:600}},'⬇️ Export'),h('div',{style:{fontSize:12,color:'#8aa0c0'}},'The whole book as a spreadsheet file: one row per person, the same columns as the Import tab, plus each household’s cards.')),
+    h('button',{type:'button',className:'abk-btn ab-export-btn',disabled:busy,onClick:go},busy?'Exporting…':'Export CSV'),msg&&h('div',{role:'status',style:{fontSize:12,color:'#8aa0c0',width:'100%'}},msg));}
 // ---- end AbBook ----
 // ---- AddressBookView ---------------------------------------------------------
 //
@@ -13822,7 +13831,7 @@ function AddressBookView({
       padding: 14,
       marginBottom: 14
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement(AbExport, { apiUrl: apiUrl, apiToken: apiToken }), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 13,
       color: '#dde1f0',
@@ -13927,6 +13936,7 @@ function AddressBookView({
   }, importMsg.lines.map((l, i) => /*#__PURE__*/React.createElement("div", {
     key: i
   }, l)))), event && /*#__PURE__*/React.createElement(CardRunView, {
+    data: data,
     event: event,
     households: households,
     mailings: mailings,
@@ -13983,268 +13993,153 @@ function AddressBookView({
 // save a new one was to claim a card had already gone. "＋ Add" files the intention,
 // "✓ Sent" files the fact, and marking a planned household sent takes over its row
 // rather than adding a second.
-function CardRunView({
-  event,
-  households,
-  forEvent,
-  unsentOnly,
-  setUnsentOnly,
-  addingTo,
-  setAddingTo,
-  query,
-  busy,
-  thisYear,
-  write
-}) {
-  const onList = households.filter(h => forEvent(h.id, event).length > 0);
-  const sentThisYear = h => forEvent(h.id, event).some(m => abIsSent(m) && String(m.sent).slice(0, 4) === thisYear);
-  // The planned row for this household and event, if there is one. At most one can
-  // exist: the server takes over a planned row when you mark it sent, and refuses to
-  // add a second blank-dated row for the same pair.
-  const plannedRow = h => forEvent(h.id, event).filter(m => !abIsSent(m))[0] || null;
-  const q = String(query || '').trim().toLowerCase();
-  const matches = h => !q || (h.household + ' ' + h.city + ' ' + h.country).toLowerCase().indexOf(q) !== -1;
-  const shown = onList.filter(h => {
-    if (!matches(h)) return false;
-    if (unsentOnly === 'year') return !sentThisYear(h);
-    if (unsentOnly === 'never') return false; // everyone on the list has had one
-    return true;
-  });
-  const doneCount = onList.filter(sentThisYear).length;
-  const plannedCount = onList.filter(h => !sentThisYear(h) && plannedRow(h)).length;
-
-  // Households that have never had this event — the pool "+ Add someone" draws from.
-  const newcomers = households.filter(h => forEvent(h.id, event).length === 0 && matches(h));
-  const pill = on => ({
-    background: 'none',
-    border: '1px solid ' + (on ? '#3d5fa0' : '#2a3a50'),
-    color: on ? '#8ab4f8' : '#6b7fa8',
-    borderRadius: 20,
-    padding: '3px 11px',
-    fontSize: 11,
-    cursor: 'pointer'
-  });
-
-  // Ticking sends, un-ticking puts it BACK TO PLANNED rather than off the event.
-  // Un-ticking used to delete the row, which undid far more than a mis-click means:
-  // the household dropped out of the event altogether and had to be found again in
-  // the pool. Taking somebody off an event is its own control, with a confirm.
-  function toggle(h) {
-    const sent = forEvent(h.id, event).filter(m => abIsSent(m) && String(m.sent).slice(0, 4) === thisYear);
-    if (sent.length) {
-      write({
-        action: 'save_mailing',
-        id: sent[0].id,
-        householdId: h.id,
-        event: event,
-        planned: true
-      });
-    } else {
-      write({
-        action: 'save_mailing',
-        householdId: h.id,
-        event: event
-      });
-    }
-  }
-  async function removeFrom(h) {
-    const rows = forEvent(h.id, event);
-    const sent = rows.filter(abIsSent).length;
-    // Named plainly, because this drops the whole history for this event and not
-    // just this year's — the one thing the old un-tick did by accident.
-    const msg = sent ? 'Take ' + h.household + ' off ' + event + '? That removes all ' + sent + ' already recorded as sent, not just this year.' : 'Take ' + h.household + ' off ' + event + '?';
-    if (!window.confirm(msg)) return;
-    // Sequential, not a forEach of un-awaited promises: each write reloads the whole
-    // book, so firing them together would race the reloads against each other and
-    // leave the view showing whichever one happened to land last.
-    for (const m of rows) {
-      if (!(await write({
-        action: 'delete_mailing',
-        id: m.id
-      }))) return; // stop on the first failure
-    }
-  }
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: 'flex',
-      gap: 8,
-      alignItems: 'center',
-      flexWrap: 'wrap',
-      marginBottom: 12
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 13,
-      color: '#dde1f0',
-      fontWeight: 600
-    }
-  }, "✉️ ", event), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 12,
-      color: '#6b7fa8'
-    }
-  }, doneCount, " sent in ", thisYear, plannedCount ? ' · ' + plannedCount + ' planned' : '', onList.length ? ' · ' + onList.length + ' on the list' : ''), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setUnsentOnly('year'),
-    style: pill(unsentOnly === 'year')
-  }, "Not sent in ", thisYear), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setUnsentOnly('all'),
-    style: pill(unsentOnly === 'all')
-  }, "Everyone on the list"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setAddingTo(!addingTo),
-    style: pill(addingTo)
-  }, "+ Add someone")), onList.length === 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      background: '#2a2410',
-      border: '1px solid #6b5a2a',
-      borderRadius: 8,
-      padding: '10px 12px',
-      marginBottom: 12,
-      fontSize: 13,
-      color: '#e8d9b0'
-    }
-  }, "Nothing is saved for ", /*#__PURE__*/React.createElement("strong", null, event), " yet. Add the first household below and it will be in the dropdown from then on."), shown.map(h => {
-    const done = sentThisYear(h);
-    const pend = !done && !!plannedRow(h);
-    const hist = forEvent(h.id, event).filter(abIsSent).sort((a, b) => String(b.sent).localeCompare(String(a.sent)));
-    return /*#__PURE__*/React.createElement("div", {
-      key: h.id,
-      style: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: '7px 10px',
-        background: '#101c33',
-        border: '1px solid #1e3060',
-        borderRadius: 8,
-        marginBottom: 5
-      }
-    }, /*#__PURE__*/React.createElement("button", {
-      onClick: () => toggle(h),
-      disabled: busy,
-      title: done ? 'Sent in ' + thisYear + ' — click to put it back to planned' : 'Mark sent today',
-      style: {
-        width: 18,
-        height: 18,
-        borderRadius: 4,
-        flexShrink: 0,
-        cursor: 'pointer',
-        border: '2px solid ' + (done ? '#22c55e' : pend ? '#6b5a2a' : '#374151'),
-        background: done ? '#166534' : 'transparent'
-      }
-    }, done ? /*#__PURE__*/React.createElement("span", {
-      style: {
-        color: '#86efac',
-        fontSize: 11,
-        lineHeight: '14px'
-      }
-    }, "✓") : null), /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 13,
-        color: done ? '#86efac' : '#dde1f0'
-      }
-    }, h.household), pend && /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 11,
-        color: '#c9a84c'
-      }
-    }, "planned"), /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 11,
-        color: '#6b7fa8'
-      }
-    }, hist.length === 0 ? 'never sent' : (hist.length === 1 ? 'once' : hist.length + ' times') + ', last ' + hist[0].sent), /*#__PURE__*/React.createElement("button", {
-      onClick: () => removeFrom(h),
-      disabled: busy,
-      title: 'Take ' + h.household + ' off ' + event,
-      style: {
-        background: 'none',
-        border: 'none',
-        color: '#ef4444',
-        cursor: 'pointer',
-        fontSize: 13,
-        marginLeft: 'auto'
-      }
-    }, "✕"));
-  }), unsentOnly === 'year' && onList.length > 0 && shown.length === 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: '#86efac',
-      fontSize: 13,
-      textAlign: 'center',
-      padding: '20px 0'
-    }
-  }, "All ", onList.length, " sent for ", thisYear, ". 🎉"), (addingTo || onList.length === 0) && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: 14,
-      paddingTop: 12,
-      borderTop: '1px solid #1a2a40'
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: '#6b7280',
-      marginBottom: 6
-    }
-  }, "NOT ON ", event.toUpperCase(), " — ", newcomers.length, q ? '' : ' · use the search box above to narrow this'), newcomers.slice(0, 40).map(h => /*#__PURE__*/React.createElement("div", {
-    key: h.id,
-    style: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 8,
-      padding: '5px 10px'
-    }
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => write({
-      action: 'save_mailing',
-      householdId: h.id,
-      event: event,
-      planned: true
-    }),
-    disabled: busy,
-    title: 'Add to ' + event + ' — not sent yet',
-    style: {
-      background: 'none',
-      border: '1px solid #6b5a2a',
-      color: '#e8d9b0',
-      borderRadius: 6,
-      padding: '2px 9px',
-      fontSize: 11,
-      cursor: 'pointer'
-    }
-  }, "＋ Add"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => write({
-      action: 'save_mailing',
-      householdId: h.id,
-      event: event
-    }),
-    disabled: busy,
-    title: "Add and mark sent today",
-    style: {
-      background: 'none',
-      border: '1px solid #2a5a3a',
-      color: '#86efac',
-      borderRadius: 6,
-      padding: '2px 9px',
-      fontSize: 11,
-      cursor: 'pointer'
-    }
-  }, "✓ Sent"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 13,
-      color: '#dde1f0'
-    }
-  }, h.household), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 11,
-      color: '#4d6080'
-    }
-  }, h.city))), newcomers.length > 40 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: '#4d6080',
-      padding: '4px 10px'
-    }
-  }, "…and ", newcomers.length - 40, " more. Narrow with the search box.")));
+// ---- AbRun (People › a card run: To write → Written → Sent, receive-by and post-by) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Who is on a run is CARRIED FORWARD FROM HISTORY: a household with any row for the event is on
+// it. This year each one is To write (on it, nothing this year), Written (its not-yet-sent row has
+// a Written date) or Sent (sent this year). A receive-by date for the run (Card Runs tab) gives
+// each household a post-by day: count back its delivery days (same state, bordering state, the
+// rest of the US, abroad; data.cardDays from the server) skipping Sundays and federal holidays,
+// plus the December extra. Rows show the address with Copy label, ✍ Written, ✓ Sent today and
+// 📅 sent on another day; tick several for Copy labels / Written / Sent; add one or a whole group.
+function abrIso_(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function abrDate_(iso){var p=String(iso).slice(0,10).split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);}
+function abrNice_(iso){if(!iso)return '';var d=abrDate_(iso);return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getDate();}
+// Pure: the delivery days for a zone → {n, why}.
+function abrDays_(zone,cd){cd=cd||{};var dom=cd.domestic||5;
+  if(zone==='same')return {n:cd.same||2,why:'in '+(cd.homeState||'your state')};
+  if(zone==='near')return {n:cd.near||3,why:'nearby state'};
+  if(zone==='international')return {n:cd.international||21,why:'abroad'};
+  if(zone==='unknown')return {n:dom,why:'state not on the address'};
+  return {n:dom,why:'elsewhere in the US'};}
+// Pure: count back n delivery days from receiveBy (no Sundays, no holidays); a December result
+// gets cd.december more. → {iso, n, why, extra}.
+function abrPostBy_(receiveBy,zone,cd){cd=cd||{};var dd=abrDays_(zone,cd),hol={};(cd.holidays||[]).forEach(function(x){hol[x]=1;});
+  var d=abrDate_(receiveBy),back=function(k){while(k>0){d.setDate(d.getDate()-1);if(d.getDay()!==0&&!hol[abrIso_(d)])k--;}};
+  back(dd.n);var extra=0;if(d.getMonth()===11&&cd.december){extra=cd.december;back(extra);}
+  return {iso:abrIso_(d),n:dd.n,why:dd.why,extra:extra};}
+// Pure: one household's stage on a run this year, from its rows for the event. → {stage, row, on}.
+function abrStage_(rows,year){var sent=(rows||[]).filter(function(m){return String(m.sent||'').trim()&&String(m.sent).slice(0,4)===year;}).sort(function(a,b){return String(b.sent).localeCompare(String(a.sent));})[0];
+  if(sent)return {stage:'sent',row:sent,on:String(sent.sent).slice(0,10)};
+  var open=(rows||[]).filter(function(m){return !String(m.sent||'').trim();})[0]||null;
+  if(open&&String(open.written||'').trim())return {stage:'written',row:open,on:String(open.written).slice(0,10)};
+  return {stage:'to',row:open,on:''};}
+function abrLines_(h){var town=[h.city,h.state].filter(Boolean).join(', ')+(h.postalCode?' '+h.postalCode:'');return [h.address1,h.address2,town.trim(),h.country].map(function(x){return String(x||'').trim();}).filter(Boolean);}
+var ABR_CSS='.abr-plan{display:grid;gap:12px;margin:8px 0 12px}@media(min-width:760px){.abr-plan{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}'+
+'.abr-box{background:#111b31;border:1px solid #22304f;border-radius:14px;padding:14px 16px}.abr-lbl{font-size:13px;color:#8a97b8;font-weight:600;margin:0 0 6px}'+
+'.abr-date{background:#16223c;border:1px solid #22304f;border-radius:9px;padding:6px 10px;min-height:40px;color:#e6e9f2;color-scheme:dark;font-size:16px}'+
+'.abr-big{font-size:20px;font-weight:700;line-height:1.25;color:#e6e9f2}.abr-big.late{color:#ffb454}.abr-sm{font-size:13px;color:#8a97b8}'+
+'.abr-n{font-size:24px;font-weight:700;color:#e6e9f2}.abr-n small{font-size:13px;color:#8a97b8;font-weight:400;margin-left:6px}'+
+'.abr-env{display:flex;gap:3px;flex-wrap:wrap;margin-top:10px}.abr-env i{width:20px;height:14px;border-radius:2px;background:#16223c;border:1px solid #22304f}.abr-env i.s{background:#c9a84c;border-color:#c9a84c}.abr-env i.w{background:#7cc4ff;border-color:#7cc4ff}.abr-env i.l{border:2px solid #ffb454}'+
+'.abr-row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;background:#111b31;border:1px solid #22304f;border-radius:12px;padding:10px 12px;margin-bottom:6px;color:#e6e9f2}.abr-row.late{border-color:#6a4a1a}'+
+'.abr-row input[type=checkbox]{width:22px;height:22px;accent-color:#c9a84c}.abr-nm{font-weight:600}.abr-ad{font-size:13px;color:#8a97b8;line-height:1.35}'+
+'.abr-by{font-size:12px;margin-top:3px;color:#8a97b8}.abr-by b{color:#e6e9f2}.abr-by.late b{color:#ffb454}.abr-warn{font-size:12px;color:#ffd28a}'+
+'.abr-side{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}'+
+'.abr-btn{background:#16223c;border:1px solid #22304f;border-radius:9px;padding:7px 11px;cursor:pointer;font-size:13px;min-height:38px;color:#e6e9f2;white-space:nowrap}.abr-btn.gold{background:#c9a84c;border:0;color:#1a1405;font-weight:600}.abr-btn.wr{border-color:#2b5d84;color:#7cc4ff}.abr-btn.x{color:#ff9b9b}'+
+'.abr-tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #22304f;white-space:nowrap}.abr-tag.s{color:#34d399;border-color:#1f5a45}.abr-tag.w{color:#7cc4ff;border-color:#2b5d84}'+
+'.abr-tabs{display:inline-flex;flex-wrap:wrap;background:#111b31;border:1px solid #22304f;border-radius:10px;padding:3px}.abr-tabs button{background:none;border:0;padding:7px 11px;border-radius:7px;cursor:pointer;font-size:13px;color:#8a97b8;min-height:36px}.abr-tabs button.on{background:#16223c;color:#e6e9f2;font-weight:600}'+
+'.abr-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}'+
+'.abr-search{flex:1 1 200px;display:flex;align-items:center;gap:8px;background:#111b31;border:1px solid #22304f;border-radius:10px;padding:0 10px;min-height:42px}.abr-search input{flex:1;background:none;border:0;color:#e6e9f2;font-size:16px;outline:none;min-height:40px}'+
+'.abr-sel{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:#16223c;border:1px solid #c9a84c;border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;z-index:5;color:#e6e9f2}.abr-sel b{flex:1 0 auto;white-space:nowrap}'+
+'.abr-pool{background:#111b31;border:1px dashed #22304f;border-radius:14px;padding:14px;margin-top:16px}.abr-chip{display:inline-flex;align-items:center;gap:6px;background:#111b31;border:1px solid #22304f;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;min-height:34px;color:#e6e9f2;margin:0 6px 6px 0}'+
+'.abr-empty{color:#8a97b8;padding:16px;text-align:center}'+
+'@media(max-width:560px){.abr-row{grid-template-columns:24px minmax(0,1fr)}.abr-row .abr-side{grid-column:2;justify-content:flex-start}.abr-sel b{flex-basis:100%}}';
+function abrStyle_(){if(typeof document==='undefined'||document.getElementById('abr-css'))return;var s=document.createElement('style');s.id='abr-css';s.textContent=ABR_CSS;document.head.appendChild(s);}
+// Ticking: sent this year → back to planned (never deleted: a mis-click must not drop a
+// household off the run); otherwise mark it sent today (the server takes over its planned row).
+function abrToggle_(x,rows,event,year,write){var sent=(rows||[]).filter(function(m){return String(m.sent||'').trim()&&String(m.sent).slice(0,4)===year;});
+  return sent.length?write({action:'save_mailing',id:sent[0].id,householdId:x.id,event:event,planned:true}):write({action:'save_mailing',householdId:x.id,event:event});}
+// Taking a household off a run drops every row for the event, after asking, one write at a time
+// (each write reloads the book; firing them together races the reloads).
+async function abrRemoveFrom_(x,rows,event,write,confirm){var sent=(rows||[]).filter(function(m){return String(m.sent||'').trim();}).length;
+  var msg=sent?'Take '+x.household+' off '+event+'? That removes all '+sent+' already recorded as sent, not just this year.':'Take '+x.household+' off '+event+'?';
+  if(!confirm(msg))return false;
+  for (const m of rows) { if (!(await write({action:'delete_mailing',id:m.id}))) return false; }
+  return true;}
+function AbRun(props){var h=React.createElement;abrStyle_();
+  var d=props.data||{},event=props.event,write=props.write,busy=!!props.busy,year=props.thisYear||String(new Date().getFullYear()),today=props.today||abrIso_(new Date());
+  var households=d.households||props.households||[],mailings=d.mailings||[],cd=d.cardDays||{},zones=cd.zones||{};
+  var run=(d.runs||[]).filter(function(r){return String(r.event||'').trim().toLowerCase()===String(event).toLowerCase();})[0]||null;
+  var _t=React.useState('to'),tab=_t[0],setTab=_t[1];
+  var _q=React.useState(''),q=_q[0],setQ=_q[1];
+  var _s=React.useState({}),sel=_s[0],setSel=_s[1];
+  var _p=React.useState(null),picking=_p[0],setPicking=_p[1];
+  var _pd=React.useState(today),pickDate=_pd[0],setPickDate=_pd[1];
+  var _m=React.useState(''),msg=_m[0],setMsg=_m[1];
+  var _rb=React.useState(run&&run.receiveBy||''),rb=_rb[0],setRb=_rb[1];
+  React.useEffect(function(){setRb(run&&run.receiveBy||'');},[run&&run.receiveBy,event]);
+  var addingTo=!!props.addingTo,setAddingTo=props.setAddingTo||function(){};
+  var forEvent=function(id){return mailings.filter(function(m){return m.householdId===id&&String(m.event||'').toLowerCase()===String(event||'').toLowerCase();});};
+  var onList=households.filter(function(x){return forEvent(x.id).length>0;});
+  var info={};onList.forEach(function(x){var st=abrStage_(forEvent(x.id),year),lines=abrLines_(x),pb=rb&&lines.length&&st.stage!=='sent'?abrPostBy_(rb,zones[x.id]||(x.state?'domestic':'unknown'),cd):null;info[x.id]={st:st,lines:lines,pb:pb,late:!!(pb&&pb.iso<today)};});
+  var cnt=function(k){return onList.filter(function(x){return info[x.id].st.stage===k;}).length;};
+  var ql=q.trim().toLowerCase(),matches=function(x){return !ql||(x.household+' '+abrLines_(x).join(' ')).toLowerCase().indexOf(ql)!==-1;};
+  var shown=onList.filter(function(x){return (tab==='all'||info[x.id].st.stage===tab)&&matches(x);}).sort(function(a,b){var A=info[a.id],B=info[b.id];
+    if(A.pb&&B.pb&&A.pb.iso!==B.pb.iso)return A.pb.iso<B.pb.iso?-1:1;if(!!A.pb!==!!B.pb)return A.pb?-1:1;return String(a.household).localeCompare(String(b.household));});
+  var open=onList.filter(function(x){return info[x.id].pb;}).sort(function(a,b){return info[a.id].pb.iso<info[b.id].pb.iso?-1:1;});
+  var first=open[0],firstUS=open.filter(function(x){return (zones[x.id]||'')!=='international';})[0];
+  var newcomers=households.filter(function(x){return forEvent(x.id).length===0&&matches(x);});
+  var rels={};newcomers.forEach(function(x){var r=String(x.relationship||'Other').trim()||'Other';(rels[r]=rels[r]||[]).push(x);});
+  var selIds=Object.keys(sel).filter(function(k){return sel[k];});
+  var label=function(x){return [x.household].concat(abrLines_(x)).join('\n');};
+  var copy=function(t,what){try{navigator.clipboard.writeText(t).then(function(){setMsg(what+' copied');},function(){setMsg('Couldn’t copy here');});}catch(e){setMsg('Couldn’t copy here');}};
+  var seq=async function(list,fn,done){for(var i=0;i<list.length;i++){if(!(await fn(list[i])))return;}setSel({});setMsg(done);};
+  var markSent=function(x,date){return write(date?{action:'save_mailing',householdId:x.id,event:event,sent:date}:{action:'save_mailing',householdId:x.id,event:event});};
+  var markWritten=function(x,date){return write({action:'mailing_written',householdId:x.id,event:event,written:date});};
+  var undoSent=function(x){return abrToggle_(x,forEvent(x.id),event,year,write);};
+  var removeFrom=function(x){return abrRemoveFrom_(x,forEvent(x.id),event,write,function(m){return window.confirm(m);});};
+  var row=function(x){var I=info[x.id],st=I.st.stage,pick=picking===x.id;
+    return h('div',{key:x.id,className:'abr-row'+(I.late?' late':''),'data-id':x.id,'data-stage':st},
+      h('input',{type:'checkbox','aria-label':'Select '+x.household,checked:!!sel[x.id],onChange:function(){var n=Object.assign({},sel);n[x.id]=!n[x.id];setSel(n);}}),
+      h('div',null,h('div',{className:'abr-nm'},x.household),
+        I.lines.length?h('div',{className:'abr-ad'},I.lines.map(function(l,i){return h('div',{key:i},l);})):h('div',{className:'abr-warn'},'No address on file'+(rb?', so no post-by day':'')),
+        I.pb&&h('div',{className:'abr-by'+(I.late?' late':'')},'Post by ',h('b',null,abrNice_(I.pb.iso)),' · '+I.pb.why+', '+I.pb.n+' days'+(I.pb.extra?' + '+I.pb.extra+' for December':'')+(I.late?' · past its day, post soon':''))),
+      h('div',{className:'abr-side'},pick?[h('input',{key:'d',className:'abr-date',type:'date',max:today,value:pickDate,'aria-label':'Sent on',onChange:function(e){setPickDate(e.target.value);}}),
+          h('button',{key:'s',type:'button',className:'abr-btn gold abr-pick-save',disabled:busy||!pickDate,onClick:function(){markSent(x,pickDate).then(function(ok){if(ok){setPicking(null);setMsg('Marked sent '+abrNice_(pickDate));}});}},'Save'),
+          h('button',{key:'c',type:'button',className:'abr-btn','aria-label':'Cancel',onClick:function(){setPicking(null);}},'✕')]:
+        st==='sent'?[h('span',{key:'t',className:'abr-tag s'},'✓ Sent '+abrNice_(I.st.on)),h('button',{key:'u',type:'button',className:'abr-btn abr-undo',disabled:busy,title:'Sent in '+year+' — put it back',onClick:function(){undoSent(x);}},'Undo')]:
+        [st==='written'?h('span',{key:'w',className:'abr-tag w'},'✍ Written '+abrNice_(I.st.on)):h('button',{key:'w',type:'button',className:'abr-btn wr abr-written',disabled:busy,onClick:function(){markWritten(x,today).then(function(ok){if(ok)setMsg('Written, waiting to post');});}},'✍ Written'),
+         st==='written'&&h('button',{key:'wu',type:'button',className:'abr-btn abr-unwrite',disabled:busy,title:'Not written after all',onClick:function(){markWritten(x,'');}},'Undo'),
+         I.lines.length>0&&h('button',{key:'c',type:'button',className:'abr-btn abr-copy',onClick:function(){copy(label(x),'Label');}},'Copy label'),
+         h('button',{key:'s',type:'button',className:'abr-btn gold abr-sent',disabled:busy,title:'Mark sent today',onClick:function(){markSent(x).then(function(ok){if(ok)setMsg('Marked sent today');});}},'✓ Sent today'),
+         h('button',{key:'p',type:'button',className:'abr-btn abr-pick','aria-label':'Sent on another day',onClick:function(){setPickDate(today);setPicking(x.id);}},'📅')],
+        h('button',{type:'button',className:'abr-btn x abr-off','aria-label':'Take '+x.household+' off '+event,title:'Take '+x.household+' off '+event,disabled:busy,onClick:function(){removeFrom(x);}},'✕')));};
+  var order={sent:0,written:1,to:2};
+  return h('div',{className:'abr'},
+    h('div',{className:'abr-plan'},
+      h('div',{className:'abr-box'},h('p',{className:'abr-lbl'},'Everyone should have it by'),
+        h('input',{className:'abr-date abr-rb',type:'date',value:rb,'aria-label':'Receive by',onChange:function(e){var v=e.target.value;setRb(v);write({action:'card_run_save',event:event,receiveBy:v});}}),
+        rb?h('div',null,h('p',{className:'abr-lbl',style:{marginTop:12}},'So post the first ones by'),
+            first?h('div',null,h('div',{className:'abr-big abr-first'+(info[first.id].pb.iso<today?' late':'')},abrNice_(info[first.id].pb.iso)+(info[first.id].pb.iso<today?' · already past':'')),
+              h('div',{className:'abr-sm'},first.household+' ('+info[first.id].pb.why+', '+info[first.id].pb.n+' delivery days'+(info[first.id].pb.extra?' + '+info[first.id].pb.extra+' for December':'')+')'+(firstUS&&firstUS!==first?'. US cards can wait until '+abrNice_(info[firstUS.id].pb.iso)+'.':'.'))):h('div',{className:'abr-big'},'Everything is posted'))
+          :h('p',{className:'abr-sm',style:{margin:'8px 0 0'}},'Set it and VERA works out when each card has to go, from where it’s going.')),
+      h('div',{className:'abr-box'},h('div',{className:'abr-n'},cnt('sent')+' of '+onList.length+' sent in '+year,h('small',null,cnt('written')+' written, waiting · '+cnt('to')+' to write')),
+        h('div',{className:'abr-env','aria-hidden':'true'},onList.slice().sort(function(a,b){return order[info[a.id].st.stage]-order[info[b.id].st.stage];}).map(function(x){var st=info[x.id].st.stage;return h('i',{key:x.id,className:(st==='sent'?'s':st==='written'?'w':'')+(info[x.id].late?' l':''),title:x.household});})))),
+    onList.length===0&&h('div',{className:'abr-sm',style:{marginBottom:10}},'Nothing is saved for ',h('strong',null,event),' yet. Add the first household below and it will be in the dropdown from then on.'),
+    onList.length>0&&h('div',{className:'abr-bar'},h('div',{className:'abr-tabs',role:'tablist'},[['to','To write',cnt('to')],['written','Written',cnt('written')],['sent','Sent in '+year,cnt('sent')],['all','Everyone on the list',onList.length]].map(function(t){return h('button',{key:t[0],type:'button',role:'tab','aria-selected':tab===t[0],className:tab===t[0]?'on':'','data-tab':t[0],onClick:function(){setTab(t[0]);setSel({});}},t[1]+' · '+t[2]);})),
+      h('label',{className:'abr-search'},h('span',{'aria-hidden':'true'},'🔍'),h('input',{type:'search',value:q,placeholder:'Search this run…','aria-label':'Search this run',onChange:function(e){setQ(e.target.value);}}))),
+    onList.length>0&&h('div',{className:'abr-bar'},h('button',{type:'button',className:'abr-btn abr-selall',onClick:function(){var n={};shown.forEach(function(x){n[x.id]=true;});setSel(n);}},'Select all shown'),
+      h('button',{type:'button',className:'abr-btn abr-copyall',onClick:function(){var L=onList.filter(function(x){return info[x.id].st.stage!=='sent'&&info[x.id].lines.length;});copy(L.map(label).join('\n\n'),L.length+' labels');}},'Copy labels for everything not sent'),
+      h('button',{type:'button',className:'abr-btn abr-addtoggle','aria-pressed':addingTo,onClick:function(){setAddingTo(!addingTo);}},'+ Add someone')),
+    shown.map(row),
+    onList.length>0&&shown.length===0&&h('div',{className:'abr-empty'},tab==='to'?'Every card is written.':tab==='written'?'Nothing waiting to be posted.':tab==='sent'?'Nothing sent in '+year+' yet.':'Nobody matches.'),
+    tab==='to'&&cnt('to')===0&&cnt('written')===0&&onList.length>0&&h('div',{className:'abr-empty'},'All '+onList.length+' sent for '+year+'. 🎉'),
+    selIds.length>0&&h('div',{className:'abr-sel'},h('b',null,selIds.length+' selected'),
+      h('button',{type:'button',className:'abr-btn',onClick:function(){var L=onList.filter(function(x){return sel[x.id]&&info[x.id].lines.length;});copy(L.map(label).join('\n\n'),L.length+' labels');}},'Copy labels'),
+      h('button',{type:'button',className:'abr-btn wr abr-selw',disabled:busy,onClick:function(){seq(onList.filter(function(x){return sel[x.id]&&info[x.id].st.stage==='to';}),function(x){return markWritten(x,today);},'Marked written');}},'✍ Written'),
+      h('button',{type:'button',className:'abr-btn gold abr-sels',disabled:busy,onClick:function(){seq(onList.filter(function(x){return sel[x.id]&&info[x.id].st.stage!=='sent';}),function(x){return markSent(x);},'Marked sent today');}},'✓ Sent today'),
+      h('button',{type:'button',className:'abr-btn',onClick:function(){setSel({});}},'Clear')),
+    (addingTo || onList.length === 0)&&h('div',{className:'abr-pool'},
+      h('p',{className:'abr-lbl'},'NOT ON '+String(event).toUpperCase()+' — '+newcomers.length),
+      Object.keys(rels).length>0&&h('div',null,Object.keys(rels).sort().map(function(r){return h('button',{key:r,type:'button',className:'abr-chip abr-addgroup',disabled:busy,onClick:function(){seq(rels[r],function(x){return write({action:'save_mailing',householdId:x.id,event:event,planned:true});},rels[r].length+' added');}},'Add all '+r+' · '+rels[r].length);})),
+      newcomers.slice(0,40).map(function(x){return h('div',{key:x.id,className:'abr-row',style:{gridTemplateColumns:'minmax(0,1fr) auto'}},h('div',null,h('div',{className:'abr-nm'},x.household),h('div',{className:'abr-ad'},[x.relationship,x.city].filter(Boolean).join(' · '))),
+        h('div',{className:'abr-side'},h('button',{type:'button',className:'abr-btn abr-add',disabled:busy,title:'Add to '+event+' — not sent yet',onClick:function(){write({action:'save_mailing',householdId:x.id,event:event,planned:true});}},'＋ Add'),
+          h('button',{type:'button',className:'abr-btn abr-addsent',disabled:busy,title:'Add and mark sent today',onClick:function(){write({action:'save_mailing',householdId:x.id,event:event});}},'✓ Sent')));}),
+      newcomers.length>40&&h('div',{className:'abr-sm'},'…and '+(newcomers.length-40)+' more. Narrow with the search box.')),
+    msg&&h('div',{className:'abr-sm',role:'status',style:{marginTop:8}},msg));
 }
+// ---- end AbRun ----
+// The run itself is the shared AbRun block (both dashboards); this keeps the old name.
+function CardRunView(props) { return React.createElement(AbRun, props); }
 function AddressBookModalShell({
   title,
   children,

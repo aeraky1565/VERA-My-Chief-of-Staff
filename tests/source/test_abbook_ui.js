@@ -20,7 +20,7 @@ console.log('\nThe block, the wiring and the pure parts');
   check('full: People uses it, with dates and gift ideas', /!event && React\.createElement\(AbBook, \{data: data, dates: dates, ideas: ideas, busy: busy, write: write,/.test(APP));
   check('lite: Family › Address book uses it', /\{!event && <AbBook data=\{data\} busy=\{busy\} write=\{write\}/.test(LITE));
   check('the old per-group lists are gone from both', !/groupNames\.map\(g =>/.test(APP) && !/\{!event && groupNames\.map\(g =>/.test(LITE));
-  check('server: address_book sends favorites and dates; address_fav saves ★', /favorites: favorites, dates: dates \}/.test(WEB) && /case 'address_fav':\s+return jsonOut_\(webAddressFav_\(body\)\)/.test(WEB) && /ADDRESS:\s+\['AB_FAVS'\]/.test(SET));
+  check('server: address_book sends favorites and dates; address_fav saves ★', /favorites: favorites, dates: dates,\s+runs: runs, cardDays: cardDays \}/.test(WEB) && /case 'address_fav':\s+return jsonOut_\(webAddressFav_\(body\)\)/.test(WEB) && /ADDRESS:\s+\['AB_FAVS'\]/.test(SET));
   const C = { console }; vm.createContext(C); vm.runInContext(blk(APP).replace(/function AbBook\(props\)[\s\S]*$/, ''), C);
   check('files under the name: "The Alvarez Family" → A, "Grandma Ruth" → R', C.abkLetter_({ household: 'The Alvarez Family' }) === 'A' && C.abkLetter_({ household: 'Grandma Ruth' }) === 'R' && C.abkLetter_({ household: '42 Club' }) === '#');
   check('needs a check: never confirmed or over a year old', C.abkStale_({}, '2026-12-08') && C.abkStale_({ addressConfirmed: '2025-12-07' }, '2026-12-08') && !C.abkStale_({ addressConfirmed: '2025-12-08' }, '2026-12-08'));
