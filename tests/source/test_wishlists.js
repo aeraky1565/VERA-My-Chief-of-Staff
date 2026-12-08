@@ -208,7 +208,7 @@ console.log('\nticked checkboxes, read from the doc\'s Markdown export (Victoria
   vm.runInContext('wishApplyTicks_(blocks2, wishMdTicks_(md2))', S);
   check('…and lands on that cell', S.blocks2[0].rows[1][2].struck === true && S.blocks2[0].rows[1][3].struck === false);
   check('no export (it failed) changes nothing', vm.runInContext('wishApplyTicks_([{ t: "p", text: "Shower seat", list: true, struck: false }], wishMdTicks_(""))[0].struck', S) === false);
-  check('the endpoint reads the export for each doc', /wishApplyTicks_\(wishDocAllBlocks_\(DocumentApp\.openById\(entry\.docId\)\), wishMdTicks_\(wishDocMarkdown_\(entry\.docId\)\)\)/.test(WL));
+  check('the endpoint reads the export for each doc', /var ticks = wishMergeTicks_\(wishMdTicks_\(wishDocMarkdown_\(entry\.docId\)\), / .test(WL) && /wishApplyTicks_\(wishDocAllBlocks_\(DocumentApp\.openById\(entry\.docId\)\), ticks\)/.test(WL));
 }
 
 console.log('\nwishes nobody has claimed');
@@ -326,6 +326,32 @@ check('the view is one block, identical in both dashboards', block(APP).length >
 check('the full dashboard hands it the API settings, and no longer pre-loads every doc',
       /React\.createElement\(WishListsView,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP) && !/loadWishListsData\(apiUrl,apiToken\);\}/.test(APP));
 check('dashboard-lite has Wish Lists, under Family › Gifts', /\{ id: 'wishlists', label: '🎄 Wish Lists' \}/.test(LITE) && /activeTab === 'family' && !lay\('family'\) && familySub === 'wishlists' && <WishListsView apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
+
+console.log('\nA ticked box alone in a table cell (read from the HTML export)');
+{
+  // Shaped like Google's HTML export: a ticked checklist item's <li> is line-through.
+  const td = inner => '<td colspan="1" rowspan="1" style="border-right-style:solid;padding:5pt">' + inner + '</td>';
+  const p = t => '<p style="padding:0;margin:0"><span style="color:#000000;font-weight:500">' + t + '</span></p>';
+  const box = on => '<ul style="padding:0;margin:0"><li style="padding:0;color:#000000;' + (on ? 'text-decoration:line-through;' : '') + 'font-size:11pt;height:11pt"><span style="text-decoration:none"></span></li></ul>';
+  const HTML = '<html><body><table><tr>' + td(p('2026')) + td(p('')) + '</tr></table><ul><li style="text-decoration:line-through"><span>Ergonomic keyboard</span></li></ul>' +
+    '<table><tr>' + td(p('Item')) + td(p('Purchaser')) + td(p('Purchased')) + td(p('Wrapped')) + '</tr>' +
+    '<tr>' + td(p('Ergonomic keyboard/mouse')) + td(p('AE')) + td(box(true)) + td(box(false)) + '</tr>' +
+    '<tr>' + td(p('Tea &amp; honey set')) + td(p('VV')) + td(box(true)) + td(box(true)) + '</tr>' +
+    '<tr>' + td(p('Scarf')) + td(p('Ange')) + td(box(false)) + td(box(false)) + '</tr>' +
+    '<tr>' + td(p('')) + td(p('')) + td(box(true)) + td(box(false)) + '</tr></table></body></html>';
+  S.__html = HTML;
+  const t = vm.runInContext('wishHtmlTicks_(__html)', S);
+  check('Purchased ticked, Wrapped not', JSON.stringify(t.cells['ergonomic keyboard/mouse']) === JSON.stringify({ purchased: true }), JSON.stringify(t.cells));
+  check('both ticked, with &amp; read as &', JSON.stringify(t.cells['tea & honey set']) === JSON.stringify({ purchased: true, wrapped: true }));
+  check('no tick, no entry; a blank row is skipped; the banner table is not a gift table', !t.cells.scarf && !t.cells[''] && Object.keys(t.cells).length === 2, JSON.stringify(Object.keys(t.cells)));
+  S.__merged = vm.runInContext('wishMergeTicks_({ lines: { a: true }, cells: { x: { wrapped: true } } }, wishHtmlTicks_(__html))', S);
+  check('merged with the Markdown ticks', S.__merged.lines.a && S.__merged.cells.x.wrapped && S.__merged.cells['ergonomic keyboard/mouse'].purchased);
+  S.tbl = [{ t: 'table', rows: [[{ text: '2026' }]] }, { t: 'p', text: 'Wishlist', list: false }, { t: 'p', text: 'Ergonomic keyboard/mouse', list: true, struck: true },
+    { t: 'table', rows: [[{ text: 'Item' }, { text: 'Purchaser' }, { text: 'Purchased' }, { text: 'Wrapped' }], [{ text: 'Ergonomic keyboard/mouse' }, { text: 'AE' }, { text: '' }, { text: '' }]] }];
+  const sec = vm.runInContext('wishPersonView_("V", wishApplyTicks_(tbl, wishHtmlTicks_(__html)), { AE: "Ahmed" }, 2026)', S).sections[2026];
+  check('…so the wish reads bought by Ahmed, not wrapped', sec.wishlist[0].match.purchased === true && sec.wishlist[0].match.wrapped === false && sec.wishlist[0].match.names[0] === 'Ahmed', JSON.stringify(sec.wishlist[0].match));
+  check('the endpoint reads the HTML export too', /wishHtmlTicks_\(wishDocExport_\(entry\.docId, 'text\/html'\)\)/.test(WL));
+}
 
 console.log('\nLinks in the doc');
 {

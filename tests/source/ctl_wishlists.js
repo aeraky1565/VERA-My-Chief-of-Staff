@@ -77,7 +77,7 @@ const CONTROLS = {
     [WL]: swap(b[WL], "      row.forEach(function(c, i) { if (i && c && hit[header[i]]) c.struck = true; });", ""),
   }),
   'the endpoint skips the export': b => ({
-    [WL]: swap(b[WL], "      var blocks = wishApplyTicks_(wishDocAllBlocks_(DocumentApp.openById(entry.docId)), wishMdTicks_(wishDocMarkdown_(entry.docId)));", "      var blocks = wishDocAllBlocks_(DocumentApp.openById(entry.docId));"),
+    [WL]: swap(b[WL], "      var blocks = wishApplyTicks_(wishDocAllBlocks_(DocumentApp.openById(entry.docId)), ticks);", "      var blocks = wishDocAllBlocks_(DocumentApp.openById(entry.docId));"),
   }),
   'a crossed wish in the table reads as bought': b => ({
     [WL]: swap(b[WL], "    w.state = g ? 'claimed' : w.done ? 'bought' : 'open';", "    w.state = w.done ? 'bought' : g ? 'claimed' : 'open';"),
@@ -94,6 +94,20 @@ const CONTROLS = {
   }),
   'an empty template year counts as started': b => ({
     [WL]: swap(b[WL], "  return !sec || (!sec.wishlist.length && !sec.gifts.length && !sec.ideas.length);", "  return !sec;"),
+  }),
+
+  // ---- a ticked box alone in a table cell (HTML export) ---------------------------
+  'the HTML export is not read': b => ({
+    [WL]: swap(b[WL], ", wishHtmlTicks_(wishDocExport_(entry.docId, 'text/html')));", ", null);"),
+  }),
+  'a line-through <li> is not a tick': b => ({
+    [WL]: swap(b[WL], "return /<li\\b[^>]*text-decoration:\\s*line-through/i.test(h) || ", "return "),
+  }),
+  'the cell keeps its <td> attributes': b => ({
+    [WL]: swap(b[WL], ".map(function(c) { return c.slice(c.indexOf('>') + 1); });", ";"),
+  }),
+  'the HTML ticks replace the Markdown ones': b => ({
+    [WL]: swap(b[WL], "  [a, b].forEach(function(t) {", "  [b].forEach(function(t) {"),
   }),
 
   // ---- links and double-ups ---------------------------------------------------

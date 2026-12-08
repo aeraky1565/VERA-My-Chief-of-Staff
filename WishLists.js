@@ -170,12 +170,54 @@ function wishApplyTicks_(blocks, ticks) {
 }
 
 /** The doc as Markdown (Drive export), or '' if it can't be had. */
-function wishDocMarkdown_(docId) {
+function wishDocMarkdown_(docId) { return wishDocExport_(docId, 'text/markdown'); }
+
+/** The doc exported as `mime` through Drive, or '' if it can't be had. */
+function wishDocExport_(docId, mime) {
   try {
-    var r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(docId) + '/export?mimeType=text%2Fmarkdown',
+    var r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(docId) + '/export?mimeType=' + encodeURIComponent(mime),
       { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
     return r.getResponseCode() === 200 ? r.getContentText() : '';
-  } catch (e) { Logger.log('wishDocMarkdown_ (non-fatal): ' + e.message); return ''; }
+  } catch (e) { Logger.log('wishDocExport_ ' + mime + ' (non-fatal): ' + e.message); return ''; }
+}
+
+// A TICKED BOX ALONE IN A TABLE CELL. The gift table's Purchased and Wrapped columns hold a
+// checkbox with no text. The Docs API returns a ticked and an unticked one identically, and the
+// Markdown export drops a checkbox inside a cell altogether, so neither can see the tick. The
+// HTML export can: a ticked item's <li> carries text-decoration:line-through.
+
+/** Pure: HTML → { lines: {}, cells: {itemNorm: {headerNorm: true}} } for each ticked table cell. */
+function wishHtmlTicks_(html) {
+  var out = { lines: {}, cells: {} };
+  var text = function(h) {
+    return wishMdNorm_(String(h || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+      .replace(/&#39;|&rsquo;|&#8217;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, function(m, n) { return String.fromCharCode(Number(n)); }));
+  };
+  var ticked = function(h) { return /<li\b[^>]*text-decoration:\s*line-through/i.test(h) || /<span\b[^>]*text-decoration:\s*line-through[^>]*>[^<]*\S[^<]*</i.test(h); };
+  String(html || '').split(/<table\b/i).slice(1).forEach(function(tbl) {
+    tbl = tbl.split(/<\/table>/i)[0];
+    var header = null;
+    tbl.split(/<tr\b/i).slice(1).forEach(function(tr) {
+      var cells = tr.split(/<td\b/i).slice(1).map(function(c) { return c.slice(c.indexOf('>') + 1); });   // past the <td …> attributes
+      if (!cells.length) return;
+      if (!header) { header = cells.map(text); return; }
+      var item = text(cells[0]);
+      if (!item) return;
+      cells.forEach(function(c, i) { if (i && header[i] && ticked(c)) (out.cells[item] = out.cells[item] || {})[header[i]] = true; });
+    });
+  });
+  return out;
+}
+
+/** Pure: two tick sets as one (a tick in either counts). */
+function wishMergeTicks_(a, b) {
+  var out = { lines: {}, cells: {} };
+  [a, b].forEach(function(t) {
+    if (!t) return;
+    Object.keys(t.lines || {}).forEach(function(k) { out.lines[k] = true; });
+    Object.keys(t.cells || {}).forEach(function(k) { Object.keys(t.cells[k]).forEach(function(h) { (out.cells[k] = out.cells[k] || {})[h] = true; }); });
+  });
+  return out;
 }
 
 // ============================================================
@@ -451,7 +493,8 @@ function webGetFamilyWishLists_() {
   var initials = wishInitialsMap_(cfg), unmapped = {};
   var people = entries.map(function(entry) {
     try {
-      var blocks = wishApplyTicks_(wishDocAllBlocks_(DocumentApp.openById(entry.docId)), wishMdTicks_(wishDocMarkdown_(entry.docId)));
+      var ticks = wishMergeTicks_(wishMdTicks_(wishDocMarkdown_(entry.docId)), wishHtmlTicks_(wishDocExport_(entry.docId, 'text/html')));
+      var blocks = wishApplyTicks_(wishDocAllBlocks_(DocumentApp.openById(entry.docId)), ticks);
       var v = wishPersonView_(entry.person, blocks, initials, upcoming);
       v.docUrl = 'https://docs.google.com/document/d/' + encodeURIComponent(entry.docId) + '/edit';   // "Open doc ↗" on their card
       v.unmapped.forEach(function(u) { unmapped[u] = true; });
