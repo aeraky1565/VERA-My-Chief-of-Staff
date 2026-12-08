@@ -75,8 +75,8 @@ const CONTROLS = {
   // ---- header-driven reads and writes --------------------------------------
   'reads go back to fixed column positions': b => ({
     'AddressBook.js': b['AddressBook.js'].replace(
-      "      var c = cols[h];\n      rec[h] = c ?",
-      "      var c = headers.indexOf(h) + 1;\n      rec[h] = c ?"),
+      "      var c = cols[h];\n      var v = c ? row[c - 1] : '';",
+      "      var c = headers.indexOf(h) + 1;\n      var v = c ? row[c - 1] : '';"),
   }),
   'writes go back to fixed column positions': b => ({
     'AddressBook.js': b['AddressBook.js'].replace(

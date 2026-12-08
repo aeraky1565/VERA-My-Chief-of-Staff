@@ -546,6 +546,16 @@ function addressBookCols_(sheet) {
 }
 
 /** Reads one tab into objects keyed by header name. Rows with a blank ID are skipped. */
+/** A date cell as yyyy-MM-dd in the script's time zone ('' when it isn't a real date). */
+function abCellDate_(d) {
+  if (isNaN(d.getTime())) return '';
+  if (typeof Utilities !== 'undefined' && typeof Session !== 'undefined') {
+    return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  var p = function(n) { return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
 function readAddressBookTab_(sheet, headers) {
   if (!sheet || sheet.getLastRow() < 2) return [];
   var cols = addressBookCols_(sheet);
@@ -556,7 +566,11 @@ function readAddressBookTab_(sheet, headers) {
     var rec = {};
     headers.forEach(function(h) {
       var c = cols[h];
-      rec[h] = c ? String(row[c - 1] === null || row[c - 1] === undefined ? '' : row[c - 1]).trim() : '';
+      var v = c ? row[c - 1] : '';
+      // Sheets turns a written '2026-11-26' into a date cell, which String() makes
+      // "Thu Nov 26 2026 …": every Sent / Written / Receive By read back unusable.
+      if (Object.prototype.toString.call(v) === '[object Date]') v = abCellDate_(v);
+      rec[h] = String(v === null || v === undefined ? '' : v).trim();
     });
     if (!rec['ID']) return;      // a blank spacer row, or a row half-typed by hand
     out.push(rec);

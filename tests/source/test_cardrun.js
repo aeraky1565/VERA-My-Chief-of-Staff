@@ -37,7 +37,7 @@ vm.runInContext([decl(BOOK, 'US_STATES_'), BOOK.slice(BOOK.indexOf('(function() 
   decl(BOOK, 'MAILING_HEADERS'), decl(BOOK, 'ADDRESS_BOOK_RUNS_'), decl(BOOK, 'CARD_RUN_HEADERS'), decl(BOOK, 'CARD_DAYS_'), decl(BOOK, 'US_NEIGHBORS_'),
   decl(BOOK, 'IMPORT_HEADERS'), decl(BOOK, 'ADDRESS_BOOK_MAILINGS_'), decl(BOOK, 'ADDRESS_BOOK_HOUSEHOLDS_'),
   fn(BOOK, 'abStateCode_'), fn(BOOK, 'abHomeState_'), fn(BOOK, 'abPostZone_'), fn(BOOK, 'addressBookCols_'), fn(BOOK, 'ensureTabColumns_'), fn(BOOK, 'ensureImportColumns_'),
-  fn(BOOK, 'readAddressBookTab_'), fn(BOOK, 'findAddressBookRow_'), fn(BOOK, 'writeAddressBookRow_'), fn(BOOK, 'appendAddressBookRow_'),
+  fn(BOOK, 'abCellDate_'), fn(BOOK, 'readAddressBookTab_'), fn(BOOK, 'findAddressBookRow_'), fn(BOOK, 'writeAddressBookRow_'), fn(BOOK, 'appendAddressBookRow_'),
   'var __id = 0; function newAddressBookId_(p) { return p + "-" + (++__id); }',
   fn(WEB, 'abCardDays_'), fn(WEB, 'abExportRows_'), fn(WEB, 'abCsv_'), decl(WEB, 'AB_EXPORT_HEADERS_'),
   fn(WEB, 'findMailing_'), fn(WEB, 'webSaveMailing_'), fn(WEB, 'webMailingWritten_'), fn(WEB, 'webCardRunSave_')].join('\n'), S);
@@ -112,6 +112,35 @@ check('…with the Import tab\'s columns first, then confirmed, ★ and the card
 const csv = S.abCsv_(['A', 'B'], [['x, y', 'say "hi"'], ['=SUM(1)', 'line\nbreak']]);
 check('CSV: commas, quotes and line breaks quoted; formulas defused', csv === 'A,B\r\n"x, y","say ""hi"""\r\n\'=SUM(1),"line\nbreak"', J(csv));
 check('the route and the Tools button in both dashboards', /case 'address_export':\s+return jsonOut_\(webAddressExport_\(\)\)/.test(WEB) && /React\.createElement\(AbExport, \{ apiUrl: apiUrl, apiToken: apiToken \}\)/.test(APP) && /<AbExport apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
+
+console.log('\nDates come back as dates (Sheets turns a written 2026-11-26 into a date cell)');
+// Like the real sheet: a yyyy-MM-dd string written to a cell is stored as a date.
+function sheetsLike(rows) {
+  const sh = sheet(rows), asCell = x => (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x)) ? new Date(x + 'T00:00:00Z') : x;
+  const gr = sh.getRange;
+  sh.getRange = (r, c, nr, nc) => { const g = gr(r, c, nr, nc); return Object.assign({}, g, { setValue: x => g.setValue(asCell(x)), setValues: v => g.setValues(v.map(row => row.map(asCell))) }); };
+  const ap = sh.appendRow; sh.appendRow = r => ap(r.map(asCell));
+  return sh;
+}
+{
+  const m2 = sheetsLike([['ID', 'Household ID', 'Event', 'Sent', 'Notes', 'Written'], ['M-a', 'HH-1', 'Christmas card', '', '', '']]);
+  const runs2 = sheetsLike([['ID', 'Event', 'Receive By', 'Notes']]);
+  const hh2 = sheet([['ID', 'Household'], ['HH-1', 'The Smiths']]);
+  const t2 = { Mailings: m2, 'Card Runs': runs2, Households: hh2 };
+  const keep = S.addressBookForWrite_; S.addressBookForWrite_ = () => ({ getSheetByName: n => t2[n] });
+  S.webSaveMailing_({ householdId: 'HH-1', event: 'Christmas card', sent: '2026-11-26' });
+  check('the fake stores a date cell, as Sheets does', Object.prototype.toString.call(m2._data[1][3]) === '[object Date]');
+  const back = S.readAddressBookTab_(m2, S.MAILING_HEADERS)[0];
+  check('…and it reads back as 2026-11-26, not "Thu Nov 26 2026 …"', back['Sent'] === '2026-11-26', J(back));
+  check('…so the run files it as Sent this year', R.abrStage_([{ id: back['ID'], sent: back['Sent'], written: back['Written'] }], '2026').stage === 'sent');
+  S.webMailingWritten_({ householdId: 'HH-1', event: 'Christmas card', written: '2026-12-07' });
+  check('Written reads back as a date string too', S.readAddressBookTab_(m2, S.MAILING_HEADERS).some(r => r['Written'] === '2026-12-07'), J(S.readAddressBookTab_(m2, S.MAILING_HEADERS)));
+  S.webCardRunSave_({ event: 'Christmas card', receiveBy: '2026-12-21' });
+  check('…and Receive By', S.readAddressBookTab_(runs2, S.CARD_RUN_HEADERS)[0]['Receive By'] === '2026-12-21');
+  S.webSaveMailing_({ householdId: 'HH-1', event: 'Christmas card', sent: '2026-11-26' });
+  check('sending the same date again finds the dated row instead of adding another', m2._data.filter(r => r[1] === 'HH-1').length === 2, J(m2._data));
+  S.addressBookForWrite_ = keep;
+}
 
 console.log('\nTools keep working');
 check('bulk import never touches Mailings or Card Runs', !/MAILINGS_|RUNS_/.test(fn(WEB, 'addressBookImport_')));

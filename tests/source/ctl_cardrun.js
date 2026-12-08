@@ -22,6 +22,7 @@ const CONTROLS = [
   ['export drops households with nobody listed', one('WebApp.js', "    if (!mem.length) { rows.push(base); return; }", "    if (!mem.length) return;")],
   ['export lets a formula through', one('WebApp.js', "if (/^[=+\\-@]/.test(t)) t = \"'\" + t;", "")],
   ['the id check skips Card Runs', one('WebApp.js', ", [rr, rSheet, 'runs']].forEach", "].forEach")],
+  ['date cells read back as "Thu Nov 26 2026 …"', one('AddressBook.js', "      if (Object.prototype.toString.call(v) === '[object Date]') v = abCellDate_(v);\n", '')],
   ['home state not read from home_address', one('WebApp.js', "  var home = abHomeState_(cfg['home_address']);", "  var home = '';")],
 ];
 let allBit = true;
