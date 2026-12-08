@@ -268,11 +268,12 @@ function syncCalendarBirthdaysToImportantDates_() {
     return;
   }
 
-  // Scan events in the next 30 days. Build a person -> live MM-DD map from
+  // Scan the coming year. (It was 30 days: a birthday put on the calendar just after
+  // it had passed would not have been picked up for eleven months.) Build a person -> live MM-DD map from
   // birthday events up front — used below both to self-heal a stale sheet
   // row and to decide whether an event is already represented.
   var now     = new Date();
-  var horizon = new Date(now.getTime() + 30 * 86400000);
+  var horizon = new Date(now.getTime() + 366 * 86400000);
   var events  = targetCal.getEvents(now, horizon);
   var liveBirthdays = {}; // personLower -> { person, dateKey }
   events.forEach(function(ev) {
@@ -375,8 +376,10 @@ function syncCalendarBirthdaysToImportantDates_() {
     var alreadyExists = existing.some(function(e) {
       var label = String(e['Label'] || '');
       if (!/'s\s+birthday$/i.test(label)) return false;
-      return String(e['Person'] || '').toLowerCase().indexOf(person.toLowerCase()) !== -1 ||
-             label.toLowerCase().indexOf(person.toLowerCase()) !== -1;
+      // The WHOLE name, not a part of it: "Luca" is not "Lucas".
+      var want = person.toLowerCase();
+      return String(e['Person'] || '').trim().toLowerCase() === want ||
+             label.trim().toLowerCase() === want + "'s birthday";
     });
 
     if (!alreadyExists) {
@@ -594,6 +597,7 @@ function checkImportantDates_() {
     var now      = new Date();
     var thisYear = now.getFullYear();
     var flags    = [];
+    var gifting  = importantDatesGiftPeople_(ss);
 
     allRows.slice(1).forEach(function(row, idx) {
       var id       = String(row[0] || '').trim();
@@ -618,10 +622,22 @@ function checkImportantDates_() {
         return;
       }
 
-      var daysUntil = Math.round((targetDate.getTime() - now.getTime()) / 86400000);
+      // From midnight today, not from now: after noon a date that is today rounded to -1.
+      var today0    = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      var daysUntil = Math.round((targetDate.getTime() - today0.getTime()) / 86400000);
 
       // Outside the lead time window — skip
       if (daysUntil < 0 || daysUntil > leadTime) return;
+
+      // Someone you don't buy for (no card in Gift Ideas): one plain note on the day,
+      // no 30- and 7-day gift reminders.
+      if (!importantDatesWantsReminders_(person, gifting)) {
+        if (daysUntil !== 0) return;
+        flags.push({ source: 'Important Dates', urgency: 'Low', flag: label + ' — is today',
+                     reason: label + (person ? ' (' + person + ')' : '') + ' is today.' + (notes ? ' Notes: ' + notes + '.' : ''),
+                     key: 'important_dates_' + id + '_day_' + thisYear });
+        return;
+      }
 
       // One-time events already actioned this year — skip
       if (isOneTime && lastActioned === String(thisYear)) return;
@@ -745,6 +761,30 @@ function checkImportantDates_() {
   } catch (e) {
     Logger.log('checkImportantDates_ error (non-fatal): ' + e.message);
   }
+}
+
+/**
+ * The people with a card in Gift Ideas, lowercased → true; null when the tab is missing
+ * or empty (then everyone keeps the full reminders, as before).
+ */
+function importantDatesGiftPeople_(ss) {
+  try {
+    var sh = ss.getSheetByName(TABS.GIFT_PEOPLE);
+    if (!sh || sh.getLastRow() < 2) return null;
+    var out = {}, n = 0;
+    sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function(r) {
+      var k = String(r[0] || '').trim().toLowerCase();
+      if (k) { out[k] = true; n++; }
+    });
+    return n ? out : null;
+  } catch (e) { return null; }
+}
+
+/** Pure: full 30/7/1-day reminders? Yes for a Gift Ideas person, a date with no person, or when there's no list. */
+function importantDatesWantsReminders_(person, gifting) {
+  var p = String(person || '').trim().toLowerCase();
+  if (!gifting || !p) return true;
+  return !!gifting[p];
 }
 
 // ─── CONTEXT HELPER ──────────────────────────────────────────────────────────
