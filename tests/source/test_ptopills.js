@@ -51,6 +51,7 @@ function check(name, cond, detail) {
       host.id = 'probe';
       host.style.cssText = 'padding:14px 12px;max-width:960px';
       document.body.appendChild(host);
+      try { localStorage.setItem('vera_pto_events_open', '1'); } catch (e) {}   // PTO Events folds; this test reads it open
       ReactDOM.createRoot(host).render(React.createElement(PTOPersonView, { stats: stats, busy: false }));
 
       return new Promise(resolve => setTimeout(() => {

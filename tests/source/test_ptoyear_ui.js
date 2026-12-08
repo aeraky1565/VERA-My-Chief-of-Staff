@@ -139,6 +139,36 @@ const sideways = page => page.evaluate(() => Array.from(document.querySelectorAl
       const t26 = await page.$$eval('#yr .goal-card-title', ns => ns.map(n => n.textContent).sort());
       check(L + ': …the 2026 chip shows 2026’s goals', t26.join() === 'Learn Spanish,Run a half', t26.join());
     }
+    // The lite Time off card (shared PtoStrategyView, compact): this year, open by default, folds.
+    const thisYear = new Date().getFullYear();
+    const PS = { ok: true, today: thisYear + '-12-08', defaultYear: thisYear + 1, years: [thisYear, thisYear + 1], settings: {}, presets: {},
+      plan: { year: thisYear, picks: [], people: [], locked: [], reserves: [], settings: {} }, useIt: { year: thisYear, picks: [] } };
+    await page.evaluate(() => { try { localStorage.removeItem('vera_lite_timeoff_open'); } catch (e) {} });
+    await render(page, 'PtoStrategyView', { compact: true, me: 'victoria' }, { pto_strategy: PS });
+    const asked = await page.evaluate(() => window.__calls.filter(c => c.action === 'pto_strategy'));
+    check(L + ': lite Time off asks for this year, not next', asked.length === 1 && String(asked[0].year) === String(thisYear), JSON.stringify(asked));
+    check(L + ': …titled "Time off in ' + thisYear + '", open by default', new RegExp('▾ 🌴 Time off in ' + thisYear).test(await text(page, '#yr .ps-lite-head')) && (await page.getAttribute('#yr .ps-lite-head', 'aria-expanded')) === 'true');
+    check(L + ': …nothing left this year says so (the card doesn’t vanish)', new RegExp('Nothing left to plan for ' + thisYear).test(await text(page, '#yr .ps-lite')));
+    check(L + ': …the year grid stays closed', (await page.getAttribute('#yr .ps-grid-toggle', 'aria-expanded')) === 'false');
+    await page.click('#yr .ps-lite-head'); await wait(80);
+    check(L + ': …tapping the title folds it, and it’s remembered', (await page.$$('#yr .ps-lite-none, #yr .ps-grid-toggle')).length === 0 && (await page.evaluate(() => localStorage.getItem('vera_lite_timeoff_open'))) === '0');
+
+    // The PTO person view (full: Ahmed and Victoria share it).
+    if (file === 'index.html') {
+      const stats = { year: 2026, config: { vacationDays: 20, rolloverDays: 0, personalHours: 48 }, used: { vacationDays: 5, personalHours: 0 }, planned: { vacationDays: 0, personalHours: 0 },
+        remaining: { vacationDays: 15, personalHours: 48 }, burnDown: {}, events: [{ type: 'Vacation', label: 'Beach', startDate: '2026-07-06', endDate: '2026-07-10', weekdays: 5, status: 'Used' }],
+        holidays: [{ date: '2099-12-25', label: 'Christmas Day' }], clearWindows: [], milestones: [{ label: 'Wedding', calendarName: 'Family', daysUntil: 30 }],
+        upcomingTravel: [{ label: 'Lisbon', startDate: '2099-04-01', endDate: '2099-04-08', daysAway: 100 }] };
+      await page.evaluate(() => { try { localStorage.removeItem('vera_pto_events_open'); } catch (e) {} });
+      await render(page, 'PTOPersonView', { stats: stats, busy: false }, {});
+      const titles = await page.$$eval('#yr .pto-section-title', ns => ns.map(n => n.textContent));
+      const at = re => titles.findIndex(t => re.test(t));
+      check(L + ': PTO: no Upcoming Milestones', at(/Milestones/) === -1 && !/Wedding/.test(await text(page, '#yr')), titles.join(' | '));
+      check(L + ': PTO: Remaining Company Holidays above Upcoming Travel', at(/Company Holidays/) !== -1 && at(/Company Holidays/) < at(/Upcoming Travel/), titles.join(' | '));
+      check(L + ': PTO: Events folded by default, with the count', /▸[\s\S]*PTO Events \(2026\)[\s\S]*1/i.test(await text(page, "#yr .pto-events")) && !/Beach/.test(await text(page, '#yr .pto-events')));
+      await page.click('#yr .pto-events .pto-collapse-btn'); await wait(80);
+      check(L + ': PTO: tapping opens the events, remembered', /Beach/.test(await text(page, '#yr .pto-events')) && (await page.evaluate(() => localStorage.getItem('vera_pto_events_open'))) === '1');
+    }
     check(L + ': no page errors', errs.length === 0, errs.join(' | '));
     await page.close();
   }

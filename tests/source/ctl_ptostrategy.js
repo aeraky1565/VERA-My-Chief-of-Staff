@@ -12,6 +12,9 @@ const S = 'PTOStrategy.js', NODE = 'test_ptostrategy.js', UI = 'test_ptostrategy
 const one = (f, from, to) => b => ({ [f]: swap(b[f], from, to) });
 const ui = (from, to) => b => ({ 'docs/app.js': swap(b['docs/app.js'], from, to), 'docs/index.html': swap(b['docs/index.html'], from, to), 'docs/dashboard-lite.html': swap(b['docs/dashboard-lite.html'], from, to) });
 const CONTROLS = [
+  ['the lite Time off card asks for the default (next) year again', ui("else if(compact)q.year=new Date().getFullYear();", ";"), 'test_ptoyear_ui.js'],
+  ['the lite Time off card starts folded', ui("return localStorage.getItem('vera_lite_timeoff_open')!=='0';", "return localStorage.getItem('vera_lite_timeoff_open')==='1';"), 'test_ptoyear_ui.js'],
+  ['PTO Events open by default again', b => { const f = "try{return localStorage.getItem(storeKey)==='1';}catch(e){return false;}", t = "try{return localStorage.getItem(storeKey)!=='0';}catch(e){return true;}"; return { 'docs/app.js': swap(b['docs/app.js'], f, t), 'docs/index.html': swap(b['docs/index.html'], f, t) }; }, 'test_ptoyear_ui.js'],
   ['Ahmed is assumed the federal list again', one(S, "function ptsAssumedHolidays_(pid, y) { return ptsVerizonHolidays_(y); }", "function ptsAssumedHolidays_(pid, y) { return ptsFederalHolidays_(y); }"), NODE],
   ['Victoria back on the federal list', one(S, "function ptsAssumedHolidays_(pid, y) { return ptsVerizonHolidays_(y); }", "function ptsAssumedHolidays_(pid, y) { return pid === 'ahmed' ? ptsVerizonHolidays_(y) : ptsFederalHolidays_(y); }"), NODE],
   ['Verizon’s list loses the Friday after Thanksgiving', one(S, "  put(ptsAdd_(tg, 1), 'Day after Thanksgiving');\n", ''), NODE],
@@ -69,7 +72,7 @@ const HAS_BROWSER = (() => {
   try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; }
 })();
 CONTROLS.forEach(([name, mut, test]) => {
-  if (test === UI && !HAS_BROWSER) { console.log('\n=== CONTROL: ' + name + '  (skipped: no browser here)'); return; }
+  if (/_ui\.js$/.test(test) && !HAS_BROWSER) { console.log('\n=== CONTROL: ' + name + '  (skipped: no browser here)'); return; }
   fs.rmSync(OUT, { recursive: true, force: true });
   let patch; try { patch = mut(BASE); } catch (e) { console.log('\n=== CONTROL: ' + name + '\n  !! MUTATION THREW: ' + e.message); allBit = false; return; }
   const files = Object.assign({}, BASE, patch);

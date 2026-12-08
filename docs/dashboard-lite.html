@@ -4318,7 +4318,11 @@ function PsAdvanced({st,people,busy,onSave}){var h=React.createElement;var[f,set
 function PtoStrategyView({apiUrl,apiToken,compact,me}){var h=React.createElement;
   var[data,setData]=React.useState(null),[err,setErr]=React.useState(''),[busy,setBusy]=React.useState(false),[year,setYear]=React.useState(null),[msg,setMsg]=React.useState('');
   var[filter,setFilter]=React.useState(compact?(me||'all'):'all'),[showMore,setShowMore]=React.useState(false),[showSkipped,setShowSkipped]=React.useState(false),[showGrid,setShowGrid]=React.useState(!compact);
-  function load(y){setErr('');var q={action:'pto_strategy'};if(y)q.year=y;return apiGet(apiUrl,apiToken,q).then(function(d){setData(d);if(!y)setYear(d.plan.year);}).catch(function(e){setErr(e.message);});}
+  // The lite card: open unless you folded it (remembered on this device).
+  var[open,setOpen]=React.useState(function(){try{return localStorage.getItem('vera_lite_timeoff_open')!=='0';}catch(e){return true;}});
+  function flipOpen(){var n=!open;setOpen(n);try{localStorage.setItem('vera_lite_timeoff_open',n?'1':'0');}catch(e){}}
+  // The lite card shows THIS year (the planner tab opens on next year from July).
+  function load(y){setErr('');var q={action:'pto_strategy'};if(y)q.year=y;else if(compact)q.year=new Date().getFullYear();return apiGet(apiUrl,apiToken,q).then(function(d){setData(d);if(!y)setYear(d.plan.year);}).catch(function(e){setErr(e.message);});}
   React.useEffect(function(){if(apiUrl&&apiToken)load(null);},[apiUrl,apiToken]);
   function act(action,body,done){setBusy(true);setMsg('');return apiPost(apiUrl,apiToken,Object.assign({action:action},body)).then(function(r){setMsg(done);return load(year);}).catch(function(e){setMsg('Couldn’t: '+e.message);}).finally(function(){setBusy(false);});}
   function saveSettings(preset,overrides,reset){setBusy(true);setMsg('');var cur=(data&&data.settings)||{};
@@ -4328,13 +4332,19 @@ function PtoStrategyView({apiUrl,apiToken,compact,me}){var h=React.createElement
   var plan=data.plan,st=data.settings||{},picks=(plan.picks||[]).filter(function(c){return psShows_(c,filter);});
   var card={background:PS_C.card,border:'1px solid '+PS_C.line,borderRadius:12,padding:'12px 14px',display:'flex',flexDirection:'column',gap:8};
   var assumed=(plan.people||[]).filter(function(p){return p.assumed;}).map(function(p){return p.name;});
-  if(compact){var mine=picks.slice(0,6);if(!mine.length)return null;
+  if(compact){var today=data.today||'',ahead=picks.filter(function(c){return String(c.end||c.start||'')>=today;}).slice(0,6);
+    // No breaks left this year: Use it before Dec 31's, else one line saying so.
+    var useLeft=ahead.length?[]:((data.useIt&&data.useIt.picks)||[]).filter(function(c){return psShows_(c,filter);}).slice(0,6);
     return h('div',{className:'ps-lite card',style:Object.assign({},card,{marginTop:12})},
-      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}},h('b',{style:{fontSize:15}},'🌴 Time off in '+plan.year),h('span',{style:{fontSize:12,color:PS_C.muted}},'from the household plan')),
-      mine.map(function(c){return h(PsPick,{key:c.id,c:c,plan:plan,busy:busy,act:act,compact:true});}),
+      h('button',{type:'button',className:'ps-lite-head','aria-expanded':open,onClick:flipOpen,style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',width:'100%',background:'none',border:0,padding:0,color:'inherit',font:'inherit',textAlign:'left',cursor:'pointer',minHeight:36}},
+        h('b',{style:{fontSize:15}},(open?'▾ ':'▸ ')+'🌴 Time off in '+plan.year),h('span',{style:{fontSize:12,color:PS_C.muted}},'from the household plan')),
+      open&&h(React.Fragment,null,
+      ahead.map(function(c){return h(PsPick,{key:c.id,c:c,plan:plan,busy:busy,act:act,compact:true});}),
+      useLeft.map(function(c){return h(PsPick,{key:c.id,c:c,plan:{year:data.useIt.year,settings:st,people:plan.people},busy:busy,act:act,compact:true});}),
+      !ahead.length&&!useLeft.length&&h('div',{className:'ps-lite-none',style:{fontSize:13,color:PS_C.muted}},'Nothing left to plan for '+plan.year+'.'),
       assumed.length>0&&h('div',{style:{fontSize:12,color:PS_C.muted}},assumed.join(' and ')+(assumed.length===1?'’s':'’')+' holidays are assumed until the work calendar posts them.'),
       h('button',{className:'ps-grid-toggle',style:PS_BTN,onClick:function(){setShowGrid(!showGrid);},'aria-expanded':showGrid},showGrid?'Hide the year':'See the year'),showGrid&&h(PsYearGrid,{plan:plan,filter:filter}),
-      msg&&h('div',{role:'status',style:{fontSize:12.5,color:PS_C.pick}},msg));}
+      msg&&h('div',{role:'status',style:{fontSize:12.5,color:PS_C.pick}},msg)));}
   var u=data.useIt,counts={all:(plan.picks||[]).length};['joint','ahmed','victoria'].forEach(function(k){counts[k]=(plan.picks||[]).filter(function(c){return psShows_(c,k);}).length;});
   var bud=plan.budget||{},names=(plan.people||[]).map(function(p){return p;});
   return h('div',{className:'ps-view',style:{display:'flex',flexDirection:'column',gap:12}},
