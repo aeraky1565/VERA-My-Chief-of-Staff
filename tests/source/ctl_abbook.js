@@ -17,6 +17,7 @@ const CONTROLS = [
   ['★ writes the wrong way round', ui("props.write({action:'address_fav',id:x.id,on:!fav});", "props.write({action:'address_fav',id:x.id,on:fav});")],
   ['the mailing label leaves out the household name', ui("copy([x.household].concat(ln).join('\\n'),'Mailing label');", "copy(ln.join('\\n'),'Mailing label');")],
   ['the view is not remembered', ui("setView(v);abkLs_('vera_ab_view',v);", "setView(v);")],
+  ['Rolodex text inherits the page’s light ink again', ui(".abk .abk-rc{color:#1d2433}", "")],
   ['Coming up dropped', ui("soon.length>0&&h('div',null,", "false&&h('div',null,")],
 ];
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();

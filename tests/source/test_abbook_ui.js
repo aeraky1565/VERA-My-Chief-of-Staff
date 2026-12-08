@@ -111,6 +111,8 @@ const names = page => page.$$eval('#ab .abk-row .abk-nm', ns => ns.map(n => n.te
     await page.click('#ab .abk-seg button:nth-child(3)'); await wait(80);
     check(L + ': Rolodex: a card per household, with a letter tab and the address', (await page.$$('#ab .abk-rc')).length === 4 && /88 Harbor View Ln[\s\S]*Apt 3B/.test(await text(page, '#ab .abk-rc[data-id="h2"]')) && (await text(page, '#ab .abk-rc[data-id="h2"] .t')) === 'R');
     check(L + ': …the view is remembered on the device', (await page.evaluate(() => localStorage.getItem('vera_ab_view'))) === '"rolo"');
+    const ink = await page.$eval('#ab .abk-rc[data-id="h2"]', n => [getComputedStyle(n.querySelector('b')).color, getComputedStyle(n.querySelector('.ad')).color, getComputedStyle(n).backgroundColor]);
+    check(L + ': Rolodex text is dark on the cream card (names readable)', ink[0] === 'rgb(29, 36, 51)' && ink[1] === 'rgb(29, 36, 51)' && ink[2] === 'rgb(244, 239, 225)', JSON.stringify(ink));
     await page.click('#ab .abk-rc[data-id="h1"]'); await wait(150);
     // The card.
     const card = await text(page, '#ab .abk-card');
