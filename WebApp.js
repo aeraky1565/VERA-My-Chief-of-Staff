@@ -154,6 +154,7 @@ function doGet(e) {
       case 'interests_delete': return jsonOut_(webDeleteInterest_(e));
       case 'pto':                   return jsonOut_(webGetPTO_());
       case 'pto_strategy':          return jsonOut_(webPtoStrategy_(e.parameter));   // PTOStrategy.js (#248)
+      case 'pto_close':             return jsonOut_(webPtoClose_(e.parameter));      // PTOYear.js: last year's close / December preview
       case 'debug_calendars':       return jsonOut_(webDebugCalendars_());
       case 'pto_trigger_buffer':    return jsonOut_(webTriggerBuffer_(e));
       case 'budget':                return jsonOut_(webGetBudget_());
@@ -908,6 +909,7 @@ function doPost(e) {
       case 'set_feature_setting':        return jsonOut_(webSetFeatureSetting_(body));
       case 'config_slack_test':          return jsonOut_(webConfigSlackTest_(body));
       case 'pto_strategy_settings':      return jsonOut_(webPtoStrategySettings_(body));   // PTOStrategy.js (#248)
+      case 'pto_close_set':              return jsonOut_(webPtoCloseSet_(body));   // PTOYear.js: set last year's carryover by hand
       case 'pto_plan_accept':            return jsonOut_(webPtoPlanAccept_(body));
       case 'pto_plan_skip':              return jsonOut_(webPtoPlanSkip_(body));
       case 'pto_plan_remove':            return jsonOut_(webPtoPlanRemove_(body));
@@ -2136,6 +2138,9 @@ function webCloseProject_(e) {
  */
 function webGetPTO_() {
   var today = new Date();
+  // The year from the date: writes pto_year / victoria_pto_year, and on the first load of a
+  // new year closes the old one for both people (PTOYear.js). Never fails the tab.
+  try { ptoYearTick_({}); } catch (yErr) { Logger.log('webGetPTO_: year housekeeping skipped: ' + yErr.message); }
 
   // ── Ahmed ──────────────────────────────────────────────────────────────────
   var cfg        = readPTOConfig_();

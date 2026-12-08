@@ -4378,6 +4378,50 @@ function psKeepOverrides_(st){var o={};['scope','skips','reservePencilled','pers
   if((st.changed||[]).indexOf('blackouts')!==-1){o.blackouts={};Object.keys(st.blackouts||{}).forEach(function(k){o.blackouts[k]=(st.blackouts[k]||[]).map(function(b){return b[0]+'..'+b[1];}).join(', ');});}return o;}
 // Pure: new overrides over the kept ones; per-person settings merge by person.
 function psMergeOverrides_(a,b){var o=Object.assign({},a);Object.keys(b||{}).forEach(function(k){if(['buffer','keep','blackouts'].indexOf(k)!==-1)o[k]=Object.assign({},a[k]||{},b[k]);else o[k]=b[k];});return o;}
+// PtoYearClose: last year's carryover for each of you through January (provisional until it's
+// final), and in December a preview of what the year close will carry (PTOYear.js, pto_close).
+// today: "yyyy-MM-dd" for tests; me: show one person only (lite), with no preview.
+function pycToday_(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function pycDays_(n){return n==null||n===''?'?':(Number(n)===1?'1 day':n+' days');}
+function PtoYearClose({apiUrl,apiToken,me,today}){var h=React.createElement;
+  var t=today||pycToday_(),mon=Number(t.slice(5,7)),yr=Number(t.slice(0,4));
+  var[d,setD]=React.useState(null),[prev,setPrev]=React.useState(null),[busy,setBusy]=React.useState(false),[edit,setEdit]=React.useState({}),[msg,setMsg]=React.useState('');
+  React.useEffect(function(){if(mon!==1)return;apiGet(apiUrl,apiToken,{action:'pto_close'}).then(function(r){setD(r);}).catch(function(){});},[apiUrl,apiToken,mon]);
+  function preview(){setBusy(true);setMsg('');apiGet(apiUrl,apiToken,{action:'pto_close',preview:'1'}).then(function(r){setPrev(r);}).catch(function(e){setMsg('Couldn’t preview: '+e.message);}).finally(function(){setBusy(false);});}
+  function save(id){setBusy(true);setMsg('');apiPost(apiUrl,apiToken,{action:'pto_close_set',person:id,carry:edit[id]}).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'not saved');setD(r);setEdit({});setMsg('Saved. That carryover is final now.');}).catch(function(e){setMsg('Couldn’t save: '+e.message);}).finally(function(){setBusy(false);});}
+  var mine=function(list){return(list||[]).filter(function(p){return!me||p.id===me;});};
+  var box={background:PS_C.card,border:'1px solid '+PS_C.line,borderRadius:12,padding:'14px 16px',margin:'0 0 14px'};
+  var row={display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,padding:'8px 0',borderTop:'1px solid '+PS_C.line};
+  var chip=function(fin){return h('span',{className:'pyc-chip',style:{fontSize:11,padding:'2px 8px',borderRadius:999,border:'1px solid '+(fin?'#34d399':'#f59e0b'),color:fin?'#34d399':'#f59e0b'}},fin?'Final':'Provisional');};
+  if(mon===12&&!me){
+    return h('div',{className:'pyc pyc-preview',style:box},
+      h('div',{style:{fontWeight:600,color:PS_C.ink}},'🗓️ Closing '+yr),
+      h('div',{style:{fontSize:12,color:PS_C.muted,margin:'4px 0 8px'}},'On Jan 1 VERA carries what’s left of '+yr+' into '+(yr+1)+' for each of you, and checks it again each night through January. Preview it now; nothing is saved.'),
+      !prev?h('button',{className:'btn btn-ghost pyc-go',onClick:preview,disabled:busy},busy?'Working it out…':'Preview year close'):
+        mine(prev.people).map(function(p){return h('div',{key:p.id,className:'pyc-row',style:row},
+          h('strong',{style:{color:PS_C.ink,minWidth:80}},p.name),
+          p.error||p.skip?h('span',{style:{color:'#f59e0b',fontSize:12}},p.error||p.skip):
+          h('span',{className:'pyc-carry',style:{color:PS_C.ink,fontSize:13}},'Carries '+pycDays_(p.carry)+' into '+(yr+1)+
+            (p.id==='ahmed'?' ('+p.total+' − '+p.used+' used)':p.left!=null?' (has '+pycDays_(p.left)+(p.limit!=null?', limit '+pycDays_(p.limit):', no limit')+(p.forfeit>0?', '+pycDays_(p.forfeit)+' lost':'')+')':'')),
+          h('span',{style:{fontSize:11,color:PS_C.muted,width:'100%'}},'Writes '+(p.writes||[]).join(' · ')));}),
+      msg&&h('div',{style:{fontSize:12,color:'#f59e0b',marginTop:6}},msg));
+  }
+  if(mon!==1||!d||d.mode!=='recap')return null;
+  var ppl=mine(d.people);if(!ppl.length)return null;
+  return h('div',{className:'pyc pyc-recap',style:box},
+    h('div',{style:{fontWeight:600,color:PS_C.ink}},'🧾 '+d.year+' final'),
+    h('div',{style:{fontSize:12,color:PS_C.muted,margin:'4px 0 8px'}},'What carried into '+(d.year+1)+'. While it says provisional, VERA works it out again each night (time off logged late still counts). Change it here if it’s wrong; your number is final.'),
+    ppl.map(function(p){var v=edit[p.id];return h('div',{key:p.id,className:'pyc-row',style:row},
+      h('strong',{style:{color:PS_C.ink,minWidth:80}},p.name),
+      p.note?h('span',{style:{color:'#f59e0b',fontSize:12}},p.note):h('span',{className:'pyc-carry',style:{color:PS_C.ink,fontSize:13}},pycDays_(p.carry)+' carried over'+(p.limit!=null?' (limit '+pycDays_(p.limit)+')':'')),
+      chip(p.final),
+      v==null?h('button',{className:'btn btn-ghost pyc-fix',style:{fontSize:12,marginLeft:'auto'},onClick:function(){var o={};o[p.id]=String(p.carry||'0');setEdit(o);}},'Change'):
+        h('span',{style:{display:'flex',gap:6,marginLeft:'auto'}},
+          h('input',{className:'pyc-in',type:'number',min:0,step:0.5,value:v,'aria-label':p.name+'’s days carried over',style:{width:70},onChange:function(e){var o={};o[p.id]=e.target.value;setEdit(o);}}),
+          h('button',{className:'btn pyc-save',disabled:busy||String(v).trim()==='',onClick:function(){save(p.id);}},'Save'),
+          h('button',{className:'btn btn-ghost',onClick:function(){setEdit({});}},'Cancel')));}),
+    msg&&h('div',{style:{fontSize:12,color:PS_C.muted,marginTop:6}},msg));
+}
 // ---- end PtoStrategyView ----
 // ---- MealHand (Meal Plan: on hand) — SHARED VERBATIM in docs/app.js and docs/dashboard-lite.html ----
 // On hand this week (filled from Shopping), what each dinner uses, Again / Skip / Made
@@ -7858,6 +7902,9 @@ function HaHsaCard(props) { var h = React.createElement, v = props.view, today =
     h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
       h('span', { style: { display: 'flex', gap: 8, alignItems: 'center' } }, h('span', { style: { fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 999, background: '#0f2a26', color: '#7fd8c6' } }, 'HSA'), h('span', { style: { fontSize: 15, fontWeight: 700, color: HA_C_.ink } }, 'Household')),
       h('span', { style: { fontSize: 12, color: HA_C_.faint } }, v.year + ' · ' + (v.coverage === 'family' ? 'family' : 'self-only') + ' coverage' + (v.accounts > 1 ? ' · ' + v.accounts + ' accounts' : ''))),
+    v.notSetUp ? h('div', { className: 'ha-setup', role: 'status', style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: '#ffd28a', background: '#2a2410', border: '1px solid #5a4a1a', borderRadius: 10, padding: '8px 10px' } },
+      h('span', { style: { flex: 1 } }, v.notSetUp + ' isn’t set up yet, so this is ' + v.year + ', finished.'),
+      props.onSetup ? h('button', { type: 'button', className: 'ha-setup-btn', onClick: props.onSetup, style: Object.assign({}, HA_BTN_, { background: HA_C_.gold, border: 0, color: '#1a1405', fontWeight: 700 }) }, 'Set up ' + v.notSetUp) : null) : null,
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
       h('span', { style: { fontSize: 11, fontWeight: 700, letterSpacing: '.08em', color: HA_C_.faint } }, 'BALANCE'),
       h('span', { className: 'ha-hsa-balance', style: { fontSize: 30, fontWeight: 700, color: HA_C_.ink, fontVariantNumeric: 'tabular-nums' } }, haUsd_(v.balance)),
@@ -7871,6 +7918,7 @@ function HaHsaCard(props) { var h = React.createElement, v = props.view, today =
       h('div', { className: 'ha-hsa-split', style: { display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12, color: HA_C_.muted } }, h('span', null, 'You ' + haUsd_(v.youSoFar || 0) + ' of ' + haUsd_(v.you)), h('span', null, (v.employerName || 'Employer') + ' ' + haUsd_(v.employerSoFar || 0) + ' of ' + haUsd_(v.employer))),
       h('span', { className: 'ha-hsa-pace', style: { fontSize: 12, color: HA_C_.muted } }, !v.started ? 'Starts January ' + v.year + ' · about ' + haUsd_(v.perPaycheck) + ' a paycheck from you' : v.paid >= v.perYear ? 'All ' + v.perYear + ' paychecks in' : v.paid + ' of ' + v.perYear + ' paychecks so far · ' + haUsd_(v.toCome) + ' still to come'),
       h('span', { className: 'ha-room', style: { fontSize: 13, fontWeight: 600, color: v.over ? '#ffb0b0' : '#8fe0a8' } }, v.over ? 'The plan is ' + haUsd_(v.over) + ' over the ' + haUsd_(v.limit) + ' limit for ' + v.year : v.room ? 'Planned ' + haUsd_(v.plan) + ' · ' + haUsd_(v.room) + ' of room left under the ' + haUsd_(v.limit) + ' limit' : 'Planned ' + haUsd_(v.plan) + ', the full ' + haUsd_(v.limit) + ' limit for ' + v.year),
+      v.limitNote ? h('span', { className: 'ha-limit-note', style: { fontSize: 12, color: '#ffb74d' } }, 'Using the ' + v.limitNote + ' (type it in Config when it’s announced).') : null,
       h('span', { style: { fontSize: 12, color: '#6f7fa6' } }, 'One limit for the household; HSA money never expires.')),
     props.updating ? h(HaUpdate, { id: v.ids[0], hsa: true, onSave: props.onSave, onCancel: props.onCancel }) :
     h('div', { style: { display: 'flex', gap: 8 } },
@@ -7897,7 +7945,7 @@ function HealthAcctTab(props) { var h = React.createElement;
     !fsa.length && !hsa && !(mode && mode.kind === 'form') ? h('span', { className: 'ha-none', style: { fontSize: 13, color: HA_C_.faint, lineHeight: 1.5 } }, 'No accounts yet. Add your FSA or HSA to see what’s left, by when, and how much room is left this year.') : null,
     fsa.map(function(f) { return h(HaFsaCard, { key: f.id, view: f, today: today, updating: mode && mode.kind === 'update' && mode.id === f.id,
       onUpdate: function() { setMode({ kind: 'update', id: f.id }); }, onEdit: function() { setMode({ kind: 'form', account: f.edit }); }, onSave: save, onCancel: function() { setMode(null); } }); }),
-    hsa ? h(HaHsaCard, { view: hsa, today: today, updating: mode && mode.kind === 'update' && mode.id === 'HSA',
+    hsa ? h(HaHsaCard, { view: hsa, today: today, updating: mode && mode.kind === 'update' && mode.id === 'HSA', onSetup: function() { setMode({ kind: 'form', account: null }); },
       onUpdate: function() { setMode({ kind: 'update', id: 'HSA' }); }, onEdit: function(a) { setMode({ kind: 'form', account: a }); }, onSave: save, onCancel: function() { setMode(null); } }) : null,
     data && fsa.length && !data.sheetLinked ? h('span', { className: 'ha-link-hint', style: { fontSize: 12, color: '#6f7fa6', lineHeight: 1.45 } }, 'To work the FSA balance out from your claims, share the FSA sheet with VERA’s Google account (Viewer is enough) and put its id in Config as fsa_sheet_id.') : null); }
 // ---- /HealthAcct ----
@@ -16204,9 +16252,9 @@ function BudgetTab(props){var h=React.createElement;
         apiGet(props.apiUrl,props.apiToken,{action:'set_config_value',key:'hsa_annual_'+x.year,value:n}).then(function(){setBusy(false);setHsaEdit(null);return load();}).catch(function(e){setBusy(false);flash(e.message);});};
       return h('div',{key:x.year,className:'bg-hsa-year',style:{display:'flex',alignItems:'center',gap:8,minHeight:40,flexWrap:'wrap'}},h('span',{style:{fontSize:14,minWidth:44}},x.year),
         on?h('input',{type:'number',min:0,step:'any',className:'bg-hsa-input','aria-label':'HSA plan for '+x.year,value:hsaEdit.value,onChange:function(ev){setHsaEdit({year:x.year,value:ev.target.value});},style:Object.assign({minHeight:40,width:120,padding:'0 10px',borderRadius:8,background:BGC.deep,border:'1px solid '+BGC.br,color:BGC.txt,fontSize:14},num)}):
-          h('span',{style:Object.assign({fontSize:14},num)},x.annual!=null?bgMoney_(x.annual)+' a year':'not set'),
+          h('span',{className:'bg-hsa-val',style:Object.assign({fontSize:14},num)},x.annual!=null?bgMoney_(x.annual)+' a year':'not set up yet'),
         on?h('button',{type:'button',className:'bg-hsa-save',onClick:save,disabled:busy,style:Object.assign(btn(true),{minHeight:40})},'Save'):
-          h('button',{type:'button',className:'bg-hsa-edit','aria-label':'Edit HSA plan for '+x.year,onClick:function(){setHsaEdit({year:x.year,value:x.annual!=null?String(x.annual):''});},style:Object.assign(btn(false),{minHeight:40})},'Edit'));})):null;
+          h('button',{type:'button',className:'bg-hsa-edit','aria-label':'Edit HSA plan for '+x.year,onClick:function(){setHsaEdit({year:x.year,value:x.annual!=null?String(x.annual):''});},style:Object.assign(btn(false),{minHeight:40})},x.annual!=null?'Edit':'Set up '+x.year));})):null;
   var sPay=section('paychecks','1','Paychecks',P.map(function(p){return p.name+' '+bgMoney_(p.netPer)+' × '+p.perMonth;}).join(' · ')+((model.shared.pay||[]).length?' · '+bgMoney_(c.people.reduce(function(s,p){return s+p.fromPay;},0),true)+' shared from pay':''),
     [tbl(['Per paycheck'].concat(P.map(function(p){return p.name;})),payRows,null,'bg-pay'),hsaEditor]);
   // ---- 2. Bills ----
@@ -17799,6 +17847,7 @@ function App() {
         )}
         {plan && plan.top.length > 0 && <LiteTopRow items={plan.top} active={activeTab} onGo={id => setActiveTab(id)} />}
         {activeTab === 'all' && <LiteAllView onOpen={setActiveTab} status={status} plan={plan} />}
+        {activeTab === 'overview' && <PtoYearClose apiUrl={apiUrl} apiToken={apiToken} me="victoria" />}
         {activeTab === 'overview' && <PtoStrategyView apiUrl={apiUrl} apiToken={apiToken} compact={true} me="victoria" />}
 
         {activeTab === 'chat' && (

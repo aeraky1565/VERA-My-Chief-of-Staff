@@ -62,18 +62,65 @@ function haDays_(a, b) {
   return Math.round((p(b) - p(a)) / 86400000);
 }
 
-/** The limits for a plan year, with Config overrides. */
+// The Config rows that hold each limit, per year: <key>_<year>. Config is the one place to type
+// them; HA_LIMITS_ above only fills a year Config doesn't have (and seeds Config, haSeedLimits_).
+var HA_LIMIT_KEYS_ = { fsa: 'fsa_limit', carry: 'fsa_carryover', hsaSelf: 'hsa_limit_self', hsaFamily: 'hsa_limit_family' };
+
+/**
+ * Pure: the limits for a plan year. Each comes from the newest year at or before the plan year that
+ * has it: a Config row (<key>_<year>) first, else HA_LIMITS_. from: the year each came from, so a
+ * figure carried from an older year can say so ("2026 limit, 2027 not set"); missing: the fields
+ * the plan year itself doesn't have yet. paychecks: hsa_paychecks_per_year_<year>, else
+ * hsa_paychecks_per_year.
+ */
 function haLimits_(year, cfg) {
-  var years = Object.keys(HA_LIMITS_).map(Number).sort(function(a, b) { return a - b; });
-  var upTo = years.filter(function(y) { return y <= year; });
-  if (!upTo.length) upTo = [years[0]];
-  var out = {};
-  ['fsa', 'carry', 'hsaSelf', 'hsaFamily'].forEach(function(k) {
-    for (var i = upTo.length - 1; i >= 0; i--) { if (HA_LIMITS_[upTo[i]][k] != null) { out[k] = HA_LIMITS_[upTo[i]][k]; return; } }
+  cfg = cfg || {};
+  year = Number(year);
+  var out = { from: {}, missing: [] };
+  Object.keys(HA_LIMIT_KEYS_).forEach(function(k) {
+    var best = null, bestYear = null;
+    Object.keys(cfg).forEach(function(key) {
+      var m = new RegExp('^' + HA_LIMIT_KEYS_[k] + '_(\\d{4})$').exec(key);
+      if (!m || Number(m[1]) > year) return;
+      var n = haMoney_(cfg[key]);
+      if (!isNaN(n) && n > 0 && (bestYear == null || Number(m[1]) > bestYear)) { best = n; bestYear = Number(m[1]); }
+    });
+    Object.keys(HA_LIMITS_).forEach(function(y) {
+      y = Number(y);
+      var v = HA_LIMITS_[y][k];
+      if (v == null || y > year) return;
+      if (bestYear == null || y > bestYear) { best = v; bestYear = y; }
+    });
+    if (best == null) {   // nothing at or before the plan year: the oldest known figure
+      var ys = Object.keys(HA_LIMITS_).map(Number).sort(function(a, b) { return a - b; }).filter(function(y) { return HA_LIMITS_[y][k] != null; });
+      if (ys.length) { best = HA_LIMITS_[ys[0]][k]; bestYear = ys[0]; }
+    }
+    if (best != null) { out[k] = best; out.from[k] = bestYear; }
+    if (bestYear !== year) out.missing.push(HA_LIMIT_KEYS_[k] + '_' + year);
   });
-  var o = function(key, field) { var n = haMoney_((cfg || {})[key + '_' + year]); if (!isNaN(n) && n > 0) out[field] = n; };
-  o('fsa_limit', 'fsa'); o('fsa_carryover', 'carry'); o('hsa_limit_self', 'hsaSelf'); o('hsa_limit_family', 'hsaFamily'); o('hsa_paychecks_per_year', 'paychecks');
+  var pc = haMoney_(cfg['hsa_paychecks_per_year_' + year]);
+  if (isNaN(pc) || pc <= 0) pc = haMoney_(cfg['hsa_paychecks_per_year']);
+  if (!isNaN(pc) && pc > 0) out.paychecks = pc;
   return out;
+}
+
+/** Pure: "2026 limit, 2027 not set" when a figure is carried from an older year; '' otherwise. */
+function haLimitNote_(lim, field, year) {
+  var f = lim && lim.from && lim.from[field];
+  return f && Number(f) !== Number(year) ? f + ' limit, ' + year + ' not set' : '';
+}
+
+/** Writes HA_LIMITS_ into Config rows that don't exist yet, so every limit is in one place. → rows added. */
+function haSeedLimits_() {
+  var cfg = getConfigValues() || {}, added = [];
+  Object.keys(HA_LIMITS_).forEach(function(y) {
+    Object.keys(HA_LIMIT_KEYS_).forEach(function(k) {
+      var v = HA_LIMITS_[y][k], key = HA_LIMIT_KEYS_[k] + '_' + y;
+      if (v == null || String(cfg[key] == null ? '' : cfg[key]).trim() !== '') return;
+      try { setConfigRow_(key, v); added.push(key); } catch (e) {}
+    });
+  });
+  return added;
 }
 
 /**
@@ -219,8 +266,17 @@ function webGetHealthAccounts_() {
   });
   var hsaRows = accts.filter(function(a) { return a.type === 'HSA'; });
   var hsaYear = hsaRows.reduce(function(y, a) { return Math.max(y, a.year); }, 0);
-  var hsa = haHsaView_(hsaRows.filter(function(a) { return a.year === hsaYear; }), today, haLimits_(hsaYear, cfg));
-  return { ok: true, today: today, fsa: fsa, hsa: hsa, sheetLinked: !!String(cfg['fsa_sheet_id'] || '').trim(), limits: haLimits_(Number(today.slice(0, 4)), cfg) };
+  var hsaLim = haLimits_(hsaYear, cfg);
+  var hsa = haHsaView_(hsaRows.filter(function(a) { return a.year === hsaYear; }), today, hsaLim);
+  var ty = Number(today.slice(0, 4));
+  if (hsa) {
+    hsa.limitNote = haLimitNote_(hsaLim, hsa.coverage === 'family' ? 'hsaFamily' : 'hsaSelf', hsaYear);
+    // In a new year with no HSA row for it yet, the card shows last year (complete) and says
+    // this year isn't set up, instead of showing last year as if it were current.
+    if (hsaYear < ty) hsa.notSetUp = ty;
+  }
+  fsa.forEach(function(v) { v.limitNote = haLimitNote_(haLimits_(v.year, cfg), 'fsa', v.year); });
+  return { ok: true, today: today, fsa: fsa, hsa: hsa, sheetLinked: !!String(cfg['fsa_sheet_id'] || '').trim(), limits: haLimits_(ty, cfg) };
 }
 
 /** A row from request params, in HEALTH_ACCOUNT_HEADERS order. */

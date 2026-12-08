@@ -90,7 +90,7 @@ Two dashboards share one backend: the full dashboard (`docs/index.html`, built f
 |------|------------------|
 | **Home** | Two columns on a computer, one on a phone (see below) |
 | **Chat · Flags · Tasks · Projects** | Conversational chat (also Slack #vera-chat); flags with urgency; VERA + Google Tasks; projects VERA drafts (shown only while active) |
-| **PTO Planner** | Ahmed / Victoria balances, pace and clear windows · Victoria's balance in hours (#264): the balance entered in Config › Time off as of its date, plus 6.6 h on the 6th and 20th (Config `victoria_pto_accrual_hours`, `victoria_pto_accrual_days`), less vacation taken since; the next accrual and the year end; until the balance is entered, it asks for it · 📅 Next year: the PTO plan (#248); switched to the current year, it marks PTO taken (solid) and booked ahead (outlined) with initials, and the budget runs from the allowance through Taken so far and Booked ahead to today's balance |
+| **PTO Planner** | Ahmed / Victoria balances, pace and clear windows · Victoria's balance in hours (#264): the balance entered in Config › Time off as of its date, plus 6.6 h on the 6th and 20th (Config `victoria_pto_accrual_hours`, `victoria_pto_accrual_days`), less vacation taken since; the next accrual and the year end; until the balance is entered, it asks for it · 📅 Next year: the PTO plan (#248); switched to the current year, it marks PTO taken (solid) and booked ahead (outlined) with initials, and the budget runs from the allowance through Taken so far and Booked ahead to today's balance · **The year turns over by itself** (PTOYear.js): the year always comes from today's date, for both of you, and VERA writes `pto_year` / `victoria_pto_year` so you can see it. On Jan 1 (or the first PTO load of the new year) the old year is closed: Ahmed carries his allowance + what he carried in − what he used into `pto_rollover_days`; Victoria carries her Dec 31 balance up to `victoria_pto_max_carryover` days into `victoria_pto_rollover_days`, and her balance restarts on Dec 31 at that number. Through January a "2026 final" card shows each carryover, Provisional while VERA re-works it each night (late-logged December days count), Final once you change it or on Feb 1. In December the card offers **Preview year close** (nothing saved). 📅 Next year shows this year and next, and opens on this year January–June and next year from July |
 | **Travel** | Plan (Trip Ideas, ARIA) · Trips (My Trips with summary, readiness, packing, luggage, leaving home, emails; Itinerary) · Places (Countries, Bucket List) · Travelers (Profiles, Our bags, Gifts) |
 | **Finances** | Overview (Summary + quarterly check-in) · Day to day (Budget + What-if, Bills & cashflow, Groceries + receipt runs, Phone plan) · Long term (Net worth, Goals, Planned Purchases, FSA & HSA) · Paperwork (Accounts, Cards, Contracts, Tax) |
 | **Shopping · Home Front** | Store lists with Done shopping · House (household, steward, vehicles, neighbourhood, leaving home), Chores, Kitchen (meal plan, recipes, pantry, takeouts), Hosting, Savings |
@@ -4228,6 +4228,8 @@ Trips in Google Calendar should use the prefix `TRIP:` in the event title. VERA'
 
 ## Finance Module
 
+**New year, set up by you (YearSetup.js).** From Dec 1 the nightly writes one flag, "Set up <next year>", listing what only you can type: the FSA/HSA limits (`fsa_limit_<y>` …), the HSA plan (`hsa_annual_<y>`), and Ramadan's start date when `HP_RAMADAN_STARTS_` runs out. Until a limit is typed, the newest earlier one is used and the card says "2026 limit, 2027 not set". Budget keeps last year's HSA plan until `hsa_annual_<y>` is set (its HSA editor shows "not set up yet" and **Set up <year>**), and in January the HSA card shows last year, finished, with "2027 isn't set up yet" and **Set up 2027** until a 2027 account row exists. Goals open on this year from Jan 1, with year chips for other years; through January last year's goals sit under the board with how each ended, for a review.
+
 ### Transactions Sheet
 
 Financial transaction data lives in a **separate** Google Sheet (not a tab in Life OS), identified by the Config row `transactions_sheet_id`. Data format matches the Empower CSV export: Date, Account, Description, Category, Tags, Amount. This separation keeps sensitive financial data isolated from the main Life OS sheet.
@@ -4732,7 +4734,12 @@ Add these rows to the `Config` tab (`Setting` | `Value`). All keys are read via 
 | `skip_calendars` | `Holidays in United States` | Calendar | Comma-separated calendar names to ignore |
 | `calendar_label:CalName` | — | Calendar | Custom label for a specific calendar (e.g. `calendar_label:Ahmed \| personal`) |
 | `pto_vacation_days` | `20` | PTO | Annual vacation allocation (days) |
-| `pto_rollover_days` | `0` | PTO | Days carried over from prior year |
+| `pto_rollover_days` | `0` | PTO | Days carried over from prior year. VERA writes it at the year close (PTOYear.js) and checks it again each night through January; a number you type is final |
+| `pto_year` / `victoria_pto_year` | this year | PTO | Written by VERA so you can see which year it is on. Never read: the PTO year always comes from today's date |
+| `victoria_pto_rollover_days` | `0` | PTO | Days Victoria carried into this year (written at the year close, like Ahmed's) |
+| `victoria_pto_max_carryover` | `0` | PTO | The most days Victoria may carry into a new year. `0`: none; blank: no limit |
+| `fsa_limit_<year>`, `fsa_carryover_<year>`, `hsa_limit_self_<year>`, `hsa_limit_family_<year>` | built-in for 2026–27 | Finance | The FSA/HSA limits, one row per year. The built-in figures are copied in once; a year without its own row uses the newest earlier one, labelled "2026 limit, 2027 not set" |
+| `hsa_paychecks_per_year` (or `_<year>`) | `26` | Finance | HSA paychecks a year; the per-year row wins |
 | `pto_personal_hours` | `48` | PTO | Annual personal time (hours) |
 | `pto_buffer_days` | `3` | PTO | Reserve days held back from planning suggestions |
 | `weather_location` | `` | Weather | City name for weather ticker (e.g. `Austin, TX`) |
@@ -5234,6 +5241,8 @@ Career writes are POST actions (`body.action`): `career_save_constraints` (write
 | `trip_orphans` | — | Trip IDs: the keys that name no trip, rows per tab, VERA's guess, the trips to pick from, and whether you can fix them (read only) |
 | `script_props` | — | Owner only: every Script Property by name (never a value), grouped, each with what it is and where it belongs |
 | `pto_strategy` | `year` (optional) | The PTO plan for this year or next: picks, budget, the accrual check, Use it before Dec 31, strategies and settings |
+| `pto_close` | `preview` (optional) | January: last year's close per person (carry, Provisional/Final, Victoria's limit). December, or `preview=1`: what the close would carry and write, nothing saved. Otherwise `mode: 'none'` |
+| `pto_close_set` (POST) | `person`, `carry` | Sets last year's carryover by hand (final). For Victoria her Dec 31 balance follows |
 | `pto_strategy_settings` (POST) | `preset`, `overrides`, `reset` | Save the strategy and Advanced settings (Config `pto_strategy`), then re-plan |
 | `pto_plan_accept` / `pto_plan_skip` / `pto_plan_remove` (POST) | `id`, `year` | Accept a break (VERA calendar + PTO Plan tab), skip or bring it back, take it off again |
 | `pto_plan_follow` (POST) | `id`, `what` (`away` / `trip`), `on` | Away mode on the break's first day, or a pencilled trip in My Trips |

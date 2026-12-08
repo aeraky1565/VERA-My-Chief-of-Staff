@@ -316,8 +316,12 @@ function bgWithHsa_(model, cfg, year) {
     var d = p.deductions.filter(function(x) { return BG_HSA_RX_.test(x.name); })[0];
     if (!d) return false;
     var perYear = p.perYear || (p.perMonth || 1) * 12;
+    // The plan waits for the new year to be set up: until hsa_annual_<this year> is filled in,
+    // last year's plan stays in use and setupYear says which year still needs it.
+    var y = Number(year), setup = null;
+    if (num(y) == null && num(y - 1) != null) { setup = String(y); y = y - 1; }
     model.hsa = { person: p.key, name: p.name, key: d.key, line: d.name, per: d.per, perYear: perYear, sheetAnnual: bgRound_(d.per * perYear),
-      year: String(year), plan: num(year), nextYear: String(Number(year) + 1), next: num(Number(year) + 1) };
+      year: String(y), plan: num(y), nextYear: String(y + 1), next: num(y + 1), setupYear: setup };
     return true;
   });
   return model;

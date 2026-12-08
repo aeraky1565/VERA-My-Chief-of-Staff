@@ -509,7 +509,9 @@ function createSheetTabs(ss) {
     // Add rows like: calendar_label:Victoria       | household partner
     // PTO settings
     ['pto_vacation_days',      '20'],  // annual vacation allocation (days)
-    ['pto_rollover_days',      '0'],   // days carried over from prior year (Issue #49)
+    ['pto_rollover_days',      '0'],   // days carried over from prior year (Issue #49); VERA writes it at the year close
+    ['victoria_pto_rollover_days', '0'],   // the same for Victoria
+    ['victoria_pto_max_carryover', '0'],   // the most days Victoria may carry into a new year (blank: no limit)
     ['pto_personal_hours',     '48'],  // annual personal time (hours)
     ['pto_buffer_days',        '3'],   // reserve days held back from planning
     ['pto_accrual_day',        '16'],  // day of month the monthly vacation accrual posts (Jan-Oct)
@@ -4364,7 +4366,10 @@ function addPTOConfig() {
     ['pto_rollover_days',          '0'],    // days carried over from prior year
     ['pto_buffer_days',            '3'],    // reserve days held back from planning
     ['pto_accrual_day',            '16'],   // day of month the monthly vacation accrual posts (Jan-Oct)
-    ['pto_year',                   String(new Date().getFullYear())],
+    ['pto_year',                   String(new Date().getFullYear())],   // written by VERA: the year it's on (never read)
+    ['victoria_pto_year',          String(new Date().getFullYear())],   // the same, for Victoria
+    ['victoria_pto_rollover_days', '0'],    // days Victoria carried into this year (VERA writes it at the year close)
+    ['victoria_pto_max_carryover', '0'],    // the most days Victoria may carry into a new year (blank: no limit)
     // pto_-prefixed: readPTOConfig_ only reads pto_* keys (these were written bare, and ignored).
     // The values match readPTOConfig_'s defaults, so seeding changes nothing until edited.
     ['pto_gap_calendars',          'Verizon Calendar,AE&VV - Our Joint Chaos'],

@@ -546,7 +546,7 @@ function ptsPerson_(p, year, today) {
       (res.holidays || []).forEach(function(h) { holidays[h.date] = h.label; });
       (res.events || []).forEach(function(ev) { booked.push([ev.startDate, ev.endDate]); bookedDays += ev.type === 'PTO-Personal' ? (ev.hours || 0) / 8 : (ev.weekdays || 0); });
       usage = ptsUsage_(res.events);
-      if (year === cfg.year) { var stats = computePTOStats_(res, cfg, new Date()); remVac = stats.remaining.vacationDays; remPersH = stats.remaining.personalHours; }
+      if (year === Number(today.slice(0, 4))) { var stats = computePTOStats_(res, cfg, new Date()); remVac = stats.remaining.vacationDays; remPersH = stats.remaining.personalHours; }
     } catch (e) { Logger.log('pto_strategy: ' + p.name + '’s work calendar couldn’t be read for ' + year); }
     got = { holidays: holidays, booked: booked, bookedDays: bookedDays, remVac: remVac, remPersH: remPersH, usage: usage };
     try { cache.put(key, JSON.stringify(got), 21600); } catch (e) {}
@@ -560,7 +560,7 @@ function ptsPerson_(p, year, today) {
   var annual = cfg.vacationDays, capCarry = null, accrual = null;
   var capFor = function(y) { return annual * ((y + '-01-01') > ACCRUAL_CAP_SWITCH_DATE_ ? 1.25 : 1.5); };
   if (p.id === 'ahmed') { accrual = { annual: annual, day: cfg.accrualDay || 16, cap: capFor(year) }; capCarry = Math.floor(capFor(year + 1) - annual / 10); }
-  else { var mc = Number((getConfigValues() || {}).victoria_pto_max_carryover); if (isFinite(mc) && mc > 0) capCarry = mc; }
+  else capCarry = cfg.maxCarryover == null ? null : cfg.maxCarryover;   // blank: no limit; 0: nothing carries
   return { cfg: cfg, holidays: ptsAssumedHolidays_(p.id, year), assumed: assumed, booked: got.booked, bookedDays: got.bookedDays,
     remVac: got.remVac, remPersH: got.remPersH, usage: got.usage || { taken: 0, ahead: 0 }, capCarry: capCarry, accrual: accrual };
 }
@@ -604,9 +604,10 @@ function ptsInputs_(year, today, st) {
     var carry = 0, vacation = cfg.vacationDays, personal = Math.floor((cfg.personalHours || 0) / 8), taken = null, ahead = null;
     // The current year starts from the allowance, then what's taken and booked ahead comes off,
     // landing on the balance the PTO tab shows today.
-    if (year === cfg.year) { carry = cfg.rolloverDays || 0; personal = Math.round((cfg.personalHours || 0) / 8 * 10) / 10; taken = v.usage.taken; ahead = v.usage.ahead; }
-    else if (year === cfg.year + 1) {
-      var now = ptsPerson_(p, cfg.year, today);
+    var ty = Number(today.slice(0, 4));   // this year, from the date (never from Config)
+    if (year === ty) { carry = cfg.rolloverDays || 0; personal = Math.round((cfg.personalHours || 0) / 8 * 10) / 10; taken = v.usage.taken; ahead = v.usage.ahead; }
+    else if (year === ty + 1) {
+      var now = ptsPerson_(p, ty, today);
       var left = now.remVac != null ? now.remVac : 0;
       carry = now.capCarry == null ? Math.max(0, left) : Math.max(0, Math.min(left, now.capCarry));
     }
@@ -623,8 +624,8 @@ function ptsInputs_(year, today, st) {
   return { year: year, today: today, settings: st, people: people, locked: locked, pencilled: ptsPencilled_(today), saved: saved };
 }
 
-/** Which year the subtab shows by default: next year from October on. */
-function ptsDefaultYear_(today) { var y = Number(today.slice(0, 4)); return Number(today.slice(5, 7)) >= 10 ? y + 1 : y; }
+/** Which year the subtab opens on: this year from January to June, next year from July on. */
+function ptsDefaultYear_(today) { var y = Number(today.slice(0, 4)); return Number(today.slice(5, 7)) >= 7 ? y + 1 : y; }
 
 /** This year's leftovers card. */
 function ptsUseItCard_(today, st) {

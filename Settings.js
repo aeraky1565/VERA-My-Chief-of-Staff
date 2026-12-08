@@ -163,6 +163,8 @@ var VERA_STATE_BUNDLES_ = {
                       // Away mode (Away.js, #246): the manual switch, when it began, and what it held.
                       'AWAY_MANUAL', 'AWAY_UNTIL', 'AWAY_TRIP', 'AWAY_ENDED_TRIP', 'AWAY_STARTED', 'AWAY_HELD', 'AWAY_BACK'],
   // + how many suggestions in a row you deleted, and until when VERA holds back (PTO.js).
+  // The PTO year close per person (PTOYear.js): last year closed, what VERA wrote, final yet.
+  PTO_YEAR:          ['PTO_CLOSE'],
   PTO_BUFFER:        ['PTO_BUFFER_EVENT_ID', 'PTO_BUFFER_EVENT_DATE', 'PTO_BUFFER_DECLINED_UNTIL', 'PTO_BUFFER_DECLINES', 'PTO_BUFFER_BACKOFF_UNTIL'],
   // Notifications (Notify.js, #250): the day's counts, yesterday's, what waits for the email,
   // the movement slots sent today, whether today is a day off, the check-ins sent today.

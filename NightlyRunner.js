@@ -112,6 +112,7 @@ function nightlySteps_() {
     S('mpSyncNudges_', 3, function() { mpSyncNudges_(); }),
     S('projSyncOverdueFlags_', 3, function() { projSyncOverdueFlags_(); }),
     S('haSyncFlags_', 3, function() { haSyncFlags_(); }),
+    S('checkYearSetup_', 3, function() { checkYearSetup_(); }),   // YearSetup.js: December's "Set up next year" flag
     S('flightChangesSyncFlags_', 3, function() { flightChangesSyncFlags_(); }),
     S('myTripsSyncFlags_', 3, function() { myTripsSyncFlags_(); }),
     S('ppSyncFlags_', 3, function() { ppSyncFlags_(); }),

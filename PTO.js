@@ -84,8 +84,10 @@ function readPTOConfig_() {
     veraCalendarName:  raw['vera_calendar']       || 'Vera',
     vacationDays:      parseInt(raw['vacation_days']  || '20', 10),
     personalHours:     parseInt(raw['personal_hours'] || '48', 10),
-    year:              parseInt(raw['year'] || String(new Date().getFullYear()), 10),
-    rolloverDays:      parseInt(raw['rollover_days']  || '0',  10),
+    // The year comes from today's date (PTOYear.js), never from Config: VERA writes pto_year
+    // so you can see which year it is on, and a stale row can't hold the tab on an old year.
+    year:              typeof ptoYearNow_ === 'function' ? ptoYearNow_() : new Date().getFullYear(),
+    rolloverDays:      parseFloat(raw['rollover_days']  || '0') || 0,
     bufferDays:        parseInt(raw['buffer_days']    || '3',  10),
     // Day of month Verizon posts the monthly vacation accrual (Jan-Oct only).
     // Override per household with pto_accrual_day in Config; a row there wins
@@ -155,8 +157,10 @@ function readVictoriaPTOConfig_() {
     veraCalendarName:  raw['vera_calendar']       || shared['vera_calendar'] || 'Vera',
     vacationDays:      parseInt(raw['vacation_days']  || '15', 10),
     personalHours:     parseInt(raw['personal_hours'] || '0',  10),
-    year:              parseInt(raw['year'] || shared['year'] || String(new Date().getFullYear()), 10),
-    rolloverDays:      parseInt(raw['rollover_days']  || '0',  10),
+    year:              typeof ptoYearNow_ === 'function' ? ptoYearNow_() : new Date().getFullYear(),   // from the date, as Ahmed's (PTOYear.js)
+    rolloverDays:      parseFloat(raw['rollover_days']  || '0') || 0,
+    // The most days she may carry into a new year: blank means no limit, 0 means none.
+    maxCarryover:      typeof ptoMaxCarry_ === 'function' ? ptoMaxCarry_(raw['max_carryover']) : null,
     bufferDays:        parseInt(raw['buffer_days']    || '3',  10),
     // #264: she accrues vacation in hours on set days of the month, from a balance you enter.
     accrualHours:      parseFloat(raw['accrual_hours'] || '6.6'),
@@ -307,11 +311,11 @@ function setVictoriaPTOBufferRemaining_(newVal) {
 /**
  * Writes an arbitrary key/value pair to the Config tab (creates the row if
  * missing, overwrites if present). Generic version of the pattern above —
- * used by checkPTOYearRollover_() to write both pto_year and
- * pto_rollover_days without a dedicated function per key.
+ * used by the year close (PTOYear.js) to write the year rows and the
+ * rollover rows without a dedicated function per key.
  */
 function setPTOConfigValue_(key, value) {
-  setConfigRow_(key, value);   // locked, Settings.js (#242)
+  setConfigRow_(key, value);   // locked, Settings.js (#242); it also clears the PTO row memo
 }
 
 // ---- Calendar helpers -------------------------------------------------------
@@ -2083,45 +2087,13 @@ function writeVERARecommendations_(stats, cfg, ss, memory) {
 }
 
 /**
- * checkPTOYearRollover_()
- * Called from nightlyRun() before writePTOSnapshot_(). Ahmed only — Victoria's
- * PTO profile is a separate, independently-configured pool with no rollover
- * concept tied to this. Advances pto_year and recomputes pto_rollover_days
- * once the real calendar year has moved past cfg.year, so the dashboard and
- * the burn-down/accrual-cap math never run against a stale year.
- *
- * Rollover = (prior year's annual allocation + prior year's own rollover)
- * minus what was actually used that year, floored at 0. Not truncated by the
- * accrual cap — per Verizon's own policy, existing earned balance is never
- * reduced or taken away, the cap only blocks *further* accrual while over it.
- *
- * The `nowYear <= cfg.year` check doubles as the "already processed" guard:
- * once pto_year is written forward, this is a no-op until the calendar year
- * advances again — no separate marker needed.
+ * checkPTOYearRollover_() — the nightly step (name kept for the Run Log and Feature Flags).
+ * Writes this year into pto_year / victoria_pto_year, closes any year not closed yet for
+ * Ahmed and Victoria, and keeps last year's carryover up to date through January.
+ * The work is in PTOYear.js (ptoYearTick_).
  */
 function checkPTOYearRollover_() {
-  var cfg     = readPTOConfig_(); // cfg.year is still the OUTGOING year here
-  var nowYear = new Date().getFullYear();
-  if (nowYear <= cfg.year) return;
-
-  var priorEvents  = getPTOEvents_(cfg).events; // scoped to cfg.year, Jan 1 - Dec 31
-  var usedVacDays  = 0;
-  priorEvents.forEach(function(ev) {
-    if (ev.type === 'Vacation') usedVacDays += ev.weekdays;
-  });
-
-  var priorTotal   = cfg.vacationDays + cfg.rolloverDays;
-  var newRollover  = Math.max(0, priorTotal - usedVacDays);
-
-  setPTOConfigValue_('pto_year', String(nowYear));
-  setPTOConfigValue_('pto_rollover_days', String(newRollover));
-
-  Logger.log('checkPTOYearRollover_: rolled ' + cfg.year + ' → ' + nowYear +
-    ' (used ' + usedVacDays + 'd of ' + priorTotal + 'd → rollover ' + newRollover + 'd)');
-  try {
-    sendSlackLog_('🎉 New vacation year: ' + nowYear + ' — rolled over ' +
-      newRollover + 'd from ' + cfg.year + '.');
-  } catch (e) {}
+  ptoYearTick_({ nightly: true });
 }
 
 // ---- Snapshot (nightly) ------------------------------------------------------
