@@ -12,6 +12,8 @@ const S = 'PTOStrategy.js', NODE = 'test_ptostrategy.js', UI = 'test_ptostrategy
 const one = (f, from, to) => b => ({ [f]: swap(b[f], from, to) });
 const ui = (from, to) => b => ({ 'docs/app.js': swap(b['docs/app.js'], from, to), 'docs/index.html': swap(b['docs/index.html'], from, to), 'docs/dashboard-lite.html': swap(b['docs/dashboard-lite.html'], from, to) });
 const CONTROLS = [
+  ['Upcoming Travel nested inside the Holidays card again', b => { const f = "h.label))))),(upcomingTravel||[]).length>0&&", t = "h.label)))),(upcomingTravel||[]).length>0&&", f2 = "React.createElement(DaysAway,{n:t.daysAway}))))));}", t2 = "React.createElement(DaysAway,{n:t.daysAway})))))));}";
+    return { 'docs/app.js': swap(swap(b['docs/app.js'], f, t), f2, t2), 'docs/index.html': swap(swap(b['docs/index.html'], f, t), f2, t2) }; }, 'test_ptoyear_ui.js'],
   ['the lite Time off card asks for the default (next) year again', ui("else if(compact)q.year=new Date().getFullYear();", ";"), 'test_ptoyear_ui.js'],
   ['the lite Time off card starts folded', ui("return localStorage.getItem('vera_lite_timeoff_open')!=='0';", "return localStorage.getItem('vera_lite_timeoff_open')==='1';"), 'test_ptoyear_ui.js'],
   ['PTO Events open by default again', b => { const f = "try{return localStorage.getItem(storeKey)==='1';}catch(e){return false;}", t = "try{return localStorage.getItem(storeKey)!=='0';}catch(e){return true;}"; return { 'docs/app.js': swap(b['docs/app.js'], f, t), 'docs/index.html': swap(b['docs/index.html'], f, t) }; }, 'test_ptoyear_ui.js'],

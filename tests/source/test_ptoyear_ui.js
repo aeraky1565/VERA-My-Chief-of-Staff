@@ -165,6 +165,13 @@ const sideways = page => page.evaluate(() => Array.from(document.querySelectorAl
       const at = re => titles.findIndex(t => re.test(t));
       check(L + ': PTO: no Upcoming Milestones', at(/Milestones/) === -1 && !/Wedding/.test(await text(page, '#yr')), titles.join(' | '));
       check(L + ': PTO: Remaining Company Holidays above Upcoming Travel', at(/Company Holidays/) !== -1 && at(/Company Holidays/) < at(/Upcoming Travel/), titles.join(' | '));
+      const nest = await page.evaluate(() => {
+        const secs = [...document.querySelectorAll('#yr .pto-section')];
+        const of = re => secs.find(s => re.test((s.querySelector('.pto-section-title') || {}).textContent || ''));
+        const hol = of(/Company Holidays/i), trv = secs.find(s => /Upcoming Travel/i.test(s.textContent) && !/Company Holidays/i.test(s.textContent));
+        return { nested: secs.filter(s => s.parentElement && s.parentElement.closest('.pto-section')).length, siblings: !!(hol && trv && hol.parentElement === trv.parentElement && !hol.contains(trv)) };
+      });
+      check(L + ': PTO: Holidays and Travel are separate cards, nothing nested', nest.nested === 0 && nest.siblings, JSON.stringify(nest));
       check(L + ': PTO: Events folded by default, with the count', /▸[\s\S]*PTO Events \(2026\)[\s\S]*1/i.test(await text(page, "#yr .pto-events")) && !/Beach/.test(await text(page, '#yr .pto-events')));
       await page.click('#yr .pto-events .pto-collapse-btn'); await wait(80);
       check(L + ': PTO: tapping opens the events, remembered', /Beach/.test(await text(page, '#yr .pto-events')) && (await page.evaluate(() => localStorage.getItem('vera_pto_events_open'))) === '1');
