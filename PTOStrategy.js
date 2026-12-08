@@ -843,6 +843,41 @@ function checkPTOStrategy_() {
   return { flags: Object.keys(wanted).length };
 }
 
+var PTS_MON_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var PTS_DOWN_ = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** Pure: "2027-01-15" → "Fri Jan 15". */
+function ptsNiceDate_(iso) {
+  var p = String(iso).split('-').map(Number);
+  return PTS_DOWN_[ptsDow_(iso)] + ' ' + PTS_MON_[p[1] - 1] + ' ' + p[2];
+}
+
+/** Pure: sorted dates → "Mon Dec 27 – Thu Dec 30" when they run day after day, else "Mon Dec 27, Wed Dec 29". */
+function ptsDateRun_(dates) {
+  if (dates.length === 1) return ptsNiceDate_(dates[0]);
+  var run = dates.every(function(d, i) { return !i || ptsDays_(dates[i - 1], d) === 1; });
+  return run ? ptsNiceDate_(dates[0]) + ' – ' + ptsNiceDate_(dates[dates.length - 1]) : dates.map(ptsNiceDate_).join(', ');
+}
+
+/**
+ * Pure: one break for the morning email, in plain words. → html, e.g.
+ * "<b>MLK weekend</b> · take <b>Fri Jan 15</b> off → <b>4 days off in a row</b>, Fri Jan 15 – Mon Jan 18 (both of you)"
+ */
+function ptsEmailLine_(c) {
+  var take = [];
+  Object.keys(c.pto || {}).forEach(function(k) { take = take.concat(c.pto[k]); });
+  take = take.filter(function(d, i, a) { return a.indexOf(d) === i; }).sort();
+  var who = c.who === 'joint' ? 'both of you' : c.who === 'ahmed' ? 'Ahmed' : c.who === 'victoria' ? 'Victoria' : '';
+  return '<b>' + ptsEsc_(c.label) + '</b> · take <b>' + (take.length ? ptsDateRun_(take) : 'no days') + '</b> off' +
+    (take.length > 1 ? ' (' + take.length + ' vacation days)' : '') +
+    ' → <b>' + c.days + ' days off in a row</b>, ' + ptsNiceDate_(c.start) + ' – ' + ptsNiceDate_(c.end) + (who ? ' (' + who + ')' : '');
+}
+
+/** Pure: this year's leftover days for one person, as a sentence. */
+function ptsUseItLine_(r) {
+  return ptsEsc_(r.name) + ' still has ' + r.total + ' vacation day' + (r.total === 1 ? '' : 's') + ' to use by Dec 31';
+}
+
 /** The morning email's section (Nov–Dec): the plan's open picks and this year's leftovers. → {html, text} or null */
 function ptsEmailSection_() {
   var today = ptsToday_(), m = today.slice(5, 7);
@@ -852,12 +887,10 @@ function ptsEmailSection_() {
   try {
     var inputs = ptsInputs_(y + 1, today, st);
     if (ptsPlanDue_(today, st.trigger, inputs.people)) ptsPlan_(inputs).picks.filter(function(c) { return c.status === 'suggested'; }).slice(0, 4).forEach(function(c) {
-      var take = []; Object.keys(c.pto).forEach(function(k) { take = take.concat(c.pto[k]); });
-      take = take.filter(function(d, i, a) { return a.indexOf(d) === i; }).sort();
-      lines.push('<b>' + ptsEsc_(c.label) + '</b>: take ' + take.length + ' day' + (take.length === 1 ? '' : 's') + ' (' + take[0] + (take.length > 1 ? ' to ' + take[take.length - 1] : '') + '), get ' + c.days + ' off');
+      lines.push(ptsEmailLine_(c));
     });
   } catch (e) {}
-  try { ptsUseItCard_(today, st).people.forEach(function(r) { if (r.total) lines.push('Still to use in ' + y + ': ' + ptsEsc_(r.name) + '’s ' + r.total + ' day' + (r.total === 1 ? '' : 's')); }); } catch (e) {}
+  try { ptsUseItCard_(today, st).people.forEach(function(r) { if (r.total) lines.push(ptsUseItLine_(r)); }); } catch (e) {}
   if (!lines.length) return null;
   var html = '<div style="margin:0 0 20px;padding:14px 16px;border:1px solid #e3e6ef;border-radius:8px;"><p style="margin:0 0 8px;font-size:15px;font-weight:600;color:#0d1b3e;">🌴 Time off</p><ul style="margin:0;padding-left:18px;font-size:14px;color:#333;">' +
     lines.map(function(l) { return '<li style="margin:0 0 4px;">' + l + '</li>'; }).join('') + '</ul></div>';

@@ -12,6 +12,8 @@ const S = 'PTOStrategy.js', NODE = 'test_ptostrategy.js', UI = 'test_ptostrategy
 const one = (f, from, to) => b => ({ [f]: swap(b[f], from, to) });
 const ui = (from, to) => b => ({ 'docs/app.js': swap(b['docs/app.js'], from, to), 'docs/index.html': swap(b['docs/index.html'], from, to), 'docs/dashboard-lite.html': swap(b['docs/dashboard-lite.html'], from, to) });
 const CONTROLS = [
+  ['the email says "get N off" again', one(S, "' → <b>' + c.days + ' days off in a row</b>, '", "', get ' + c.days + ' off, '"), NODE],
+  ['the email drops the span of days off', one(S, "ptsNiceDate_(c.start) + ' – ' + ptsNiceDate_(c.end) + ", ""), NODE],
   ['Upcoming Travel nested inside the Holidays card again', b => { const f = "h.label))))),(upcomingTravel||[]).length>0&&", t = "h.label)))),(upcomingTravel||[]).length>0&&", f2 = "React.createElement(DaysAway,{n:t.daysAway}))))));}", t2 = "React.createElement(DaysAway,{n:t.daysAway})))))));}";
     return { 'docs/app.js': swap(swap(b['docs/app.js'], f, t), f2, t2), 'docs/index.html': swap(swap(b['docs/index.html'], f, t), f2, t2) }; }, 'test_ptoyear_ui.js'],
   ['the lite Time off card asks for the default (next) year again', ui("else if(compact)q.year=new Date().getFullYear();", ";"), 'test_ptoyear_ui.js'],

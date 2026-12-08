@@ -319,5 +319,19 @@ console.log('\nthe year grid fills only days that cost PTO');
   check('…the same in lite (the shared block)', src(LITEJS, 'psFree_') === src(APPJS, 'psFree_') && LITEJS.indexOf("soft=(k==='l'||k==='p'||k==='w')&&psFree_(plan,iso)") !== -1);
 }
 
+console.log('\nthe morning email says it plainly');
+{
+  const one = P.ptsEmailLine_({ label: 'Martin Luther King Jr. weekend', who: 'joint', start: '2027-01-15', end: '2027-01-18', days: 4, pto: { ahmed: ['2027-01-15'], victoria: ['2027-01-15'] } });
+  check('one day: take Fri Jan 15 off → 4 days off in a row, Fri Jan 15 – Mon Jan 18 (both of you)',
+    one === '<b>Martin Luther King Jr. weekend</b> · take <b>Fri Jan 15</b> off → <b>4 days off in a row</b>, Fri Jan 15 – Mon Jan 18 (both of you)', one);
+  const many = P.ptsEmailLine_({ label: 'Christmas to New Year', who: 'joint', start: '2027-12-24', end: '2028-01-02', days: 10, pto: { ahmed: ['2027-12-27', '2027-12-28', '2027-12-29', '2027-12-30'], victoria: ['2027-12-27', '2027-12-28', '2027-12-29', '2027-12-30'] } });
+  check('several days: the run, how many vacation days, and the whole span', /take <b>Mon Dec 27 – Thu Dec 30<\/b> off \(4 vacation days\) → <b>10 days off in a row<\/b>, Fri Dec 24 – Sun Jan 2 \(both of you\)/.test(many), many);
+  const gap = P.ptsEmailLine_({ label: 'Two Fridays', who: 'victoria', start: '2027-06-04', end: '2027-06-13', days: 10, pto: { victoria: ['2027-06-04', '2027-06-11'] } });
+  check('days that aren’t a run are listed, and one person is named', /take <b>Fri Jun 4, Fri Jun 11<\/b> off \(2 vacation days\)/.test(gap) && /\(Victoria\)$/.test(gap), gap);
+  check('no "get N off" left', !/get \d+ off/.test(one + many + gap) && !/get ' \+ c\.days \+ ' off/.test(PTS));
+  check('leftovers as a sentence', P.ptsUseItLine_({ name: 'Victoria', total: 10 }) === 'Victoria still has 10 vacation days to use by Dec 31' && P.ptsUseItLine_({ name: 'Ahmed', total: 1 }) === 'Ahmed still has 1 vacation day to use by Dec 31');
+  check('the email uses them', /lines\.push\(ptsEmailLine_\(c\)\)/.test(PTS) && /lines\.push\(ptsUseItLine_\(r\)\)/.test(PTS));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
