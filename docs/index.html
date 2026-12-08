@@ -13167,9 +13167,11 @@ function GiftIdeasView({notes,people,ideas,dates,loading,busy,onAddPerson,onDele
   var jump=function(p){var el=typeof document!=='undefined'&&document.querySelector('.gi-card[data-person="'+String(p).replace(/"/g,'\\"')+'"]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start',behavior:'smooth'});};
   return h('div',{className:'gi'},
     (soon.length>0||(onOpenWishLists&&xn>=0&&xn<=30))&&h('div',{className:'gi-soon-wrap'},h('div',{className:'gi-lbl'},'Coming up · next 30 days'),h('div',{className:'gi-soon'},
-      soon.map(function(c){return h('button',{key:c.person,type:'button',className:'gi-occ','data-person':c.person,onClick:function(){jump(c.person);}},
-        h('b',null,c.person+' · '+(c.next.Label||c.occasion)),h('small',null,giDay_(c.next.nextDate)+' · '+(c.next.daysUntil===0?'today':'in '+c.next.daysUntil+' d')),h('span',{className:'gi-st '+c.stand},STAND[c.stand]));}),
-      onOpenWishLists&&xn>=0&&xn<=30&&h('button',{key:'xmas',type:'button',className:'gi-occ gi-occ-xmas',onClick:onOpenWishLists},h('b',null,'🎄 Christmas'),h('small',null,giDay_(xd.getFullYear()+'-12-25')+' · '+(xn===0?'today':'in '+xn+' d')),h('span',{className:'gi-st idea'},'On the Christmas lists ›')))),
+      // Christmas takes its place by date among the rest.
+      soon.map(function(c){return {d:c.next.daysUntil,c:c};}).concat(onOpenWishLists&&xn>=0&&xn<=30?[{d:xn,x:true}]:[]).sort(function(a,b){return a.d-b.d;}).map(function(o){
+        if(o.x)return h('button',{key:'xmas',type:'button',className:'gi-occ gi-occ-xmas',onClick:onOpenWishLists},h('b',null,'🎄 Christmas'),h('small',null,giDay_(xd.getFullYear()+'-12-25')+' · '+(xn===0?'today':'in '+xn+' d')),h('span',{className:'gi-st idea'},'On the Christmas lists ›'));
+        var c=o.c,lb=c.next.Label||c.occasion;return h('button',{key:c.person,type:'button',className:'gi-occ','data-person':c.person,onClick:function(){jump(c.person);}},
+        h('b',null,String(lb).toLowerCase().indexOf(String(c.person).toLowerCase())!==-1?lb:c.person+' · '+lb),h('small',null,giDay_(c.next.nextDate)+' · '+(c.next.daysUntil===0?'today':'in '+c.next.daysUntil+' d')),h('span',{className:'gi-st '+c.stand},STAND[c.stand]));}))),
     !order.length&&h('div',{className:'gi-dim'},'No one yet. Add the people you buy gifts for.'),
     h('div',{className:'gi-grid'},order.map(function(person){var all=byPerson[person]||[],open=all.filter(function(i){return !giGiven_(i);}),given=all.filter(giGiven_),next=giNext_(dates,person),last=giLast_(all),f=inputs[person]||{},more=!!extra[person];
       return h('div',{key:person,className:'gi-card','data-person':person},
