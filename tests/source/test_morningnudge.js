@@ -96,7 +96,7 @@ console.log('\nA killed run names the phase that killed it');
   check('…and non-fatally',
         /catch \(startErr\)/.test(BODY), 'a marker must never be able to break the email');
   check('the phases write the MORNING breadcrumb, not the nightly one',
-        /stepProp:\s*MORNING_STEP_PROP_/.test(BODY) &&
+        /stepProp:\s*T \? 'MORNING_TEST_STEP' : MORNING_STEP_PROP_/.test(BODY) &&
         /var MORNING_STEP_PROP_\s*=\s*'MORNING_STEP'/.test(CODE),
         'sharing NIGHTLY_STEP would have the morning email overwrite the night\'s death');
   check('the watchdog knows about both markers',

@@ -120,7 +120,7 @@ console.log('\nTEST sends write nothing that changes VERA');
 {
   const fnOf = (src, name) => { const i = src.indexOf('function ' + name + '('); let d = 0; for (let j = src.indexOf('{', i); j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) return src.slice(i, j + 1); } return ''; };
   const MN = fnOf(CODE, 'morningNudge');
-  check('the morning test skips the run log, the travel-day send and the start marker', /if \(!T\) \{ try \{ runLogStart_/.test(MN) && /if \(!T\) \{\s*try \{ checkAndSendTravelDayBriefings_/.test(MN) && /if \(!T\) \{\s*try \{\s*PropertiesService\.getScriptProperties\(\)\s*\.setProperty\('LAST_MORNING_START'/.test(MN));
+  check('the morning test skips the run log, the travel-day send and the start marker', /morningNudge\('test'\)/.test(SRC) && /if \(!T\) \{\s*try \{ checkAndSendTravelDayBriefings_/.test(MN) && /if \(!T\) \{\s*try \{\s*PropertiesService\.getScriptProperties\(\)\s*\.setProperty\('LAST_MORNING_START'/.test(MN));
   check('…goes even while the email is off, and never ends Away mode', /if \(!T && !isNotifEnabled_\('morning_briefing'\)\)/.test(MN) && /if \(!T && typeof awayCloseIfEnded_/.test(MN));
   check('…keeps its own breadcrumb', /stepProp: T \? 'MORNING_TEST_STEP' : MORNING_STEP_PROP_/.test(MN));
   check('…sends to you as TEST before anything is cleared', MN.indexOf("'TEST · ' + subject") !== -1 && MN.indexOf("'TEST · ' + subject") < MN.indexOf('notifHeldClear_()') && MN.indexOf('T.result = { ok: true, subject:') < MN.indexOf('awayBackClear_()'));

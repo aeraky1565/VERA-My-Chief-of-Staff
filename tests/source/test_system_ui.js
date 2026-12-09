@@ -78,7 +78,9 @@ const HEALTH = { ok: true, counts: { ok: 1, slow: 1, idle: 1, failing: 1 }, sour
     await clickTab('🕸️ Feature map'); await wait(200);
     check(L + ': Feature map is a Settings subtab (#254)', !!(await page.$('#sysprobe .fm')));
     await clickTab('🧪 Test'); await wait(200);
-    check(L + ': Test mounts the test emails panel', (await page.$('#sysprobe .test-emails')) !== null);
+    check(L + ': Test mounts the Tests page, on Overview', (await page.$('#sysprobe .tests-page')) !== null && !!(await page.$('#sysprobe .test-folder[data-f="overview"][aria-selected="true"]')));
+    await page.evaluate(() => document.querySelector('#sysprobe .test-folder[data-f="emails"]').click()); await wait(200);
+    check(L + ': …its Emails folder holds the test emails panel', (await page.$('#sysprobe .test-emails')) !== null);
     check(L + ': buttons big enough to tap', await page.$$eval('#sysprobe .vn-tile, #sysprobe .vn-chips .subtab-btn', ns => ns.every(n => n.getBoundingClientRect().height >= 36)));
     check(L + ': no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
     check(L + ': no page errors', errs.length === 0, errs.join(' | '));

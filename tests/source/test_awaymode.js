@@ -236,7 +236,7 @@ console.log('\nThe senders');
 {
   check('nothing escalates while away', /^\s*if \(typeof awayStatus_ === 'function' && awayStatus_\(\)\.on\) \{[^\n]*return; \}/m.test(fnSrc(CODE, 'escalateAgedFlags_').split('\n').slice(0, 4).join('\n')));
   const mn = fnSrc(CODE, 'morningNudge');
-  check('the morning email becomes the away edition', /if \(typeof awayStatus_ === 'function' && awayStatus_\(\)\.on\) \{\s*sendAwayEditionEmail_\(\);\s*return;\s*\}/.test(mn));
+  check('the morning email becomes the away edition', /if \(T \? T\.edition === 'away' : \(typeof awayStatus_ === 'function' && awayStatus_\(\)\.on\)\) \{\s*if \(T\) \{ T\.result = trSendAwayTest_\(\); return; \}\s*sendAwayEditionEmail_\(\);\s*return;\s*\}/.test(mn));
   check('trip days count as busy, not light', /capacity_inferred_mode: 'busy'/.test(fnSrc(CODE, 'inferCapacityMode_')) && !/capacity_inferred_mode: 'light'/.test(fnSrc(CODE, 'inferCapacityMode_')));
   check('the other senders hold too', /awayHolds_\('gym_checkin'\)/.test(REM) && /awayHolds_\('health_performance_insight'\)/.test(read('Wellness.js'))
         && /awayHolds_\('monthly_review'\)/.test(read('MonthlyReview.js')) && /awayHolds_\('weekly_trend_review'\)/.test(read('Memory.js')) && /awayHolds_\('email_admin'\)/.test(read('EmailAdmin.js')));

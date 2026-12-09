@@ -275,7 +275,8 @@ function webTestMorningSend_(e) {
   var edition = p.edition === 'away' ? 'away' : 'today';
   var t0 = Date.now();
   _MORNING_TEST_ = { edition: edition, result: null };
-  try { morningNudge(); } finally { var res = _MORNING_TEST_.result; _MORNING_TEST_ = null; }
+  // 'test' isn't a trigger event, so the Run Log leaves this run out.
+  try { morningNudge('test'); } finally { var res = _MORNING_TEST_.result; _MORNING_TEST_ = null; }
   if (!res) return { ok: false, error: 'VERA didn’t build the email. Check the log.' };
   if (res.ok === false) return { ok: false, error: res.error || 'The email wasn’t sent.' };
   if (res.empty) return { ok: true, empty: true, subject: '' };

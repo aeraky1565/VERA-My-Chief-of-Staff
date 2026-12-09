@@ -169,7 +169,7 @@ console.log('\nShown once');
 console.log('\nThe morning briefing');
 {
   const mn = fnSrc(CODE, 'morningNudge');
-  const iClose = mn.indexOf("if (typeof awayCloseIfEnded_ === 'function') awayCloseIfEnded_();"), iAway = mn.indexOf('sendAwayEditionEmail_();');
+  const iClose = mn.indexOf("if (!T && typeof awayCloseIfEnded_ === 'function') awayCloseIfEnded_();"), iAway = mn.indexOf('sendAwayEditionEmail_();');
   check('a switch whose date passed is closed before the away check', iClose !== -1 && iAway !== -1 && iClose < iAway);
   check('a morning with nothing to say sends the catch-up on its own', (mn.match(/if \(typeof sendAwayBackAlone_ === 'function'\) sendAwayBackAlone_\(\);\s*return;/g) || []).length === 1 && mn.indexOf('sendAwayBackAlone_()') > mn.indexOf('if (meIsEmpty_('));
   const iTasks = mn.indexOf("nightlyStep_(ctx, 'getOpenTasks'"), iSec = mn.indexOf("welcomeBack = awayBackSection_(openTasks);");

@@ -3729,8 +3729,8 @@ function getCapacityMode_() {
 var _MORNING_TEST_ = null;
 
 function morningNudge() {
+  try { runLogStart_('morningNudge', arguments[0]); } catch (rlErr) {}   // RunLog.js (a TEST passes 'test': not a scheduled run, so no row)
   var T = _MORNING_TEST_;
-  if (!T) { try { runLogStart_('morningNudge', arguments[0]); } catch (rlErr) {} }   // RunLog.js
   // Travel day briefing is independent — fires even if morning_briefing is disabled
   if (!T) {
     try { checkAndSendTravelDayBriefings_(); } catch (tdbErr) {
