@@ -178,9 +178,111 @@ function trPostTrip_(env) {
   return trItem_('post', 'Post-trip emails', 'the day after · two days after', next, c, { ai: true, group: 'emails' });
 }
 
+// ---- Slack & check-ins (release 2) ----------------------------------------------------
+
+/** Pure: minutes as "6:30 AM". */
+function trClock_(m) { var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (h < 12 ? 'AM' : 'PM'); }
+/** Pure: the next moment at the day's minute (minuteFor(date) → minutes), from now. → Date */
+function trNextMinute_(now, minuteFor) {
+  for (var i = 0; i < 8; i++) {
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    var m = minuteFor(d); d.setHours(Math.floor(m / 60), m % 60, 0, 0);
+    if (d > now) return d;
+  }
+  return null;
+}
+/** Pure: "tomorrow 6:30 AM" (to the minute). */
+function trWhenMin_(d, now) { var w = trWhen_(d, now); return w.replace(/\d+:00 (AM|PM)$/, trClock_(d.getHours() * 60 + d.getMinutes())); }
+
+/** Pure: what every Slack message needs — the app, its token, the channel, and replies coming back. */
+function trSlackChecks_(env, channelKey, label) {
+  var sl = env.slack || {}, out = [];
+  if (!sl.token) { out.push(trCheck_('bad', 'Slack isn’t connected: VERA has no bot token', 'conn')); return out; }
+  out.push(sl.authOk ? trCheck_('ok', 'VERA’s Slack app answers') : trCheck_('bad', 'VERA’s Slack app doesn’t answer' + (sl.authErr ? ': ' + sl.authErr : ''), 'conn'));
+  if (channelKey) out.push(sl[channelKey] ? trCheck_('ok', label + ' channel is set') : trCheck_('bad', 'No ' + label + ' channel is set', 'config'));
+  return out;
+}
+/** Pure: when VERA last got a tap back, as a check. Taps come back through the Slack app's Interactivity URL. */
+function trTapCheck_(env) {
+  var t = env.slack && env.slack.lastTap;
+  if (!t) return trCheck_('warn', 'VERA hasn’t seen a tap on any Slack button yet: send a test check-in and tap it');
+  var days = Math.floor((env.now - t) / 86400000);
+  return days > 14 ? trCheck_('warn', 'No tap has reached VERA in ' + days + ' days: send a test check-in and tap it')
+                   : trCheck_('ok', 'Taps reach VERA (last one ' + (days < 1 ? 'today' : days < 2 ? 'yesterday' : days + ' days ago') + ')');
+}
+/** Pure: which trigger runs the check-ins: the 15-minute one, else only the hourly check. */
+function trTickCheck_(env) {
+  if (env.triggers.checkFlightStatuses_) return trCheck_('ok', 'The 15-minute check runs it, to the minute');
+  if (env.triggers.hourlyCheck && !trCfgOff_(env.cfg, 'reminders_enabled', true)) return trCheck_('warn', 'Only the hourly check runs it: it can come up to an hour late', 'setup');
+  return trCheck_('bad', 'Nothing runs it: the 15-minute and hourly triggers are missing or off', 'setup');
+}
+
+function trCheckin_(env, which) {
+  var cfg = env.cfg, c = [], key = which === 'morning' ? 'morning_checkin' : 'gym_checkin';
+  var wd = env.checkinAt(which, false), we = env.checkinAt(which, true);
+  c.push(trTickCheck_(env));
+  if (which === 'morning' && trCfgOff_(cfg, 'wellness_log_enabled', true)) c.push(trCheck_('bad', 'wellness_log_enabled is false in Config', 'config'));
+  c.push(env.delivery(key) === 'off' ? trCheck_('bad', 'Notifications › ' + (which === 'morning' ? 'Morning check-in' : 'Gym check-in') + ' is Off', 'notifications')
+                                     : trCheck_('ok', 'Notifications › ' + (which === 'morning' ? 'Morning check-in' : 'Gym check-in') + ' is on'));
+  c = c.concat(trSlackChecks_(env, 'chat', '#vera-chat'));
+  if (env.holds(key)) c.push(trCheck_('warn', 'Away mode is on' + (env.away && env.away.until ? ' until ' + trDay_(env.away.until) : '') + ': it’s held till you’re back'));
+  c.push(trTapCheck_(env));
+  var next = trNextMinute_(env.now, function(d) { var w = d.getDay() === 0 || d.getDay() === 6; return which === 'morning' ? (w ? we : wd) : wd; });
+  var sched = which === 'morning' ? 'weekdays ' + trClock_(wd) + ' · weekends ' + trClock_(we) : 'every evening · ' + trClock_(wd);
+  return trItem_(which === 'morning' ? 'ci_morning' : 'ci_evening', which === 'morning' ? 'Morning check-in' : 'Evening check-in', sched, next ? trWhenMin_(next, env.now) : '', c, { group: 'slack' });
+}
+
+function trPushes_(env) {
+  var c = trSlackChecks_(env, 'notif', '#vera-notifications');
+  var sl = env.slack || {};
+  if (sl.token) c.push(sl.actNow ? trCheck_('ok', '#vera-act-now is set') : trCheck_('ok', '#vera-act-now isn’t set: act-now posts go to #vera-notifications'));
+  var cap = env.cap, sent = env.pushedToday;
+  c.push(sent >= cap ? trCheck_('warn', 'Today’s cap is reached (' + sent + ' of ' + cap + '): other pushes wait for tomorrow’s email, except travel, leaving home and act now')
+                     : trCheck_('ok', sent + ' of ' + cap + ' pushes sent today'));
+  if (env.quietNow) c.push(trCheck_('ok', 'Quiet hours now: pushes wait for the email, except travel, leaving home and act now'));
+  if (env.away && env.away.on) c.push(trCheck_('warn', 'Away mode is on: most pushes are held till you’re back'));
+  return trItem_('pushes', 'Pushes', 'act now · flags · movement · leaving home', 'as they come', c, { group: 'slack' });
+}
+
+// ---- Scheduled jobs (release 2) --------------------------------------------------------
+
+/** Pure: a run's status as a check line. */
+function trRunCheck_(run, label) {
+  if (!run) return trCheck_('warn', label + ': no run in the Run Log yet', 'runlog');
+  var st = String(run.status || ''), at = String(run.started || '').replace('T', ' ').slice(0, 16);
+  if (st === 'Failed' || st === 'Cut off') return trCheck_('bad', label + ': ' + st + ' (' + at + ')', 'runlog');
+  if (st === 'Partial') return trCheck_('warn', label + ': Partial (' + at + ')' + (run.skipped ? ' · skipped ' + run.skipped : ''), 'runlog');
+  return trCheck_('ok', label + ': ' + (st || 'ran') + ' (' + at + ')');
+}
+
+function trNightly_(env) {
+  var c = [], h = env.nightHour;
+  c.push(env.triggers.nightlyRun ? trCheck_('ok', 'Its trigger is set: every night at ' + trHourLabel_(h)) : trCheck_('bad', 'Its trigger is missing (nightlyRun)', 'setup'));
+  c.push(trRunCheck_(env.lastRuns.nightlyRun, 'Last night'));
+  var off = env.nightlyOff || [];
+  c.push(trCheck_('ok', off.length ? off.length + ' feature' + (off.length === 1 ? '' : 's') + ' off in Feature Flags (' + off.join(', ') + '): their steps skip, which is fine' : 'Every feature it runs is on'));
+  return trItem_('nightly', 'Nightly run', 'every night · ' + trHourLabel_(h), trWhen_(trNextAt_(env.now, h), env.now), c, { group: 'jobs' });
+}
+
+var TR_JOBS_ = [['hourlyCheck', 'Hourly check', 'every hour'], ['checkFlightStatuses_', 'Flight status & check-ins', 'every 15 min'], ['runEmailScan_', 'Email scan', 'every 30 min'],
+  ['scanUSPSMail_', 'USPS mail scan', 'daily'], ['scanHoaWebsite_', 'HOA website scan', 'weekly']];
+function trJobs_(env) {
+  var c = [], rows = [];
+  TR_JOBS_.forEach(function(j) {
+    var has = !!env.triggers[j[0]], run = env.lastRuns[j[0]];
+    var ck = !has ? trCheck_('bad', j[1] + ': its trigger is missing', 'setup') : trRunCheck_(run, j[1]);
+    if (has && !run) ck = trCheck_('ok', j[1] + ': trigger set, no run logged yet');
+    c.push(ck);
+    rows.push({ fn: j[0], label: j[1], when: j[2], last: run ? (run.status || 'ran') + ' · ' + String(run.started || '').replace('T', ' ').slice(5, 16) : has ? 'no run yet' : 'no trigger', lvl: ck.lvl });
+  });
+  return trItem_('jobs', 'Hourly · flight status · email · USPS · HOA', 'through the day', '', c, { group: 'jobs', rows: rows });
+}
+
 /** Pure: every item, and the summary. */
 function trAll_(env) {
   var items = [trMorning_(env), trMemo_(env), trTravelDay_(env), trPreTrip_(env), trPostTrip_(env)];
+  if (env.slack) items = items.concat([trCheckin_(env, 'morning'), trCheckin_(env, 'evening'), trPushes_(env)]);
+  if (env.nightHour != null) items = items.concat([trNightly_(env), trJobs_(env)]);
   var n = { ok: 0, warn: 0, bad: 0 };
   items.forEach(function(i) { n[i.lvl]++; });
   return { ok: true, checkedAt: env.now.toISOString(), day: env.today, items: items, counts: n };
@@ -207,7 +309,27 @@ function trEnv_() {
   var memoLast = null;
   try { var sh = getRemindersMemorySheet_(); if (sh.getLastRow() > 1) { var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
     for (var i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]).trim() === 'weekend_planner') { var d = new Date(rows[i][1]); if (!isNaN(d.getTime())) memoLast = d; break; } } } catch (e) {}
+  var slack = { token: false, authOk: false, authErr: '', chat: '', notif: '', actNow: '', lastTap: null };
+  try {
+    slack.token = isSlackConfigured_();
+    if (slack.token) {
+      var au = JSON.parse(UrlFetchApp.fetch(SLACK_API + 'auth.test', { method: 'post', headers: { Authorization: 'Bearer ' + getSlackToken_() }, muteHttpExceptions: true }).getContentText() || '{}');
+      slack.authOk = !!au.ok; slack.authErr = au.ok ? '' : String(au.error || '');
+    }
+    slack.chat = getSlackChannelId_('chat'); slack.notif = getSlackChannelId_('notifications');
+    var an = veraSetting_('SLACK_ACT_NOW_CHANNEL_ID'); slack.actNow = /^[CG][A-Z0-9]{6,}$/.test(String(an || '')) ? an : '';
+    var li = String(veraStateProps_('SLACK').getProperty('SLACK_LAST_INTERACT') || '').split(' ')[0];
+    var ld = li ? new Date(li) : null; slack.lastTap = ld && !isNaN(ld.getTime()) ? ld : null;
+  } catch (e) { slack.authErr = slack.authErr || String(e.message || e).slice(0, 80); }
+  var minute = now.getHours() * 60 + now.getMinutes();
+  var pushed = 0; try { pushed = notifCounts_().counts.push || 0; } catch (e) {}
+  var nightlyOff = [];
+  try { (typeof nightlySteps_ === 'function' ? nightlySteps_() : []).forEach(function(st) { var f = featureOffStep_(st.n); if (f && nightlyOff.indexOf(f) === -1) nightlyOff.push(f); }); } catch (e) {}
   return {
+    slack: slack, cap: notifCap_(cfg), pushedToday: pushed, quietNow: notifQuietAt_(minute, cfg), nightlyOff: nightlyOff,
+    nightHour: schedHour_('nightly_run_hour', CONFIG.NIGHTLY_RUN_HOUR, cfg),
+    checkinAt: function(which, weekend) { return checkinAt_(which, cfg, weekend); },
+    holds: function(k) { try { return awayHoldsDecide_(away, notifWhileAway_(k)); } catch (e) { return false; } },   // the decision only: awayHolds_ would count it as held
     now: now, today: Utilities.formatDate(now, tz, 'yyyy-MM-dd'), cfg: cfg, triggers: triggers, cal: cal, quota: quota, flagsTab: flagsTab, away: away,
     trips: trips, past: past, lastRuns: lastRuns, memoLast: memoLast, recipient: !!(CONFIG && CONFIG.MORNING_NUDGE_EMAIL),
     morningHour: schedHour_('morning_nudge_time', CONFIG.MORNING_NUDGE_HOUR, cfg), memoDay: schedWeekday_('weekend_planner_day', 3, cfg), memoHour: schedHour_('weekend_planner_hour', 8, cfg),
@@ -229,7 +351,7 @@ function trStored_() { try { return JSON.parse(veraStoreGet_(TR_STORE_KEY_) || '
 function trSlackLine_(r) {
   var bad = ((r && r.items) || []).filter(function(i) { return i.lvl === 'bad'; });
   if (!bad.length) return '';
-  return '🧪 Tests: ' + bad.length + ' scheduled email' + (bad.length === 1 ? '' : 's') + ' won’t go out — ' + bad.map(function(i) { return i.title + ': ' + i.why; }).join(' · ');
+  return '🧪 Tests: ' + bad.length + (bad.length === 1 ? ' scheduled thing won’t go out or run — ' : ' scheduled things won’t go out or run — ') + bad.map(function(i) { return i.title + ': ' + i.why; }).join(' · ');
 }
 
 /** From hourlyCheck: once a day, on the first run from 6:00, the morning check. */
@@ -291,4 +413,108 @@ function webTestMemoSend_() {
   var r = opts.result;
   if (!r) return { ok: false, error: 'VERA didn’t build the memo. Check the log.' };
   return r.ok ? { ok: true, subject: r.subject } : { ok: false, error: r.error || 'The memo wasn’t sent.' };
+}
+
+// ---- Slack tests (release 2): a DM to you, marked TEST; its buttons record nothing ---------
+
+var TR_SLACK_KEY_ = 'TESTS_SLACK_';
+var TR_TEST_PREFIX_ = 'test__';
+
+/** Pure: the real blocks as a test: a TEST line on top, every button's action_id marked so a tap records nothing. */
+function trTestify_(blocks, id) {
+  var out = [{ type: 'context', elements: [{ type: 'mrkdwn', text: '🧪 *TEST* · this is how the real one looks. Tap away: nothing is recorded.' }] }];
+  (blocks || []).forEach(function(b) {
+    var c = JSON.parse(JSON.stringify(b));
+    (c.elements || []).forEach(function(e) { if (e && e.action_id) e.action_id = (TR_TEST_PREFIX_ + id + '__' + e.action_id).slice(0, 255); });
+    if (c.accessory && c.accessory.action_id) c.accessory.action_id = (TR_TEST_PREFIX_ + id + '__' + c.accessory.action_id).slice(0, 255);
+    out.push(c);
+  });
+  return out;
+}
+/** Pure: "test__<id>__wellness_energy_4" → { id, action }. */
+function trTestAction_(actionId) {
+  var m = /^test__([A-Za-z0-9]+)__(.*)$/.exec(String(actionId || ''));
+  return m ? { id: m[1], action: m[2] } : null;
+}
+
+/** Posts a TEST message as a DM to you; #vera-logs when a DM can't be opened. → { ok, where, ts, error } */
+function trSlackDm_(text, blocks) {
+  var to = getSlackAhmedUserId_ ? getSlackAhmedUserId_() : '';
+  var r = to ? sendSlackMessage_(to, text, blocks) : { ok: false, error: 'no Slack user id for you (SLACK_AHMED_USER_ID)' };
+  if (r && r.ok) return { ok: true, where: 'dm', ts: r.ts || '' };
+  var logs = getSlackChannelId_('logs');
+  var r2 = logs ? sendSlackMessage_(logs, text, blocks) : { ok: false, error: 'no #vera-logs channel' };
+  return r2 && r2.ok ? { ok: true, where: 'logs', ts: r2.ts || '', why: (r && r.error) || '' } : { ok: false, error: (r2 && r2.error) || (r && r.error) || 'Slack refused it' };
+}
+
+/** GET test_checkin_send&which=morning|evening → the real check-in, as a TEST DM. Records nothing. */
+function webTestCheckinSend_(e) {
+  var which = ((e && e.parameter) || {}).which === 'evening' ? 'evening' : 'morning';
+  if (!isSlackConfigured_()) return { ok: false, error: 'Slack isn’t connected.' };
+  var id = String(Date.now());
+  var blocks = which === 'morning' ? buildMorningWellnessBlocks_(null, null) : buildEveningCheckinBlocks_(typeof eveningContext_ === 'function' ? eveningContext_(new Date()) : null);
+  var sent = trSlackDm_('🧪 TEST · ' + (which === 'morning' ? 'Morning check-in' : 'Evening check-in'), trTestify_(blocks, id));
+  if (!sent.ok) return { ok: false, error: 'Slack didn’t take it: ' + sent.error };
+  try { veraStoreSet_(TR_SLACK_KEY_ + id, JSON.stringify({ which: which, at: new Date().toISOString(), reply: null })); } catch (x) {}
+  veraLog_('webTestCheckinSend', 'Slack', 'Test', 'Test ' + which + ' check-in to ' + sent.where, 0);
+  return { ok: true, id: id, where: sent.where, why: sent.why || '' };
+}
+/** GET test_checkin_status&id=… → { reply: { at, label } | null }. */
+function webTestCheckinStatus_(e) {
+  var id = String(((e && e.parameter) || {}).id || '').replace(/[^0-9]/g, '');
+  var st = null; try { st = JSON.parse(veraStoreGet_(TR_SLACK_KEY_ + id) || 'null'); } catch (x) {}
+  if (!st) return { ok: false, error: 'That test isn’t known.' };
+  return { ok: true, which: st.which, reply: st.reply };
+}
+/** From handleSlackInteractionSync_: a tap on a TEST message. Kept for the page, and the message says so. Logs nothing. */
+function trSlackTestTap_(payload) {
+  var a = payload.actions[0], t = trTestAction_(a.action_id);
+  if (!t) return;
+  var label = (a.text && a.text.text) || (a.selected_option && a.selected_option.text && a.selected_option.text.text) || String(a.value || '');
+  try {
+    var st = JSON.parse(veraStoreGet_(TR_SLACK_KEY_ + t.id) || 'null') || { which: '', at: '' };
+    st.reply = { at: new Date().toISOString(), label: label, action: t.action };
+    veraStoreSet_(TR_SLACK_KEY_ + t.id, JSON.stringify(st));
+  } catch (x) {}
+  try { veraStateProps_('SLACK').setProperty('SLACK_LAST_INTERACT', new Date().toISOString() + ' actionId=test'); } catch (x) {}
+  if (payload.response_url) sendSlackResponse_(payload.response_url, '🧪 TEST · VERA read your tap: ' + label,
+    [{ type: 'section', text: { type: 'mrkdwn', text: '🧪 *TEST* · ✅ VERA read your tap: *' + label + '*\nNothing was logged. The real one comes back the same way.' } }]);
+}
+
+/** Pure: in words, what the gate would do with a real push of this kind right now. */
+function trGateWords_(d) {
+  var w = { send: 'go now', digest: 'wait for tomorrow’s morning email', skip: 'not go' }[d.go] || d.go;
+  var why = { quiet: ' (quiet hours)', cap: ' (today’s cap is reached)', email: ' (it’s set to the email)', away: ' (Away mode holds it)', off: ' (it’s switched off)', always: ' (it always goes, even in quiet hours)', act: '' }[d.why] || '';
+  return w + why;
+}
+var TR_PUSH_KINDS_ = { act: 'act_now_vera', flag: 'flag_high', move: 'movement', leave: 'leave_home' };
+/** GET test_push_send&kind=act|flag|move|leave → the real layout, as a TEST DM, and what the gate would do now. */
+function webTestPushSend_(e) {
+  var kind = ((e && e.parameter) || {}).kind; if (!TR_PUSH_KINDS_[kind]) kind = 'act';
+  if (!isSlackConfigured_()) return { ok: false, error: 'Slack isn’t connected.' };
+  var id = String(Date.now()), tz = Session.getScriptTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var text, blocks;
+  if (kind === 'act') { blocks = actNowBlocks_('VERA', { id: 'TEST', title: 'Example: the return window for a jacket ends today', reason: 'A test of how a decision with a deadline looks.', due: today }, 1, 3, today); text = '🧪 TEST · Act now'; }
+  else if (kind === 'flag') { blocks = buildFlagBlocks_({ id: 'TEST', urgency: 'High', flag: 'Example high flag', reason: 'A test of how a high flag looks.' }); text = '🧪 TEST · High flag'; }
+  else if (kind === 'move') { var mm = moveMessage_(630, [630, 810, 930]); blocks = mm.blocks; text = '🧪 TEST · ' + mm.text; }
+  else { text = '🧪 TEST · ' + lhMessage_({ items: [{ text: 'Lock the back door', done: false }, { text: 'Water the plants', done: false }] }); blocks = [{ type: 'section', text: { type: 'mrkdwn', text: text } }]; }
+  var sent = trSlackDm_(text, trTestify_(blocks, id));
+  if (!sent.ok) return { ok: false, error: 'Slack didn’t take it: ' + sent.error };
+  var key = TR_PUSH_KINDS_[kind], cfg = getConfigValues() || {}, now = new Date();
+  var away = false; try { away = awayHoldsDecide_(awayStatus_(), notifWhileAway_(key)); } catch (x) {}
+  var d = notifDecide_(key, { delivery: notifDeliveryFrom_(key, cfg), kind: notifKind_(key), away: away,
+    quiet: notifQuietAt_(now.getHours() * 60 + now.getMinutes(), cfg), pushed: (notifCounts_().counts.push || 0), cap: notifCap_(cfg) });
+  return { ok: true, where: sent.where, why: sent.why || '', gate: d.go, gateWhy: d.why, words: 'A real one now would ' + trGateWords_(d) + '.' };
+}
+
+/** GET test_job_steps → tonight's list: each step, whether a switched-off feature skips it, and how it went last night. Reads only. */
+function webTestJobSteps_() {
+  var steps = typeof nightlySteps_ === 'function' ? nightlySteps_() : [];
+  var last = null; try { last = trEnv_().lastRuns.nightlyRun || null; } catch (x) {}
+  var skipped = String((last && last.skipped) || ''), errors = String((last && last.errors) || '');
+  return { ok: true, last: last ? { status: last.status, started: last.started } : null, steps: steps.map(function(st) {
+    var off = ''; try { off = featureOffStep_(st.n); } catch (x) {}
+    var failed = errors.indexOf(st.n + ':') !== -1, skip = new RegExp('(^|, )' + st.n.replace(/[$]/g, '\\$') + '(,|$)').test(skipped);
+    return { n: st.n, off: off, last: off ? 'off' : failed ? 'failed' : skip ? 'skipped' : 'ok' };
+  }) };
 }

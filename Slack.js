@@ -799,6 +799,8 @@ function handleSlackInteractionSync_(payload) {
   if (!payload || !payload.actions || !payload.actions.length) return;
   var action   = payload.actions[0];
   var actionId = action.action_id || '';
+  // A tap on a TEST message (System › Checks › Tests, TestsPage.js): noted for the page, nothing logged.
+  if (actionId.indexOf('test__') === 0) { if (typeof trSlackTestTap_ === 'function') trSlackTestTap_(payload); return; }
   var value    = action.value;
   var userId   = payload.user && payload.user.id;
   var isWellness = actionId.indexOf('wellness_') === 0 && actionId.indexOf('wellness_label_') !== 0;

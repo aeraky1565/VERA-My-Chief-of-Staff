@@ -8828,11 +8828,11 @@ function TestVerdict(props){var h=React.createElement;var it=props.item;if(!it)r
     h('div',{style:{display:'flex',gap:10,alignItems:'flex-start',padding:'10px 12px',borderRadius:10,background:c[1],border:'1px solid '+c[2]}},
       h('span',{'aria-hidden':'true',style:{fontSize:15,lineHeight:1.3}},it.lvl==='ok'?'✅':it.lvl==='bad'?'❌':'⚠️'),
       h('div',{style:{display:'flex',flexDirection:'column',gap:2,minWidth:0}},
-        h('b',{className:'test-verdict-big',style:{fontSize:13,color:c[0]}},it.lvl==='ok'?'Ready'+(it.next?' · next: '+it.next:''):it.lvl==='bad'?'Won’t go out':'Ready, with one thing to know'),
+        h('b',{className:'test-verdict-big',style:{fontSize:13,color:c[0]}},it.lvl==='ok'?'Ready'+(it.next?' · next: '+it.next:''):it.lvl==='bad'?(it.group==='jobs'?'Won’t run fully':'Won’t go out'):'Ready, with one thing to know'),
         it.why&&h('span',{className:'test-verdict-why',style:{fontSize:12,color:'#c9d3ea',lineHeight:1.45}},it.why),
         fix&&props.go&&h('button',{type:'button',className:'test-fix','data-fix':it.fix,onClick:function(){props.go(fix[0]);},style:{alignSelf:'flex-start',background:'none',border:0,padding:0,minHeight:32,color:'#8ab4f8',fontWeight:700,fontSize:12,cursor:'pointer',textDecoration:'underline'}},'Fix it in '+fix[1]+' →'))),
     checks.length>0&&h('details',{className:'test-checks',open:it.lvl==='bad'},
-      h('summary',{style:{cursor:'pointer',fontSize:12,fontWeight:600,color:'#aab6d6',minHeight:32,display:'flex',alignItems:'center'}},good===checks.length?'All '+checks.length+' checks passed':(checks.length-good)+' of '+checks.length+' checks need a look'),
+      h('summary',{style:{cursor:'pointer',fontSize:12,fontWeight:600,color:'#aab6d6',minHeight:32,display:'flex',alignItems:'center'}},good===checks.length?(checks.length===1?'The check passed':'All '+checks.length+' checks passed'):(checks.length===1?'The check needs a look':(checks.length-good)+' of '+checks.length+' checks need'+(checks.length-good===1?'s':'')+' a look')),
       h('ul',{style:{listStyle:'none',margin:'4px 0 0',padding:0,display:'flex',flexDirection:'column',gap:4}},checks.map(function(x,i){return h('li',{key:i,className:'test-check test-check-'+x.lvl,style:{display:'grid',gridTemplateColumns:'16px minmax(0,1fr)',gap:8,fontSize:12.5,lineHeight:1.4,color:'#dde1f0'}},h('span',{style:{fontWeight:700,color:(TEST_LVL_[x.lvl]||TEST_LVL_.ok)[0]}},x.lvl==='ok'?'✓':x.lvl==='bad'?'✗':'!'),h('span',null,x.text));}))));}
 // Asked before a test that calls Claude: it builds the real email, and that costs a little.
 function TestCostAsk(props){var h=React.createElement;
@@ -8872,6 +8872,70 @@ function TestMemoCard(props){var h=React.createElement;var it=props.item;
     h('span',{key:'n',style:{fontSize:12,color:'#aab6d6',lineHeight:1.45}},'This week’s memo, built now. It adds no calendar event and doesn’t count as this week’s, so the real one still goes.'),
     h('div',{key:'s'},testSendRow_(h,sending,function(){if(sending)return;setResult(null);setErr('');setAsk(true);},'test-memo-send','Send test email to me','Takes about a minute.')),
     ask&&h(TestCostAsk,{key:'a',onGo:doSend,onNo:function(){setAsk(false);}})].concat(testResult_(h,result,err)));}
+// ---- Tests › Slack & check-ins: a DM to you, marked TEST; its buttons record nothing -------
+var TEST_CHIP_=function(on){return{minHeight:44,padding:'6px 12px',borderRadius:10,cursor:'pointer',textAlign:'left',background:on?'#1a3060':'#0a1220',border:'1px solid '+(on?'#4a6db0':'#1c2a48'),color:on?'#dde1f0':'#aab6d6'};};
+var TEST_LBL_=function(t){return React.createElement('div',{style:{fontSize:10,fontWeight:700,letterSpacing:1.2,color:'#8a9abf',marginBottom:6}},t);};
+function testWhere_(d){return d.where==='logs'?'Couldn’t DM you'+(d.why?' ('+d.why+')':'')+', so it went to #vera-logs.':'Sent to you as a DM.';}
+// A check-in: posted as a DM, then the page waits for your tap and shows the round trip.
+function TestCheckinCard(props){var h=React.createElement;var it=props.item,which=props.which;
+  var _s=React.useState(''),st=_s[0],setSt=_s[1];var _d=React.useState(null),d=_d[0],setD=_d[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];var tRef=React.useRef(null),nRef=React.useRef(0);
+  function stop(){if(tRef.current){clearInterval(tRef.current);tRef.current=null;}}
+  React.useEffect(function(){return stop;},[]);
+  function poll(id){stop();nRef.current=0;tRef.current=setInterval(function(){nRef.current++;if(nRef.current>45){stop();setSt('timeout');return;}
+    props.call('test_checkin_status',{id:id}).then(function(x){if(x&&x.ok&&x.reply){stop();setD(function(p){return Object.assign({},p,{reply:x.reply});});setSt('done');}}).catch(function(){});},4000);}
+  function send(){if(st==='sending')return;stop();setSt('sending');setD(null);setErr('');props.call('test_checkin_send',{which:which}).then(function(x){if(!x.ok){setErr(x.error||'It wasn’t sent.');setSt('');return;}setD(x);setSt('waiting');poll(x.id);}).catch(function(){setErr('Could not reach VERA.');setSt('');});}
+  var at=function(iso){try{return new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}catch(e){return '';}};
+  return testCardBox_(h,it?it.key:'ci_'+which,which==='morning'?'Morning check-in':'Evening check-in',it?it.sched:'',[
+    h(TestVerdict,{key:'v',item:it,go:props.go}),
+    h('div',{key:'s'},testSendRow_(h,st==='sending',send,'test-ci-send','Send test check-in','Then tap any button on it. Nothing is recorded.')),
+    st==='waiting'&&h('div',{key:'w',className:'test-ci-wait',style:{display:'flex',flexDirection:'column',gap:6,padding:12,borderRadius:10,background:'#2a2410',border:'1px solid #6b5414'}},
+      h('b',{style:{fontSize:13,color:'#fbbf24'}},'Waiting for your tap…'),h('span',{style:{fontSize:12,color:'#e8dcc0',lineHeight:1.45}},testWhere_(d)+' Tap any of its buttons; this updates on its own.'),
+      h('button',{type:'button',className:'test-ci-stop',onClick:function(){stop();setSt('');},style:{alignSelf:'flex-start',minHeight:36,padding:'0 12px',borderRadius:10,border:'1px solid #6b5414',background:'transparent',color:'#e8dcc0',fontWeight:700,fontSize:12,cursor:'pointer'}},'Stop waiting')),
+    st==='done'&&d&&d.reply&&h('div',{key:'d',className:'test-ci-done',style:{display:'flex',flexDirection:'column',gap:4,padding:12,borderRadius:10,background:'#0f2a1c',border:'1px solid #2f6b47'}},
+      h('b',{style:{fontSize:13,color:'#9fe0b5'}},'Round trip ✓'),h('span',{style:{fontSize:12,color:'#c7e8d2',lineHeight:1.45}},'You tapped “'+d.reply.label+'” at '+at(d.reply.at)+', and VERA read it. Nothing was logged. Real check-ins come back the same way.')),
+    st==='timeout'&&h('div',{key:'t',className:'test-ci-timeout',role:'alert',style:{fontSize:13,color:'#ffb4a9',padding:12,borderRadius:10,background:'#2a1414',border:'1px solid #6b2f2f'}},'No tap reached VERA in 3 minutes. If you tapped, the Slack app’s Interactivity address may be wrong, and real check-ins won’t record either.'),
+    err&&h('div',{key:'e',className:'test-send-error',role:'alert',style:{fontSize:13,color:'#ffb4a9',padding:12,borderRadius:10,background:'#2a1414',border:'1px solid #6b2f2f'}},err)]);}
+// A push: its real layout as a DM, and what the gate would do with a real one right now.
+function TestPushCard(props){var h=React.createElement;var it=props.item;
+  var _k=React.useState('act'),kind=_k[0],setKind=_k[1];var _s=React.useState(false),sending=_s[0],setSending=_s[1];var _r=React.useState(null),res=_r[0],setRes=_r[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];
+  function send(){if(sending)return;setSending(true);setRes(null);setErr('');props.call('test_push_send',{kind:kind}).then(function(x){if(!x.ok){setErr(x.error||'It wasn’t sent.');return;}setRes(x);}).catch(function(){setErr('Could not reach VERA.');}).finally(function(){setSending(false);});}
+  return testCardBox_(h,'pushes','Pushes',it?it.sched:'',[
+    h(TestVerdict,{key:'v',item:it,go:props.go}),
+    h('div',{key:'k'},TEST_LBL_('KIND'),h('div',{style:{display:'flex',flexWrap:'wrap',gap:6}},[['act','Act now'],['flag','High flag'],['move','Movement'],['leave','Leaving home']].map(function(x){return h('button',{key:x[0],type:'button',className:'test-push-kind','data-kind':x[0],'aria-pressed':kind===x[0],onClick:function(){setKind(x[0]);setRes(null);setErr('');},style:TEST_CHIP_(kind===x[0])},x[1]);}))),
+    h('div',{key:'s'},testSendRow_(h,sending,send,'test-push-send','Send test push','It never counts against the daily cap.')),
+    res&&h('div',{key:'r',className:'test-push-sent',style:{display:'flex',flexDirection:'column',gap:4,padding:12,borderRadius:10,background:'#0f2a1c',border:'1px solid #2f6b47'}},
+      h('b',{style:{fontSize:13,color:'#9fe0b5'}},testWhere_(res)),h('span',{className:'test-push-gate',style:{fontSize:12,color:'#c7e8d2',lineHeight:1.45}},res.words)),
+    err&&h('div',{key:'e',className:'test-send-error',role:'alert',style:{fontSize:13,color:'#ffb4a9',padding:12,borderRadius:10,background:'#2a1414',border:'1px solid #6b2f2f'}},err)]);}
+function TestSlackPanel(props){var h=React.createElement;var rd=function(k){return props.ready?props.ready[k]:null;};
+  return h('div',{className:'test-slack',style:{display:'flex',flexDirection:'column',gap:16}},
+    h('div',{style:{fontSize:13,lineHeight:1.5,color:'#aab6d6'}},'Every test goes to you only, as a DM marked 🧪 TEST. Its buttons work, but a tap records nothing: no wellness or movement log, no flag touched.'),
+    h(TestCheckinCard,{which:'morning',item:rd('ci_morning'),call:props.call,go:props.go}),
+    h(TestCheckinCard,{which:'evening',item:rd('ci_evening'),call:props.call,go:props.go}),
+    h(TestPushCard,{item:rd('pushes'),call:props.call,go:props.go}));}
+// ---- Tests › Scheduled jobs: readiness, and tonight's list of steps (reads only) ----------
+function TestNightlyCard(props){var h=React.createElement;var it=props.item;
+  var _s=React.useState(null),steps=_s[0],setSteps=_s[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];
+  function check(){if(busy)return;setBusy(true);setErr('');props.call('test_job_steps',{}).then(function(x){if(!x.ok){setErr(x.error||'Couldn’t read the steps.');return;}setSteps(x);}).catch(function(){setErr('Could not reach VERA.');}).finally(function(){setBusy(false);});}
+  var MARK={ok:['✓','#4ade80','ran fine last night'],off:['–','#8a9abf','off in Feature Flags'],failed:['✗','#f87171','failed last night'],skipped:['⏭','#fbbf24','skipped last night']};
+  var list=steps?steps.steps:[],cnt={ok:0,off:0,failed:0,skipped:0};list.forEach(function(x){cnt[x.last]=(cnt[x.last]||0)+1;});
+  return testCardBox_(h,'nightly','Nightly run',it?it.sched:'',[
+    h(TestVerdict,{key:'v',item:it,go:props.go}),
+    h('div',{key:'b',style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},h('button',{type:'button',className:'test-job-steps',disabled:busy,onClick:check,style:{minHeight:44,padding:'0 16px',borderRadius:10,border:'1px solid #4a6db0',background:'transparent',color:'#dde1f0',fontWeight:700,fontSize:13,cursor:busy?'default':'pointer'}},busy?'Reading…':'Check its steps now'),h('span',{style:{fontSize:12,color:'#8a9abf'}},'Reads only: tonight’s list, and how each step went last night.')),
+    steps&&h('div',{key:'l',className:'test-steps',style:{display:'flex',flexDirection:'column',gap:6}},
+      h('span',{className:'test-steps-sum',style:{fontSize:12.5,color:'#dde1f0'}},list.length+' steps · '+cnt.ok+' fine'+(cnt.failed?' · '+cnt.failed+' failed':'')+(cnt.skipped?' · '+cnt.skipped+' skipped':'')+(cnt.off?' · '+cnt.off+' off':'')),
+      h('div',{style:{maxHeight:320,overflowY:'auto',border:'1px solid #1c2a48',borderRadius:10,padding:'6px 10px'}},list.map(function(x){var m=MARK[x.last]||MARK.ok;return h('div',{key:x.n,className:'test-step','data-last':x.last,style:{display:'grid',gridTemplateColumns:'18px minmax(0,1fr) auto',gap:8,fontSize:12.5,padding:'3px 0',color:'#dde1f0'}},h('span',{style:{color:m[1],fontWeight:700}},m[0]),h('span',{style:{overflowWrap:'anywhere',fontFamily:'ui-monospace,monospace',fontSize:12}},x.n),h('span',{style:{fontSize:11,color:'#8a9abf',textAlign:'right'}},x.off?x.off+' is off':m[2]));}))),
+    err&&h('div',{key:'e',className:'test-send-error',role:'alert',style:{fontSize:13,color:'#ffb4a9'}},err)]);}
+function TestJobsCard(props){var h=React.createElement;var it=props.item;var rows=(it&&it.rows)||[];
+  return testCardBox_(h,'jobs','The other scheduled jobs',it?it.sched:'',[
+    h(TestVerdict,{key:'v',item:it,go:props.go}),
+    rows.length>0&&h('div',{key:'t',style:{overflowX:'auto'}},h('table',{className:'test-jobs-table',style:{width:'100%',borderCollapse:'collapse',fontSize:12.5,color:'#dde1f0'}},
+      h('thead',null,h('tr',null,['Job','Runs','Last run'].map(function(t){return h('th',{key:t,style:{textAlign:'left',fontSize:10,letterSpacing:1,color:'#8a9abf',padding:'4px 6px',borderBottom:'1px solid #1c2a48'}},t);}))),
+      h('tbody',null,rows.map(function(r){return h('tr',{key:r.fn,className:'test-job-row','data-fn':r.fn,'data-lvl':r.lvl},h('td',{style:{padding:'6px',borderBottom:'1px solid #1c2a48'}},testDot_(r.lvl),' ',r.label),h('td',{style:{padding:'6px',borderBottom:'1px solid #1c2a48',color:'#aab6d6'}},r.when),h('td',{style:{padding:'6px',borderBottom:'1px solid #1c2a48',color:(TEST_LVL_[r.lvl]||TEST_LVL_.ok)[0]}},r.last));}))))]);}
+function TestJobsPanel(props){var h=React.createElement;var rd=function(k){return props.ready?props.ready[k]:null;};
+  return h('div',{className:'test-jobs',style:{display:'flex',flexDirection:'column',gap:16}},
+    h('div',{style:{fontSize:13,lineHeight:1.5,color:'#aab6d6'}},'No sending, no writing: each job’s trigger, whether a feature you switched off skips part of it, and how its last run went (the Run Log).'),
+    h(TestNightlyCard,{item:rd('nightly'),call:props.call,go:props.go}),
+    h(TestJobsCard,{item:rd('jobs'),go:props.go}));}
 // What the Home tab and its dot read: one fetch of the kept result, shared.
 var TR_ALERT_={p:null,d:null,subs:[]};
 function trAlertSet_(d){TR_ALERT_.d=d;TR_ALERT_.subs.slice().forEach(function(f){try{f(d);}catch(e){}});return d;}
@@ -8883,7 +8947,7 @@ function trBad_(d){return d&&d.items?d.items.filter(function(i){return i.lvl==='
 function TestsHomeLine(props){var h=React.createElement;var bad=trBad_(useTestsAlert_(props.apiUrl,props.apiToken));if(!bad.length)return null;
   return h('button',{type:'button',className:'tests-home-line',onClick:function(){try{window.dispatchEvent(new CustomEvent('vera-open-tests'));}catch(e){}},
       style:{display:'flex',alignItems:'center',gap:10,width:'100%',textAlign:'left',padding:'10px 14px',margin:'0 0 14px',borderRadius:12,border:'1px solid #6b2f2f',background:'#2a1414',color:'#ffd7d1',fontSize:13,lineHeight:1.4,cursor:'pointer',minHeight:44}},
-    testDot_('bad'),h('span',{style:{flex:1,minWidth:0}},bad.length+' scheduled email'+(bad.length===1?'':'s')+' won’t go out: '+bad[0].title+(bad.length>1?' and '+(bad.length-1)+' more':'')),h('b',{style:{color:'#8ab4f8',whiteSpace:'nowrap'}},'Open Tests →'));}
+    testDot_('bad'),h('span',{style:{flex:1,minWidth:0}},bad.length+(bad.length===1?' scheduled thing won’t go out or run: ':' scheduled things won’t go out or run: ')+bad[0].title+(bad.length>1?' and '+(bad.length-1)+' more':'')),h('b',{style:{color:'#8ab4f8',whiteSpace:'nowrap'}},'Open Tests →'));}
 function TestsPage(props){var h=React.createElement;
   var _f=React.useState('overview'),folder=_f[0],setFolder=_f[1];var _d=React.useState(null),data=_d[0],setData=_d[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];
   function call(action,params){var qs='token='+encodeURIComponent(props.apiToken)+'&action='+action;Object.keys(params||{}).forEach(function(k){qs+='&'+k+'='+encodeURIComponent(params[k]);});return fetch(props.apiUrl+'?'+qs).then(function(r){return r.json();});}
@@ -8892,10 +8956,11 @@ function TestsPage(props){var h=React.createElement;
   var items=(data&&data.items)||[],by={};items.forEach(function(i){by[i.key]=i;});
   var worst=function(list){return list.some(function(i){return i.lvl==='bad';})?'bad':list.some(function(i){return i.lvl==='warn';})?'warn':'ok';};
   var n={ok:0,warn:0,bad:0};items.forEach(function(i){n[i.lvl]=(n[i.lvl]||0)+1;});
-  function open(k){setFolder('emails');setTimeout(function(){var el=document.getElementById('tc-'+k);if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});},120);}
+  var TF_={emails:'emails',slack:'slack',jobs:'jobs'};function open(k){setFolder(TF_[(by[k]||{}).group]||'emails');setTimeout(function(){var el=document.getElementById('tc-'+k);if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});},120);}
   var at=data&&data.checkedAt?new Date(data.checkedAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
   var pill=function(k,t,c){return h('span',{key:k,className:'test-pill test-pill-'+k,style:{fontSize:12,fontWeight:700,padding:'4px 10px',borderRadius:999,color:c[0],background:c[1],border:'1px solid '+c[2]}},t);};
-  var FOLDERS=[['overview','📋 Overview',null],['emails','📧 Emails',items.length?worst(items):null]];
+  var inG=function(g){return items.filter(function(i){return (i.group||'emails')===g;});};
+  var FOLDERS=[['overview','📋 Overview',null],['emails','📧 Emails',inG('emails').length?worst(inG('emails')):null],['slack','💬 Slack & check-ins',inG('slack').length?worst(inG('slack')):null],['jobs','⏱️ Scheduled jobs',inG('jobs').length?worst(inG('jobs')):null]];
   var overview=h('div',{className:'test-overview',style:{display:'flex',flexDirection:'column',gap:12}},
     h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}},
       h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},n.ok?pill('ok',n.ok+' ready',TEST_LVL_.ok):null,n.warn?pill('warn',n.warn+' to know',TEST_LVL_.warn):null,n.bad?pill('bad',n.bad+' won’t go out',TEST_LVL_.bad):null),
@@ -8905,18 +8970,19 @@ function TestsPage(props){var h=React.createElement;
     !data&&!err&&h('div',{className:'loading-text'},'Checking…'),
     err&&h('div',{role:'alert',className:'test-ready-error',style:{fontSize:13,color:'#ffb4a9'}},err),
     items.length>0&&h('div',{className:'test-board',style:{display:'flex',flexDirection:'column'}},
-      h('div',{style:{fontSize:10,fontWeight:700,letterSpacing:1.2,color:'#8a9abf',margin:'4px 0'}},'EMAILS'),
-      items.map(function(i){return h('button',{key:i.key,type:'button',className:'test-row','data-key':i.key,'data-lvl':i.lvl,onClick:function(){open(i.key);},
+      [['emails','EMAILS'],['slack','SLACK & CHECK-INS'],['jobs','SCHEDULED JOBS']].map(function(g){var list=inG(g[0]);if(!list.length)return null;return h(React.Fragment,{key:g[0]},
+      h('div',{className:'test-group','data-g':g[0],style:{fontSize:10,fontWeight:700,letterSpacing:1.2,color:'#8a9abf',margin:'10px 0 4px'}},g[1]),
+      list.map(function(i){return h('button',{key:i.key,type:'button',className:'test-row','data-key':i.key,'data-lvl':i.lvl,onClick:function(){open(i.key);},
           style:{display:'grid',gridTemplateColumns:'14px minmax(0,1fr) auto',gap:10,alignItems:'center',padding:'10px 6px',minHeight:52,border:0,borderBottom:'1px solid #1c2a48',background:'none',textAlign:'left',color:'#dde1f0',cursor:'pointer',width:'100%'}},
         testDot_(i.lvl),h('span',{style:{minWidth:0,display:'flex',flexDirection:'column',gap:2}},h('b',{style:{fontSize:13.5}},i.title),h('span',{style:{fontSize:12,color:i.lvl==='ok'?'#8a9abf':TEST_LVL_[i.lvl][0],lineHeight:1.4}},i.lvl==='ok'?i.sched:(i.lvl==='bad'?'Won’t go out: ':'')+i.why)),
-        h('span',{style:{fontSize:12,color:'#aab6d6',textAlign:'right'}},i.next?'next: '+i.next:''));})),
+        h('span',{style:{fontSize:12,color:'#aab6d6',textAlign:'right'}},i.next?'next: '+i.next:''));}));})),
     h('span',{style:{fontSize:12,color:'#8a9abf'}},'Tap one to open its card.'));
   return h('div',{className:'tests-page',style:{display:'flex',flexDirection:'column',gap:0}},
     h('div',{role:'tablist','aria-label':'Test folders',className:'test-folders',style:{display:'flex',gap:4,flexWrap:'wrap',borderBottom:'1px solid #22345a',paddingLeft:4}},
       FOLDERS.map(function(f){var on=folder===f[0];return h('button',{key:f[0],type:'button',role:'tab','aria-selected':on,className:'test-folder','data-f':f[0],onClick:function(){setFolder(f[0]);},
         style:{display:'flex',alignItems:'center',gap:8,padding:'9px 14px',minHeight:44,border:'1px solid #22345a',borderBottom:'none',borderRadius:'10px 10px 0 0',background:on?'#0d1830':'#091224',color:on?'#eef1fb':'#aab6d6',fontWeight:600,fontSize:13,position:'relative',top:1,cursor:'pointer'}},f[1],f[2]?testDot_(f[2]):null);})),
     h('div',{role:'tabpanel',style:{background:'#0d1830',border:'1px solid #22345a',borderTop:'none',borderRadius:'0 0 12px 12px',padding:16}},
-      folder==='overview'?overview:h(TestEmailsPanel,{apiUrl:props.apiUrl,apiToken:props.apiToken,ready:by,go:props.go})));}
+      folder==='overview'?overview:folder==='slack'?h(TestSlackPanel,{call:call,ready:by,go:props.go}):folder==='jobs'?h(TestJobsPanel,{call:call,ready:by,go:props.go}):h(TestEmailsPanel,{apiUrl:props.apiUrl,apiToken:props.apiToken,ready:by,go:props.go})));}
 // A pre- or post-trip email, sent now as a TEST to you (webTestTripEmailSend_).
 // The real ones only ever go to you, so there is no "everyone" here.
 function TestTripEmailCard(props){var h=React.createElement;var trips=props.trips;
@@ -17796,7 +17862,7 @@ var FULL_ALL_GROUPS=[{label:'Today',items:[['🏠','Home','home'],['💬','Chat'
 function FullBottomBar({active,onGo,flagCount,overdue,apiUrl,apiToken}){var h=React.createElement;var homeBad=trBad_(useTestsAlert_(apiUrl,apiToken)).length;var items=FULL_BAR.filter(function(b){return b.id==='all'||veraCan_(b.id);});
   return h('nav',{className:'full-bar','aria-label':'Sections'},h('div',{className:'full-bar-in',style:{'--n':items.length}},items.map(function(b){var n=b.id==='flags'?flagCount:b.id==='tasks'?overdue:0;
     return h('button',{key:b.id,type:'button','data-bar':b.id,className:'full-bar-btn'+(b.center?' center':'')+(active===b.id?' on':''),'aria-current':active===b.id?'page':undefined,onClick:function(){onGo(b.id);}},
-      h('span',{className:'ic','aria-hidden':'true'},b.icon),b.label,b.id==='home'&&homeBad>0?h('i',{className:'full-bar-dot',title:homeBad+' scheduled email'+(homeBad===1?'':'s')+' won’t go out','aria-label':homeBad+' scheduled email'+(homeBad===1?'':'s')+' won’t go out',style:{position:'absolute',top:6,right:'calc(50% - 16px)',width:9,height:9,borderRadius:'50%',background:'#f87171',boxShadow:'0 0 0 2px #0b1430'}}):null,n>0?h('span',{className:'full-bar-n','aria-label':n+' to look at'},n>99?'99+':n):null);})));}
+      h('span',{className:'ic','aria-hidden':'true'},b.icon),b.label,b.id==='home'&&homeBad>0?h('i',{className:'full-bar-dot',title:homeBad+' won’t go out or run','aria-label':homeBad+' won’t go out or run',style:{position:'absolute',top:6,right:'calc(50% - 16px)',width:9,height:9,borderRadius:'50%',background:'#f87171',boxShadow:'0 0 0 2px #0b1430'}}):null,n>0?h('span',{className:'full-bar-n','aria-label':n+' to look at'},n>99?'99+':n):null);})));}
 function FullAllView({onOpen}){var h=React.createElement;
   return h('div',{className:'full-all'},h('div',{className:'fh-hello'},h('div',null,h('small',null,'Every tab'),h('h2',null,'All'))),
     FULL_ALL_GROUPS.map(function(g){var items=g.items.filter(function(it){return veraCan_(it[2]);});if(!items.length)return null;

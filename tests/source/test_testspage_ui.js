@@ -72,7 +72,7 @@ const calls = (page, a) => page.evaluate(a => window.__calls.filter(c => c.actio
     check('a row opens its card under Emails', /Emails/.test(await txt(page, '.test-folder[aria-selected="true"]') || '') && !!(await page.$('#tsprobe #tc-memo')));
     const v = await txt(page, '#tc-memo .test-verdict');
     check('…the card says it won’t go out, why, and where to fix it', /Won’t go out/.test(v) && /Weekend memo is Off/.test(v) && /Fix it in Notifications/.test(v), v);
-    check('…with the checklist open', await page.$eval('#tsprobe #tc-memo details.test-checks', d => d.open) && /1 of 2 checks need a look/.test(v));
+    check('…with the checklist open', await page.$eval('#tsprobe #tc-memo details.test-checks', d => d.open) && /1 of 2 checks needs a look/.test(v));
     await click(page, '#tc-memo .test-fix');
     check('…and the link opens Notifications', JSON.stringify(await page.evaluate(() => window.__go)) === '["notifications"]');
     check('a ready card reads Ready, with its next time, its checklist folded', /Ready · next: tomorrow 7:00 AM/.test(await txt(page, '#tc-morning .test-verdict') || '') && !(await page.$eval('#tsprobe #tc-morning details.test-checks', d => d.open)));
@@ -102,7 +102,7 @@ const calls = (page, a) => page.evaluate(a => window.__calls.filter(c => c.actio
     console.log('\nHome @ ' + width + 'px');
     await mount(page, READY, GREEN, 'home');
     const line = await txt(page, '.tests-home-line');
-    check('Home says what won’t go out, in one line', /1 scheduled email won’t go out: Weekend memo/.test(line || '') && /Open Tests/.test(line), line);
+    check('Home says what won’t go out, in one line', /1 scheduled thing won’t go out or run: Weekend memo/.test(line || '') && /Open Tests/.test(line), line);
     check('…and the Home tab carries a red dot', !!(await page.$('#tsprobe [data-bar="home"] .full-bar-dot')) && !(await page.$('#tsprobe [data-bar="flags"] .full-bar-dot')));
     check('…from one shared read', (await calls(page, 'tests_ready')).length === 1, JSON.stringify(await calls(page, 'tests_ready')));
     await click(page, '.tests-home-line');

@@ -616,6 +616,10 @@ function doGet(e) {
       case 'tests_ready':        return jsonOut_(peopleOwnerOnly_() || webTestsReady_(e));
       case 'test_morning_send':  return jsonOut_(peopleOwnerOnly_() || webTestMorningSend_(e));
       case 'test_memo_send':     return jsonOut_(peopleOwnerOnly_() || webTestMemoSend_());
+      case 'test_checkin_send':  return jsonOut_(peopleOwnerOnly_() || webTestCheckinSend_(e));
+      case 'test_checkin_status': return jsonOut_(peopleOwnerOnly_() || webTestCheckinStatus_(e));
+      case 'test_push_send':     return jsonOut_(peopleOwnerOnly_() || webTestPushSend_(e));
+      case 'test_job_steps':     return jsonOut_(peopleOwnerOnly_() || webTestJobSteps_());
       case 'set_config_value': return jsonOut_(peopleOwnerOnly_() || webSetConfigValue_(e));
       // Regression testing
       case 'regression_test':  return handleRegressionTest_(e);

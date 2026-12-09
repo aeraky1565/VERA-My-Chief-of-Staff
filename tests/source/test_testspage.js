@@ -95,7 +95,7 @@ console.log('\nThe trip emails');
   check('…a trip that just ended comes first', q.next === 'Dec 9 · NYC', q.next);
   const all = c.trAll_(env({ off: ['weekend_memo'] }));
   check('all five, with counts', all.items.length === 5 && all.counts.bad === 1 && all.counts.ok === 4 && all.day === '2026-12-09');
-  check('the #vera-logs line names what won’t go out', /^🧪 Tests: 1 scheduled email won’t go out — Weekend memo: Notifications › Weekend memo is Off$/.test(c.trSlackLine_(all)) && c.trSlackLine_(c.trAll_(env())) === '', c.trSlackLine_(all));
+  check('the #vera-logs line names what won’t go out', /^🧪 Tests: 1 scheduled thing won’t go out or run — Weekend memo: Notifications › Weekend memo is Off$/.test(c.trSlackLine_(all)) && c.trSlackLine_(c.trAll_(env())) === '', c.trSlackLine_(all));
 }
 
 console.log('\nThe morning check');

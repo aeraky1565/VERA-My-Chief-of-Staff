@@ -33,18 +33,35 @@ const CONTROLS = [
   ['the test routes are open to anyone', on('WebApp.js', "case 'test_memo_send':     return jsonOut_(peopleOwnerOnly_() || webTestMemoSend_());", "case 'test_memo_send':     return jsonOut_(webTestMemoSend_());"), SRV],
   // the page
   ['it opens on Emails, not Overview', ui("var _f=React.useState('overview'),folder=_f[0]", "var _f=React.useState('emails'),folder=_f[0]"), UI],
-  ['a row doesn’t open its card', ui("function open(k){setFolder('emails');", "function open(k){return;setFolder('emails');"), UI],
+  ['a row doesn’t open its card', ui("function open(k){setFolder(TF_[(by[k]||{}).group]||'emails');", "function open(k){return;setFolder(TF_[(by[k]||{}).group]||'emails');"), UI],
   ['the memo test sends without asking', ui("testSendRow_(h,sending,function(){if(sending)return;setResult(null);setErr('');setAsk(true);},'test-memo-send'", "testSendRow_(h,sending,function(){if(sending)return;setResult(null);setErr('');doSend();},'test-memo-send'"), UI],
   ['the away edition asks about a cost it doesn’t have', ui("if(ed==='today'){setAsk(true);return;}doSend();", "setAsk(true);"), UI],
   ['no fix link', ui("fix&&props.go&&h('button',{type:'button',className:'test-fix'", "false&&h('button',{type:'button',className:'test-fix'"), UI],
   ['Refresh now reads the kept result', ui("call('tests_ready',refresh?{refresh:'1'}:{})", "call('tests_ready',{})"), UI],
   ['Home has no dot', ui("b.id==='home'&&homeBad>0?h('i',{className:'full-bar-dot'", "false?h('i',{className:'full-bar-dot'"), UI],
   ['Home’s line shows when all is well', ui("var bad=trBad_(useTestsAlert_(props.apiUrl,props.apiToken));if(!bad.length)return null;", "var bad=trBad_(useTestsAlert_(props.apiUrl,props.apiToken));if(!bad.length)bad=[{title:'—'}];"), UI],
+  // release 2: Slack & check-ins, Scheduled jobs
+  ['a check-in ignores Notifications', on(T, "c.push(env.delivery(key) === 'off' ? trCheck_('bad',", "c.push(false ? trCheck_('bad',"), 'test_testspage_slack.js'],
+  ['a check-in ignores the Slack app refusing', on(T, "trCheck_('bad', 'VERA’s Slack app doesn’t answer'", "trCheck_('ok', 'VERA’s Slack app doesn’t answer'"), 'test_testspage_slack.js'],
+  ['only the hourly check is as good as the 15-minute one', on(T, "return trCheck_('warn', 'Only the hourly check runs it", "return trCheck_('ok', 'Only the hourly check runs it"), 'test_testspage_slack.js'],
+  ['away is ignored for check-ins', on(T, "  if (env.holds(key)) c.push(", "  if (false) c.push("), 'test_testspage_slack.js'],
+  ['the cap is ignored', on(T, "c.push(sent >= cap ? trCheck_('warn',", "c.push(false ? trCheck_('warn',"), 'test_testspage_slack.js'],
+  ['a cut-off night is fine', on(T, "if (st === 'Failed' || st === 'Cut off') return trCheck_('bad', label", "if (st === 'Failed' || st === 'Cut off') return trCheck_('ok', label"), 'test_testspage_slack.js'],
+  ['a job with no trigger is fine', on(T, "var ck = !has ? trCheck_('bad', j[1] + ': its trigger is missing', 'setup')", "var ck = !has ? trCheck_('ok', j[1] + ': its trigger is missing', 'setup')"), 'test_testspage_slack.js'],
+  ['a test tap is recorded like a real one', on('Slack.js', "  if (actionId.indexOf('test__') === 0) { if (typeof trSlackTestTap_ === 'function') trSlackTestTap_(payload); return; }\n", "\n"), 'test_testspage_slack.js'],
+  ['test buttons keep their real actions', on(T, "e.action_id = (TR_TEST_PREFIX_ + id + '__' + e.action_id).slice(0, 255);", "e.action_id = e.action_id;"), 'test_testspage_slack.js'],
+  ['a test tap isn’t kept for the page', on(T, "    st.reply = { at: new Date().toISOString(), label: label, action: t.action };\n", "\n"), 'test_testspage_slack.js'],
+  ['a job says it won’t go out', ui("it.lvl==='bad'?(it.group==='jobs'?'Won’t run fully':'Won’t go out')", "it.lvl==='bad'?'Won’t go out'"), 'test_testspage_slack_ui.js'],
+  ['a row always opens Emails', ui("function open(k){setFolder(TF_[(by[k]||{}).group]||'emails');", "function open(k){setFolder('emails');"), 'test_testspage_slack_ui.js'],
+  ['the check-in never stops asking', ui("if(x&&x.ok&&x.reply){stop();", "if(x&&x.ok&&x.reply){"), 'test_testspage_slack_ui.js'],
+  ['a check-in shows no round trip', ui("st==='done'&&d&&d.reply&&h('div',{key:'d',className:'test-ci-done'", "false&&h('div',{key:'d',className:'test-ci-done'"), 'test_testspage_slack_ui.js'],
+  ['a #vera-logs fallback says it was a DM', ui("function testWhere_(d){return d.where==='logs'?", "function testWhere_(d){return false?"), 'test_testspage_slack_ui.js'],
+  ['the push sends the first kind whatever you pick', ui("props.call('test_push_send',{kind:kind})", "props.call('test_push_send',{kind:'act'})"), 'test_testspage_slack_ui.js'],
 ];
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
 let allBit = true;
 CONTROLS.forEach(([name, mut, test]) => {
-  if (test === UI && !HAS_BROWSER) { console.log('\n=== CONTROL: ' + name + '  (skipped: no browser here)'); return; }
+  if (/_ui\.js$/.test(test) && !HAS_BROWSER) { console.log('\n=== CONTROL: ' + name + '  (skipped: no browser here)'); return; }
   fs.rmSync(OUT, { recursive: true, force: true });
   let patch; try { patch = mut(BASE); } catch (e) { console.log('\n=== CONTROL: ' + name + '\n  !! MUTATION THREW: ' + e.message); allBit = false; return; }
   const files = Object.assign({}, BASE, patch);
