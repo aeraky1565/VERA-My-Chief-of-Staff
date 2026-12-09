@@ -17,7 +17,12 @@ const CONTROLS = [
   ['★ writes the wrong way round', ui("props.write({action:'address_fav',id:x.id,on:!fav});", "props.write({action:'address_fav',id:x.id,on:fav});")],
   ['the mailing label leaves out the household name', ui("copy([x.household].concat(ln).join('\\n'),'Mailing label');", "copy(ln.join('\\n'),'Mailing label');")],
   ['the view is not remembered', ui("setView(v);abkLs_('vera_ab_view',v);", "setView(v);")],
-  ['Rolodex text inherits the page’s light ink again', ui(".abk .abk-rc{color:#1d2433}", "")],
+  ['the Rolodex buttons lose their own size to the page rule', ui(".abk .abk-ra{border:1px solid #45597d", ".abk-ra{border:1px solid #45597d")],
+  ['a tap on a side card flips it instead of centring it', ui("if(i!==ctr){goTo(i);return;}setFlip(", "setFlip(")],
+  ['Call and Text show on a laptop too', ui("var acts=phone?[", "var acts=true?[")],
+  ['a back with this year\'s open row reads as past', ui("else if(open)runs.push(", "else if(false)runs.push(")],
+  ['the address is in the page font', ui('.abk-rc .ad{font-family:"Courier Prime",ui-monospace,Menlo,monospace;', '.abk-rc .ad{')],
+  ['bookmarks all one colour', ui("var bm=h('span',{className:'abk-bm',style:{'--g':col}", "var bm=h('span',{className:'abk-bm',style:{'--g':'#8a97b8'}")],
   ['Coming up dropped', ui("soon.length>0&&h('div',null,", "false&&h('div',null,")],
 ];
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();

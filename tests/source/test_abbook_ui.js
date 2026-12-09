@@ -111,9 +111,42 @@ const names = page => page.$$eval('#ab .abk-row .abk-nm', ns => ns.map(n => n.te
     await page.click('#ab .abk-seg button:nth-child(3)'); await wait(80);
     check(L + ': Rolodex: a card per household, with a letter tab and the address', (await page.$$('#ab .abk-rc')).length === 4 && /88 Harbor View Ln[\s\S]*Apt 3B/.test(await text(page, '#ab .abk-rc[data-id="h2"]')) && (await text(page, '#ab .abk-rc[data-id="h2"] .t')) === 'R');
     check(L + ': …the view is remembered on the device', (await page.evaluate(() => localStorage.getItem('vera_ab_view'))) === '"rolo"');
-    const ink = await page.$eval('#ab .abk-rc[data-id="h2"]', n => [getComputedStyle(n.querySelector('b')).color, getComputedStyle(n.querySelector('.ad')).color, getComputedStyle(n).backgroundColor]);
-    check(L + ': Rolodex text is dark on the cream card (names readable)', ink[0] === 'rgb(29, 36, 51)' && ink[1] === 'rgb(29, 36, 51)' && ink[2] === 'rgb(244, 239, 225)', JSON.stringify(ink));
-    await page.click('#ab .abk-rc[data-id="h1"]'); await wait(150);
+    // The Rolodex card: slate, the group bookmark, the address in a typewriter face; a carousel that flips.
+    const ink = await page.$eval('#ab .abk-rc[data-id="h2"]', n => [getComputedStyle(n.querySelector('.abk-rf.fr')).backgroundColor, getComputedStyle(n.querySelector('.abk-rhd b')).color, getComputedStyle(n.querySelector('.ad')).fontFamily]);
+    check(L + ': Rolodex cards are slate with light text, the address in the label face', ink[0] === 'rgb(36, 50, 72)' && ink[1] === 'rgb(238, 241, 247)' && /Courier Prime/.test(ink[2]), JSON.stringify(ink));
+    check(L + ': …a bookmark in the group colour, with its mark', (await page.$eval('#ab .abk-rc[data-id="h1"] .abk-bm', n => n.style.getPropertyValue('--g') + '|' + n.textContent)) === '#e05a6f|♥' && (await page.$eval('#ab .abk-rc[data-id="h4"] .abk-bm', n => n.style.getPropertyValue('--g'))) === '#4f8ef7');
+    await wait(150);
+    const ctr = () => page.$eval('#ab .abk-rc.ctr', n => n.dataset.id).catch(() => '');
+    check(L + ': the carousel opens on the first card, its neighbours smaller', (await ctr()) === 'h1' && Number(await page.$eval('#ab .abk-rc[data-id="h3"]', n => n.style.getPropertyValue('--s'))) < 0.95);
+    check(L + ': …with a dot per card', (await page.$$('#ab .abk-rdots button')).length === 4 && (await page.$$('#ab .abk-rdots button.on')).length === 1);
+    await page.click('#ab .abk-rolo-next'); await wait(700);
+    check(L + ': Next brings the next card to the middle', (await ctr()) === 'h3');
+    await page.$eval('#ab .abk-rc[data-id="h1"] .abk-rhd', n => n.click()); await wait(700);   // in place: a real tap on the peeking card
+    check(L + ': a tap on a side card brings it to the middle, unflipped', (await ctr()) === 'h1' && !(await page.$('#ab .abk-rc.flip')));
+    await page.click('#ab .abk-rc[data-id="h1"] .ad'); await wait(700);
+    check(L + ': a tap on the middle card flips it', !!(await page.$('#ab .abk-rc[data-id="h1"].flip')));
+    const bk = await text(page, '#ab .abk-rc[data-id="h1"] .abk-rf.bk');
+    check(L + ': the back: card runs, dates, the last card', /Card runs[\s\S]*Christmas card[\s\S]*sent Dec 3, 2025/i.test(bk) && /Sofi turns 7[\s\S]*Dec 19 · in 11 d/i.test(bk) && /Last card[\s\S]*Christmas card · Dec 3, 2025/i.test(bk), bk);
+    check(L + (file === 'index.html' ? ': …and the open gift ideas' : ': …no gift ideas in lite'), file === 'index.html' ? /Gift ideas[\s\S]*Book · Marco[\s\S]*Dino kit · Sofi/i.test(bk) && !/Old/.test(bk) : !/Gift ideas/i.test(bk), bk);
+    check(L + ': this year\'s open row reads "to write"', /Christmas card\s*to write/.test(await text(page, '#ab .abk-rc[data-id="h2"] .abk-rf.bk')));
+    const hitBack = await page.$eval('#ab .abk-rc[data-id="h1"] .abk-rback', n => { const r = n.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t && t.closest('.abk-rf.bk') ? true : (t ? t.className + '@' + ((t.closest('.abk-rc') || {}).dataset || {}).id : 'none'); });
+    check(L + ': flipped, a tap lands on the back', hitBack === true, hitBack);
+    await page.click('#ab .abk-rc[data-id="h1"] .abk-rback'); await wait(700);
+    const hitFront = await page.$eval('#ab .abk-rc[data-id="h1"] .abk-ra.mail', n => { const r = n.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t && t.closest('.abk-rf.fr') ? true : (t ? t.className + '@' + ((t.closest('.abk-rc') || {}).dataset || {}).id : 'none'); });
+    check(L + ': …and turned back, on the front again (the hidden face takes no taps)', hitFront === true, hitFront);
+    const sizes = await page.$$eval('#ab .abk-rc[data-id="h1"] .abk-ra', ns => ns.map(n => getComputedStyle(n).fontSize));
+    check(L + ': the card\'s buttons and links are one size', sizes.length === 4 && sizes.every(x => x === '11.5px'), JSON.stringify(sizes));
+    check(L + ': ↻ Back turns it round', !(await page.$('#ab .abk-rc.flip')));
+    const acts = await page.$$eval('#ab .abk-rc[data-id="h1"] .abk-ra', ns => ns.map(n => n.textContent.replace(/^\W+/, '') + (n.classList.contains('off') ? '(off)' : '')));
+    check(L + ': not a phone: Copy phone, Email, Map, Label (no Call or Text)', JSON.stringify(acts) === JSON.stringify(['Copy phone', 'Email', 'Map', 'Label']), JSON.stringify(acts));
+    check(L + ': …Email mails the household', (await page.getAttribute('#ab .abk-rc[data-id="h1"] a.abk-ra.mail', 'href')) === 'mailto:marco@example.com');
+    await page.evaluate(() => { const mm = window.matchMedia.bind(window); window.matchMedia = q => /coarse/.test(q) ? { matches: true, addListener() {}, removeListener() {} } : mm(q); });
+    await page.click('#ab .abk-seg button:nth-child(1)'); await page.click('#ab .abk-seg button:nth-child(3)'); await wait(250);
+    const pacts = await page.$$eval('#ab .abk-rc[data-id="h1"] .abk-ra', ns => ns.map(n => n.textContent.replace(/^\W+/, '')));
+    if (width < 700) check(L + ': on a phone: Call, Text, Email, Map, Label', JSON.stringify(pacts) === JSON.stringify(['Call', 'Text', 'Email', 'Map', 'Label']) && (await page.getAttribute('#ab .abk-rc[data-id="h1"] a.abk-ra.call', 'href')) === 'tel:5550142' && (await page.getAttribute('#ab .abk-rc[data-id="h1"] a.abk-ra.text', 'href')) === 'sms:5550142', JSON.stringify(pacts));
+    else check(L + ': a touch screen this wide is not a phone', !pacts.includes('Call'), JSON.stringify(pacts));
+    await page.click('#ab .abk-rc[data-id="h1"] .abk-rmore'); await wait(100);
+    await page.click('#ab .abk-rc[data-id="h1"] .abk-rc-open'); await wait(150);
     // The card.
     const card = await text(page, '#ab .abk-card');
     check(L + ': the card: name, group, people count', /The Alvarez Family/.test(card) && /Family/.test(card) && /2 people/.test(card));

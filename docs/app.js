@@ -10860,7 +10860,87 @@ function WishListsView(props) {
 // household: the address first (Copy address, Copy mailing label, Map, Still right), then each
 // person (call, text, email, copy), their dates, gift ideas, cards sent or planned, and notes.
 // ★ is shared (address_fav, VERA State); the view and Recently opened are kept on this device.
-var ABK_COLS={family:'#d9548f',friends:'#3d7be0',work:'#7b5cd6',neighbour:'#2e9d5b',neighbours:'#2e9d5b',neighbors:'#2e9d5b',neighbor:'#2e9d5b',other:'#8a94a6'};
+var ABK_COLS={family:'#e05a6f',friends:'#4f8ef7',work:'#2fae8f',neighbour:'#e0a23a',neighbours:'#e0a23a',neighbors:'#e0a23a',neighbor:'#e0a23a',other:'#8a97b8'};
+// Each group's mark on its Rolodex bookmark.
+var ABK_MARK={family:'♥',friends:'✦',work:'◆',neighbour:'⌂',neighbours:'⌂',neighbors:'⌂',neighbor:'⌂'};
+function abkMark_(rel){return ABK_MARK[String(rel||'').trim().toLowerCase()]||'•';}
+// A phone: a touch screen at phone width. The Rolodex offers Call and Text there, Copy phone elsewhere.
+function abkPhone_(){try{return matchMedia('(pointer:coarse)').matches&&window.innerWidth<700;}catch(e){return false;}}
+// Pure: what the back of a household's Rolodex card shows. Card runs: this year's status per event
+// (sent on a date, written, or to write while it has an open row); events with only earlier sends
+// are past. Dates: the members' upcoming ones. Ideas: open gift ideas for a member (full or first name).
+function abkBack_(x,members,mailings,dates,ideas,year){
+  var by={},runs=[],past=[],last=null,desc=function(a,b){return String(b.sent).localeCompare(String(a.sent));};
+  (mailings||[]).forEach(function(m){if(m.householdId!==x.id)return;var k=String(m.event||'').trim();if(k)(by[k]=by[k]||[]).push(m);});
+  Object.keys(by).forEach(function(ev){var rows=by[ev];
+    var sentY=rows.filter(function(m){return String(m.sent||'').slice(0,4)===year;}).sort(desc)[0];
+    var open=rows.filter(function(m){return !String(m.sent||'').trim();})[0];
+    var any=rows.filter(function(m){return String(m.sent||'').trim();}).sort(desc)[0];
+    if(sentY)runs.push({event:ev,st:'sent',on:String(sentY.sent).slice(0,10)});
+    else if(open)runs.push({event:ev,st:String(open.written||'').trim()?'written':'to',on:String(open.written||'').slice(0,10)});
+    else if(any)past.push({event:ev,on:String(any.sent).slice(0,10)});
+    if(any&&(!last||String(any.sent)>last.on))last={event:ev,on:String(any.sent).slice(0,10)};});
+  var keys={};(members||[]).forEach(function(p){var f=String(p.name||'').trim().toLowerCase();if(f){keys[f]=1;keys[f.split(/\s+/)[0]]=1;}});
+  var open=(ideas||[]).filter(function(i){var w=String(i.Person||'').trim().toLowerCase();return w&&keys[w]&&!String(i['Given On']||'').trim();});
+  past.sort(function(a,b){return b.on.localeCompare(a.on);});
+  return {runs:runs,past:past,last:last,dates:abkDatesFor_(members,dates),ideas:open};}
+function abkShort_(iso){return abkFmt_(iso).replace(/, \d{4}$/,'');}
+// People › Rolodex: a carousel of slate cards that flip. The middle card is full size; its neighbours
+// shrink, dim and turn away, straightening as they come in. A tap on a side card brings it to the
+// middle; a tap on the middle card flips it. Front: who and how to reach them (Call and Text on a
+// phone, Copy phone elsewhere; Email, Map, Label). Back: card runs, dates, gift ideas, the last card,
+// notes, and Open household for the full card.
+function AbkRolo(p){var h=React.createElement;
+  var ref=React.useRef(null),_f=React.useState(null),flip=_f[0],setFlip=_f[1],_c=React.useState(0),ctr=_c[0],setCtr=_c[1];
+  var L=p.L,phone=abkPhone_(),year=String(p.today).slice(0,4);
+  var calm=function(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}};
+  var fit=function(){var R=ref.current;if(!R)return;var mid=R.scrollLeft+R.clientWidth/2,best=0,bd=1e9;
+    Array.prototype.forEach.call(R.children,function(el,i){var w=el.offsetWidth||1,dd=(el.offsetLeft+w/2-mid)/w,a=Math.min(Math.abs(dd),2);if(Math.abs(dd)<bd){bd=Math.abs(dd);best=i;}
+      el.style.setProperty('--s',(1-0.13*a).toFixed(3));el.style.setProperty('--r',(Math.max(-1.5,Math.min(1.5,-dd))*16).toFixed(1)+'deg');
+      el.style.setProperty('--o',(1-0.38*a).toFixed(3));el.style.setProperty('--b',(1-0.25*a).toFixed(3));el.style.zIndex=String(10-Math.round(a*3));});
+    setCtr(function(c){if(c!==best)setFlip(null);return best;});};
+  React.useEffect(function(){fit();var on=function(){fit();};window.addEventListener('resize',on);return function(){window.removeEventListener('resize',on);};},[L.length]);
+  var raf=React.useRef(0);
+  var goTo=function(i){var R=ref.current,el=R&&R.children[i];if(!el)return;R.scrollTo({left:el.offsetLeft-(R.clientWidth-el.offsetWidth)/2,behavior:calm()?'auto':'smooth'});};
+  var act=function(cls,icon,label,on,href,click){var kids=[h('i',{key:'i'},icon),label];
+    if(!on)return h('span',{key:label,className:'abk-ra off','aria-disabled':'true'},kids);
+    return href?h('a',{key:label,className:'abk-ra '+cls,href:href,target:/^https?:/.test(href)?'_blank':undefined,rel:'noopener noreferrer'},kids):h('button',{key:label,type:'button',className:'abk-ra '+cls,onClick:click},kids);};
+  var card=function(x,i){var m=p.mem(x.id),ln=abkLines_(x),col=abkCol_(x.relationship),fav=p.favs.indexOf(String(x.id))!==-1,stale=abkStale_(x,p.today);
+    var ph=(m.filter(function(q){return String(q.phone||'').trim();})[0]||{}).phone||'',em=(m.filter(function(q){return String(q.email||'').trim();})[0]||{}).email||'';
+    var digits=String(ph).replace(/[^\d+]/g,''),map=ln.length?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(ln.join(', ')):'';
+    var B=abkBack_(x,m,p.mailings,p.dates,p.ideas,year),st={sent:'sent',written:'written',to:'to write'};
+    var bm=h('span',{className:'abk-bm',style:{'--g':col},'aria-hidden':'true'},h('i',null,abkMark_(x.relationship)));
+    var acts=phone?[act('call','📞','Call',!!digits,'tel:'+digits),act('text','💬','Text',!!digits,'sms:'+digits),act('mail','✉️','Email',!!em,'mailto:'+em),act('map','📍','Map',!!map,map),act('label','⧉','Label',!!ln.length,null,function(){p.copy([x.household].concat(ln).join('\n'),'Mailing label');})]
+                   :[act('cphone','⧉','Copy phone',!!ph,null,function(){p.copy(ph,'Phone number');}),act('mail','✉️','Email',!!em,'mailto:'+em),act('map','📍','Map',!!map,map),act('label','🏷️','Label',!!ln.length,null,function(){p.copy([x.household].concat(ln).join('\n'),'Mailing label');})];
+    var sec=function(t,kids,none){return h('div',{className:'abk-rsec'},h('p',null,t),kids.length?kids:h('div',{className:'abk-rnone'},none));};
+    var li=function(k,a,b,cls){return h('div',{key:k,className:'abk-rli'+(cls?' '+cls:'')},h('span',null,a),b);};
+    return h('div',{key:x.id,className:'abk-rc'+(i===ctr?' ctr':'')+(flip===x.id?' flip':''),'data-id':x.id,'data-i':i,role:'group','aria-label':x.household,
+        onClick:function(e){if(e.target.closest&&e.target.closest('button,a,[aria-disabled]'))return;if(i!==ctr){goTo(i);return;}setFlip(flip===x.id?null:x.id);}},
+      h('span',{className:'t'},abkLetter_(x)),
+      h('div',{className:'in'},
+        h('div',{className:'abk-rf fr'},bm,
+          h('div',{className:'abk-rhd'},h('span',{className:'abk-rav',style:{background:col}},abkInitials_(x)),
+            h('span',null,h('b',null,x.household,fav?h('span',{className:'abk-rstar','aria-label':'Favorite'},' ★'):null),h('small',{style:{color:col}},x.relationship||'Other'))),
+          m.length?h('div',{className:'abk-rchips'},m.map(function(q){return h('span',{key:q.id},q.name);})):null,
+          h('div',{className:'ad'},ln.length?ln.map(function(l,k){return h('div',{key:k},l);}):h('i',{className:'none'},'No address on file')),
+          stale?h('div',{className:'abk-rchk'},'⚠ Check address: not confirmed in over a year'):null,
+          h('div',{className:'abk-rcon'},ph?h('span',null,'📞 ',h('b',null,ph)):null,em?h('span',null,'✉️ ',h('b',null,em)):null,!ph&&!em?h('span',null,'No phone or email'):null),
+          h('div',{className:'abk-racts',style:{gridTemplateColumns:'repeat('+acts.length+',1fr)'}},acts),
+          h('button',{type:'button',className:'abk-rmore',onClick:function(){if(i!==ctr)goTo(i);setFlip(x.id);}},'More ↻ card runs, dates, gift ideas')),
+        h('div',{className:'abk-rf bk'},bm,h('h4',null,x.household),
+          h('div',{className:'abk-rscroll'},
+            sec('Card runs',B.runs.map(function(r){return li(r.event,r.event,h('span',{className:'abk-rst '+r.st},st[r.st]+(r.on?' '+abkShort_(r.on):'')));}).concat(B.past.map(function(r){return li('p'+r.event,r.event,h('span',null,'sent '+abkFmt_(r.on)),'past');})),'Not on any card run'),
+            sec('Birthdays & dates',B.dates.map(function(dt,k){return li(k,'🎂 '+(dt.Label||'Date'),h('span',null,abkShort_(dt.nextDate)+' · '+(dt.daysUntil===0?'today':'in '+dt.daysUntil+' d')));}),'None in Important Dates'),
+            p.ideas?sec('Gift ideas',B.ideas.map(function(g,k){var pr=parseFloat(String(g.Price==null?'':g.Price).replace(/[$,]/g,''));return li(k,'🎁 '+g.Idea+(m.length>1?' · '+g.Person:''),h('span',null,isNaN(pr)?'':'$'+pr));}),'No open ideas'):null,
+            sec('Last card',B.last?[li('l','✉ '+B.last.event+' · '+abkFmt_(B.last.on),h('span'))]:[],'No card sent yet'),
+            x.notes?h('div',{className:'abk-rsec'},h('p',null,'Notes'),h('div',{className:'abk-rli past'},'📝 '+x.notes)):null),
+          h('div',{className:'abk-ropen'},h('button',{type:'button',className:'abk-rback',onClick:function(){setFlip(null);}},'↻ Back'),
+            h('button',{type:'button',className:'abk-rc-open',onClick:function(){p.open(x.id);}},'Open household ›')))));};
+  return h('div',null,
+    h('div',{className:'abk-rolo',ref:ref,onScroll:function(){cancelAnimationFrame(raf.current);raf.current=requestAnimationFrame(fit);}},L.map(card)),
+    L.length>1&&L.length<=30?h('div',{className:'abk-rdots',role:'tablist','aria-label':'Cards'},L.map(function(x,i){return h('button',{key:x.id,type:'button','aria-label':x.household,'aria-selected':i===ctr,className:i===ctr?'on':'',onClick:function(){goTo(i);}});})):
+      h('div',{className:'abk-rcount'},(ctr+1)+' of '+L.length),
+    h('div',{style:{display:'flex',gap:8,justifyContent:'center'}},['‹ Previous','Next ›'].map(function(t,k){return h('button',{key:t,type:'button',className:'abk-btn abk-rolo-'+(k?'next':'prev'),onClick:function(){goTo(Math.max(0,Math.min(L.length-1,ctr+(k?1:-1))));}},t);})));}
 var ABK_SPARE=['#e07b39','#1f9e9e','#c9a84c','#b65fd0'];
 function abkCol_(rel){var k=String(rel||'Other').trim().toLowerCase();if(ABK_COLS[k])return ABK_COLS[k];var n=0;for(var i=0;i<k.length;i++)n=(n*31+k.charCodeAt(i))%997;return ABK_SPARE[n%ABK_SPARE.length];}
 // Pure: the name a household files under: "The Alvarez Family" under A, "Grandma Ruth" under R.
@@ -10907,10 +10987,32 @@ var ABK_CSS='.abk{--k-card:#111b31;--k-card2:#16223c;--k-line:#22304f;--k-ink:#e
 '.abk-nm{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.abk-sub{display:block;font-size:13px;color:var(--k-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
 '.abk-meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px;color:var(--k-muted)}'+
 '.abk-tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--k-line);white-space:nowrap}.abk-tag.warn{color:#ffd28a;border-color:#5a4a1a}.abk-tag.bd{color:#f6a6c8;border-color:#5a2a40}'+
-'.abk-rolo{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:18px 2px 10px}'+
-'.abk-rc{flex:0 0 min(300px,82%);scroll-snap-align:center;background:#f4efe1;color:#1d2433;border:0;border-radius:6px 6px 10px 10px;padding:16px;position:relative;cursor:pointer;text-align:left;box-shadow:0 2px 0 #c9bfa3}'+
-'.abk .abk-rc{color:#1d2433}.abk-rc .t{position:absolute;top:-14px;left:16px;background:#e6dcc0;color:#5b4b1d;font-weight:800;font-size:12px;padding:2px 10px;border-radius:6px 6px 0 0}'+
-'.abk-rc b{display:block;font-size:18px}.abk-rc small{color:#6b6250}.abk-rc .ad{margin:10px 0;font-size:14px;line-height:1.4;border-top:1px dashed #cfc4a6;padding-top:8px}.abk-rc .pp{font-size:13px}'+
+'.abk-rolo{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;padding:28px max(7%,calc(50% - 160px)) 16px;perspective:1300px;position:relative;scrollbar-width:none}.abk-rolo::-webkit-scrollbar{display:none}'+
+'.abk-rc{flex:0 0 min(320px,86%);scroll-snap-align:center;position:relative;height:440px;perspective:1100px;cursor:pointer;transform:scale(var(--s,1)) rotateY(var(--r,0deg));opacity:var(--o,1);filter:brightness(var(--b,1));transition:transform .18s ease-out,opacity .18s,filter .18s;transform-origin:center 60%}'+
+'.abk-rc .t{position:absolute;top:-12px;left:16px;z-index:3;background:#33476b;color:#dfe6f5;font-weight:800;font-size:12px;padding:2px 10px;border-radius:6px 6px 0 0}'+
+'.abk-rc .in{position:relative;height:100%;transition:transform .55s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d}.abk-rc.flip .in{transform:rotateY(180deg)}'+
+'.abk-rf{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#243248;color:#eef1f7;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;overflow:hidden;text-align:left;box-shadow:0 3px 0 #121b2b,0 10px 24px rgba(0,0,0,.25)}'+
+'.abk-rc:not(.flip) .abk-rf.bk,.abk-rc.flip .abk-rf.fr{pointer-events:none}.abk-rf.bk{transform:rotateY(180deg);background:#1f2c41;padding-bottom:0}.abk-rf h4{margin:0;font-size:15px;padding-right:36px}'+
+'.abk-bm{position:absolute;top:0;right:18px;width:28px;height:40px;z-index:2;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));pointer-events:none}'+
+'.abk-bm i{display:flex;justify-content:center;padding-top:9px;height:100%;background:linear-gradient(90deg,var(--g),color-mix(in srgb,var(--g) 80%,#fff) 50%,var(--g));clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);color:#fff;font-style:normal;font-size:12px;font-weight:800}'+
+'.abk-rhd{display:flex;gap:12px;align-items:center;padding-right:38px}.abk-rav{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}'+
+'.abk-rhd b{display:block;font-size:18px;line-height:1.2}.abk-rhd small{font-size:12.5px;font-weight:700}.abk-rstar{color:#e8c96a}'+
+'.abk-rchips{display:flex;gap:5px;flex-wrap:wrap}.abk-rchips span{font-size:12px;background:#33476b;border-radius:999px;padding:2px 9px}'+
+'.abk-rc .ad{font-family:"Courier Prime",ui-monospace,Menlo,monospace;font-size:15px;line-height:1.5;letter-spacing:.01em}.abk-rc .ad .none{color:#e59a7a}'+
+'.abk-rchk{font-size:12px;color:#f0c35a}.abk-rcon{font-size:13px;color:#9fb0cc;display:grid;gap:2px;overflow-wrap:anywhere}.abk-rcon b{color:#eef1f7;font-weight:500}'+
+'.abk-racts{display:grid;gap:6px;margin-top:auto}.abk .abk-ra{border:1px solid #45597d;background:#2f4060;color:#eef1f7;border-radius:10px;padding:6px 0;font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;min-height:52px;text-decoration:none;text-align:center;line-height:1.15}'+
+'.abk-ra i{font-style:normal;font-size:17px}.abk .abk-ra.off{opacity:.38;cursor:default}'+
+'.abk .abk-rmore,.abk .abk-rback,.abk .abk-rc-open{border:0;background:none;color:#8ab4f8;font-size:12.5px;cursor:pointer;padding:4px 0;align-self:flex-start}'+
+'.abk-rscroll{overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;margin-right:-8px;padding-right:8px}'+
+'.abk-rsec{border-top:1px solid #3a4d6d;padding-top:8px}.abk-rsec>p{margin:0 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9fb0cc;font-weight:700}'+
+'.abk-rli{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0}.abk-rli>span:first-child{overflow-wrap:anywhere}.abk-rli>span:last-child{flex:none;color:#9fb0cc;text-align:right;white-space:nowrap;font-size:12px}.abk-rli.past{color:#9fb0cc}'+
+'.abk-rst{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid}.abk-rst.sent{color:#8fe0b5;border-color:#2f7a57;background:#173a2c}.abk-rst.written{color:#e8c96a;border-color:#7a6528}.abk-rst.to{color:#f0c35a;border-color:#8a6a1f;background:#3a2e10}'+
+'.abk-rnone{font-size:13px;color:#9fb0cc;font-style:italic}'+
+'.abk-ropen{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #3a4d6d;padding:8px 0 12px}'+
+'.abk-rdots{display:flex;justify-content:center;gap:7px;margin:2px 0 10px}.abk .abk-rdots button{width:8px;height:8px;border-radius:50%;border:0;padding:0;background:#33476b;cursor:pointer}.abk .abk-rdots button.on{width:22px;border-radius:5px;background:#e8c96a}'+
+'.abk-rcount{text-align:center;font-size:12px;color:var(--k-muted);margin:2px 0 10px}'+
+'.abk-ra:focus-visible,.abk-rmore:focus-visible,.abk-rback:focus-visible,.abk-rc-open:focus-visible,.abk-rdots button:focus-visible{outline:2px solid #e8c96a;outline-offset:2px}'+
+'@media(prefers-reduced-motion:reduce){.abk-rc{transition:none;--r:0deg}.abk-rc .in{transition:none}}'+
 '.abk-btn{background:var(--k-card2);border:1px solid var(--k-line);border-radius:9px;padding:8px 12px;cursor:pointer;font-size:13px;min-height:40px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;color:var(--k-ink)}.abk-btn.gold{background:var(--k-gold);border:0;color:#1a1405;font-weight:600}.abk-btn.red{color:#ff9b9b}'+
 '.abk-card{background:var(--k-card);border:1px solid var(--k-line);border-radius:16px;padding:16px}'+
 '.abk-ch{display:flex;gap:12px;align-items:center}.abk-ch h3{margin:0;font-size:20px;line-height:1.2}'+
@@ -10924,7 +11026,9 @@ var ABK_CSS='.abk{--k-card:#111b31;--k-card2:#16223c;--k-line:#22304f;--k-ink:#e
 '.abk-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--k-gold);color:#1a1405;padding:8px 14px;border-radius:999px;font-weight:600;font-size:13px;z-index:60}'+
 '@media(max-width:999px){.abk-card.sheet{position:fixed;left:0;right:0;bottom:0;max-height:86svh;overflow:auto;border-radius:18px 18px 0 0;z-index:50;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px #000a}.abk-card:not(.sheet){display:none}.abk-scrim{position:fixed;inset:0;background:#0009;z-index:49}}'+
 '@media(min-width:1000px){.abk-scrim{display:none}}';
-function abkStyle_(){if(typeof document==='undefined'||document.getElementById('abk-css'))return;var s=document.createElement('style');s.id='abk-css';s.textContent=ABK_CSS;document.head.appendChild(s);}
+function abkStyle_(){if(typeof document==='undefined'||document.getElementById('abk-css'))return;var s=document.createElement('style');s.id='abk-css';s.textContent=ABK_CSS;document.head.appendChild(s);
+  // The Rolodex sets addresses in a typewriter face, like a mailing label (falls back to the system's monospace).
+  var f=document.createElement('link');f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Courier+Prime:ital@0;1&display=swap';document.head.appendChild(f);}
 function AbBook(props){var h=React.createElement;abkStyle_();
   var d=props.data||{},hs=d.households||[],people=d.people||[],mailings=d.mailings||[],favs=(d.favorites||[]).map(String),dates=props.dates||d.dates||[],ideas=props.ideas||null,busy=!!props.busy,today=props.today||abkToday_();
   var _q=React.useState(''),q=_q[0],setQ=_q[1];
@@ -10935,7 +11039,7 @@ function AbBook(props){var h=React.createElement;abkStyle_();
   var _r=React.useState(function(){return abkLs_('vera_ab_recent')||[];}),recent=_r[0],setRecent=_r[1];
   var _g=React.useState({}),shut=_g[0],setShut=_g[1];
   var _t=React.useState(''),toast=_t[0],setToast=_t[1];
-  var listRef=React.useRef(null),roloRef=React.useRef(null);
+  var listRef=React.useRef(null);
   React.useEffect(function(){if(!toast)return;var t=setTimeout(function(){setToast('');},1600);return function(){clearTimeout(t);};},[toast]);
   var mem=function(id){return people.filter(function(p){return p.householdId===id;});};
   var pick=function(v){setView(v);abkLs_('vera_ab_view',v);};
@@ -10956,10 +11060,7 @@ function AbBook(props){var h=React.createElement;abkStyle_();
       h('span',{className:'abk-meta'},next&&next.daysUntil<=30&&h('span',{className:'abk-tag bd'},'🎂 '+(next.daysUntil===0?'today':'in '+next.daysUntil+'d')),st&&h('span',{className:'abk-tag warn'},'Check address'),!(next&&next.daysUntil<=30)&&!st&&h('span',null,x.relationship||'Other')));};
   var list;
   if(!L.length)list=h('div',{className:'abk-empty'},chip==='recent'?'Nothing opened yet on this device.':'Nobody matches. Try a city, a phone number or a first name.');
-  else if(view==='rolo')list=h('div',null,h('div',{className:'abk-rolo',ref:roloRef},L.map(function(x){var m=mem(x.id),ln=abkLines_(x);
-      return h('button',{key:x.id,type:'button',className:'abk-rc','data-id':x.id,onClick:function(){open(x.id);}},h('span',{className:'t'},abkLetter_(x)),h('b',null,(favs.indexOf(String(x.id))!==-1?'★ ':'')+x.household),h('small',null,x.relationship||'Other'),
-        h('div',{className:'ad'},ln.length?ln.map(function(l,i){return h('div',{key:i},l);}):h('i',null,'No address on file')),h('div',{className:'pp'},m.map(function(p){return h('div',{key:p.id},p.name+(p.phone?' · '+p.phone:''));})));})),
-    h('div',{style:{display:'flex',gap:8,justifyContent:'center'}},['‹ Previous','Next ›'].map(function(t,i){return h('button',{key:t,type:'button',className:'abk-btn abk-rolo-'+(i?'next':'prev'),onClick:function(){var R=roloRef.current;if(R&&R.firstChild)R.scrollBy({left:(i?1:-1)*(R.firstChild.offsetWidth+14),behavior:'smooth'});}},t);})));
+  else if(view==='rolo')list=h(AbkRolo,{L:L,mem:mem,favs:favs,dates:dates,ideas:ideas,mailings:mailings,today:today,open:open,copy:copy});
   else if(view==='group'||chip==='recent'){if(chip==='recent')list=h('div',{style:{marginTop:10}},L.map(row));else{var G={};L.forEach(function(x){var k=String(x.relationship||'Other').trim().toLowerCase()||'other';(G[k]=G[k]||[]).push(x);});
     list=h('div',{style:{marginTop:10}},relKeys.filter(function(k){return G[k];}).map(function(k){var o=!shut[k];return h('div',{key:k,className:'abk-sec'},h('div',{className:'abk-sech grp',role:'button',tabIndex:0,'aria-expanded':o,onClick:function(){var n=Object.assign({},shut);n[k]=o;setShut(n);}},h('span',null,h('span',{className:'abk-dot',style:{background:abkCol_(k),marginRight:8}}),rels[k]+' · '+G[k].length),h('span',null,o?'▲':'▼')),o&&G[k].map(row));}));}}
   else{var byL={};L.forEach(function(x){var c=abkLetter_(x);(byL[c]=byL[c]||[]).push(x);});
