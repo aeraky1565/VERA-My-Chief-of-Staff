@@ -56,7 +56,7 @@ const calls = (page, a) => page.evaluate(a => window.__calls.filter(c => c.actio
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'domcontentloaded' });
     await mount(page);
-    check('four folders, each with its worst dot', JSON.stringify(await page.$$eval('#tsprobe .test-folder', ns => ns.map(n => n.dataset.f + ':' + ((n.querySelector('.test-dot') || {}).className || '').replace(/.*test-dot-/, '')))) === '["overview:","emails:ok","slack:warn","jobs:bad"]',
+    check('each folder with its worst dot (none when it has nothing to check)', JSON.stringify(await page.$$eval('#tsprobe .test-folder', ns => ns.map(n => n.dataset.f + ':' + ((n.querySelector('.test-dot') || {}).className || '').replace(/.*test-dot-/, '')))) === '["overview:","emails:ok","slack:warn","jobs:bad","conn:","dry:"]',
       JSON.stringify(await page.$$eval('#tsprobe .test-folder', ns => ns.map(n => n.dataset.f + ':' + ((n.querySelector('.test-dot') || {}).className || '')))));
     check('Overview groups emails, Slack and jobs', JSON.stringify(await page.$$eval('#tsprobe .test-group', ns => ns.map(n => n.dataset.g))) === '["emails","slack","jobs"]');
     await click(page, '.test-row[data-key="nightly"]'); await wait(300);

@@ -283,6 +283,7 @@ function trAll_(env) {
   var items = [trMorning_(env), trMemo_(env), trTravelDay_(env), trPreTrip_(env), trPostTrip_(env)];
   if (env.slack) items = items.concat([trCheckin_(env, 'morning'), trCheckin_(env, 'evening'), trPushes_(env)]);
   if (env.nightHour != null) items = items.concat([trNightly_(env), trJobs_(env)]);
+  if (env.connRows) items.push(trConnItem_(env.connRows));
   var n = { ok: 0, warn: 0, bad: 0 };
   items.forEach(function(i) { n[i.lvl]++; });
   return { ok: true, checkedAt: env.now.toISOString(), day: env.today, items: items, counts: n };
@@ -325,8 +326,9 @@ function trEnv_() {
   var pushed = 0; try { pushed = notifCounts_().counts.push || 0; } catch (e) {}
   var nightlyOff = [];
   try { (typeof nightlySteps_ === 'function' ? nightlySteps_() : []).forEach(function(st) { var f = featureOffStep_(st.n); if (f && nightlyOff.indexOf(f) === -1) nightlyOff.push(f); }); } catch (e) {}
+  var connRows = null; try { connRows = trConnections_(); } catch (e) {}
   return {
-    slack: slack, cap: notifCap_(cfg), pushedToday: pushed, quietNow: notifQuietAt_(minute, cfg), nightlyOff: nightlyOff,
+    connRows: connRows, slack: slack, cap: notifCap_(cfg), pushedToday: pushed, quietNow: notifQuietAt_(minute, cfg), nightlyOff: nightlyOff,
     nightHour: schedHour_('nightly_run_hour', CONFIG.NIGHTLY_RUN_HOUR, cfg),
     checkinAt: function(which, weekend) { return checkinAt_(which, cfg, weekend); },
     holds: function(k) { try { return awayHoldsDecide_(away, notifWhileAway_(k)); } catch (e) { return false; } },   // the decision only: awayHolds_ would count it as held
@@ -517,4 +519,205 @@ function webTestJobSteps_() {
     var failed = errors.indexOf(st.n + ':') !== -1, skip = new RegExp('(^|, )' + st.n.replace(/[$]/g, '\\$') + '(,|$)').test(skipped);
     return { n: st.n, off: off, last: off ? 'off' : failed ? 'failed' : skip ? 'skipped' : 'ok' };
   }) };
+}
+
+// ---- Connections (release 3): live checks that cost nothing --------------------------------
+// Each service VERA's messages depend on, asked now. Paid ones (AI, weather, flight status) are
+// not called here: their last real call is shown (ApiHealth.js), and the AI tab can test a key.
+
+/** Pure: one connection row. */
+function trConn_(key, title, ok, detail, fix) { return { key: key, title: title, lvl: ok === true ? 'ok' : ok === 'warn' ? 'warn' : 'bad', detail: detail || '', fix: fix || '' }; }
+
+/** Pure: a paid service from its last real calls (ApiHealth.js entries: lastSuccess, lastError, consecutiveFailures). */
+function trPaidConn_(key, title, rows, fix) {
+  rows = (rows || []).filter(Boolean);
+  if (!rows.length || !rows.some(function(r) { return r.lastSuccess || r.lastFailure; })) return trConn_(key, title, 'warn', 'no call recorded yet · not called now (it costs)', fix);
+  var bad = rows.filter(function(r) { return (r.consecutiveFailures || 0) > 0; });
+  return trConn_(key, title, bad.length ? false : true, (bad.length ? 'last call failed' + (bad[0].lastError ? ': ' + String(bad[0].lastError).slice(0, 80) : '') : 'last call worked') + ' · not called now (it costs)', bad.length ? fix : '');
+}
+
+/** Runs each live check. Reads only. → [{ key, title, lvl, detail, fix }] */
+function trConnections_() {
+  var out = [], cfg = {};
+  try { cfg = getConfigValues() || {}; } catch (e) {}
+  var t = function(key, title, fn, fix) { try { var r = fn(); out.push(trConn_(key, title, r[0], r[1], r[0] === true ? '' : fix)); } catch (e) { out.push(trConn_(key, title, false, String(e.message || e).slice(0, 140), fix)); } };
+  t('calendar', 'Google Calendar', function() { var n = CalendarApp.getAllCalendars().length; CalendarApp.getDefaultCalendar().getEvents(new Date(), new Date(Date.now() + 86400000)); return [true, 'reads fine · ' + n + ' calendars']; }, 'conn');
+  t('gmail', 'Gmail', function() { GmailApp.search('newer_than:1d', 0, 1); var q = MailApp.getRemainingDailyQuota(); return [q > 0 ? (q < 20 ? 'warn' : true) : false, 'reads fine · ' + q + ' sends left today']; }, 'conn');
+  t('sheet', 'VERA’s sheet', function() { var ss = getSpreadsheet(); return [true, 'opens · ' + ss.getSheets().length + ' tabs']; }, 'conn');
+  t('docs', 'Wish list docs', function() {
+    var ids = (typeof wishListEntries_ === 'function' ? wishListEntries_(cfg) : []), open = 0, bad = [];
+    ids.forEach(function(w) { try { DriveApp.getFileById(w.docId).getName(); open++; } catch (e) { bad.push(w.person); } });
+    if (!ids.length) return ['warn', 'none set up (Config wishlist_<name>)'];
+    return [bad.length ? false : true, open + ' of ' + ids.length + ' open' + (bad.length ? ' · can’t open ' + bad.join(', ') : '')];
+  }, 'config');
+  t('aria', 'ARIA’s sheet', function() {
+    var link = String(cfg.roster_link_aria || '').trim();
+    if (!link) return ['warn', 'not connected (Config roster_link_aria)'];
+    var id = (/\/d\/([A-Za-z0-9_-]{20,})/.exec(link) || [])[1] || link;
+    SpreadsheetApp.openById(id).getSheets(); return [true, 'opens'];
+  }, 'config');
+  t('slack', 'Slack', function() {
+    if (!isSlackConfigured_()) return [false, 'no bot token'];
+    var au = JSON.parse(UrlFetchApp.fetch(SLACK_API + 'auth.test', { method: 'post', headers: { Authorization: 'Bearer ' + getSlackToken_() }, muteHttpExceptions: true }).getContentText() || '{}');
+    return [!!au.ok, au.ok ? 'VERA’s app answers' : 'refused: ' + (au.error || 'unknown')];
+  }, 'conn');
+  // Paid services: their last real call, not a new one.
+  var last = function(prefix) { try { var st = getApiHealthState_() || {}; var keys = Object.keys(st).filter(function(k) { return k.indexOf(prefix) === 0; }); return keys.map(function(k) { return st[k]; }); } catch (e) { return []; } };
+  [['ai', 'AI (Claude, Gemini)', ['anthropic', 'gemini'], 'ai'], ['weather', 'Weather', ['openweathermap', 'open-meteo'], 'conn'], ['flights', 'Flight status', ['aviationstack'], 'conn']].forEach(function(p) {
+    var rows = []; p[2].forEach(function(px) { rows = rows.concat(last(px)); });
+    out.push(trPaidConn_(p[0], p[1], rows, p[3]));
+  });
+  return out;
+}
+
+/** Pure: the connections as one Overview item; the red ones lead. */
+function trConnItem_(rows) {
+  var c = (rows || []).map(function(r) { return trCheck_(r.lvl, r.title + ': ' + r.detail, r.fix); });
+  c.sort(function(a, b) { var o = { bad: 0, warn: 1, ok: 2 }; return o[a.lvl] - o[b.lvl]; });
+  return trItem_('conn', 'Google, Slack, AI, weather, ARIA sheet, wish list docs', 'asked each morning', '', c, { group: 'conn', rows: rows });
+}
+
+/** GET test_connections → each connection, asked now. */
+function webTestConnections_() { return { ok: true, checkedAt: new Date().toISOString(), rows: trConnections_() }; }
+
+// ---- Dry runs (release 3): a real piece of VERA, run now, writing nothing ---------------------
+
+/** Pure: the nightly writeFlags dedup, without writing — exact fingerprint, then the fuzzy key check. */
+function trFlagDedup_(flags, existing, fp, similar) {
+  var seen = new Set(existing), keep = [], dupes = [];
+  (flags || []).forEach(function(f) {
+    var p = fp(f.source, f.flag, f.key);
+    if (seen.has(p)) { dupes.push({ flag: f.flag, key: f.key || '', why: 'already raised before' }); return; }
+    if (f.key && !f.changed && similar(f.key, seen)) { dupes.push({ flag: f.flag, key: f.key, why: 'a flag like it was raised before' }); return; }
+    seen.add(p); keep.push(f);
+  });
+  return { keep: keep, dupes: dupes };
+}
+
+/** GET test_flags_dry → the nightly flags call, now: what it would raise, hold back, and drop. Asks Claude; writes nothing. */
+function webTestFlagsDry_() {
+  var t0 = Date.now();
+  var events = getUpcomingEventsCached_(), tasks = getOpenTasks(), summaries = getSummaries(), ledger = getSharedInterestLedger_();
+  if (!events.length && !tasks.length && !summaries.length) return { ok: true, noData: true, raised: [], held: [], dupes: [] };
+  var suppressed = []; try { suppressed = getSuppressedKeyPatterns_() || []; } catch (e) {}
+  var flags = generateFlags(events, tasks, summaries, nightlyUnstash_('NIGHTLY_PTO_STATS'), ledger, suppressed, undefined, events) || [];
+  // Held back as a repeat (#258): the same rule the night uses, without keeping its list.
+  var held = [], kept = flags;
+  try {
+    var rows = fqFlagRows_(), today = fqToday_();
+    var open = rows.filter(function(r) { return r[0] !== '' && String(r[8]).toLowerCase() !== 'yes'; }).map(function(r) {
+      return { flag: String(r[3] || ''), reason: String(r[4] || ''), key: String(r[9] || ''), date: r[1] instanceof Date ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[1] || ''),
+               auto: typeof flagAutoOf_ === 'function' && !!flagAutoOf_(r[9]), source: String(r[2] || '') }; });
+    var hb = fqHoldBack_(flags, { open: open, quiet: fqRows_(), df: fqDocFreq_(rows.map(function(r) { return [r[3], r[4]]; })), n: rows.length, today: today });
+    kept = hb.keep; held = (hb.held || []).map(function(h) { return { flag: h.flag || h.title || '', key: h.key || '', why: h.why || 'a repeat of an open or quiet topic' }; });
+  } catch (e) { Logger.log('webTestFlagsDry_ hold-back (shown as none): ' + e.message); }
+  var sheet = getSpreadsheet().getSheetByName(TABS.FLAGS);
+  var d = trFlagDedup_(kept, getExistingFlagFingerprints_(sheet), makeFlagFingerprint_, keysAreSimilar_);
+  veraLog_('webTestFlagsDry', 'Flags', 'Test', 'Flag dry run: ' + d.keep.length + ' would be raised, ' + held.length + ' held, ' + d.dupes.length + ' dropped', Date.now() - t0);
+  var view = function(f) { return { flag: f.flag || '', urgency: f.urgency || 'Low', reason: String(f.reason || '').slice(0, 220), key: f.key || '' }; };
+  return { ok: true, raised: d.keep.map(view), held: held, dupes: d.dupes, notCovered: (typeof nightlySteps_ === 'function' ? nightlySteps_().filter(function(s) { return s.g === 3; }).length : 0) };
+}
+
+/** Pure: the birthday sync's decisions, without writing. events: [{ title, mmdd }], rows: [{ label, person, mmdd }]. */
+function trBirthdayPreview_(events, rows) {
+  var bday = (rows || []).filter(function(r) { return /'s\s+birthday$/i.test(String(r.label || '').trim()); });
+  var seen = {}, out = { matched: [], add: [], fix: [] };
+  (events || []).forEach(function(ev) {
+    if (String(ev.title || '').toLowerCase().indexOf('birthday') === -1) return;
+    var person = String(ev.title).replace(/'?s?\s*birthday\s*$/i, '').trim(), want = person.toLowerCase();
+    if (!person || seen[want]) return; seen[want] = 1;
+    var row = bday.filter(function(r) { return String(r.person || '').trim().toLowerCase() === want || String(r.label || '').trim().toLowerCase() === want + "'s birthday"; })[0];
+    if (!row) out.add.push({ person: person, mmdd: ev.mmdd });
+    else if (row.mmdd !== ev.mmdd) out.fix.push({ person: person, from: row.mmdd, to: ev.mmdd });
+    else out.matched.push({ person: person, mmdd: ev.mmdd });
+  });
+  return out;
+}
+
+/** GET test_dates_read → what the nightly wish-list and birthday reads see now. Reads only; no AI. */
+function webTestDatesRead_() {
+  var out = { ok: true, wish: null, birthdays: null };
+  try {
+    var wl = webGetFamilyWishLists_(), y = wl.upcomingYear;
+    out.wish = { year: y, people: (wl.people || []).map(function(p) {
+      if (p.error) return { person: p.person, error: String(p.error).slice(0, 120) };
+      var s = (p.sections || {})[y] || { wishlist: [], gifts: [] };
+      var open = (s.wishlist || []).filter(function(w) { return w.state === 'open'; }).length + (s.gifts || []).filter(function(g) { return !g.forWish && !(g.names && g.names.length); }).length;
+      return { person: p.person, wishes: (s.wishlist || []).length, gifts: (s.gifts || []).length, unclaimed: open, started: !p.notStarted };
+    }) };
+  } catch (e) { out.wish = { error: String(e.message || e).slice(0, 140) }; }
+  try {
+    var cal = null; CalendarApp.getAllCalendars().forEach(function(c) { if (c.getName().toLowerCase().indexOf('joint chaos') !== -1) cal = c; });
+    if (!cal) out.birthdays = { error: 'The “Joint Chaos” calendar isn’t visible to VERA.' };
+    else {
+      var now = new Date(), mm = function(d) { return ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+      var evs = cal.getEvents(now, new Date(now.getTime() + 366 * 86400000)).map(function(ev) { return { title: ev.getTitle(), mmdd: mm(ev.getStartTime()) }; });
+      var sh = SpreadsheetApp.openById(CONFIG.SHEET_ID).getSheetByName(TABS.IMPORTANT_DATES), rows = [];
+      if (sh && sh.getLastRow() >= 2) { var all = sh.getDataRange().getValues(), hd = all[0], di = hd.indexOf('Date'), li = hd.indexOf('Label'), pi = hd.indexOf('Person');
+        rows = all.slice(1).filter(function(r) { return r[0]; }).map(function(r) { return { label: r[li], person: r[pi], mmdd: toMmDd_(r[di]) }; }); }
+      out.birthdays = trBirthdayPreview_(evs, rows);
+    }
+  } catch (e) { out.birthdays = { error: String(e.message || e).slice(0, 140) }; }
+  return out;
+}
+
+/** GET test_email_list → recent emails the parser would look at, newest first. Reads only. */
+function webTestEmailList_() {
+  var list = [];
+  GmailApp.search(buildTravelSearchQuery_().replace(/newer_than:2d/, 'newer_than:30d'), 0, 8).forEach(function(th) {
+    var m = th.getMessages()[0];
+    var done = false; try { done = isAlreadyProcessed_(m.getId()); } catch (e) {}
+    list.push({ id: m.getId(), subject: String(m.getSubject() || '').slice(0, 140), from: String(m.getFrom() || '').replace(/<[^>]*>/, '').trim().slice(0, 60),
+                date: Utilities.formatDate(m.getDate(), Session.getScriptTimeZone(), 'MMM d'), done: done });
+  });
+  return { ok: true, emails: list };
+}
+
+/** Pure: what the parser would do with a classification and the best itinerary match. */
+function trParseRoute_(res, match) {
+  var c = Number((res && res.confidence) || 0);
+  if (!res || !res.isConfirmation || c < LOW_CONF) return { route: 'skip', words: 'Not a booking (confidence ' + c.toFixed(2) + '): it would be left alone.' };
+  if (c < HIGH_CONF) return { route: 'hold', words: 'Maybe a booking (confidence ' + c.toFixed(2) + '): it would raise a “Check this booking” flag for you to confirm.' };
+  if (match && match.score >= MATCH_ENRICH) return { route: 'enrich', words: 'A booking that matches “' + match.title + '”' + (match.date ? ' on ' + match.date : '') + ': it would add the details to that itinerary item.' };
+  if (match && match.score >= MATCH_HOLD) return { route: 'confirm', words: 'A booking that might be “' + match.title + '”: it would ask you to confirm the match first.' };
+  return { route: 'create', words: 'A new booking: it would add it to your itinerary and raise a “New booking” flag.' };
+}
+
+/** GET test_email_parse&id=…|text=… → how the parser would read one email, now. Asks Claude; writes nothing. */
+function webTestEmailParse_(e) {
+  var p = (e && e.parameter) || {}, cand;
+  if (p.id) {
+    var m = GmailApp.getMessageById(String(p.id));
+    if (!m) return { ok: false, error: 'That email can’t be found.' };
+    cand = { id: m.getId(), subject: m.getSubject(), body: extractSignalText_(m.getBody()) };
+  } else {
+    var text = String(p.text || '').slice(0, MAX_SIGNAL_CHARS);
+    if (text.trim().length < 20) return { ok: false, error: 'Paste a little more of the email.' };
+    cand = { id: 'pasted', subject: text.split('\n')[0].slice(0, 120), body: text };
+  }
+  var res = (callClaudeBatch_([cand]) || [])[0];
+  if (!res) return { ok: false, error: _epAiCode_ !== 200 ? 'AI didn’t answer (code ' + _epAiCode_ + '), so the real scan would read it without AI or keep it for later.' : 'AI couldn’t read it.' };
+  var match = null; try { if (res.isConfirmation && Number(res.confidence || 0) >= HIGH_CONF) match = findMatchingItineraryRow_(res.vendor || cand.subject, res.date || ''); } catch (x) {}
+  var r = trParseRoute_(res, match);
+  return { ok: true, subject: cand.subject, vendor: res.vendor || '', date: res.date || '', type: res.type || '', confidence: Number(res.confidence || 0), route: r.route, words: r.words };
+}
+
+/** GET test_aria_roundtrip → writes a test request where ARIA reads them, reads it back, removes it. */
+function webTestAriaRoundtrip_() {
+  var steps = [], id = 'REQ-TEST-' + Date.now(), t;
+  var step = function(label, fn) { t = Date.now(); try { var r = fn(); steps.push({ ok: r !== false, label: label, ms: Date.now() - t }); return r !== false; } catch (e) { steps.push({ ok: false, label: label + ': ' + String(e.message || e).slice(0, 100), ms: Date.now() - t }); return false; } };
+  var sh = null;
+  var ok = step('Opened ARIA Requests in VERA’s sheet', function() { sh = ariaRequestsSheet_(); return !!sh; })
+    && step('Wrote a test request (status Test, so ARIA ignores it)', function() {
+      sh.appendRow(ariaRequestToRow_({ id: id, kind: 'watch', ref: '', tripId: '', tripKey: '', label: 'VERA test — ignore', earliest: '', latest: '', status: 'test', created: new Date().toISOString(), updated: new Date().toISOString() })); return true; })
+    && step('Read it back the way the requests are read', function() { return ariaReadRequests_().some(function(r) { return r.id === id; }); });
+  var removed = step('Removed it', function() {
+    if (!sh) return false;
+    var last = sh.getLastRow(); if (last < 2) return false;
+    var ids = sh.getRange(2, 1, last - 1, 1).getValues();
+    for (var i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === id) { sh.deleteRow(i + 2); return true; }
+    return false;
+  });
+  var aria = null; try { var s = webAriaStatus_({}); aria = s && s.health ? { level: s.health.level, text: s.health.text } : null; } catch (e) {}
+  return { ok: ok && removed, steps: steps, aria: aria };
 }

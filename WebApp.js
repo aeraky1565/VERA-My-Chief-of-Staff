@@ -620,6 +620,12 @@ function doGet(e) {
       case 'test_checkin_status': return jsonOut_(peopleOwnerOnly_() || webTestCheckinStatus_(e));
       case 'test_push_send':     return jsonOut_(peopleOwnerOnly_() || webTestPushSend_(e));
       case 'test_job_steps':     return jsonOut_(peopleOwnerOnly_() || webTestJobSteps_());
+      case 'test_connections':   return jsonOut_(peopleOwnerOnly_() || webTestConnections_());
+      case 'test_flags_dry':     return jsonOut_(peopleOwnerOnly_() || webTestFlagsDry_());
+      case 'test_dates_read':    return jsonOut_(peopleOwnerOnly_() || webTestDatesRead_());
+      case 'test_email_list':    return jsonOut_(peopleOwnerOnly_() || webTestEmailList_());
+      case 'test_email_parse':   return jsonOut_(peopleOwnerOnly_() || webTestEmailParse_(e));
+      case 'test_aria_roundtrip': return jsonOut_(peopleOwnerOnly_() || webTestAriaRoundtrip_());
       case 'set_config_value': return jsonOut_(peopleOwnerOnly_() || webSetConfigValue_(e));
       // Regression testing
       case 'regression_test':  return handleRegressionTest_(e);

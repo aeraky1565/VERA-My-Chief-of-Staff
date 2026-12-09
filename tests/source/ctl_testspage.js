@@ -57,6 +57,21 @@ const CONTROLS = [
   ['a check-in shows no round trip', ui("st==='done'&&d&&d.reply&&h('div',{key:'d',className:'test-ci-done'", "false&&h('div',{key:'d',className:'test-ci-done'"), 'test_testspage_slack_ui.js'],
   ['a #vera-logs fallback says it was a DM', ui("function testWhere_(d){return d.where==='logs'?", "function testWhere_(d){return false?"), 'test_testspage_slack_ui.js'],
   ['the push sends the first kind whatever you pick', ui("props.call('test_push_send',{kind:kind})", "props.call('test_push_send',{kind:'act'})"), 'test_testspage_slack_ui.js'],
+  // release 3: Connections, Dry runs
+  ['a failing paid service reads as fine', on(T, "var bad = rows.filter(function(r) { return (r.consecutiveFailures || 0) > 0; });", "var bad = [];"), 'test_testspage_dry.js'],
+  ['Connections is left out of the morning check', on(T, "  if (env.connRows) items.push(trConnItem_(env.connRows));\n", "\n"), 'test_testspage_dry.js'],
+  ['the dry run drops nothing the night would', on(T, "    if (seen.has(p)) { dupes.push({ flag: f.flag, key: f.key || '', why: 'already raised before' }); return; }\n", "\n"), 'test_testspage_dry.js'],
+  ['the fuzzy check ignores what changed', on(T, "if (f.key && !f.changed && similar(f.key, seen))", "if (f.key && similar(f.key, seen))"), 'test_testspage_dry.js'],
+  ['the dry run writes the held list', on(T, "    kept = hb.keep; held =", "    try { veraStoreSet_('FQ_HELD', '[]'); } catch (x) {} kept = hb.keep; held ="), 'test_testspage_dry.js'],
+  ['a birthday matches part of a name', on(T, "return String(r.person || '').trim().toLowerCase() === want ||", "return String(r.person || '').trim().toLowerCase().indexOf(want) === 0 ||"), 'test_testspage_dry.js'],
+  ['a changed birthday date goes unnoticed', on(T, "    else if (row.mmdd !== ev.mmdd) out.fix.push(", "    else if (false) out.fix.push("), 'test_testspage_dry.js'],
+  ['an unsure email is processed', on(T, "  if (c < HIGH_CONF) return { route: 'hold',", "  if (false) return { route: 'hold',"), 'test_testspage_dry.js'],
+  ['the parse dry run marks the email read', on(T, "  var r = trParseRoute_(res, match);\n", "  var r = trParseRoute_(res, match); markProcessed_(cand.id, cand.subject, 'test', 'test', '');\n"), 'test_testspage_dry.js'],
+  ['the ARIA test row is left behind', on(T, "if (String(ids[i][0]) === id) { sh.deleteRow(i + 2); return true; }", "if (String(ids[i][0]) === id) { return true; }"), 'test_testspage_dry.js'],
+  ['the flag dry run runs without asking', ui("onClick:function(){if(!busy){setRes(null);setErr('');setAsk(true);}},style:TEST_BTN_(busy)},busy?'Running the checks…'", "onClick:function(){if(!busy){go();}},style:TEST_BTN_(busy)},busy?'Running the checks…'"), 'test_testspage_dry_ui.js'],
+  ['the uncovered rule checks aren’t mentioned', ui("res.notCovered>0&&h('span',{className:'test-dry-cover'", "false&&h('span',{className:'test-dry-cover'"), 'test_testspage_dry_ui.js'],
+  ['the parser reads the first email whatever you pick', ui("pick==='paste'?{text:text.slice(0,1500)}:{id:pick}", "{id:(list&&list[0]||{}).id}"), 'test_testspage_dry_ui.js'],
+  ['Check again reads the morning result', ui("props.call('test_connections',{})", "Promise.resolve({ok:true,rows:list})"), 'test_testspage_dry_ui.js'],
 ];
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
 let allBit = true;
