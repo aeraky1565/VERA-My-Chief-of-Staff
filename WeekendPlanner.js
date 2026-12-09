@@ -84,13 +84,18 @@ function runWeekendPlanner_(opts) {
   // "build the memo" function would be easier to write and worth nothing: it
   // would drift from the code that actually runs on a Wednesday.
   var dryRun = !!(opts && opts.dryRun);
+  // test (System › Checks › Tests): the same path again, but the memo is emailed to you as
+  // "TEST · …". Like a dry run it writes nothing — no calendar event, no planner history, no
+  // cooldown entry — and it goes even while the memo is switched off, so you can see it.
+  var isTest = !!(opts && opts.test);
+  if (isTest) dryRun = true;
   try {
   Logger.log('runWeekendPlanner_: starting' + (dryRun ? ' (DRY RUN — nothing will be sent)' : ''));
 
   var cfg = getConfigValues();
 
   // Master switch
-  if (String(cfg['weekend_planner_enabled'] || 'true').toLowerCase() === 'false') {
+  if (!isTest && String(cfg['weekend_planner_enabled'] || 'true').toLowerCase() === 'false') {
     Logger.log('runWeekendPlanner_: disabled (weekend_planner_enabled=false)');
     veraLog_('runWeekendPlanner', 'Planning', 'Skipped', 'weekend_planner_enabled=false', Date.now() - _wpStart);
     return;
@@ -245,6 +250,7 @@ function runWeekendPlanner_(opts) {
   if (!claudeResult) {
     Logger.log('runWeekendPlanner_: no result returned from Claude, aborting');
     veraLog_('runWeekendPlanner', 'Planning', 'Failed', 'No result returned from Claude', Date.now() - _wpStart);
+    if (isTest) opts.result = { ok: false, error: 'No memo came back from the AI, and none could be built without it.' };
     return;
   }
   var memo               = claudeResult.memo || '';
@@ -253,6 +259,7 @@ function runWeekendPlanner_(opts) {
   if (!memo) {
     Logger.log('runWeekendPlanner_: empty memo in Claude response, aborting');
     veraLog_('runWeekendPlanner', 'Planning', 'Failed', 'Empty memo in Claude response', Date.now() - _wpStart);
+    if (isTest) opts.result = { ok: false, error: 'The memo came back empty.' };
     return;
   }
   Logger.log('runWeekendPlanner_: curatedLocalEvents=' + curatedLocalEvents.length +
@@ -274,6 +281,17 @@ function runWeekendPlanner_(opts) {
   var saturday = (windows.length > 0 && windows[0].weekendStart)
     ? parseDateStr_(windows[0].weekendStart)
     : computeNextSaturday_(today);
+
+  // ---- Test: the email only, to you, marked TEST ------------------------------
+  if (isTest) {
+    var testSubject = 'TEST \u00B7 VERA: Weekend Memo';
+    sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, testSubject, description,
+                   { name: 'VERA', htmlBody: buildWeekendMemoHtml_(memo, weatherData, carryNote, curatedLocalEvents, radarDates,
+                                                                   weekendCapacity, saturday, '') }, 'test_weekend_memo');
+    veraLog_('runWeekendPlanner', 'Planning', 'Test', 'Test memo emailed to you (' + memo.length + ' chars), nothing else written', Date.now() - _wpStart);
+    opts.result = { ok: true, subject: testSubject, windows: windows.length };
+    return;
+  }
 
   // ---- Dry run: show the work, deliver nothing -------------------------------
   if (dryRun) {
@@ -318,6 +336,7 @@ function runWeekendPlanner_(opts) {
   } catch (err) {
     Logger.log('runWeekendPlanner_ FATAL: ' + err.message + '\n' + (err.stack || ''));
     veraLog_('runWeekendPlanner', 'Planning', 'Failed', '', Date.now() - _wpStart, err.message);
+    if (isTest) opts.result = { ok: false, error: err.message };
   }
 }
 

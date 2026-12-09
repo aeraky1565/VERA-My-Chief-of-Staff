@@ -69,6 +69,8 @@ const release = async page => { await page.evaluate(() => window.__release && wi
     check('…and that it goes to you', /Send test email to me/.test(await txt(page, pre + '.test-tt-send') || ''));
 
     await click(page, pre + '.test-tt-send');
+    check('a pre-trip test asks first: it builds the real email with Claude', /costs a little/.test(await txt(page, pre + '.test-cost') || '') && (await sends(page)).length === 0);
+    await click(page, pre + '.test-cost-go');
     check('while it sends, it says so and can’t be pressed again', /Building and sending/.test(await txt(page, pre + '.test-tt-send')) && await page.$eval(pre + '.test-tt-send', b => b.disabled));
     await click(page, pre + '.test-tt-send');
     check('…one send, with the email and the trip', JSON.stringify(await sends(page)) === JSON.stringify([{ action: 'test_trip_email_send', kind: 'pretrip_48h', tripKey: '2026-11-06|Island Trip' }]), JSON.stringify(await sends(page)));
@@ -80,7 +82,7 @@ const release = async page => { await page.evaluate(() => window.__release && wi
     await click(page, pre + '.test-tt-trip', 'Snow Trip');
     check('changing the email clears the last result', !(await page.$(pre + '.test-tt-result')));
     check('…and the note follows', /as if you leave tomorrow/.test(await txt(page, pre + '.test-tt-note') || ''));
-    await click(page, pre + '.test-tt-send'); await release(page);
+    await click(page, pre + '.test-tt-send'); await click(page, pre + '.test-cost-go'); await release(page);
     const s2 = (await sends(page)).slice(-1)[0];
     check('the night-before email for the trip picked', s2 && s2.kind === 'pretrip_nb' && s2.tripKey === '2026-12-19|Snow Trip', JSON.stringify(s2));
 
@@ -89,10 +91,10 @@ const release = async page => { await page.evaluate(() => window.__release && wi
     const pastTrips = await all(page, post + '.test-tt-trip');
     check('…for past trips, most recent first', pastTrips.length === 2 && /Old Trip/.test(pastTrips[0]) && /Sep 24 – Sep 27/.test(pastTrips[0]) && /Summer Trip/.test(pastTrips[1]) && /Aug 1/.test(pastTrips[1]), JSON.stringify(pastTrips));
     await click(page, post + '.test-tt-kind', 'Trip recap');
-    await click(page, post + '.test-tt-send'); await release(page);
+    await click(page, post + '.test-tt-send'); await click(page, post + '.test-cost-go'); await release(page);
     const s3 = (await sends(page)).slice(-1)[0];
     check('the recap for the trip picked', s3 && s3.kind === 'posttrip_recap' && s3.tripKey === '2026-09-24|Old Trip', JSON.stringify(s3));
-    check('the dashed "added later" list keeps only what isn’t built', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.test-emails div')].filter(d => d.style.border.indexOf('dashed') !== -1).map(d => d.firstChild.textContent))) === '["Morning nudge","Weekend memo"]');
+    check('the morning email and weekend memo are cards now, with no "added later" list', !!(await page.$('.test-card-morning')) && !!(await page.$('.test-card-memo')) && !(await page.evaluate(() => [...document.querySelectorAll('.test-emails div')].some(d => d.style.border.indexOf('dashed') !== -1))));
     if (width === 390) check('no sideways scroll at phone width', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     check('no page errors', errs.length === 0, errs.join(' | '));
     await page.close();
@@ -103,7 +105,9 @@ const release = async page => { await page.evaluate(() => window.__release && wi
     const page = await browser.newPage({ viewport: { width: 390, height: 1600 } });
     await mount(page, { ok: false, error: 'That trip is no longer on the sheet or the calendar.' });
     await settle(page, 500);
-    await click(page, '.test-card-posttrip .test-tt-send'); await release(page);
+    await click(page, '.test-card-posttrip .test-tt-send');
+    check('the debrief nudge uses no AI, so it sends without asking', !(await page.$('.test-card-posttrip .test-cost')));
+    await release(page);
     check('the reason is shown', /no longer on the sheet/.test(await txt(page, '.test-card-posttrip .test-tt-error') || ''));
     check('…and nothing claims it was sent', !(await page.$('.test-card-posttrip .test-tt-result')));
     await page.close();

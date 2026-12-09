@@ -56,6 +56,9 @@ function hourlyCheck() {
   try { actNowAgentsSync_(new Date()); } catch (anErr) {}   // HAILEY and TESS, read only (Notify.js)
   try {
     var cfg = getConfigValues();
+    // System › Checks › Tests: the morning check, once a day from 6:00 (TestsPage.js). Reads only,
+    // and before the reminders switch below: a switched-off hourly check is one of the things it reports.
+    try { if (typeof trMorningCheck_ === 'function') trMorningCheck_(new Date()); } catch (trErr) { Logger.log('trMorningCheck_ (non-fatal): ' + trErr.message); }
     if (String(cfg['reminders_enabled'] || 'true').toLowerCase() === 'false') {
       Logger.log('hourlyCheck: reminders_enabled=false, skipping.');
       return;

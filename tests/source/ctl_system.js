@@ -35,7 +35,7 @@ const CONTROLS = [
   ['Feature Flags is not under System', ui("cur==='flags'&&h(SysFeatureFlags,", "false&&h(SysFeatureFlags,"), UI],
   ['Home’s Projects tile says nothing when there are none', ui(":['No active projects'],hot:false};}", ":[],hot:false};}"), UI],
   ['System opens on Documents again', ui("var[own,setOwn]=React.useState('assistants');", "var[own,setOwn]=React.useState('documents');"), UI],
-  ['Test is not under System', ui("cur==='test'&&h(TestEmailsPanel,", "false&&h(TestEmailsPanel,"), 'test_testtab_ui.js'],
+  ['Test is not under System', ui("cur==='test'&&h(TestsPage,", "false&&h(TestsPage,"), 'test_testtab_ui.js'],
   ['🔔 opens the old settings window', ui("onClick:()=>{setSystemSub('notifications');setActiveTab('system');loadResources(apiUrl,apiToken);}", "onClick:()=>setNotifSettingsOpen(true)"), UI],
   ['the health rows are not sorted worst first in the UI', ui("data.sources.map(function(s){return h(\"div\",{key:s.source,className:\"sys-health-row\"", "data.sources.slice().reverse().map(function(s){return h(\"div\",{key:s.source,className:\"sys-health-row\""), UI],
 ];

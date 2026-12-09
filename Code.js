@@ -3723,21 +3723,31 @@ function getCapacityMode_() {
  * Reading the Flags sheet and the send itself are deliberately NOT budgeted: without
  * them there is no email to degrade.
  */
+// A test from System › Checks › Tests (TestsPage.js): the SAME build, sent to you only as
+// "TEST · …", touching nothing — no travel-day send, no markers, no heartbeats, nothing
+// cleared, and sent even while the email is off. { edition: 'today'|'away', result }.
+var _MORNING_TEST_ = null;
+
 function morningNudge() {
-  try { runLogStart_('morningNudge', arguments[0]); } catch (rlErr) {}   // RunLog.js
+  var T = _MORNING_TEST_;
+  if (!T) { try { runLogStart_('morningNudge', arguments[0]); } catch (rlErr) {} }   // RunLog.js
   // Travel day briefing is independent — fires even if morning_briefing is disabled
-  try { checkAndSendTravelDayBriefings_(); } catch (tdbErr) {
-    Logger.log('TravelDayBriefing error (non-fatal): ' + tdbErr.message);
-    try { sendSlackLog_('❌ checkAndSendTravelDayBriefings_ failed: ' + tdbErr.message); } catch (se) {}
+  if (!T) {
+    try { checkAndSendTravelDayBriefings_(); } catch (tdbErr) {
+      Logger.log('TravelDayBriefing error (non-fatal): ' + tdbErr.message);
+      try { sendSlackLog_('❌ checkAndSendTravelDayBriefings_ failed: ' + tdbErr.message); } catch (se) {}
+    }
   }
 
   // Written before any work, so a killed run leaves a trace. Paired with the
   // MORNING_STEP breadcrumb, this is what lets the watchdog say "started but did not
   // finish — died during X" instead of "has not run".
-  try {
-    PropertiesService.getScriptProperties()
-      .setProperty('LAST_MORNING_START', new Date().toISOString());
-  } catch (startErr) { Logger.log('LAST_MORNING_START (non-fatal): ' + startErr.message); }
+  if (!T) {
+    try {
+      PropertiesService.getScriptProperties()
+        .setProperty('LAST_MORNING_START', new Date().toISOString());
+    } catch (startErr) { Logger.log('LAST_MORNING_START (non-fatal): ' + startErr.message); }
+  }
 
   var runStart     = Date.now();
   // 4m30s, not the nightly 5m30s: the HTML build and the send come after the last
@@ -3751,7 +3761,7 @@ function morningNudge() {
     failures: stepFailures,
     skipped:  stepSkipped,
     timings:  stepTimings,
-    stepProp: MORNING_STEP_PROP_,
+    stepProp: T ? 'MORNING_TEST_STEP' : MORNING_STEP_PROP_,   // a test never leaves the real breadcrumb
   };
 
   try {
@@ -3759,17 +3769,19 @@ function morningNudge() {
     // deliberately disabled briefing returned without recording anything and the
     // watchdog reported it as an outage forever — which is precisely what
     // Watchdog.js's own comment says must not happen ("Both still record").
-    if (!isNotifEnabled_('morning_briefing')) {
+    if (!T && !isNotifEnabled_('morning_briefing')) {
       Logger.log('morningNudge: skipped — morning_briefing disabled');
       return;
     }
 
     // A switch whose date has passed ends here, so this morning gets the catch-up (#244).
-    if (typeof awayCloseIfEnded_ === 'function') awayCloseIfEnded_();
+    if (!T && typeof awayCloseIfEnded_ === 'function') awayCloseIfEnded_();
 
     // Away mode (Away.js, #246): the away edition instead — today's plan, your
     // flights, and only what got through. Inside the try, so the heartbeat records.
-    if (typeof awayStatus_ === 'function' && awayStatus_().on) {
+    // A test picks its edition; the real one follows Away mode.
+    if (T ? T.edition === 'away' : (typeof awayStatus_ === 'function' && awayStatus_().on)) {
+      if (T) { T.result = trSendAwayTest_(); return; }
       sendAwayEditionEmail_();
       return;
     }
@@ -4130,6 +4142,7 @@ function morningNudge() {
     // Nothing in any section: no email this morning (a welcome-home catch-up still goes alone, #244).
     if (meIsEmpty_({ needs: meNeeds, week: meOut.week.concat(meFlags.week), dayPlanHtml: meOut.dayPlanHtml || '', overnight: meHeld.overnight, also: meHeld.also,
                      moreFlags: meFlags.more + heldCount, ptoHtml: ptoPlanSection ? ptoPlanSection.html : '', welcomeHtml: welcomeBack ? welcomeBack.html : '' })) {
+      if (T) { T.result = { ok: true, empty: true }; return; }   // the real one would send nothing either
       Logger.log('Morning nudge: nothing to say today, no email.');
       if (typeof sendAwayBackAlone_ === 'function') sendAwayBackAlone_();
       return;
@@ -4141,6 +4154,13 @@ function morningNudge() {
       htmlBody:    htmlBody,
       inlineImages: inlineImages,
     };
+
+    // A test: to you, by email, marked TEST; nothing cleared or recorded as sent.
+    if (T) {
+      sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, 'TEST · ' + subject, plainText, mailOptions, 'test_morning_briefing');
+      T.result = { ok: true, subject: 'TEST · ' + subject, count: total, warnings: stepFailures.length, skipped: stepSkipped.length };
+      return;
+    }
 
     var morningCh = getNotifChannel_('morning_briefing');
     if (morningCh === 'email') {
@@ -4203,8 +4223,10 @@ function morningNudge() {
 
   } catch (e) {
     Logger.log('morningNudge ERROR: ' + e.message + '\n' + (e.stack || ''));
+    if (T) { T.result = { ok: false, error: e.message }; return; }   // the finally below still runs
     try { sendSlackLog_('❌ *morningNudge* [Nightly] — Failed — ' + e.message); } catch (se) {}
   } finally {
+    if (T) { try { PropertiesService.getScriptProperties().deleteProperty('MORNING_TEST_STEP'); } catch (e2) {} return; }   // eslint-disable-line no-unsafe-finally
     try { recordHeartbeat_('morningNudge'); } catch (hbErr) {}
     try { if (typeof ctx !== 'undefined' && ctx) featureNoteSteps_(ctx.timings); } catch (fnErr) {}   // "last ran" in Feature Flags (#254)
     // Cleared in the finally, NOT on the success path — the opposite of nightlyRun,

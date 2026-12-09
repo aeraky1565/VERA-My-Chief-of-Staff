@@ -612,6 +612,10 @@ function doGet(e) {
       case 'test_travel_trip':   return jsonOut_(webTestTravelTrip_(e));
       case 'test_travel_send':   return jsonOut_(webTestTravelSend_(e));
       case 'test_trip_email_send': return jsonOut_(webTestTripEmailSend_(e));
+      // System › Checks › Tests (TestsPage.js): will each scheduled email go out, and a TEST copy of the two daily/weekly ones
+      case 'tests_ready':        return jsonOut_(peopleOwnerOnly_() || webTestsReady_(e));
+      case 'test_morning_send':  return jsonOut_(peopleOwnerOnly_() || webTestMorningSend_(e));
+      case 'test_memo_send':     return jsonOut_(peopleOwnerOnly_() || webTestMemoSend_());
       case 'set_config_value': return jsonOut_(peopleOwnerOnly_() || webSetConfigValue_(e));
       // Regression testing
       case 'regression_test':  return handleRegressionTest_(e);
