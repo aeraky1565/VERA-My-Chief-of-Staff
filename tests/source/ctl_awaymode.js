@@ -32,7 +32,7 @@ const CONTROLS = [
   ['a bad Due value is kept', b => ({ [C]: swap(b[C], "  return /^\\d{4}-\\d{2}-\\d{2}$/.test(s) ? s : '';\n}", "  return s;\n}") })],
   ['the coupon producer drops its deadline', b => ({ [C]: swap(b[C], "key: flagKey, due: expiry }", "key: flagKey }") })],
   ['escalation runs while away', b => ({ [C]: swap(b[C], "  if (typeof awayStatus_ === 'function' && awayStatus_().on) { Logger.log('escalateAgedFlags_: away, nothing escalated'); return; }\n", "") })],
-  ['the morning email ignores Away mode', b => ({ [C]: swap(b[C], "    if (typeof awayStatus_ === 'function' && awayStatus_().on) {\n      sendAwayEditionEmail_();\n      return;\n    }\n", "") })],
+  ['the morning email ignores Away mode', b => ({ [C]: swap(b[C], "      if (T) { T.result = trSendAwayTest_(); return; }\n      sendAwayEditionEmail_();\n", "      if (T) { T.result = trSendAwayTest_(); return; }\n") })],
   ['trip days are light again', b => ({ [C]: swap(b[C], "capacity_inferred_mode: 'busy',", "capacity_inferred_mode: 'light',") })],
   ['nudges ignore Away mode', b => ({ [R]: swap(b[R], "    if (typeof awayHolds_ === 'function' && awayHolds_(notifKey, due)) { Logger.log", "    if (false) { Logger.log") })],
   ['the bill reminder drops its due date', b => ({ [R]: swap(b[R], "      'bill_due',\n      dueIso", "      'bill_due'") })],

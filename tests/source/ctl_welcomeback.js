@@ -33,7 +33,7 @@ const CONTROLS = [
   ['the one sent on its own is never cleared', b => ({ [A]: swap(b[A], "  awayBackClear_();\n  Logger.log('morningNudge: welcome-back", "  Logger.log('morningNudge: welcome-back") })],
   ['the trip ending records nothing', b => ({ 'Pacing.js': swap(b['Pacing.js'], "    if (wasActiveEnd && typeof awayCloseIfEnded_ === 'function') awayCloseIfEnded_('', endedTrip);\n", "") })],
   ['the record not in the pacing state', b => ({ 'Settings.js': swap(b['Settings.js'], "'AWAY_HELD', 'AWAY_BACK'],", "'AWAY_HELD'],") })],
-  ['the morning run never closes an expired switch', b => ({ [C]: swap(b[C], "    if (typeof awayCloseIfEnded_ === 'function') awayCloseIfEnded_();\n", "") })],
+  ['the morning run never closes an expired switch', b => ({ [C]: swap(b[C], "    if (!T && typeof awayCloseIfEnded_ === 'function') awayCloseIfEnded_();\n", "") })],
   ['an empty morning drops it', b => ({ [C]: swap(b[C], "      if (typeof sendAwayBackAlone_ === 'function') sendAwayBackAlone_();\n      return;", "      return;") })],
   ['not in the email', b => ({ [C]: swap(b[C], "welcomeHtml: welcomeBack ? welcomeBack.html : '', welcomeText:", "welcomeHtml: '', welcomeText:") })],
   ['cleared before it was sent', b => ({ [C]: swap(b[C], "    // Shown once: the catch-up is cleared only after the briefing went out (#244).\n    if (welcomeBack && typeof awayBackClear_ === 'function') awayBackClear_();\n", "").replace("    var welcomeBack = null;\n", "    var welcomeBack = null; if (typeof awayBackClear_ === 'function') awayBackClear_();\n") })],

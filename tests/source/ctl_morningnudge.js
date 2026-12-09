@@ -57,17 +57,17 @@ const CONTROLS = {
   // ---- the breadcrumb and the start marker --------------------------------
   'the start marker is removed': b => ({
     'Code.js': b['Code.js'].replace(
-      /  try \{\n    PropertiesService\.getScriptProperties\(\)\n      \.setProperty\('LAST_MORNING_START'[\s\S]*?\n  \} catch \(startErr\) \{[^\n]*\}\n/, ''),
+      /    try \{\n      PropertiesService\.getScriptProperties\(\)\n        \.setProperty\('LAST_MORNING_START'[\s\S]*?\n    \} catch \(startErr\) \{[^\n]*\}\n/, ''),
   }),
   'the start marker is written after the first phase': b => {
     const s = b['Code.js'];
-    const m = /  try \{\n    PropertiesService\.getScriptProperties\(\)\n      \.setProperty\('LAST_MORNING_START'[\s\S]*?\n  \} catch \(startErr\) \{[^\n]*\}\n/.exec(s)[0];
+    const m = /    try \{\n      PropertiesService\.getScriptProperties\(\)\n        \.setProperty\('LAST_MORNING_START'[\s\S]*?\n    \} catch \(startErr\) \{[^\n]*\}\n/.exec(s)[0];
     return { 'Code.js': s.replace(m, '').replace(
       "    // ---- Try to load logo from Drive ------------------------------------",
       m + "    // ---- Try to load logo from Drive ------------------------------------") };
   },
   'the morning phases write the NIGHTLY breadcrumb': b => ({
-    'Code.js': b['Code.js'].replace('    stepProp: MORNING_STEP_PROP_,\n', ''),
+    'Code.js': b['Code.js'].replace("    stepProp: T ? 'MORNING_TEST_STEP' : MORNING_STEP_PROP_,   // a test never leaves the real breadcrumb\n", ''),
   }),
   'the watchdog is not told about the morning markers': b => ({
     'Watchdog.js': b['Watchdog.js'].replace(
@@ -84,7 +84,7 @@ const CONTROLS = {
   // ---- the disabled path --------------------------------------------------
   'the enabled check moves back outside the try (no heartbeat when disabled)': b => {
     const s = b['Code.js'];
-    const m = /    if \(!isNotifEnabled_\('morning_briefing'\)\) \{\n      Logger\.log\('morningNudge: skipped — morning_briefing disabled'\);\n      return;\n    \}\n/.exec(s)[0];
+    const m = /    if \(!T && !isNotifEnabled_\('morning_briefing'\)\) \{\n      Logger\.log\('morningNudge: skipped — morning_briefing disabled'\);\n      return;\n    \}\n/.exec(s)[0];
     return { 'Code.js': s.replace(m, '').replace('  try {\n    // INSIDE the try',
       m.replace(/^    /gm, '  ') + '  try {\n    // INSIDE the try') };
   },
