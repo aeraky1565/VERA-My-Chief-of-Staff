@@ -14171,20 +14171,37 @@ var ABR_CSS='.abr-plan{display:grid;gap:12px;margin:8px 0 12px}@media(min-width:
 '.abr-date{background:#16223c;border:1px solid #22304f;border-radius:9px;padding:6px 10px;min-height:40px;color:#e6e9f2;color-scheme:dark;font-size:16px}'+
 '.abr-big{font-size:20px;font-weight:700;line-height:1.25;color:#e6e9f2}.abr-big.late{color:#ffb454}.abr-sm{font-size:13px;color:#8a97b8}'+
 '.abr-n{font-size:24px;font-weight:700;color:#e6e9f2}.abr-n small{font-size:13px;color:#8a97b8;font-weight:400;margin-left:6px}'+
-'.abr-env{display:flex;gap:3px;flex-wrap:wrap;margin-top:10px}.abr-env i{width:20px;height:14px;border-radius:2px;background:#16223c;border:1px solid #22304f}.abr-env i.s{background:#c9a84c;border-color:#c9a84c}.abr-env i.w{background:#7cc4ff;border-color:#7cc4ff}.abr-env i.l{border:2px solid #ffb454}'+
-'.abr-row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;background:#111b31;border:1px solid #22304f;border-radius:12px;padding:10px 12px;margin-bottom:6px;color:#e6e9f2}.abr-row.late{border-color:#6a4a1a}'+
+'.abr-env{display:flex;gap:3px;flex-wrap:wrap;margin-top:10px}.abr-env i{width:20px;height:14px;border-radius:2px;background:#16223c;border:1px solid #22304f}.abr-env i.s{background:#4caf82;border-color:#4caf82}.abr-env i.w{background:#e8c96a;border-color:#e8c96a}.abr-env i.l{border:2px solid #ffb454}'+
+'.abr-row{position:relative;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;background:#111b31;border:1px solid #22304f;border-radius:12px;padding:10px 12px;margin-bottom:6px;color:#e6e9f2}.abr-row.late{border-color:#6a4a1a}'+
 '.abr-row input[type=checkbox]{width:22px;height:22px;accent-color:#c9a84c}.abr-nm{font-weight:600}.abr-ad{font-size:13px;color:#8a97b8;line-height:1.35}'+
 '.abr-by{font-size:12px;margin-top:3px;color:#8a97b8}.abr-by b{color:#e6e9f2}.abr-by.late b{color:#ffb454}.abr-warn{font-size:12px;color:#ffd28a}'+
 '.abr-side{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}'+
-'.abr-btn{background:#16223c;border:1px solid #22304f;border-radius:9px;padding:7px 11px;cursor:pointer;font-size:13px;min-height:38px;color:#e6e9f2;white-space:nowrap}.abr-btn.gold{background:#c9a84c;border:0;color:#1a1405;font-weight:600}.abr-btn.wr{border-color:#2b5d84;color:#7cc4ff}.abr-btn.x{color:#ff9b9b}'+
-'.abr-tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #22304f;white-space:nowrap}.abr-tag.s{color:#34d399;border-color:#1f5a45}.abr-tag.w{color:#7cc4ff;border-color:#2b5d84}'+
-'.abr-tabs{display:inline-flex;flex-wrap:wrap;background:#111b31;border:1px solid #22304f;border-radius:10px;padding:3px}.abr-tabs button{background:none;border:0;padding:7px 11px;border-radius:7px;cursor:pointer;font-size:13px;color:#8a97b8;min-height:36px}.abr-tabs button.on{background:#16223c;color:#e6e9f2;font-weight:600}'+
+'.abr-btn{background:#16223c;border:1px solid #22304f;border-radius:9px;padding:7px 11px;cursor:pointer;font-size:13px;min-height:38px;color:#e6e9f2;white-space:nowrap}.abr-btn.gold{background:#c9a84c;border:0;color:#1a1405;font-weight:600}.abr-btn.wr{background:#3a3112;border-color:#e8c96a;color:#e8c96a;font-weight:600}.abr-btn.se{background:#173a2c;border:1px solid #4caf82;color:#8fe0b5;font-weight:600}.abr-btn.x{color:#ff9b9b}'+
+'.abr-btn{transition:transform .08s}.abr-btn:active{transform:scale(.95)}.abr-btn[aria-busy=true]{opacity:.9;pointer-events:none}.abr-spin{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;vertical-align:-2px;margin-right:6px;animation:abrSp .7s linear infinite}@keyframes abrSp{to{transform:rotate(360deg)}}'+
+'.abr-tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #22304f;white-space:nowrap}.abr-tag.s{color:#8fe0b5;border-color:#2f7a57}.abr-tag.w{color:#e8c96a;border-color:#7a6528}'+
+'.abr-tabs{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:stretch;flex:1 1 100%;margin-top:4px}'+
+'.abr-tabs .abr-step{position:relative;background:#111b31;border:1px solid #22304f;border-radius:14px;padding:9px 6px;cursor:pointer;text-align:center;display:grid;gap:1px;color:#e6e9f2;min-height:64px}'+
+'.abr-step .k{font-size:22px;font-weight:800;line-height:1.05;transition:transform .25s}.abr-step .l{font-size:12.5px;font-weight:600}.abr-step .hh{font-size:11px;color:#8a97b8}.abr-step .num{position:absolute;top:5px;left:8px;font-size:10px;font-weight:800;color:#5f6d8f}'+
+'.abr-step.to .k{color:#f0b429}.abr-step.written .k{color:#e8c96a}.abr-step.sent .k{color:#4caf82}.abr-tabs .abr-step.on{background:#16223c}.abr-step.to.on{border-color:#f0b429}.abr-step.written.on{border-color:#e8c96a}.abr-step.sent.on{border-color:#4caf82}.abr-step.bump .k{transform:scale(1.35)}'+
+'.abr-arrow{display:grid;place-items:center;color:#5f6d8f;padding:0 4px;font-size:17px}'+
+'.abr-plus{position:absolute;top:-9px;right:8px;background:#e8c96a;color:#1a1405;font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px;animation:abrFly .9s ease-out forwards}.abr-step.sent .abr-plus{background:#4caf82;color:#06140d}.abr-step.to .abr-plus{background:#f0b429}'+
+'@keyframes abrFly{0%{opacity:0;transform:translateY(8px)}20%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}'+
+'.abr-every{background:none;border:0;color:#8ab4f8;cursor:pointer;font-size:13px;padding:4px 0}.abr-every.on{color:#e8c96a;font-weight:600}'+
+'.abr-hint{font-size:13px;color:#8a97b8;background:#111b31;border:1px dashed #22304f;border-radius:12px;padding:8px 12px;margin:4px 0 10px}'+
+'.abr-stamp{position:absolute;right:12px;top:8px;z-index:2;font-weight:800;font-size:14px;border:2px solid;border-radius:8px;padding:1px 9px;background:#16223c;transform:rotate(-8deg);animation:abrStamp .25s cubic-bezier(.3,1.6,.5,1)}@keyframes abrStamp{from{transform:rotate(-8deg) scale(.5);opacity:0}}'+
+'.abr-row.leaving{pointer-events:none;animation:abrLeave .9s ease-in forwards}.abr-row.leaving.written{background:#2a2510;border-color:#e8c96a}.abr-row.leaving.written .abr-stamp{color:#e8c96a}.abr-row.leaving.sent{background:#12291f;border-color:#4caf82}.abr-row.leaving.sent .abr-stamp{color:#4caf82}.abr-row.leaving.to .abr-stamp{color:#f0b429}'+
+'@keyframes abrLeave{0%,50%{transform:none;opacity:1}100%{transform:translateX(105%);opacity:0}}'+
+'.abr-row.shake{border-color:#f87171;animation:abrShake .4s}@keyframes abrShake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}'+
+'.abr-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:#1b2a48;border:1px solid #22304f;border-left:4px solid #e8c96a;border-radius:12px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px #000a;max-width:min(520px,calc(100% - 24px));width:max-content;z-index:60;color:#e6e9f2;animation:abrUp .22s ease-out}@keyframes abrUp{from{transform:translate(-50%,40px);opacity:0}}'+
+'.abr-toast.sent{border-left-color:#4caf82}.abr-toast.bad{border-left-color:#f87171}.abr-toast.info{border-left-color:#8ab4f8}.abr-toast .t{font-size:14px}.abr-toast small{display:block;color:#8a97b8;font-size:12px}'+
+'.abr-toast button{background:none;border:0;color:#8ab4f8;font-weight:700;cursor:pointer;padding:6px 4px;white-space:nowrap;font-size:14px}'+
+'@media(prefers-reduced-motion:reduce){.abr-row.leaving,.abr-row.shake,.abr-stamp,.abr-plus,.abr-toast{animation:none}.abr-step .k{transition:none}}'+
 '.abr-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}'+
 '.abr-search{flex:1 1 200px;display:flex;align-items:center;gap:8px;background:#111b31;border:1px solid #22304f;border-radius:10px;padding:0 10px;min-height:42px}.abr-search input{flex:1;background:none;border:0;color:#e6e9f2;font-size:16px;outline:none;min-height:40px}'+
 '.abr-sel{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:#16223c;border:1px solid #c9a84c;border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;z-index:5;color:#e6e9f2}.abr-sel b{flex:1 0 auto;white-space:nowrap}'+
 '.abr-pool{background:#111b31;border:1px dashed #22304f;border-radius:14px;padding:14px;margin-top:16px}.abr-chip{display:inline-flex;align-items:center;gap:6px;background:#111b31;border:1px solid #22304f;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;min-height:34px;color:#e6e9f2;margin:0 6px 6px 0}'+
 '.abr-empty{color:#8a97b8;padding:16px;text-align:center}'+
-'@media(max-width:560px){.abr-row{grid-template-columns:24px minmax(0,1fr)}.abr-row .abr-side{grid-column:2;justify-content:flex-start}.abr-sel b{flex-basis:100%}}';
+'@media(max-width:560px){.abr-row{grid-template-columns:24px minmax(0,1fr)}.abr-row .abr-side{grid-column:2;justify-content:flex-start}.abr-sel b{flex-basis:100%}.abr-step .hh{display:none}.abr-arrow{padding:0 2px}}';
 function abrStyle_(){if(typeof document==='undefined'||document.getElementById('abr-css'))return;var s=document.createElement('style');s.id='abr-css';s.textContent=ABR_CSS;document.head.appendChild(s);}
 // Ticking: sent this year → back to planned (never deleted: a mis-click must not drop a
 // household off the run); otherwise mark it sent today (the server takes over its planned row).
@@ -14206,7 +14223,19 @@ function AbRun(props){var h=React.createElement;abrStyle_();
   var _s=React.useState({}),sel=_s[0],setSel=_s[1];
   var _p=React.useState(null),picking=_p[0],setPicking=_p[1];
   var _pd=React.useState(today),pickDate=_pd[0],setPickDate=_pd[1];
-  var _m=React.useState(''),msg=_m[0],setMsg=_m[1];
+  // Feedback for every press: the pressed button spins while it saves; once saved the card is stamped and
+  // slides out of its stage, the stage it went to counts +1, and a toast says what happened (Undo).
+  // A save that fails shakes the card and offers Retry; nothing moves.
+  var _pe=React.useState({}),pend=_pe[0],setPend=_pe[1];
+  var _lv=React.useState({}),leaving=_lv[0],setLeaving=_lv[1];
+  var _bu=React.useState(''),bump=_bu[0],setBump=_bu[1];
+  var _sk=React.useState(''),shake=_sk[0],setShake=_sk[1];
+  var _to=React.useState(null),toast=_to[0],setToast=_to[1];
+  var tRef=React.useRef(0);
+  React.useEffect(function(){return function(){clearTimeout(tRef.current);};},[]);
+  var say=function(t){clearTimeout(tRef.current);setToast(t);tRef.current=setTimeout(function(){setToast(null);},t.kind==='bad'?9000:6000);};
+  var setMsg=function(m){say({kind:'info',msg:m});};
+  var buzz=function(){try{if(navigator.vibrate)navigator.vibrate(12);}catch(e){}};
   var _rb=React.useState(run&&run.receiveBy||''),rb=_rb[0],setRb=_rb[1];
   React.useEffect(function(){setRb(run&&run.receiveBy||'');},[run&&run.receiveBy,event]);
   var addingTo=!!props.addingTo,setAddingTo=props.setAddingTo||function(){};
@@ -14215,7 +14244,7 @@ function AbRun(props){var h=React.createElement;abrStyle_();
   var info={};onList.forEach(function(x){var st=abrStage_(forEvent(x.id),year),lines=abrLines_(x),pb=rb&&lines.length&&st.stage!=='sent'?abrPostBy_(rb,zones[x.id]||(x.state?'domestic':'unknown'),cd):null;info[x.id]={st:st,lines:lines,pb:pb,late:!!(pb&&pb.iso<today)};});
   var cnt=function(k){return onList.filter(function(x){return info[x.id].st.stage===k;}).length;};
   var ql=q.trim().toLowerCase(),matches=function(x){return !ql||(x.household+' '+abrLines_(x).join(' ')).toLowerCase().indexOf(ql)!==-1;};
-  var shown=onList.filter(function(x){return (tab==='all'||info[x.id].st.stage===tab)&&matches(x);}).sort(function(a,b){var A=info[a.id],B=info[b.id];
+  var shown=onList.filter(function(x){return (tab==='all'||info[x.id].st.stage===tab||(leaving[x.id]&&leaving[x.id].tab===tab))&&matches(x);}).sort(function(a,b){var A=info[a.id],B=info[b.id];
     if(A.pb&&B.pb&&A.pb.iso!==B.pb.iso)return A.pb.iso<B.pb.iso?-1:1;if(!!A.pb!==!!B.pb)return A.pb?-1:1;return String(a.household).localeCompare(String(b.household));});
   var open=onList.filter(function(x){return info[x.id].pb;}).sort(function(a,b){return info[a.id].pb.iso<info[b.id].pb.iso?-1:1;});
   var first=open[0],firstUS=open.filter(function(x){return (zones[x.id]||'')!=='international';})[0];
@@ -14224,32 +14253,49 @@ function AbRun(props){var h=React.createElement;abrStyle_();
   var selIds=Object.keys(sel).filter(function(k){return sel[k];});
   var label=function(x){return [x.household].concat(abrLines_(x)).join('\n');};
   var copy=function(t,what){try{navigator.clipboard.writeText(t).then(function(){setMsg(what+' copied');},function(){setMsg('Couldn’t copy here');});}catch(e){setMsg('Couldn’t copy here');}};
-  var seq=async function(list,fn,done){for(var i=0;i<list.length;i++){if(!(await fn(list[i])))return;}setSel({});setMsg(done);};
+  // One press: spin, save, then stamp-and-slide and the toast; or shake and Retry.
+  var act=async function(x,key,fn,to,toastFn){var k=x.id+':'+key;if(pend[k])return false;buzz();
+    var stageWas=info[x.id]?info[x.id].st.stage:'',tabWas=tab;
+    setPend(function(p){var n=Object.assign({},p);n[k]=true;return n;});
+    var ok=await fn();
+    setPend(function(p){var n=Object.assign({},p);delete n[k];return n;});
+    if(!ok){setShake(String(x.id));setTimeout(function(){setShake('');},450);
+      say({kind:'bad',msg:'Couldn’t save '+x.household,sub:'Check your connection. Nothing moved.',btn:'Retry',fn:function(){act(x,key,fn,to,toastFn);}});return false;}
+    if(to&&to!==stageWas){setLeaving(function(l){var n=Object.assign({},l);n[x.id]={to:to,tab:tabWas,x:x};return n;});
+      setTimeout(function(){setLeaving(function(l){var n=Object.assign({},l);delete n[x.id];return n;});},900);
+      setBump(to);setTimeout(function(){setBump('');},900);}
+    if(toastFn)say(toastFn());return true;};
+  var spin=function(x,key,label){return pend[x.id+':'+key]?[h('span',{key:'s',className:'abr-spin','aria-hidden':'true'}),'Saving…']:label;};
+  var STAGE_NAME={to:'To write',written:'Written',sent:'Sent'};
+  var seq=async function(list,fn,done,to){if(!list.length)return;buzz();setMsg('Saving '+list.length+'…');for(var i=0;i<list.length;i++){if(!(await fn(list[i]))){say({kind:'bad',msg:'Stopped after '+i+' of '+list.length,sub:'Couldn’t save '+list[i].household+'. Check your connection.'});return;}}
+    setSel({});if(to){setBump(to);setTimeout(function(){setBump('');},900);}say({kind:to==='sent'?'sent':'info',msg:done,sub:to?'Moved to '+STAGE_NAME[to]:''});};
   var markSent=function(x,date){return write(date?{action:'save_mailing',householdId:x.id,event:event,sent:date}:{action:'save_mailing',householdId:x.id,event:event});};
   var markWritten=function(x,date){return write({action:'mailing_written',householdId:x.id,event:event,written:date});};
   var undoSent=function(x){return abrToggle_(x,forEvent(x.id),event,year,write);};
   var removeFrom=function(x){return abrRemoveFrom_(x,forEvent(x.id),event,write,function(m){return window.confirm(m);});};
-  var row=function(x){var I=info[x.id],st=I.st.stage,pick=picking===x.id;
-    return h('div',{key:x.id,className:'abr-row'+(I.late?' late':''),'data-id':x.id,'data-stage':st},
+  var row=function(x){var I=info[x.id],st=I.st.stage,pick=picking===x.id,lv=leaving[x.id]&&leaving[x.id].tab===tab&&tab!=='all'?leaving[x.id]:null;
+    var stamp=lv?{written:'✍ WRITTEN',sent:'✓ SENT',to:'↺ TO WRITE'}[lv.to]:'';
+    return h('div',{key:x.id,className:'abr-row'+(I.late?' late':'')+(lv?' leaving '+lv.to:'')+(shake===String(x.id)?' shake':''),'data-id':x.id,'data-stage':st},
+      stamp&&h('span',{className:'abr-stamp','aria-hidden':'true'},stamp),
       h('input',{type:'checkbox','aria-label':'Select '+x.household,checked:!!sel[x.id],onChange:function(){var n=Object.assign({},sel);n[x.id]=!n[x.id];setSel(n);}}),
       h('div',null,h('div',{className:'abr-nm'},x.household),
         I.lines.length?h('div',{className:'abr-ad'},I.lines.map(function(l,i){return h('div',{key:i},l);})):h('div',{className:'abr-warn'},'No address on file'+(rb?', so no post-by day':'')),
         I.pb&&h('div',{className:'abr-by'+(I.late?' late':'')},'Post by ',h('b',null,abrNice_(I.pb.iso)),' · '+I.pb.why+', '+I.pb.n+' days'+(I.pb.extra?' + '+I.pb.extra+' for December':'')+(I.late?' · past its day, post soon':''))),
       h('div',{className:'abr-side'},pick?[h('input',{key:'d',className:'abr-date',type:'date',max:today,value:pickDate,'aria-label':'Sent on',onChange:function(e){setPickDate(e.target.value);}}),
-          h('button',{key:'s',type:'button',className:'abr-btn gold abr-pick-save',disabled:busy||!pickDate,onClick:function(){markSent(x,pickDate).then(function(ok){if(ok){setPicking(null);setMsg('Marked sent '+abrNice_(pickDate));}});}},'Save'),
+          h('button',{key:'s',type:'button',className:'abr-btn se abr-pick-save','aria-busy':!!pend[x.id+':pick'],disabled:busy||!pickDate,onClick:function(){var on=pickDate;act(x,'pick',function(){return markSent(x,on);},'sent',function(){setPicking(null);return {kind:'sent',msg:'✓ '+x.household+' sent '+abrNice_(on),sub:'Moved to Sent · '+(cnt('sent')+(st==='sent'?0:1))+' sent in '+year,btn:'Undo',fn:function(){undoSent(x).then(function(ok){if(ok)setMsg('Undone: '+x.household+' is back');});}};});}},spin(x,'pick','Save')),
           h('button',{key:'c',type:'button',className:'abr-btn','aria-label':'Cancel',onClick:function(){setPicking(null);}},'✕')]:
-        st==='sent'?[h('span',{key:'t',className:'abr-tag s'},'✓ Sent '+abrNice_(I.st.on)),h('button',{key:'u',type:'button',className:'abr-btn abr-undo',disabled:busy,title:'Sent in '+year+' — put it back',onClick:function(){undoSent(x);}},'Undo')]:
-        [st==='written'?h('span',{key:'w',className:'abr-tag w'},'✍ Written '+abrNice_(I.st.on)):h('button',{key:'w',type:'button',className:'abr-btn wr abr-written',disabled:busy,onClick:function(){markWritten(x,today).then(function(ok){if(ok)setMsg('Written, waiting to post');});}},'✍ Written'),
-         st==='written'&&h('button',{key:'wu',type:'button',className:'abr-btn abr-unwrite',disabled:busy,title:'Not written after all',onClick:function(){markWritten(x,'');}},'Undo'),
-         I.lines.length>0&&h('button',{key:'c',type:'button',className:'abr-btn abr-copy',onClick:function(){copy(label(x),'Label');}},'Copy label'),
-         h('button',{key:'s',type:'button',className:'abr-btn gold abr-sent',disabled:busy,title:'Mark sent today',onClick:function(){markSent(x).then(function(ok){if(ok)setMsg('Marked sent today');});}},'✓ Sent today'),
+        st==='sent'?[h('span',{key:'t',className:'abr-tag s'},'✓ Sent '+abrNice_(I.st.on)),h('button',{key:'u',type:'button',className:'abr-btn abr-undo','aria-busy':!!pend[x.id+':undo'],disabled:busy,title:'Sent in '+year+' — put it back',onClick:function(){var was=I.st.on;act(x,'undo',function(){return undoSent(x);},'to',function(){return {kind:'info',msg:'↺ '+x.household+' not sent',sub:'Moved back to '+(String(I.st.written||'').trim()?'Written':'To write'),btn:'Undo',fn:function(){act(x,'redo',function(){return markSent(x,was);},'sent');}};});}},spin(x,'undo','Undo'))]:
+        [st==='written'?h('span',{key:'w',className:'abr-tag w'},'✍ Written '+abrNice_(I.st.on)):h('button',{key:'w',type:'button',className:'abr-btn wr abr-written','aria-busy':!!pend[x.id+':wr'],disabled:busy,onClick:function(){act(x,'wr',function(){return markWritten(x,today);},'written',function(){return {kind:'written',msg:'✍ '+x.household+' written',sub:'Moved to Written · '+(cnt('written')+1)+' waiting to post',btn:'Undo',fn:function(){act(x,'unwr',function(){return markWritten(x,'');},'to');}};});}},spin(x,'wr','✍ Written')),
+         st==='written'&&h('button',{key:'wu',type:'button',className:'abr-btn abr-unwrite','aria-busy':!!pend[x.id+':unwr'],disabled:busy,title:'Not written after all',onClick:function(){act(x,'unwr',function(){return markWritten(x,'');},'to',function(){return {kind:'info',msg:'↺ '+x.household+' back to To write',sub:'Not written after all',btn:'Undo',fn:function(){act(x,'wr',function(){return markWritten(x,today);},'written');}};});}},spin(x,'unwr','Undo')),
+         I.lines.length>0&&h('button',{key:'c',type:'button',className:'abr-btn abr-copy',onClick:function(){buzz();copy(label(x),'Label');}},'Copy label'),
+         h('button',{key:'s',type:'button',className:'abr-btn se abr-sent','aria-busy':!!pend[x.id+':se'],disabled:busy,title:'Mark sent today',onClick:function(){act(x,'se',function(){return markSent(x);},'sent',function(){return {kind:'sent',msg:'✓ '+x.household+' sent today',sub:'Moved to Sent · '+(cnt('sent')+1)+' sent in '+year,btn:'Undo',fn:function(){act(x,'undo',function(){return undoSent(x);},'to');}};});}},spin(x,'se','✓ Sent today')),
          h('button',{key:'p',type:'button',className:'abr-btn abr-pick','aria-label':'Sent on another day',onClick:function(){setPickDate(today);setPicking(x.id);}},'📅')],
-        h('button',{type:'button',className:'abr-btn x abr-off','aria-label':'Take '+x.household+' off '+event,title:'Take '+x.household+' off '+event,disabled:busy,onClick:function(){removeFrom(x);}},'✕')));};
+        h('button',{type:'button',className:'abr-btn x abr-off','aria-label':'Take '+x.household+' off '+event,title:'Take '+x.household+' off '+event,'aria-busy':!!pend[x.id+':off'],disabled:busy,onClick:function(){act(x,'off',function(){return removeFrom(x);},null,function(){return {kind:'info',msg:x.household+' taken off '+event};});}},pend[x.id+':off']?h('span',{className:'abr-spin','aria-hidden':'true'}):'✕')));};
   var order={sent:0,written:1,to:2};
   return h('div',{className:'abr'},
     h('div',{className:'abr-plan'},
       h('div',{className:'abr-box'},h('p',{className:'abr-lbl'},'Everyone should have it by'),
-        h('input',{className:'abr-date abr-rb',type:'date',value:rb,'aria-label':'Receive by',onChange:function(e){var v=e.target.value;setRb(v);write({action:'card_run_save',event:event,receiveBy:v});}}),
+        h('input',{className:'abr-date abr-rb',type:'date',value:rb,'aria-label':'Receive by',onChange:function(e){var v=e.target.value;setRb(v);write({action:'card_run_save',event:event,receiveBy:v}).then(function(ok){say(ok===false?{kind:'bad',msg:'Couldn’t save the receive-by date',sub:'Check your connection.'}:{kind:'info',msg:v?'Receive by '+abrNice_(v)+' saved':'Receive-by cleared',sub:v?'Post-by days updated':''});});}}),
         rb?h('div',null,h('p',{className:'abr-lbl',style:{marginTop:12}},'So post the first ones by'),
             first?h('div',null,h('div',{className:'abr-big abr-first'+(info[first.id].pb.iso<today?' late':'')},abrNice_(info[first.id].pb.iso)+(info[first.id].pb.iso<today?' · already past':'')),
               h('div',{className:'abr-sm'},first.household+' ('+info[first.id].pb.why+', '+info[first.id].pb.n+' delivery days'+(info[first.id].pb.extra?' + '+info[first.id].pb.extra+' for December':'')+')'+(firstUS&&firstUS!==first?'. US cards can wait until '+abrNice_(info[firstUS.id].pb.iso)+'.':'.'))):h('div',{className:'abr-big'},'Everything is posted'))
@@ -14257,7 +14303,15 @@ function AbRun(props){var h=React.createElement;abrStyle_();
       h('div',{className:'abr-box'},h('div',{className:'abr-n'},cnt('sent')+' of '+onList.length+' sent in '+year,h('small',null,cnt('written')+' written, waiting · '+cnt('to')+' to write')),
         h('div',{className:'abr-env','aria-hidden':'true'},onList.slice().sort(function(a,b){return order[info[a.id].st.stage]-order[info[b.id].st.stage];}).map(function(x){var st=info[x.id].st.stage;return h('i',{key:x.id,className:(st==='sent'?'s':st==='written'?'w':'')+(info[x.id].late?' l':''),title:x.household});})))),
     onList.length===0&&h('div',{className:'abr-sm',style:{marginBottom:10}},'Nothing is saved for ',h('strong',null,event),' yet. Add the first household below and it will be in the dropdown from then on.'),
-    onList.length>0&&h('div',{className:'abr-bar'},h('div',{className:'abr-tabs',role:'tablist'},[['to','To write',cnt('to')],['written','Written',cnt('written')],['sent','Sent in '+year,cnt('sent')],['all','Everyone on the list',onList.length]].map(function(t){return h('button',{key:t[0],type:'button',role:'tab','aria-selected':tab===t[0],className:tab===t[0]?'on':'','data-tab':t[0],onClick:function(){setTab(t[0]);setSel({});}},t[1]+' · '+t[2]);})),
+    // The three stages as a path: ① To write → ② Written (waiting to post) → ③ Sent; Everyone sits apart.
+    onList.length>0&&h('div',{className:'abr-tabs',role:'tablist','aria-label':'Stages'},[['to','①','To write','Not written yet'],['written','②','Written','Waiting to post'],['sent','③','Sent in '+year,'In the post']].map(function(t,i){
+      var b=h('button',{key:t[0],type:'button',role:'tab','aria-selected':tab===t[0],className:'abr-step '+t[0]+(tab===t[0]?' on':'')+(bump===t[0]?' bump':''),'data-tab':t[0],onClick:function(){setTab(t[0]);setSel({});}},
+        h('span',{className:'num','aria-hidden':'true'},t[1]),h('span',{className:'k'},cnt(t[0])),h('span',{className:'l'},t[2]),h('span',{className:'hh'},t[3]),bump===t[0]&&h('span',{className:'abr-plus','aria-hidden':'true'},'+1'));
+      return i<2?[b,h('span',{key:'a'+i,className:'abr-arrow','aria-hidden':'true'},'→')]:b;})),
+    onList.length>0&&h('div',{className:'abr-bar',style:{justifyContent:'space-between'}},
+      h('span',{className:'abr-sm abr-stagehint'},{to:'Write these, then tap ✍ Written. Already posted? ✓ Sent today.',written:'Written and ready. Post them, then tap ✓ Sent today.',sent:'In the post. Undo puts one back.',all:'Everyone on '+event+', whatever stage.'}[tab]),
+      h('button',{type:'button',role:'tab','aria-selected':tab==='all',className:'abr-every'+(tab==='all'?' on':''),'data-tab':'all',onClick:function(){setTab('all');setSel({});}},'Everyone on the list · '+onList.length)),
+    onList.length>0&&h('div',{className:'abr-bar'},
       h('label',{className:'abr-search'},h('span',{'aria-hidden':'true'},'🔍'),h('input',{type:'search',value:q,placeholder:'Search this run…','aria-label':'Search this run',onChange:function(e){setQ(e.target.value);}}))),
     onList.length>0&&h('div',{className:'abr-bar'},h('button',{type:'button',className:'abr-btn abr-selall',onClick:function(){var n={};shown.forEach(function(x){n[x.id]=true;});setSel(n);}},'Select all shown'),
       h('button',{type:'button',className:'abr-btn abr-copyall',onClick:function(){var L=onList.filter(function(x){return info[x.id].st.stage!=='sent'&&info[x.id].lines.length;});copy(L.map(label).join('\n\n'),L.length+' labels');}},'Copy labels for everything not sent'),
@@ -14267,17 +14321,18 @@ function AbRun(props){var h=React.createElement;abrStyle_();
     tab==='to'&&cnt('to')===0&&cnt('written')===0&&onList.length>0&&h('div',{className:'abr-empty'},'All '+onList.length+' sent for '+year+'. 🎉'),
     selIds.length>0&&h('div',{className:'abr-sel'},h('b',null,selIds.length+' selected'),
       h('button',{type:'button',className:'abr-btn',onClick:function(){var L=onList.filter(function(x){return sel[x.id]&&info[x.id].lines.length;});copy(L.map(label).join('\n\n'),L.length+' labels');}},'Copy labels'),
-      h('button',{type:'button',className:'abr-btn wr abr-selw',disabled:busy,onClick:function(){seq(onList.filter(function(x){return sel[x.id]&&info[x.id].st.stage==='to';}),function(x){return markWritten(x,today);},'Marked written');}},'✍ Written'),
-      h('button',{type:'button',className:'abr-btn gold abr-sels',disabled:busy,onClick:function(){seq(onList.filter(function(x){return sel[x.id]&&info[x.id].st.stage!=='sent';}),function(x){return markSent(x);},'Marked sent today');}},'✓ Sent today'),
+      h('button',{type:'button',className:'abr-btn wr abr-selw',disabled:busy,onClick:function(){var L=onList.filter(function(x){return sel[x.id]&&info[x.id].st.stage==='to';});seq(L,function(x){return markWritten(x,today);},'✍ '+L.length+' written','written');}},'✍ Written'),
+      h('button',{type:'button',className:'abr-btn se abr-sels',disabled:busy,onClick:function(){var L=onList.filter(function(x){return sel[x.id]&&info[x.id].st.stage!=='sent';});seq(L,function(x){return markSent(x);},'✓ '+L.length+' sent today','sent');}},'✓ Sent today'),
       h('button',{type:'button',className:'abr-btn',onClick:function(){setSel({});}},'Clear')),
     (addingTo || onList.length === 0)&&h('div',{className:'abr-pool'},
       h('p',{className:'abr-lbl'},'NOT ON '+String(event).toUpperCase()+' — '+newcomers.length),
-      Object.keys(rels).length>0&&h('div',null,Object.keys(rels).sort().map(function(r){return h('button',{key:r,type:'button',className:'abr-chip abr-addgroup',disabled:busy,onClick:function(){seq(rels[r],function(x){return write({action:'save_mailing',householdId:x.id,event:event,planned:true});},rels[r].length+' added');}},'Add all '+r+' · '+rels[r].length);})),
+      Object.keys(rels).length>0&&h('div',null,Object.keys(rels).sort().map(function(r){return h('button',{key:r,type:'button',className:'abr-chip abr-addgroup',disabled:busy,onClick:function(){seq(rels[r],function(x){return write({action:'save_mailing',householdId:x.id,event:event,planned:true});},'＋ '+rels[r].length+' added to '+event,'to');}},'Add all '+r+' · '+rels[r].length);})),
       newcomers.slice(0,40).map(function(x){return h('div',{key:x.id,className:'abr-row',style:{gridTemplateColumns:'minmax(0,1fr) auto'}},h('div',null,h('div',{className:'abr-nm'},x.household),h('div',{className:'abr-ad'},[x.relationship,x.city].filter(Boolean).join(' · '))),
-        h('div',{className:'abr-side'},h('button',{type:'button',className:'abr-btn abr-add',disabled:busy,title:'Add to '+event+' — not sent yet',onClick:function(){write({action:'save_mailing',householdId:x.id,event:event,planned:true});}},'＋ Add'),
-          h('button',{type:'button',className:'abr-btn abr-addsent',disabled:busy,title:'Add and mark sent today',onClick:function(){write({action:'save_mailing',householdId:x.id,event:event});}},'✓ Sent')));}),
+        h('div',{className:'abr-side'},h('button',{type:'button',className:'abr-btn abr-add','aria-busy':!!pend[x.id+':add'],disabled:busy,title:'Add to '+event+' — not sent yet',onClick:function(){act(x,'add',function(){return write({action:'save_mailing',householdId:x.id,event:event,planned:true});},null,function(){setBump('to');setTimeout(function(){setBump('');},900);return {kind:'info',msg:'＋ '+x.household+' added',sub:'In ① To write'};});}},spin(x,'add','＋ Add')),
+          h('button',{type:'button',className:'abr-btn se abr-addsent','aria-busy':!!pend[x.id+':adds'],disabled:busy,title:'Add and mark sent today',onClick:function(){act(x,'adds',function(){return write({action:'save_mailing',householdId:x.id,event:event});},null,function(){setBump('sent');setTimeout(function(){setBump('');},900);return {kind:'sent',msg:'✓ '+x.household+' added and sent today',sub:'In ③ Sent'};});}},spin(x,'adds','✓ Sent'))));}),
       newcomers.length>40&&h('div',{className:'abr-sm'},'…and '+(newcomers.length-40)+' more. Narrow with the search box.')),
-    msg&&h('div',{className:'abr-sm',role:'status',style:{marginTop:8}},msg));
+    h('div',{role:'status','aria-live':'polite',className:'abr-live'},toast&&h('div',{className:'abr-toast '+(toast.kind||'')},h('span',{className:'t'},toast.msg,toast.sub&&h('small',null,toast.sub)),
+      toast.btn&&h('button',{type:'button',className:'abr-toast-btn',onClick:function(){var f=toast.fn;clearTimeout(tRef.current);setToast(null);if(f)f();}},toast.btn))));
 }
 // ---- end AbRun ----
 // ---- AbNav (People › People | Card runs: the tabs, active runs on top, the run list, ＋ Card run) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----

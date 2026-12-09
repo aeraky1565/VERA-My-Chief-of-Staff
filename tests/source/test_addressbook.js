@@ -2013,7 +2013,7 @@ console.log('\nThe dashboards');
           /households\.filter\(function\(x\)\{return forEvent\(x\.id\)\.length>0;\}\)/.test(ab),
           'on the list if ever sent — no flag anywhere to go stale');
     check(label + ': …with stages chosen by tab rather than an inference',
-          /\['to','To write',cnt\('to'\)\],\['written','Written',cnt\('written'\)\],\['sent','Sent in '\+year/.test(ab),
+          /\['to','①','To write','Not written yet'\],\['written','②','Written','Waiting to post'\],\['sent','③','Sent in '\+year/.test(ab),
           "guessing an event's cadence would be right most of the time and " +
           'inexplicable the rest');
     check(label + ': a mis-tick is undoable', /action:\s*'delete_mailing'/.test(ab));

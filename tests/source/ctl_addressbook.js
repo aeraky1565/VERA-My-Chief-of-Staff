@@ -695,9 +695,8 @@ const CONTROLS = {
   // changed rather than the button excised: "＋ Add" occurs 26 times in docs/app.js
   // (Add Person, Add Idea, Add Chore…), so removing one and looking for the string
   // file-wide bit nothing at all until the assertions were scoped to the block.
-  'the pool offers only + Sent again': b => eachDoc(b, s => s
-    .replace("title:'Add to '+event+' — not sent yet',onClick:function(){write({action:'save_mailing',householdId:x.id,event:event,planned:true});}},'＋ Add')",
-             "title:'Sent',onClick:function(){write({action:'save_mailing',householdId:x.id,event:event});}},'✓ Sent')")),
+  'the pool offers only + Sent again': b => eachDoc(b, s =>
+    s.split("spin(x,'add','＋ Add')").join("spin(x,'add','✓ Sent')")),
   // Babel drops the inner parens, so the JSX and the two compiled copies differ:
   // `String((m && m.sent) || '')` against `String(m && m.sent || '')`.
   'a planned row counts as sent': b => eachDoc(b, s =>
