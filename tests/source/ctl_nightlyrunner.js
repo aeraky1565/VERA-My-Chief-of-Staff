@@ -15,6 +15,9 @@ FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); }
 const R = 'NightlyRunner.js', CO = 'Co' + 'de.js';
 const rep = (f, a, b2) => b => { if (b[f].indexOf(a) === -1) throw new Error('anchor not found: ' + a.slice(0, 60)); return { [f]: b[f].replace(a, b2) }; };
 const CONTROLS = {
+  'a switched-off feature counts as withheld again (the night goes Partial)': rep(CO, "    if (!ctx.off) ctx.off = [];\n    ctx.off.push(name + ' — ' + offBy + ' is off in Feature Flags');", "    if (!ctx.blocked) ctx.blocked = [];\n    ctx.blocked.push(name + ' — ' + offBy + ' is off in Feature Flags');"),
+  'the summary leaves out what was off': rep(R, "  if ((st.off || []).length) s += ' · ' + st.off.length + ' off in Feature Flags';\n", ''),
+  'a night saved before this loses its off list': rep(R, " st.off = st.off || [];", ''),
   'a part runs to the end with no deadline of its own (the 6-minute kill)': rep(R, 'deadline: partStart + NIGHT_PART_BUDGET_MS_', 'deadline: partStart + 60 * 60 * 1000'),
   'no continuation is scheduled at a handoff': rep(R, '      nightlyScheduleContinue_(NIGHT_HANDOFF_MS_);\n', ''),
   'no backup is scheduled before a part starts': rep(R, '  if (st.part < NIGHT_MAX_PARTS_) nightlyScheduleContinue_(NIGHT_BACKUP_MS_);', ''),

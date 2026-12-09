@@ -21,6 +21,9 @@ const on = (f, from, to) => b => ({ [f]: swap(b[f], from, to) });
 const rl = (from, to) => on('RunLog.js', from, to);
 
 const CONTROLS = [
+  ['an older tab never gets the new header', on('RunLog.js', "if (!String(h || '').trim()) sheet.getRange(1, i + 1).setValue(RUN_LOG_HEADERS_[i]);", ""), SRV],
+  ['the Off in Feature Flags cell is left empty', on('RunLog.js', "r.id, runLogOffFeatures_(c.off)];", "r.id, ''];"), SRV],
+  ['switched-off steps are listed as Skipped again', on('RunLog.js', "var skipped = (c.skipped || []).concat((c.blocked || []).map(", "var skipped = (c.skipped || []).concat((c.blocked || []).concat(c.off || []).map("), SRV],
   ['the row is only written at the end', rl('    sheet.appendRow(row);\n', '\n'), SRV],
   ['every step writes the row', rl('if (r.steps % RUN_LOG_EVERY_ !== 0 && now - r.wrote < RUN_LOG_EVERY_MS_) return;', 'if (false) return;'), SRV],
   ['another job’s heartbeat finishes the row', rl('if (!r || job !== r.fn) return;', 'if (!r) return;'), SRV],

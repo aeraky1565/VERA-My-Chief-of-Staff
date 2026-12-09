@@ -114,6 +114,24 @@ console.log('\nLimits and stale nights');
   check('with no night in progress it does nothing, and removes its trigger', N.ran.length === 0 && cont(N).length === 0);
 }
 
+console.log('\nFeatures switched off');
+{
+  const off = n => n === 'carNightly_' ? 'career' : n === 'gymNightly_' ? 'fitness' : '';
+  const W = world([{ n: 'carNightly_' }, { n: 'a' }, { n: 'gymNightly_' }]); W.featureOffStep_ = off;
+  W.nightlyRun();
+  check('steps of a feature you switched off don’t run; the rest do', J(W.ran) === '["a"]', J(W.ran));
+  check('…and the night is Success, not Partial', (W.vlog[0] || [])[2] === 'Success', J(W.vlog[0]));
+  check('…the summary still says what was off', /· 2 off in Feature Flags/.test(W.slack[0] || ''), W.slack[0]);
+  check('…listed once by name, never as withheld', W.slack.indexOf('⏸️ Off in Feature Flags: carNightly_, gymNightly_') !== -1 && !W.slack.some(t => /withheld|Withheld/.test(t)), J(W.slack));
+  const F = world([{ n: 'a', fn: () => { throw new Error('boom'); } }, { n: 'carNightly_' }]); F.featureOffStep_ = off;
+  F.nightlyRun();
+  check('a step that fails still makes it Partial', (F.vlog[0] || [])[2] === 'Partial', J(F.vlog[0]));
+  const R = world([{ n: 'a' }, { n: 'carNightly_' }]); R.featureOffStep_ = off;
+  R.bundles.NIGHT = { NIGHTLY_RESUME: J({ id: '2026-11-19', started: R.clock, next: 0, part: 1, handoff: true, failures: [], skipped: [], blocked: [], killed: [], timings: [], vars: {} }) };
+  R.nightlyContinue();
+  check('a night saved before off steps were kept apart resumes, ends Success, and still lists what was off', J(R.ran) === '["a"]' && (R.vlog[0] || [])[2] === 'Success' && /· 1 off in Feature Flags/.test(R.slack[0] || ''), J([R.ran, R.vlog[0], R.slack[0]]));
+}
+
 console.log('\nThe pattern engine and what passes between parts');
 {
   const steps = [{ n: 'stash', fn: () => {} }, { n: 'checkCrossPatternFlags_' }];

@@ -28,8 +28,8 @@
 var RUN_LOG_TAB_     = 'Run Log';                     // the single tab, in VERA's own sheet
 var RUN_LOG_SETTING_ = 'RUN_LOG_SHEET_ID';            // Config row: run_log_sheet_id
 var RUN_LOG_HEADERS_ = ['Started', 'Function', 'Status', 'Finished', 'Duration (s)', 'Last step', 'At (s)',
-                        'Steps run', 'Skipped', 'Errors', 'Slowest steps', 'Summary', 'Run ID'];
-var RUN_LOG_C_ = { STARTED: 0, FN: 1, STATUS: 2, FIN: 3, DUR: 4, STEP: 5, AT: 6, STEPS: 7, SKIP: 8, ERR: 9, SLOW: 10, SUM: 11, ID: 12 };
+                        'Steps run', 'Skipped', 'Errors', 'Slowest steps', 'Summary', 'Run ID', 'Off in Feature Flags'];
+var RUN_LOG_C_ = { STARTED: 0, FN: 1, STATUS: 2, FIN: 3, DUR: 4, STEP: 5, AT: 6, STEPS: 7, SKIP: 8, ERR: 9, SLOW: 10, SUM: 11, ID: 12, OFF: 13 };
 var RUN_LOG_KEEP_DAYS_ = 30;
 var RUN_LOG_STALE_MS_  = 7 * 60 * 1000;   // past Apps Script's six minutes: it can't still be running
 var RUN_LOG_EVERY_     = 5;               // refresh the row every 5th step…
@@ -74,8 +74,24 @@ function runLogTabName_(fn, own) { return own ? RUN_LOG_TAB_ : (RUN_LOG_TABS_[fn
 
 function runLogSheet_(fn) {
   var ss = runLogBook_(), name = runLogTabName_(fn, _runLogOwn_);
-  if (!_runLogTabs_[name]) _runLogTabs_[name] = ensureSheet(ss, name, RUN_LOG_HEADERS_);
+  if (!_runLogTabs_[name]) { _runLogTabs_[name] = ensureSheet(ss, name, RUN_LOG_HEADERS_); try { runLogHeaderUp_(_runLogTabs_[name]); } catch (e) { Logger.log('runLogHeaderUp_ (non-fatal): ' + e.message); } }
   return _runLogTabs_[name];
+}
+
+/** A tab made before a column was added gets its new headers (Off in Feature Flags), once. */
+function runLogHeaderUp_(sheet) {
+  var n = RUN_LOG_HEADERS_.length;
+  if (!sheet || sheet.getLastRow() < 1) return;
+  if (sheet.getMaxColumns() < n) sheet.insertColumnsAfter(sheet.getMaxColumns(), n - sheet.getMaxColumns());
+  var head = sheet.getRange(1, 1, 1, n).getValues()[0];
+  head.forEach(function(h, i) { if (!String(h || '').trim()) sheet.getRange(1, i + 1).setValue(RUN_LOG_HEADERS_[i]); });
+}
+
+/** Pure: the features switched off this run, from ctx.off ("step — career is off in Feature Flags") → "career, fitness". */
+function runLogOffFeatures_(off) {
+  var seen = [];
+  (off || []).forEach(function(o) { var m = / — (.+?) is off\b/.exec(String(o)); var f = m ? m[1] : String(o).split(' — ')[0]; if (f && seen.indexOf(f) === -1) seen.push(f); });
+  return seen.join(', ');
 }
 
 /** Every tab there is to read: the one shared tab, or each job's own. */
@@ -143,16 +159,17 @@ function runLogStatus_(r) {
   return 'Done';
 }
 
-/** Pure: the cells from Status to Summary for a finished run. */
+/** Pure: the cells from Status to Off in Feature Flags for a finished run (Run ID kept as it is). */
 function runLogFinishCells_(r, now) {
   var c = r.ctx || {};
+  // What should have run and didn't (out of time, or withheld). Features you switched off have their own column.
   var skipped = (c.skipped || []).concat((c.blocked || []).map(function(b) { return String(b).split(' — ')[0]; }));
   var errs = (c.failures || []).slice(); if (r.error) errs.push(r.error);
   var slow = (c.timings || []).slice().sort(function(a, b) { return b.ms - a.ms; }).slice(0, 5)
     .map(function(t) { return t.name + ' ' + (t.ms / 1000).toFixed(1) + 's'; });
   var red = function(s) { try { return redactSecrets_(s); } catch (e) { return s; } };
   return [runLogStatus_(r), new Date(now), Math.round((now - r.t0) / 1000), r.last, r.last ? r.at : '', r.steps,
-          skipped.join(', '), red(errs.join('; ')).slice(0, 500), slow.join(' · '), red(r.summary).slice(0, 300)];
+          skipped.join(', '), red(errs.join('; ')).slice(0, 500), slow.join(' · '), red(r.summary).slice(0, 300), r.id, runLogOffFeatures_(c.off)];
 }
 
 /** From recordHeartbeat_: completes this run's row when its own heartbeat is recorded. */
@@ -162,7 +179,7 @@ function runLogFinish_(job) {
   _runLog_ = null;
   try {
     var sheet = runLogSheet_(r.fn), n = runLogFind_(sheet, r.id);
-    if (n) sheet.getRange(n, RUN_LOG_C_.STATUS + 1, 1, RUN_LOG_C_.SUM - RUN_LOG_C_.STATUS + 1).setValues([runLogFinishCells_(r, Date.now())]);
+    if (n) sheet.getRange(n, RUN_LOG_C_.STATUS + 1, 1, RUN_LOG_C_.OFF - RUN_LOG_C_.STATUS + 1).setValues([runLogFinishCells_(r, Date.now())]);
   } catch (e) { Logger.log('runLogFinish_ (non-fatal): ' + e.message); }
 }
 
@@ -174,7 +191,7 @@ function runLogHandoff_(ctx, summary) {
   _runLog_ = null;
   try {
     var sheet = runLogSheet_(r.fn), n = runLogFind_(sheet, r.id);
-    if (n) sheet.getRange(n, RUN_LOG_C_.STATUS + 1, 1, RUN_LOG_C_.SUM - RUN_LOG_C_.STATUS + 1).setValues([runLogFinishCells_(r, Date.now())]);
+    if (n) sheet.getRange(n, RUN_LOG_C_.STATUS + 1, 1, RUN_LOG_C_.OFF - RUN_LOG_C_.STATUS + 1).setValues([runLogFinishCells_(r, Date.now())]);
   } catch (e) { Logger.log('runLogHandoff_ (non-fatal): ' + e.message); }
 }
 

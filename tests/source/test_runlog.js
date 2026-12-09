@@ -44,7 +44,7 @@ function ctx(opts) {
   c.__sheet = sheet; c.__opened = opened; c.__tabs = tabs;
   return c;
 }
-const H = 13, C = { STARTED: 0, FN: 1, STATUS: 2, FIN: 3, DUR: 4, STEP: 5, AT: 6, STEPS: 7, SKIP: 8, ERR: 9, SLOW: 10, SUM: 11, ID: 12 };
+const H = 14, C = { STARTED: 0, FN: 1, STATUS: 2, FIN: 3, DUR: 4, STEP: 5, AT: 6, STEPS: 7, SKIP: 8, ERR: 9, SLOW: 10, SUM: 11, ID: 12, OFF: 13 };
 const row = (o) => { const r = new Array(H).fill(''); Object.keys(o).forEach(k => { r[C[k]] = o[k]; }); return r; };
 
 console.log('\nWhere it writes');
@@ -56,7 +56,12 @@ console.log('\nWhere it writes');
   check('…each job its own tab, so the nightly rows aren’t buried under flight checks', c.__tabs['Flight status'].rows.length === 1 && c.__tabs['Nightly run'].rows.length === 1);
   c.runLogFinish_('checkFlightStatuses_');
   check('…and the row is completed in that same tab', c.__tabs['Flight status'].rows[0][2] === 'Done' && c.__tabs['Nightly run'].rows[0][2] === 'Done');
-  check('…with the columns, Started first and Run ID last', c.__ensured[2][0] === 'Started' && c.__ensured[2][2] === 'Status' && c.__ensured[2][12] === 'Run ID' && c.__ensured[2].length === 13);
+  check('…with the columns, Started first, then Run ID and Off in Feature Flags', c.__ensured[2][0] === 'Started' && c.__ensured[2][2] === 'Status' && c.__ensured[2][12] === 'Run ID' && c.__ensured[2][13] === 'Off in Feature Flags' && c.__ensured[2].length === 14);
+  const hs = { head: c.__ensured[2].slice(0, 13).concat(['']), max: 13, ins: 0, set: [], getLastRow: () => 1, getMaxColumns: () => hs.max, insertColumnsAfter: (a, n) => { hs.max += n; hs.ins += n; },
+    getRange: (r, col, nr, nc) => nc ? { getValues: () => [hs.head.slice(col - 1, col - 1 + nc)] } : { setValue: v => { hs.set.push([col, v]); hs.head[col - 1] = v; } } };
+  c.runLogHeaderUp_(hs);
+  check('an older tab gets the new column, its header written once', hs.ins === 1 && JSON.stringify(hs.set) === JSON.stringify([[14, 'Off in Feature Flags']]), JSON.stringify(hs));
+  check('pure: each feature switched off, named once', c.runLogOffFeatures_(['carNightly_ — career is off in Feature Flags', 'carWeekly_ — career is off in Feature Flags', 'gymNightly_ — fitness is off in Feature Flags']) === 'career, fitness');
   const d = ctx();
   d.runLogStart_('nightlyRun');
   check('without the setting, one shared Run Log tab in VERA’s own sheet (not eight new tabs)', d.__opened.length === 0 && d.__ensured[0] === 'VERA-SHEET' && d.__ensured[1] === 'Run Log');
@@ -97,6 +102,9 @@ console.log('\nA run that finishes');
   check('a run where the time budget skipped a step reads Partial, naming it', c5.__sheet.rows[0][C.STATUS] === 'Partial' && c5.__sheet.rows[0][C.SKIP] === 'runExplorer_', c5.__sheet.rows[0][C.STATUS]);
   const c6 = ctx(); c6.runLogStart_('nightlyRun'); c6.runLogHandoff_({ failures: [], skipped: [], blocked: [], timings: [] }, 'night 2026-11-19 · part 1 · continues at collect');
   check('a nightly part that hands off reads Continued, with where the next part picks up', c6.__sheet.rows[0][C.STATUS] === 'Continued' && /continues at collect/.test(c6.__sheet.rows[0][C.SUM]), J6(c6.__sheet.rows[0]));
+  const c7 = ctx(); c7.runLogStart_('nightlyRun'); c7.runLogStep_({ failures: [], skipped: [], blocked: [], off: ['carNightly_ — career is off in Feature Flags'], timings: [] }, 'collect');
+  c7.runLogNote_('nightlyRun', 'Success', '', ''); c7.runLogFinish_('nightlyRun');
+  check('a feature you switched off: the run is Done, Skipped stays empty, and Off in Feature Flags names the feature', c7.__sheet.rows[0][C.STATUS] === 'Done' && c7.__sheet.rows[0][C.SKIP] === '' && c7.__sheet.rows[0][13] === 'career' && /^nightlyRun-\d+$/.test(c7.__sheet.rows[0][C.ID]), JSON.stringify(c7.__sheet.rows[0]));
   const c3 = ctx(); c3.runLogStart_('hourlyCheck'); c3.runLogFinish_('hourlyCheck');
   check('a clean run reads Done', c3.__sheet.rows[0][C.STATUS] === 'Done');
   const c4 = ctx(); c4.runLogStart_('morningNudge'); c4.runLogNote_('morningNudge', 'Failed', '', 'Drive down'); c4.runLogFinish_('morningNudge');

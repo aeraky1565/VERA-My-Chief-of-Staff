@@ -1119,10 +1119,11 @@ function nightlyStep_(ctx, name, fn, gate) {
   }
 
   // A FEATURE SWITCHED OFF in Settings › Feature Flags (#254): its steps skip, and say why.
+  // That is your choice, not a fault: listed apart (ctx.off), so it never makes a run Partial.
   var offBy = typeof featureOffStep_ === 'function' ? featureOffStep_(name) : '';
   if (offBy) {
-    if (!ctx.blocked) ctx.blocked = [];
-    ctx.blocked.push(name + ' — ' + offBy + ' is off in Feature Flags');
+    if (!ctx.off) ctx.off = [];
+    ctx.off.push(name + ' — ' + offBy + ' is off in Feature Flags');
     Logger.log(name + ': skipped — ' + offBy + ' is off');
     return false;
   }

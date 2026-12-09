@@ -218,14 +218,14 @@ function nightlyUnstash_(key) { try { return JSON.parse(veraStoreGet_(key) || 'n
 
 /** Pure: a new night. */
 function nightlyNewState_(nowMs, nightId) {
-  return { id: nightId, started: nowMs, next: 0, part: 0, handoff: false, failures: [], skipped: [], blocked: [], killed: [], timings: [], vars: {} };
+  return { id: nightId, started: nowMs, next: 0, part: 0, handoff: false, failures: [], skipped: [], blocked: [], off: [], killed: [], timings: [], vars: {} };
 }
 function nightlyLoad_() { try { return JSON.parse(veraStateGet_('NIGHT').NIGHTLY_RESUME || 'null'); } catch (e) { return null; } }
 /** Saved with its lists capped, so it always fits the 9 KB a property holds. */
 function nightlySave_(st) {
   var cut = function(a, n, len) { return (a || []).slice(-n).map(function(x) { return typeof x === 'string' ? x.slice(0, len) : x; }); };
   var copy = JSON.parse(JSON.stringify(st));
-  copy.failures = cut(copy.failures, 15, 200); copy.skipped = cut(copy.skipped, 90, 60); copy.blocked = cut(copy.blocked, 10, 200);
+  copy.failures = cut(copy.failures, 15, 200); copy.skipped = cut(copy.skipped, 90, 60); copy.blocked = cut(copy.blocked, 10, 200); copy.off = cut(copy.off, 60, 120);
   copy.killed = cut(copy.killed, 10, 60); copy.timings = cut(copy.timings, 100, 0);
   try { veraStateSet_('NIGHT', { NIGHTLY_RESUME: JSON.stringify(copy) }); } catch (e) { Logger.log('nightlySave_: ' + e.message); }
 }
@@ -300,11 +300,11 @@ function nightlyRunTail() {
 /** One part: steps until the part's time is up, then hand off; or the end of the list. */
 function nightlyRunPart_(st) {
   var steps = nightlySteps_(), partStart = Date.now();
-  st.part++; st.handoff = false;
+  st.part++; st.handoff = false; st.off = st.off || [];   // a night saved before off steps were kept apart
   // A backup continuation before any work, so a part killed by the limit is picked up.
   if (st.part < NIGHT_MAX_PARTS_) nightlyScheduleContinue_(NIGHT_BACKUP_MS_);
   nightlySave_(st);
-  var ctx = { runStart: partStart, deadline: partStart + NIGHT_PART_BUDGET_MS_, failures: st.failures, skipped: [], blocked: st.blocked, timings: st.timings };
+  var ctx = { runStart: partStart, deadline: partStart + NIGHT_PART_BUDGET_MS_, failures: st.failures, skipped: [], blocked: st.blocked, off: st.off, timings: st.timings };
   try { if (typeof runLogNote_ === 'function') runLogNote_('nightlyRun', '', 'night ' + st.id + ' · part ' + st.part, ''); } catch (e) {}
   Logger.log('Nightly part ' + st.part + ' from step ' + st.next + ' (' + (steps[st.next] ? steps[st.next].n : 'end') + ').');
   var since = 0;
@@ -347,6 +347,7 @@ function nightlySummaryLine_(st, elapsedS) {
   if ((st.killed || []).length) s += ' · ' + st.killed.length + ' cut off (' + st.killed.join(', ') + ')';
   if ((st.skipped || []).length) s += ' · ' + st.skipped.length + ' skipped (out of parts)';
   if ((st.blocked || []).length) s += ' · ' + st.blocked.length + ' withheld';
+  if ((st.off || []).length) s += ' · ' + st.off.length + ' off in Feature Flags';
   return s + ' in ' + elapsedS + 's';
 }
 /** Pure: steps over the slow mark tonight, slowest first: "writePTOSnapshot_ 124.0s". */
@@ -379,6 +380,8 @@ function nightlyFinish_(st) {
     if (st.failures.length) sendSlackLog_('⚠️ Step warnings:\n' + st.failures.map(function(f) { return '• ' + f; }).join('\n'));
     if (st.skipped.length) sendSlackLog_('⏭️ Skipped (out of parts):\n' + st.skipped.map(function(f) { return '• ' + f; }).join('\n'));
     if (st.blocked.length) sendSlackLog_('🚧 Withheld — incomplete input:\n' + st.blocked.map(function(f) { return '• ' + f; }).join('\n'));
+    // Switched off by you: said once, never counted against the night.
+    if ((st.off || []).length) sendSlackLog_('⏸️ Off in Feature Flags: ' + st.off.map(function(f) { return String(f).split(' — ')[0]; }).join(', '));
     var slowest = slowestNightlySteps_(st.timings, 5), slow = nightlySlowSteps_(st.timings, NIGHT_SLOW_MS_);
     if (slowest.length) sendSlackLog_('⏱️ Slowest steps: ' + slowest.join(' · ') + (slow.length ? '\n⚠️ Over 90 s: ' + slow.join(' · ') : ''));
     if ((st.vars.ptoSub || []).length) sendSlackLog_('⏱️ writePTOSnapshot_ breakdown: ' + st.vars.ptoSub.join(' · '));
