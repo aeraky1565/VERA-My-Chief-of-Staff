@@ -454,6 +454,16 @@ console.log('\none trip: what ARIA has, asking it to watch, and telling it it\'s
   check('…watching again turns that same row back to Active', RQ.length === rqN + 1 && RQ[RQ.length - 1][16] === 'Active');
   check('a scout is withdrawn by its ref as before, never dropped', /scouting that option/.test(run('webWithdrawAriaRequest_({ ref: "OPT-NOPE", how: "drop" })').error));
 
+  // A paused Draft dropped from VERA: trip_aria says so until ARIA moves it; Undo is a pause
+  const st0 = status, reread = () => { status = Object.assign({}, st0, { requests: run('ariaReadRequests_()') }); };
+  run('webWithdrawAriaRequest_({ tripId: "TRIP-CHI", how: "pause" })'); reread();
+  check('a paused trip has no request and is not dropped', run(q).request === null && run(q).dropped === false && RQ[1][16] === 'Withdrawn');
+  const dd = run('webWithdrawAriaRequest_({ tripId: "TRIP-CHI", how: "drop" })'); reread();
+  check('dropping a paused Draft reuses its row as Dropped, and trip_aria says dropped', dd.ok && dd.how === 'drop' && RQ[1][16] === 'Dropped' && run(q).dropped === true, JSON.stringify(RQ[1]));
+  run('webWithdrawAriaRequest_({ tripId: "TRIP-CHI", how: "pause" })'); reread();
+  check('…Undo (a pause) puts it back to paused', RQ[1][16] === 'Withdrawn' && run(q).dropped === false);
+  run('webWatchAriaRequest_({ tripId: "TRIP-CHI", tripKey: "2027-04-05|Chicago Trip", startDate: "2027-04-05", endDate: "2027-04-13", dests: "ORD" })'); status = st0;
+
   // VERA tells ARIA a trip is booked
   S.readTripRegistry_ = () => ({ byId: { 'TRIP-CHI': { tripId: 'TRIP-CHI', label: 'Chicago Trip', startDate: '2027-04-05', endDate: '2027-04-13' },
     'TRIP-LAX': { tripId: 'TRIP-LAX', label: 'LA', startDate: '2027-07-01', endDate: '2027-07-05' }, 'TRIP-NOPE': { tripId: 'TRIP-NOPE', label: 'Not yet', startDate: '2027-09-01', endDate: '2027-09-05' } }, rows: [] });

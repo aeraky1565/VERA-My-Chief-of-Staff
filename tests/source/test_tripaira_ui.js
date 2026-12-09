@@ -100,6 +100,23 @@ async function scenario(page, label, width) {
   if (process.env.SHOT_DIR) { const el = await page.$('#taprobe .ts-plan'); if (el) try { await el.screenshot({ path: process.env.SHOT_DIR + '/tripaira-plan-' + label.replace(/\s+/g, '-') + '.png' }); } catch (e) {} }
   if (process.env.SHOT_DIR) { const el = await page.$('#taprobe .ts-still'); if (el) try { await el.screenshot({ path: process.env.SHOT_DIR + '/tripaira-still-' + label.replace(/\s+/g, '-') + '.png' }); } catch (e) {} }
   check(label + ': no sideways scroll with the plan', await noScroll(page));
+  // A paused Draft: ✕ Drop it beside Watch, asked once; once dropped (before ARIA's run) the panel says so, with Undo
+  const pausedR = { ok: true, tripId: 'TRIP-SET1', configured: true, row: draftRow, fares: [], request: null, draft: DRAFT, plan: null, stays: [], hotelFares: [], stayDraft: { place: 'Algarve', travelers: 2 } };
+  await mount(page, [pausedR, Object.assign({}, pausedR, { dropped: true }), pausedR]);
+  check(label + ': a Draft trip offers ✕ Drop it beside Watch with ARIA', !!(await page.$('#taprobe .ts-aria .aria-draft-drop')) && !!(await page.$('#taprobe .ts-aria .ts-aria-watch')));
+  await page.evaluate(() => window.__q('.ts-aria .aria-draft-drop').click()); await wait(80);
+  const tq = await page.$eval('#taprobe .ts-aria .aria-stop-ask', n => n.innerText).catch(() => '');
+  check(label + ': …Drop asks once, Drop or Cancel only', /Drop this trip\?/.test(tq) && !(await page.$('#taprobe .ts-aria .aria-stop-pause')) && (await page.evaluate(() => window.__posts.length)) === 0, tq);
+  await page.evaluate(() => window.__q('.ts-aria .aria-stop-drop').click()); await wait(300);
+  const tdp = await page.evaluate(() => window.__posts.pop());
+  check(label + ': …Drop it sends how=drop for the trip, with its key and dates', tdp && tdp.action === 'aria_request_withdraw' && tdp.tripId === 'TRIP-SET1' && tdp.how === 'drop' && tdp.tripKey === TRIP.tripKey && tdp.startDate === '2027-05-29', JSON.stringify(tdp));
+  const tds = await page.$eval('#taprobe .ts-aria', n => n.innerText).catch(() => '');
+  check(label + ': …then the panel says Dropped, with Undo and no Watch button', /Dropped: ARIA stops pricing it/.test(tds) && !!(await page.$('#taprobe .ts-aria .aria-drop-undo')) && !(await page.$('#taprobe .ts-aria .ts-aria-watch')), tds);
+  await page.evaluate(() => window.__q('.ts-aria .aria-drop-undo').click()); await wait(300);
+  const tud = await page.evaluate(() => window.__posts.pop());
+  check(label + ': …Undo pauses it again, and Watch and Drop come back', tud && tud.how === 'pause' && tud.tripId === 'TRIP-SET1' && !!(await page.$('#taprobe .ts-aria .ts-aria-watch')) && !!(await page.$('#taprobe .ts-aria .aria-draft-drop')), JSON.stringify(tud));
+  check(label + ': no sideways scroll with Drop on the trip page', await noScroll(page));
+
   // Stopping a watch ARIA started on its own (no request from VERA)
   await mount(page, [{ ok: true, tripId: 'TRIP-SET1', configured: true, row: Object.assign({}, watching, { origins: 'IAD', dests: 'LIS' }), fares, request: null, draft: DRAFT, plan: PLAN }]);
   check(label + ': a trip ARIA watches on its own still has Stop watching', !!(await page.$('#taprobe .ts-aria-stop')));

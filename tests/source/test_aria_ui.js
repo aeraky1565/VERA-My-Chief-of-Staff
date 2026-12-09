@@ -147,13 +147,14 @@ async function scenario(page, label, width) {
         draft: { origins: 'IAD, DCA, BWI', dests: '', earliest: '2027-04-05', latest: '2027-04-13', flexDays: 1, travelers: 2, ceiling: 360 }, plan: null,
         airlines: { home: 'United (UA) first, then any airline', abroad: 'United (UA) first, then Star Alliance, then any airline', premium: '$75 per person' } });
       return Promise.resolve({ ok: true, configured: true, watchlist: [draft], fares: [], gaps: { count: 0 }, ideas: {}, health: { level: 'ok', text: 'ARIA ran' },
-        requests: window.__asked ? [{ kind: 'watch', status: 'active', tripId: 'TRIP-6BBE', origins: 'IAD, DCA, BWI', dests: 'ORD', updated: '2026-10-26T01:00:00Z' }] : [] }); };
-    window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); if (b.action === 'aria_request_watch') window.__asked = true; if (b.action === 'aria_request_withdraw') window.__asked = false; return Promise.resolve({ ok: true }); };
+        requests: window.__asked ? [{ kind: 'watch', status: window.__asked === true ? 'active' : window.__asked, tripId: 'TRIP-6BBE', origins: 'IAD, DCA, BWI', dests: 'ORD', updated: '2026-10-26T01:00:00Z' }] : [] }); };
+    window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); if (b.action === 'aria_request_watch') window.__asked = true; if (b.action === 'aria_request_withdraw') window.__asked = b.how === 'drop' ? 'dropped' : 'withdrawn'; return Promise.resolve({ ok: true }); };
     window.__set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
     const host = document.createElement('div'); host.id = 'ariaprobe'; host.style.padding = '0 12px'; document.body.appendChild(host);
     ReactDOM.createRoot(host).render(React.createElement(AriaView, { apiUrl: 'https://vera.test/exec', apiToken: 't' }));
   }); await wait(200);
   check(label + ': a Draft card offers Watch with ARIA', !!(await page.$('#ariaprobe .aria-draft-watch-btn')));
+  check(label + ': …and ✕ Drop it beside it', !!(await page.$('#ariaprobe .aria-draft-drop')));
   await page.evaluate(() => window.__q('.aria-draft-watch-btn').click()); await wait(150);
   const ta = await page.evaluate(() => window.__gets.find(q => q.action === 'trip_aria'));
   check(label + ': …which asks VERA for this trip\'s prefilled form', ta && ta.tripId === 'TRIP-6BBE' && ta.tripKey === '2027-04-05|Chicago Trip' && ta.startDate === '2027-04-05' && ta.endDate === '2027-04-13', JSON.stringify(ta));
@@ -169,9 +170,28 @@ async function scenario(page, label, width) {
   check(label + ': …the tab reads ARIA again, fresh', (await page.evaluate(() => window.__gets.filter(q => q.action === 'aria_status' && q.refresh === '1').length)) >= 1);
   const asked = await page.$eval('#ariaprobe .aria-draft-asked', n => n.innerText).catch(() => '');
   check(label + ': …and the card says it was asked, and when ARIA acts', /Asked ARIA 2026-10-26 to watch IAD, DCA, BWI → ORD\. It moves this to Watching on its next 06:52 run\./.test(asked), asked);
-  await page.evaluate(() => window.__q('.aria-draft-stop').click()); await wait(250);
+  await page.evaluate(() => window.__q('.aria-draft-stop').click()); await wait(120);
+  check(label + ': Stop watching on an asked Draft asks first: pause or drop', !!(await page.$('#ariaprobe .aria-stop-ask .aria-stop-pause')) && !!(await page.$('#ariaprobe .aria-stop-ask .aria-stop-drop')) && !(await page.evaluate(() => window.__posts.some(p => p.action === 'aria_request_withdraw'))));
+  await page.evaluate(() => window.__q('.aria-stop-pause').click()); await wait(250);
   const wd = await page.evaluate(() => window.__posts.find(p => p.action === 'aria_request_withdraw'));
-  check(label + ': Stop watching withdraws it by trip, and the button comes back', wd && wd.tripId === 'TRIP-6BBE' && !!(await page.$('#ariaprobe .aria-draft-watch-btn')));
+  check(label + ': Pause withdraws it by trip, and Watch comes back', wd && wd.tripId === 'TRIP-6BBE' && wd.how === 'pause' && !!(await page.$('#ariaprobe .aria-draft-watch-btn')), JSON.stringify(wd));
+  const pz = await page.$eval('#ariaprobe .aria-paused', n => n.innerText).catch(() => '');
+  check(label + ': a paused Draft says so, with Drop beside Watch', /Paused\. Watch again, or drop it\./.test(pz) && !!(await page.$('#ariaprobe .aria-draft-drop')), pz);
+  // A paused Draft: ✕ Drop it asks once, then drops by trip; Undo pauses it again
+  await page.evaluate(() => { window.__posts = []; window.__q('.aria-draft-drop').click(); }); await wait(120);
+  const dq = await page.$eval('#ariaprobe .aria-stop-ask', n => n.innerText).catch(() => '');
+  check(label + ': Drop on a Draft asks once, with only Drop and Cancel', /Drop this trip\?/.test(dq) && !(await page.$('#ariaprobe .aria-stop-ask .aria-stop-pause')) && !(await page.evaluate(() => window.__posts.length)), dq);
+  await page.evaluate(() => window.__q('.aria-stop-cancel').click()); await wait(80);
+  check(label + ': …Cancel puts the Drop button back', !!(await page.$('#ariaprobe .aria-draft-drop')) && !(await page.$('#ariaprobe .aria-stop-ask')));
+  await page.evaluate(() => window.__q('.aria-draft-drop').click()); await wait(80);
+  await page.evaluate(() => window.__q('.aria-stop-drop').click()); await wait(300);
+  const dp = await page.evaluate(() => window.__posts.find(p => p.action === 'aria_request_withdraw'));
+  check(label + ': …Drop it sends how=drop for the trip', dp && dp.tripId === 'TRIP-6BBE' && dp.how === 'drop' && dp.startDate === '2027-04-05', JSON.stringify(dp));
+  const ds = await page.$eval('#ariaprobe .aria-stopped', n => n.innerText).catch(() => '');
+  check(label + ': …the card says Dropped, with Undo and no Watch button', /Dropped: ARIA stops pricing it/.test(ds) && !!(await page.$('#ariaprobe .aria-drop-undo')) && !(await page.$('#ariaprobe .aria-draft-watch-btn')), ds);
+  await page.evaluate(() => { window.__posts = []; window.__q('.aria-drop-undo').click(); }); await wait(300);
+  const ud = await page.evaluate(() => window.__posts.find(p => p.action === 'aria_request_withdraw'));
+  check(label + ': …Undo pauses it again: back to Watch and Drop', ud && ud.how === 'pause' && ud.tripId === 'TRIP-6BBE' && !!(await page.$('#ariaprobe .aria-draft-watch-btn')) && !!(await page.$('#ariaprobe .aria-draft-drop')), JSON.stringify(ud));
   check(label + ': no sideways scroll with the form on a card', await noScroll(page));
   if (process.env.SHOT_DIR) { await page.evaluate(() => window.__q('.aria-draft-watch-btn').click()); await wait(150); const el = await page.$('#ariaprobe .aria-card'); if (el) try { await el.screenshot({ path: process.env.SHOT_DIR + '/aria-draft-' + label.replace(/\s+/g, '-') + '.png' }); } catch (e) {} }
 

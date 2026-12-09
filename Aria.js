@@ -1010,6 +1010,8 @@ function webTripAria_(p) {
   var row = configured ? (st.watchlist || []).filter(function(w) { return (tripId && w.tripId === tripId) || (planRef && w.ref === planRef); })[0] || null : null;
   var fares = configured && row ? (st.fares || []).filter(function(f) { return f.tripId === row.tripId || (row.ref && f.tripId === row.ref); }) : [];
   var request = reqs.filter(function(r) { return r.status === 'active' && r.kind !== 'stay' && ((tripId && String(r.tripId).toUpperCase() === tripId) || (planRef && r.ref === planRef)); })[0] || null;
+  // Dropped from VERA, and ARIA hasn't moved it yet: the Draft panel says so, with Undo.
+  var dropped = !request && !!tripId && reqs.some(function(r) { return r.kind === 'watch' && r.status === 'dropped' && String(r.tripId).toUpperCase() === tripId; });
   var facts = ariaTripFacts_(tripKey);
   var firstFly = plan && plan.option ? (plan.option.legs || []).filter(function(l) { return l.kind === 'move' && l.mode === 'fly'; })[0] : null;
   var draft = {
@@ -1030,7 +1032,7 @@ function webTripAria_(p) {
   // Where to look: the settled plan's first stop when there is one, else the trip's name.
   var firstStop = plan && plan.option ? (plan.option.legs || []).filter(function(l) { return l.kind === 'stop' && l.place; })[0] : null;
   var stayDraft = { place: firstStop ? firstStop.place : label, travelers: (row && row.travelers) || facts.travelers };
-  return { ok: true, tripId: tripId, configured: configured, row: row, fares: fares, request: request, draft: draft, plan: plan, actuals: actuals, airlines: airlines,
+  return { ok: true, tripId: tripId, configured: configured, row: row, fares: fares, request: request, dropped: dropped, draft: draft, plan: plan, actuals: actuals, airlines: airlines,
     stays: stays, hotelFares: hotelFares, stayDraft: stayDraft };
 }
 

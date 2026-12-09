@@ -1196,16 +1196,22 @@ function TsPlan(props){var h=React.createElement;var p=props.plan,o=p.option;if(
 function tsOpenIdea_(id){if(!id)return;try{window.dispatchEvent(new CustomEvent('vera-open-idea',{detail:{ideaId:id}}));}catch(e){}}
 // Stop watching a trip, asked each time: Pause (ARIA puts it back to Draft; watch again any time) or Drop it
 // (ARIA moves it to Dropped: hidden, no reminders). Works for a watch ARIA started on its own too.
-function AriaStop(props){var h=React.createElement;var _o=React.useState(''),st=_o[0],setSt=_o[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];var t=props.trip||{};
-  var b=function(txt,cls,on,primary){return h('button',{type:'button',className:cls,disabled:st==='busy',onClick:on,style:{alignSelf:'flex-start',minHeight:40,padding:'0 14px',borderRadius:10,fontSize:13,fontWeight:700,cursor:'pointer',border:primary?'none':'1px solid #2a3f6f',background:primary?'#8ab4f8':'transparent',color:primary?'#06112a':'#cfe0ff'}},txt);};
-  var go=function(how){setSt('busy');setErr('');apiPost(props.apiUrl,props.apiToken,{action:'aria_request_withdraw',tripId:props.tripId,tripKey:t.tripKey||'',label:t.label||'',startDate:t.startDate||'',endDate:t.endDate||'',how:how})
-    .then(function(r){if(r&&r.ok===false)throw new Error(r.error||'Couldn’t stop it');setSt(how);if(props.onDone)props.onDone(how);}).catch(function(e){setSt('ask');setErr(e.message||'Couldn’t stop it');});};
-  if(st==='pause'||st==='drop')return h('span',{className:'aria-stopped',style:{fontSize:12,lineHeight:1.45,color:'#f6d27a'}},st==='pause'?'Paused: ARIA stops pricing it and puts it back to Draft on its next 06:52 run.':'Dropped: ARIA stops pricing it on its next 06:52 run; it moves under Show dropped, with no reminders.');
-  if(!st)return b('Stop watching','ts-aria-stop',function(){setSt('ask');});
+// dropOnly: a Draft (paused, or ARIA's own) offers just ✕ Drop it, asked once, then Undo (a pause: back to Draft).
+function AriaStop(props){var h=React.createElement;var only=!!props.dropOnly;var _o=React.useState(props.dropped?'drop':''),st=_o[0],setSt=_o[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];var t=props.trip||{};var busy=st.indexOf('busy')===0;
+  var b=function(txt,cls,on,primary){return h('button',{type:'button',className:cls,disabled:busy,onClick:on,style:{alignSelf:'flex-start',minHeight:40,padding:'0 14px',borderRadius:10,fontSize:13,fontWeight:700,cursor:'pointer',border:primary?'none':'1px solid #2a3f6f',background:primary?'#8ab4f8':'transparent',color:primary?'#06112a':'#cfe0ff'}},txt);};
+  var go=function(how){setSt('busy:'+how);setErr('');apiPost(props.apiUrl,props.apiToken,{action:'aria_request_withdraw',tripId:props.tripId,tripKey:t.tripKey||'',label:t.label||'',startDate:t.startDate||'',endDate:t.endDate||'',how:how})
+    .then(function(r){if(r&&r.ok===false)throw new Error(r.error||'Couldn’t stop it');setSt(only&&how==='pause'?'':how);if(props.onDone)props.onDone(how);}).catch(function(e){setSt(only&&how==='pause'?'drop':'ask');setErr(e.message||'Couldn’t stop it');});};
+  var undoing=only&&st==='busy:pause';
+  if(st==='pause'||st==='drop'||undoing)return h('div',{className:'aria-stopped',style:{display:'flex',gap:8,alignItems:'baseline',flexWrap:'wrap'}},
+    h('span',{style:{fontSize:12,lineHeight:1.45,color:'#f6d27a'}},st==='pause'?'Paused: ARIA stops pricing it and puts it back to Draft on its next 06:52 run.':'Dropped: ARIA stops pricing it on its next 06:52 run; it moves under Show dropped, with no reminders.'),
+    only&&st!=='pause'&&h('button',{type:'button',className:'aria-drop-undo',disabled:busy,onClick:function(){go('pause');},style:{minHeight:32,padding:0,border:'none',background:'none',color:'#8ab4f8',fontSize:12,fontWeight:700,textDecoration:'underline',cursor:'pointer'}},undoing?'Undoing…':'Undo'),
+    err&&h('span',{role:'alert',style:{fontSize:12,color:'#ffb0b0'}},err));
+  if(!st)return only?b('✕ Drop it','aria-draft-drop',function(){setSt('ask');}):b('Stop watching',props.cls||'ts-aria-stop',function(){setSt('ask');});
   return h('div',{className:'aria-stop-ask',style:{display:'flex',flexDirection:'column',gap:6,padding:10,borderRadius:10,border:'1px solid #2a3f6f',background:'#06112a'}},
-    h('span',{style:{fontSize:13,fontWeight:600,color:'#eef1fb'}},'Stop watching this trip?'),
-    h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},b(st==='busy'?'Stopping…':'⏸ Pause: back to Draft','aria-stop-pause',function(){go('pause');},true),b('✕ Drop it','aria-stop-drop',function(){go('drop');}),b('Cancel','aria-stop-cancel',function(){setSt('');setErr('');})),
-    h('span',{style:{fontSize:11,color:'#9aa9cc'}},'Pause keeps it as a Draft you can watch again any time. Drop hides it and stops the reminders.'),
+    h('span',{style:{fontSize:13,fontWeight:600,color:'#eef1fb'}},only?'Drop this trip?':'Stop watching this trip?'),
+    only?h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},b(busy?'Dropping…':'✕ Drop it','aria-stop-drop',function(){go('drop');},true),b('Cancel','aria-stop-cancel',function(){setSt('');setErr('');}))
+    :h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},b(st==='busy:pause'?'Stopping…':'⏸ Pause: back to Draft','aria-stop-pause',function(){go('pause');},true),b(st==='busy:drop'?'Dropping…':'✕ Drop it','aria-stop-drop',function(){go('drop');}),b('Cancel','aria-stop-cancel',function(){setSt('');setErr('');})),
+    h('span',{style:{fontSize:11,color:'#9aa9cc'}},only?'ARIA stops tracking it and sends no reminders. It moves under Show dropped.':'Pause keeps it as a Draft you can watch again any time. Drop hides it and stops the reminders.'),
     err&&h('span',{role:'alert',style:{fontSize:12,color:'#ffb0b0'}},err));}
 // A watch ARIA already runs, as the form's starting values (edit: true), from its Watchlist row and VERA's request.
 function ariaEditForm_(row,req){var r=row||{},q=req||{},v=function(a,b){return a!=null&&a!==''?a:(b!=null?b:'');};
@@ -1245,7 +1251,9 @@ function TsAriaFlights(props){var h=React.createElement;var d=props.data,ends=pr
     :form?formView()
     :h('div',{style:{display:'flex',flexDirection:'column',gap:6}},
         h('span',{style:{fontSize:13,color:'#b8c3e0'}},row&&row.status==='draft'?'ARIA has this trip as a Draft: it isn’t pricing it yet.':'ARIA isn’t watching these flights.'),
-        btn('🧭 Watch with ARIA','ts-aria-watch',function(){setForm(Object.assign({},d.draft||{}));},true)),
+        row&&row.status==='draft'&&d.dropped?h(AriaStop,{key:'dd',dropOnly:true,dropped:true,tripId:d.tripId,trip:props.trip,apiUrl:props.apiUrl,apiToken:props.apiToken,onDone:function(){props.reload();}})
+        :h('div',{key:'w',style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'flex-start'}},btn('🧭 Watch with ARIA','ts-aria-watch',function(){setForm(Object.assign({},d.draft||{}));},true),
+          row&&row.status==='draft'&&h(AriaStop,{dropOnly:true,tripId:d.tripId,trip:props.trip,apiUrl:props.apiUrl,apiToken:props.apiToken,onDone:function(){props.reload();}}))),
     err&&!form&&h('span',{role:'alert',style:{fontSize:12,color:'#ffb0b0'}},err));
   function formView(){return h('div',{className:'ts-aria-form',style:{display:'flex',flexDirection:'column',gap:8}},
         h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 130px), 1fr))',gap:8}},
@@ -2757,11 +2765,15 @@ function AriaCard(props){var h=React.createElement;var w=props.row;var booked=w.
 // demand. It writes a watch request to VERA's ARIA Requests tab, never to ARIA's tracker; ARIA moves the
 // row to Watching on its next run. A trip already asked for says so, with Stop watching.
 function AriaDraftWatch(props){var h=React.createElement;var w=props.row;var _d=React.useState(null),data=_d[0],setData=_d[1];var _b=React.useState(''),busy=_b[0],setBusy=_b[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];
-  var req=(props.requests||[]).filter(function(r){return r.status==='active'&&r.kind==='watch'&&String(r.tripId||'').toUpperCase()===w.tripId;})[0];
+  var mine=(props.requests||[]).filter(function(r){return r.kind==='watch'&&String(r.tripId||'').toUpperCase()===w.tripId;});
+  var req=mine.filter(function(r){return r.status==='active';})[0];
+  // No live request: the trip's latest one says whether it was paused (Withdrawn) or dropped and ARIA hasn't run yet.
+  var last=req?null:mine.slice().sort(function(a,b){return String(b.updated||'').localeCompare(String(a.updated||''));})[0];
+  var dropped=!!last&&last.status==='dropped',paused=!!last&&last.status==='withdrawn';
   var trip={tripId:w.tripId,tripKey:w.tripKey||(w.earliest+'|'+w.label),label:w.label,startDate:w.earliest,endDate:w.latest||w.earliest};
   var open=function(){setBusy('open');setErr('');apiGet(props.apiUrl,props.apiToken,{action:'trip_aria',tripId:trip.tripId,tripKey:trip.tripKey,label:trip.label,startDate:trip.startDate,endDate:trip.endDate})
     .then(function(r){setBusy('');if(r&&r.ok)setData(r);else setErr((r&&r.error)||'Couldn’t open the form');}).catch(function(e){setBusy('');setErr(e.message||'Couldn’t open the form');});};
-  var stop=function(){setBusy('stop');setErr('');apiPost(props.apiUrl,props.apiToken,{action:'aria_request_withdraw',tripId:w.tripId}).then(function(){setBusy('');props.onChange();}).catch(function(e){setBusy('');setErr(e.message||'Couldn’t stop it');});};
+  var done=function(){props.onChange();};
   var watching=w.status==='watching';
   if(data)return h(TsAriaFlights,{data:Object.assign({},data,{row:null,request:null,configured:true}),ends:null,trip:trip,apiUrl:props.apiUrl,apiToken:props.apiToken,initialForm:watching?ariaEditForm_(w,req):Object.assign({},data.draft||{}),
     onCancel:function(){setData(null);},reload:function(){setData(null);props.onChange();}});
@@ -2770,8 +2782,11 @@ function AriaDraftWatch(props){var h=React.createElement;var w=props.row;var _d=
     :req?h('span',{className:'aria-draft-asked',style:{fontSize:13,lineHeight:1.45,color:TI.acc}},'Asked ARIA '+String(req.updated||req.created||'').slice(0,10)+(req.dests?' to watch '+(req.origins||'home')+' → '+req.dests:'')+'. It moves this to Watching on its next 06:52 run.'):null,
     h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},
       watching?[h('button',{key:'c',type:'button',className:'aria-change',disabled:!!busy,onClick:open,style:Object.assign(tiBtn_('primary'),{minHeight:40})},busy==='open'?'Opening…':'✎ Change'),h(AriaStop,{key:'s',tripId:w.tripId,trip:trip,apiUrl:props.apiUrl,apiToken:props.apiToken})]
-      :req?h('button',{type:'button',className:'aria-draft-stop',disabled:!!busy,onClick:stop,style:Object.assign(tiBtn_(),{minHeight:40})},busy==='stop'?'Stopping…':'Stop watching')
-      :h('button',{type:'button',className:'aria-draft-watch-btn',disabled:!!busy,onClick:open,style:Object.assign(tiBtn_('primary'),{minHeight:40})},busy==='open'?'Opening…':'🧭 Watch with ARIA')),
+      :req?h(AriaStop,{key:'s',cls:'aria-draft-stop',tripId:w.tripId,trip:trip,apiUrl:props.apiUrl,apiToken:props.apiToken,onDone:done})
+      :dropped?h(AriaStop,{key:'dd',dropOnly:true,dropped:true,tripId:w.tripId,trip:trip,apiUrl:props.apiUrl,apiToken:props.apiToken,onDone:done})
+      :[h('button',{key:'w',type:'button',className:'aria-draft-watch-btn',disabled:!!busy,onClick:open,style:Object.assign(tiBtn_('primary'),{minHeight:40})},busy==='open'?'Opening…':'🧭 Watch with ARIA'),
+        h(AriaStop,{key:'d',dropOnly:true,tripId:w.tripId,trip:trip,apiUrl:props.apiUrl,apiToken:props.apiToken,onDone:done})]),
+    paused&&h('span',{className:'aria-paused',style:{fontSize:11,color:TI.mute}},'Paused. Watch again, or drop it.'),
     err&&h('span',{role:'alert',style:{fontSize:12,color:'#ffb0b0'}},err));}
 
 function AriaBookCard(props){var h=React.createElement;var w=props.row,book=w.actionType==='BOOK_NOW';var fares=ariaFaresFor_(props.fares,w),latest=ariaLatest_(fares);

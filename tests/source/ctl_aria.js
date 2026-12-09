@@ -130,7 +130,13 @@ const CONTROLS = [
   ['drop is sent as a pause', b => ({ [T]: swap(b[T], "var st = !ref && body.how === 'drop' ? 'dropped' : 'withdrawn';", "var st = 'withdrawn';") })],
   ['an ARIA-only watch can\'t be stopped', b => ({ [T]: swap(b[T], "    if (!n) {\n      // ARIA started", "    if (!n) return { ok: false, error: 'ARIA isn’t watching that trip for you' };\n    if (false) {\n      // ARIA started") })],
   ['a paused Draft still nags', b => ({ [T]: swap(b[T], "return w.status === 'draft' && !paused[String(w.tripId || '').toUpperCase()]; })", "return w.status === 'draft'; })") })],
-  ['Stop skips the question', both("if(!st)return b('Stop watching','ts-aria-stop',function(){setSt('ask');});", "if(!st)return b('Stop watching','ts-aria-stop',function(){go('pause');});"), 'test_tripaira_ui.js'],
+  ['Stop skips the question', both("b('Stop watching',props.cls||'ts-aria-stop',function(){setSt('ask');})", "b('Stop watching',props.cls||'ts-aria-stop',function(){go('pause');})"), 'test_tripaira_ui.js'],
+  ['a Draft card has no Drop', both("        h(AriaStop,{key:'d',dropOnly:true,tripId:w.tripId,trip:trip,apiUrl:props.apiUrl,apiToken:props.apiToken,onDone:done})]),", "        null]),"), 'test_aria_ui.js'],
+  ['Drop on a Draft skips the question', both("only?b('✕ Drop it','aria-draft-drop',function(){setSt('ask');})", "only?b('✕ Drop it','aria-draft-drop',function(){go('drop');})"), 'test_aria_ui.js'],
+  ['Drop on a Draft has no Undo', both("only&&st!=='pause'&&h('button',{type:'button',className:'aria-drop-undo'", "false&&h('button',{type:'button',className:'aria-drop-undo'"), 'test_aria_ui.js'],
+  ['a dropped Draft still offers Watch', both("      :dropped?h(AriaStop,{key:'dd',dropOnly:true,dropped:true,tripId:w.tripId,trip:trip,apiUrl:props.apiUrl,apiToken:props.apiToken,onDone:done})\n", ""), 'test_aria_ui.js'],
+  ['the trip page has no Drop for a Draft', both("          row&&row.status==='draft'&&h(AriaStop,{dropOnly:true,", "          false&&h(AriaStop,{dropOnly:true,"), 'test_tripaira_ui.js'],
+  ['trip_aria never says dropped', b => ({ [T]: swap(b[T], "  var dropped = !request && !!tripId && reqs.some(", "  var dropped = false && reqs.some(") })],
   ['the ARIA page has no Stop', both(",h(AriaStop,{key:'s',tripId:w.tripId,trip:trip,apiUrl:props.apiUrl,apiToken:props.apiToken})]", "]"), 'test_aria_ui.js'],
 ];
 
