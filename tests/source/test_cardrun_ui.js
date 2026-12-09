@@ -107,6 +107,9 @@ const writes = page => page.evaluate(() => window.__w.splice(0));
     check(L + ': ✍ Written for the ticked ones, one at a time', (await writes(page)).map(w => w.action + ':' + w.householdId).join() === 'mailing_written:h3,mailing_written:h4,mailing_written:h5');
     // Add.
     await page.click('#cr .abr-addtoggle'); await wait(60);
+    const addAt = await page.evaluate(() => { const p = document.querySelector('#cr .abr-pool'), r = document.querySelector('#cr .abr-row:not(.abr-pool .abr-row)'), t = document.querySelector('#cr .abr-addtoggle');
+      return { above: !!(p && r && (p.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING)), label: t && t.textContent, pressed: t && t.getAttribute('aria-pressed') }; });
+    check(L + ': + Add someone opens the list right under it, above the run, and turns into ✕ Done adding', addAt.above && addAt.label === '✕ Done adding' && addAt.pressed === 'true', JSON.stringify(addAt));
     check(L + ': not on the run: Dana and Theo, with Add all by group', /NOT ON CHRISTMAS CARD — 2/.test(await text(page, '#cr .abr-pool')) && (await page.$$eval('#cr .abr-addgroup', ns => ns.map(n => n.textContent))).join() === 'Add all Work · 2');
     await page.click('#cr .abr-addgroup'); await wait(150);
     check(L + ': Add all Work adds both as planned', (await writes(page)).map(w => w.householdId + ':' + w.planned).join() === 'h6:true,h7:true');
