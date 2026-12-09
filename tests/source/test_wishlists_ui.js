@@ -146,6 +146,26 @@ const click = (page, sel) => page.$eval('#wlprobe ' + sel, b => b.click());
       await mount(page, { ok: true, upcomingYear: 2026, people: [], note: 'No wishlist_* keys found in Config tab.' });
       check('no lists set up: says how', /No wishlist_\* keys/.test(await text(page)) && /wishlist_mom/.test(await text(page)));
 
+      // ---- asks only in the gift table (an empty Wishlist, rows with no buyer) ----
+      const tea = G('Tea set', ['Ahmed'], true, false, false, false, true);
+      await mount(page, { ok: true, upcomingYear: 2026, people: [
+        { person: 'Kit', years: [2026], notStarted: false, error: null, sections: { 2026: { wishlist: [], ideas: [], gifts: [
+          G('A link, no description', [], false, false, false, false, false, 'https://www.amazon.com/dp/B0X'),
+          G('Two Packs Charcoal Filters', [], false, false, false, false, false, 'https://www.example-shop.com/products/two-packs-charcoal-filters'),
+          G('Gaming mouse', [], false, false, false, false, false)] } } },
+        { person: 'Pat', years: [2026], notStarted: false, error: null, sections: { 2026: { ideas: [], gifts: [tea],
+          wishlist: [{ text: 'Tea set', done: false, claimed: true, state: 'claimed', match: M(tea), matches: [M(tea)] }] } } }] });
+      const kitTag = await page.$eval('#wlprobe .wl-tag[data-tag="p:Kit"]', n => n.innerText.replace(/\s+/g, ' ')).catch(() => '');
+      check('asks only in the gift table, nobody buying: the tag says 3 not claimed, never all claimed', /3 not claimed/.test(kitTag) && !/all claimed/.test(kitTag), kitTag);
+      t = await text(page);
+      check('…the card says 3 not claimed and lists them as asks in the gift table', /🎁 Kit\s*3 not claimed/.test(t) && /Asked for · 3 in the gift table/.test(t) && !/Also getting/.test(t) && (await count(page, '.wl-nbgroup .wl-gift')) === 3, t);
+      check('…each needs a buyer', (await page.$$eval('#wlprobe .wl-nbgroup .wl-pill.open', ns => ns.length)) === 3);
+      check('…the ring is empty, not full', /rgb\(34, 48, 79\) 0%, rgb\(34, 48, 79\) 100%/.test(await page.$eval('#wlprobe .wl-tag[data-tag="p:Kit"] .wl-ring', n => n.style.background)), await page.$eval('#wlprobe .wl-tag[data-tag="p:Kit"] .wl-ring', n => n.style.background));
+      check('a list with every wish claimed still says all claimed', /all claimed/.test(await page.$eval('#wlprobe .wl-tag[data-tag="p:Pat"]', n => n.innerText)));
+      await click(page, '.wl-tag[data-tag="everyone"]'); await page.waitForTimeout(50);
+      const kitMini = await page.$eval('#wlprobe .wl-mini[data-person="Kit"]', n => n.innerText.replace(/\s+/g, ' ')).catch(() => '');
+      check('Everyone: Kit\'s card says 3 not claimed, 3 in the gift table, and names each', /3 not claimed/.test(kitMini) && /3 in the gift table · nobody buying/.test(kitMini) && /⚠ Gaming mouse · needs a buyer/.test(kitMini), kitMini);
+
       // ---- phone width ----
       await mount(page, DATA);
       const ov = await page.evaluate(() => { const h = document.getElementById('wlprobe'); return { s: h.scrollWidth, c: h.clientWidth }; });

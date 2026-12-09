@@ -10694,12 +10694,14 @@ function wlYear_(s) {
   });
   var ord = { 'to buy': 0, bought: 1, wrapped: 2 }, sort = function(a) { return a.slice().sort(function(x, y) { return (y.nobody - x.nobody) || (ord[x.stage] - ord[y.stage]); }); };
   var extra = gifts.filter(function(g) { return !g.forWish; });
-  return { wish: wish, gifts: gifts, extra: sort(extra.filter(function(g) { return !g.stocking; })), stock: sort(extra.filter(function(g) { return g.stocking; })), ideas: s.ideas || [],
-    open: wish.filter(function(w) { return w.ui === 'open'; }).length, done: wish.filter(function(w) { return w.ui === 'bought' || w.ui === 'wrapped'; }).length,
-    dups: wish.filter(function(w) { return w.dup; }).length, nobodyExtra: extra.filter(function(g) { return g.nobody; }).length };
+  // A gift-table row with nobody buying is an ask nobody has claimed (some docs list the asks only there).
+  var open = wish.filter(function(w) { return w.ui === 'open'; }).length, nobodyExtra = extra.filter(function(g) { return g.nobody; }).length;
+  return { wish: wish, gifts: gifts, extra: sort(extra.filter(function(g) { return !g.stocking && !g.nobody; })), nobodyRows: extra.filter(function(g) { return !g.stocking && g.nobody; }), stock: sort(extra.filter(function(g) { return g.stocking; })), ideas: s.ideas || [],
+    open: open, done: wish.filter(function(w) { return w.ui === 'bought' || w.ui === 'wrapped'; }).length,
+    dups: wish.filter(function(w) { return w.dup; }).length, nobodyExtra: nobodyExtra, unclaimed: open + nobodyExtra };
 }
 function wlEmpty_(s) { return !s || (!s.wish.length && !s.gifts.length && !s.ideas.length); }
-function wlRing_(y) { var n = y ? y.wish.length : 0; if (!n) return 'conic-gradient(#22304f 0 100%)'; var a = Math.round((n - y.open) / n * 100), b = Math.round(y.done / n * 100);
+function wlRing_(y) { var n = y ? y.wish.length + (y.nobodyExtra || 0) : 0; if (!n) return 'conic-gradient(#22304f 0 100%)'; var a = Math.round((n - (y.unclaimed != null ? y.unclaimed : y.open)) / n * 100), b = Math.round(y.done / n * 100);
   return 'conic-gradient(#4caf82 0 ' + b + '%,#e8c96a ' + b + '% ' + a + '%,#22304f ' + a + '% 100%)'; }
 
 function WishListsView(props) {
@@ -10769,7 +10771,7 @@ function WishListsView(props) {
           e('span', { className: 'wl-ladder' }, e('b', { className: g.nobody ? '' : 'y' }, (g.nobody ? '○' : '✓') + ' claimed'), ['bought', 'wrapped'].map(function(x, k) { return e('b', { key: x, className: k <= at ? 'y' : '' }, (k <= at ? '✓ ' : '○ ') + x); }))));
     };
     return e('div', { className: 'wl-card wl-person', 'data-person': p.person },
-      head(e('span', { className: 'wl-pill ' + (y.open ? 'open' : 'bought') }, y.open ? y.open + ' not claimed' : 'all claimed')),
+      head(e('span', { className: 'wl-pill ' + (y.unclaimed ? 'open' : 'bought') }, y.unclaimed ? y.unclaimed + ' not claimed' : 'all claimed')),
       y.wish.length ? e('div', { className: 'wl-steps', 'aria-hidden': 'true' }, y.wish.map(function(w, i) { return e('span', { key: i, className: w.ui === 'wrapped' || (w.ui === 'bought' && !w.match) ? 'ok' : w.ui !== 'open' ? 'on' : '' }); })) : null,
       y.wish.length ? e('div', null, e('div', { className: 'wl-lbl' }, 'Asked for · ' + y.wish.length), y.wish.map(function(w, i) {
         var m = w.match, steps = ['claimed', 'bought', 'wrapped'], lv = w.ui === 'open' ? -1 : steps.indexOf(w.ui);
@@ -10783,6 +10785,7 @@ function WishListsView(props) {
             m && m.ours ? e('span', { className: 'wl-pill ours', style: { marginLeft: 4 } }, 'ours') : null,
             w.ui === 'open' ? null : ladder(steps, w.ui === 'bought' && !m ? 1 : lv)));
       })) : null,
+      y.nobodyRows.length ? e('div', { className: 'wl-nbgroup' }, e('div', { className: 'wl-lbl' }, (y.wish.length ? 'In the gift table, nobody buying · ' : 'Asked for · ') + y.nobodyRows.length + ' ', y.wish.length ? null : e('span', null, 'in the gift table')), y.nobodyRows.map(giftRow)) : null,
       y.extra.length ? e('div', null, e('div', { className: 'wl-lbl' }, 'Also getting · ' + y.extra.length + ' ', e('span', null, 'not on their list')), y.extra.map(giftRow)) : null,
       y.stock.length ? e('div', null, e('div', { className: 'wl-lbl' }, '🧦 Stocking · ' + y.stock.length), y.stock.map(giftRow)) : null,
       y.ideas.length ? e('div', null, e('div', { className: 'wl-lbl' }, 'Ideas for next year'), y.ideas.map(function(t, i) { return e('div', { key: i, className: 'wl-idea' }, '· ' + t); })) : null,
@@ -10801,9 +10804,10 @@ function WishListsView(props) {
   function mini(p) {
     var y = cur(p), n = y && !wlEmpty_(y) ? y : null;
     return e('button', { key: p.person, type: 'button', className: 'wl-card wl-mini', 'data-person': p.person, onClick: function() { setView('p:' + p.person); } },
-      e('div', { className: 'wl-ph' }, ring(wlRing_(y), p.person.charAt(0)), e('h3', { style: { fontSize: 17 } }, p.person), n && n.open ? e('span', { className: 'wl-pill open' }, n.open + ' not claimed') : null),
-      e('div', { className: 'wl-s', style: { marginTop: 8, fontSize: 13 } }, p.error ? p.error : !n ? (isUp ? 'Not started yet' : 'Nothing for ' + shown) : n.wish.length + ' asked · ' + n.gifts.length + (n.gifts.length === 1 ? ' gift' : ' gifts') + ' · ' + n.gifts.filter(function(g) { return g.wrapped; }).length + ' wrapped'),
+      e('div', { className: 'wl-ph' }, ring(wlRing_(y), p.person.charAt(0)), e('h3', { style: { fontSize: 17 } }, p.person), n && n.unclaimed ? e('span', { className: 'wl-pill open' }, n.unclaimed + ' not claimed') : null),
+      e('div', { className: 'wl-s', style: { marginTop: 8, fontSize: 13 } }, p.error ? p.error : !n ? (isUp ? 'Not started yet' : 'Nothing for ' + shown) : !n.wish.length && n.nobodyRows.length ? n.nobodyRows.length + ' in the gift table · nobody buying' : n.wish.length + ' asked · ' + n.gifts.length + (n.gifts.length === 1 ? ' gift' : ' gifts') + ' · ' + n.gifts.filter(function(g) { return g.wrapped; }).length + ' wrapped'),
       n ? e('div', { style: { fontSize: 13, marginTop: 6 } }, n.wish.filter(function(w) { return w.ui === 'open'; }).map(function(w, i) { return e('div', { key: 'o' + i }, '⚠ ' + w.text + (w.nobody ? ' · needs a buyer' : '')); })
+        .concat(n.nobodyRows.map(function(g, i) { return e('div', { key: 'n' + i }, '⚠ ' + g.item + ' · needs a buyer'); }))
         .concat(n.wish.filter(function(w) { return w.dup; }).map(function(w, i) { return e('div', { key: 'd' + i, className: 'wl-nb' }, '⚠ ' + w.text + ' · doubled up'); }))) : null);
   }
   function ours() {
@@ -10860,7 +10864,7 @@ function WishListsView(props) {
     e('div', { key: 'rib', className: 'wl-ribbon', role: 'tablist', 'aria-label': 'Whose list' },
       tag('everyone', 'Everyone', ring('#16223c', '👪'), people.length + ' lists'),
       people.map(function(p) { var y = cur(p), em = wlEmpty_(y);
-        return tag('p:' + p.person, p.person, ring(wlRing_(y), p.person.charAt(0)), p.error ? 'can’t open' : em ? (isUp ? 'not started' : 'nothing') : y.dups ? '⚠ doubled up' : y.open ? y.open + ' not claimed' : 'all claimed', !em && (y.open > 0 || y.dups > 0)); }),
+        return tag('p:' + p.person, p.person, ring(wlRing_(y), p.person.charAt(0)), p.error ? 'can’t open' : em ? (isUp ? 'not started' : 'nothing') : y.dups ? '⚠ doubled up' : y.unclaimed ? y.unclaimed + ' not claimed' : 'all claimed', !em && (y.unclaimed > 0 || y.dups > 0)); }),
       tag('ours', 'Ours to buy', ring('rgba(92,158,255,.12)', '🛍️'), tot.buy + ' to buy'),
       tag('table', 'Table', ring('#16223c', '▦'), 'all gifts')),
     e('div', { key: 'main', className: 'wl-main' + (sel ? ' two' : '') }, body),

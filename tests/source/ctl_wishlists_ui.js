@@ -19,6 +19,10 @@ const CONTROLS = [
   ['last year’s ideas not shown', ui("var y = cur(p), last = isUp ? yOf(p, shown - 1) : null;", "var y = cur(p), last = null;")],
   ['the ribbon opens Everyone, not the first person', ui("var at = view || (people[0] ? 'p:' + people[0].person : 'everyone');", "var at = view || 'everyone';")],
   ['Needs a buyer filter keeps everything', ui("if (fBuyer === 'nobody' && !g.nobody) return;", "")],
+  ['the person pill counts only open wishes', ui("head(e('span', { className: 'wl-pill ' + (y.unclaimed ? 'open' : 'bought') }, y.unclaimed ? y.unclaimed + ' not claimed' : 'all claimed')),", "head(e('span', { className: 'wl-pill ' + (y.open ? 'open' : 'bought') }, y.open ? y.open + ' not claimed' : 'all claimed')),")],
+  ['the ribbon tag counts only open wishes', ui("y.unclaimed ? y.unclaimed + ' not claimed' : 'all claimed', !em && (y.unclaimed > 0 || y.dups > 0)); }),", "y.open ? y.open + ' not claimed' : 'all claimed', !em && (y.open > 0 || y.dups > 0)); }),")],
+  ['rows with nobody buying go back under Also getting', ui("extra: sort(extra.filter(function(g) { return !g.stocking && !g.nobody; })), nobodyRows: extra.filter(function(g) { return !g.stocking && g.nobody; }),", "extra: sort(extra.filter(function(g) { return !g.stocking; })), nobodyRows: [],")],
+  ['the ring ignores rows with nobody buying', ui("var n = y ? y.wish.length + (y.nobodyExtra || 0) : 0;", "var n = y ? y.wish.length : 0;")],
   ['ours to wrap counts unbought gifts', ui("if (g.ours && g.purchased && !g.wrapped) tot.wrap++;", "if (g.ours && !g.wrapped) tot.wrap++;")],
 ];
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
