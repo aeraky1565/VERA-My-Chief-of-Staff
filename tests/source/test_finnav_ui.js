@@ -31,12 +31,12 @@ check('a group with nothing on offer is hidden',
   vm.runInContext('finGroupsFor_([{id:"summary",label:"S"},{id:"tax",label:"T"}]).map(function(g){return g.id;}).join()', C) === 'overview,paper');
 check('every old subtab id lands in its group; an unknown one in none',
   [['summary', 'overview'], ['fin_summary', 'overview'], ['budget', 'day'], ['fin_billscash', 'day'], ['billscash', 'day'], ['groceries', 'day'], ['fin_phone', 'day'], ['bills', ''], ['cashflow', ''],
-   ['networth', 'long'], ['fin_goals', 'long'], ['planned', 'long'], ['hsafsa', 'long'], ['accounts', 'paper'], ['cards', 'paper'], ['fin_contracts', 'paper'], ['tax', 'paper'], ['nope', '']]
+   ['networth', 'long'], ['rentals', 'long'], ['fin_goals', 'long'], ['planned', 'long'], ['hsafsa', 'long'], ['accounts', 'paper'], ['cards', 'paper'], ['fin_contracts', 'paper'], ['tax', 'paper'], ['nope', '']]
     .every(([id, g]) => vm.runInContext('finGroupOf_(' + JSON.stringify(id) + ')', C) === g));
 const appIds = (APP.match(/const subTabs=\[\{id:'summary'[^\n]*?\];/) || [''])[0].match(/id:'(\w+)'/g) || [];
 const liteIds = (LITE.match(/const FINANCE_TABS = \[[\s\S]*?\];/) || [''])[0].match(/id: '(\w+)'/g) || [];
 check('every Finances subtab in both dashboards is in a group',
-  appIds.length === 13 && liteIds.length === 13 && /phone/.test(appIds.join()) && /fin_phone/.test(liteIds.join())
+  appIds.length === 14 && liteIds.length === 13 && /rentals/.test(appIds.join()) && /phone/.test(appIds.join()) && /fin_phone/.test(liteIds.join())
   && appIds.concat(liteIds).every(x => vm.runInContext('finGroupOf_(' + JSON.stringify(x.replace(/^id: ?'|'$/g, '')) + ')', C) !== ''), appIds.length + ' ' + liteIds.length);
 check('both dashboards mount the full Groceries card on its own subtab, and keep it on Summary',
   APP.indexOf("sub==='groceries'&&React.createElement(GroceriesCard,{apiUrl:apiUrl,apiToken:apiToken,who:'Ahmed'})") !== -1
@@ -134,7 +134,7 @@ const MONTH = { ok: true, ym: '2026-11', today: '2026-11-20', total: 612, budget
       check(L + ': Groceries opens the full card', /Groceries/.test(s.active) && /Groceries · November 2026/.test(s.text) && /Store A/.test(s.text), s.text.slice(0, 300));
       await click('.fin-group', 'Long term'); await wait(200);
       s = await state();
-      check(L + ': Long term: Net Worth · Goals · Planned Purchases · FSA & HSA', s.tabs.map(t => t.replace(/^\S+\s/, '')).join('|') === 'Net Worth|Goals|Planned Purchases|FSA & HSA', JSON.stringify(s.tabs));
+      check(L + ': Long term: Net Worth · Rentals · Goals · Planned Purchases · FSA & HSA', s.tabs.map(t => t.replace(/^\S+\s/, '')).join('|') === 'Net Worth|Rentals|Goals|Planned Purchases|FSA & HSA', JSON.stringify(s.tabs));
       await click('.fin-group', 'Paperwork'); await wait(200);
       s = await state();
       check(L + ': Paperwork: ' + (kind === 'lite' ? 'Accounts · Contracts · Tax (no Cards here)' : 'Accounts · Cards · Contracts · Tax'),
