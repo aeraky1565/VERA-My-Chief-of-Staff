@@ -89,6 +89,9 @@ const N2 = r.id;
 d = run('webGetNeighborhoods_()');
 const dune = d.neighborhoods.find(n => n.id === N2);
 check('another neighborhood with its own rules; the beach house in it; where you live listed first', r.ok && d.neighborhoods[0].id === N1 && J(dune.homes.map(h => h.id)) === '["H2"]' && dune.here === false);
+run('webNgHome_(B)', { B: { home: 'H1', neighborhood: N2 } });
+check('where you live is always listed first', run('webGetNeighborhoods_()').neighborhoods[0].id === N2);
+run('webNgHome_(B)', { B: { home: 'H1', neighborhood: N1 } });
 check('school, library and polling place show only where you live; an unknown section isn’t kept', !dune.details.some(x => x.label === 'Library') && dune.details.some(x => x.label === 'Nearest ER') && !dune.details.some(x => x.section === 'Bogus') && oak.details.some(x => x.label === 'Polling place'));
 check('a neighbor is a People card (phone and email from People)', (n => n && n.person && n.person.name === 'Kim Diaz' && n.person.email === 'kim@example.test')(dune.details.find(x => x.section === 'Neighbors')));
 check('refused: no name, a formula-like line, a website or document link that isn’t https', /Give the neighborhood a name/.test(run('webNgSave_({}).error')) && /can’t start with/.test(run('webNgSave_(B).error', { B: { name: 'X', details: [{ section: 'Rules', label: 'x', value: '=1+1' }] } }))
@@ -99,6 +102,7 @@ check('a home moves between neighborhoods, or to none; an unknown neighborhood i
 console.log('\nthe fridge sheet');
 const cheat = run('ngCheatRows_(D)', { D: run('ngDetails_(N)', { N: N1 }) });
 check('the 📋 lines (not private, not empty) go to the homes’ fridge sheet as Nearby Help', J(cheat.map(c => c.label)) === J(['Your spaces', 'Police (non-emergency)', 'Towed car?']) && cheat.every(c => c.section === 'Nearby Help'));
+check('a private 📋 line never goes to the fridge sheet', J(run('ngCheatRows_(D)', { D: [{ cheat: true, private: true, label: 'Gate code', value: '4411' }, { cheat: true, label: 'Towing', value: 'Ace' }, { cheat: false, label: 'Pool', value: 'Open' }] }).map(c => c.label)) === '["Towing"]');
 check('…through each home in Homes', /nbCheat: h\.neighborhood && typeof ngCheatRows_ === 'function' \? ngCheatRows_\(ngDetails_\(h\.neighborhood\)\) : \[\]/.test(HM));
 
 console.log('\npasses');
