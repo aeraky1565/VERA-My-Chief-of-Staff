@@ -1720,7 +1720,7 @@ Generated from `NOTIF_REGISTRY` and Notify.js. "Always" kinds go through quiet h
 | System Health | Watchdog → Morning Email | Always sent | email | Send |
 | System Health | Watchdog → Slack | Always sent | #vera-logs | Send |
 | Routines | Weekend Memo | Email | email | Hold |
-| Routines | Gym Check-in | Slack (check-in) | #vera-chat | Hold |
+| Routines | Evening Check-in | Slack (check-in) | #vera-chat | Hold |
 | Routines | Monthly Life Review | Email | #vera-notifications | Hold |
 | Routines | Weekly Trend Review | Email | #vera-notifications | Hold |
 | Routines | USPS Mail Scan | Morning email | #vera-notifications | Hold |

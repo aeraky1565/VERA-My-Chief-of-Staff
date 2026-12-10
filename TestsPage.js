@@ -21,14 +21,19 @@
 var TR_STORE_KEY_ = 'TESTS_READY';
 var TR_MORNING_FROM_HOUR_ = 6;   // the morning check runs on the first hourly check from 6:00
 
-/** Pure: one checklist line. lvl 'ok' | 'warn' | 'bad'; fix names where to fix it. */
+/** Pure: one checklist line. lvl 'ok' | 'warn' | 'bad' | 'off'; fix names where to fix it.
+ *  'off' is a switch you turned off yourself: its Notifications row or its Feature Flag. It's your
+ *  choice, not a fault, so it's grey: no Home dot, not counted as "won't go out", not posted at 6 AM.
+ *  Red stays for something that is on but still won't happen (a Config row, a trigger, Slack). */
 function trCheck_(lvl, text, fix) { return { lvl: lvl, text: text, fix: fix || '' }; }
 
-/** Pure: the verdict from the checks. A 'bad' wins, then a 'warn'. */
+/** Pure: the verdict from the checks. 'off' wins (you turned it off, so the rest doesn't matter),
+ *  then a 'bad', then a 'warn'. */
 function trVerdict_(checks) {
-  var bad = (checks || []).filter(function(c) { return c.lvl === 'bad'; });
-  var warn = (checks || []).filter(function(c) { return c.lvl === 'warn'; });
-  return bad.length ? { lvl: 'bad', why: bad[0].text, fix: bad[0].fix } : warn.length ? { lvl: 'warn', why: warn[0].text, fix: warn[0].fix } : { lvl: 'ok', why: '', fix: '' };
+  var by = function(l) { return (checks || []).filter(function(c) { return c.lvl === l; }); };
+  var off = by('off'), bad = by('bad'), warn = by('warn');
+  var top = off[0] || bad[0] || warn[0];
+  return top ? { lvl: top.lvl, why: top.text, fix: top.fix } : { lvl: 'ok', why: '', fix: '' };
 }
 
 /** Pure: an item, with its verdict. */
@@ -101,7 +106,7 @@ function trMorning_(env) {
   var cfg = env.cfg, hour = env.morningHour, c = [];
   c.push(env.triggers.morningNudge ? trCheck_('ok', 'Its trigger is set: daily at ' + trHourLabel_(hour)) : trCheck_('bad', 'Its trigger is missing (morningNudge)', 'setup'));
   var dl = env.delivery('morning_briefing');
-  c.push(dl === 'off' ? trCheck_('bad', 'Notifications › Morning email is Off', 'notifications') : trCheck_('ok', 'Notifications › Morning email is on'));
+  c.push(dl === 'off' ? trCheck_('off', 'Notifications › Morning email is Off', 'notifications') : trCheck_('ok', 'Notifications › Morning email is on'));
   if (dl !== 'off' && env.channel('morning_briefing') !== 'email') c.push(trCheck_('warn', 'It goes to Slack #' + env.channel('morning_briefing') + ', not by email', 'notifications'));
   if (env.away && env.away.on) c.push(trCheck_('warn', 'Away mode is on' + (env.away.until ? ' until ' + trDay_(env.away.until) : '') + ': the away edition goes instead'));
   c.push(env.flagsTab ? trCheck_('ok', 'The Flags tab reads fine') : trCheck_('bad', 'The Flags tab is missing'));
@@ -117,9 +122,9 @@ function trMemo_(env) {
   var next = trNextAt_(env.now, hour, day);
   c.push(env.triggers.hourlyCheck ? trCheck_('ok', 'It runs from the hourly check: ' + W[day] + ' at ' + trHourLabel_(hour)) : trCheck_('bad', 'The hourly check’s trigger is missing', 'setup'));
   if (trCfgOff_(cfg, 'reminders_enabled', true)) c.push(trCheck_('bad', 'The hourly check is switched off (reminders_enabled)', 'config'));
-  c.push(trCfgOff_(cfg, 'weekend_planner_enabled', true) ? trCheck_('bad', 'Weekend planner is off in Feature Flags', 'flags') : trCheck_('ok', 'Weekend planner is on in Feature Flags'));
+  c.push(trCfgOff_(cfg, 'weekend_planner_enabled', true) ? trCheck_('off', 'Weekend planner is off in Feature Flags', 'flags') : trCheck_('ok', 'Weekend planner is on in Feature Flags'));
   var dl = env.delivery('weekend_memo');
-  c.push(dl === 'off' ? trCheck_('bad', 'Notifications › Weekend memo is Off', 'notifications') : trCheck_('ok', 'Notifications › Weekend memo: Email'));
+  c.push(dl === 'off' ? trCheck_('off', 'Notifications › Weekend memo is Off', 'notifications') : trCheck_('ok', 'Notifications › Weekend memo: Email'));
   // The memo's own cooldown: one within ~6¼ days of the next run stops it.
   if (env.memoLast && next.getTime() - env.memoLast.getTime() < 9000 * 60000) c.push(trCheck_('bad', 'The last one went too recently (' + trWhen_(env.memoLast, env.now) + '): the next run is skipped'));
   else c.push(trCheck_('ok', env.memoLast ? 'Last real one: ' + trWhen_(env.memoLast, env.now) : 'Last real one: none recorded yet'));
@@ -136,7 +141,7 @@ function trTravelDay_(env) {
   c.push(env.triggers.morningNudge ? trCheck_('ok', 'It goes with the morning run at ' + trHourLabel_(env.morningHour)) : trCheck_('bad', 'The morning trigger is missing (morningNudge)', 'setup'));
   if (trCfgOff_(cfg, 'travel_day_briefing_enabled')) c.push(trCheck_('bad', 'travel_day_briefing_enabled is false in Config', 'config'));
   var dl = env.delivery('travel_day_briefing');
-  c.push(dl === 'off' ? trCheck_('bad', 'Notifications › Travel day briefing is Off', 'notifications') : trCheck_('ok', 'Notifications › Travel day briefing is on (it goes even in quiet hours)'));
+  c.push(dl === 'off' ? trCheck_('off', 'Notifications › Travel day briefing is Off', 'notifications') : trCheck_('ok', 'Notifications › Travel day briefing is on (it goes even in quiet hours)'));
   if (t) { c.push(trCheck_('ok', 'Next trip: ' + t.label + ', ' + trDay_(t.start) + ' – ' + trDay_(t.end))); next = (t.current ? 'tomorrow' : trDay_(t.start)) + ' · ' + t.label; }
   else c.push(trCheck_('ok', 'No trip coming up, so nothing to send yet'));
   c.push(trCalCheck_(env, 'Itinerary and calendar'));
@@ -148,7 +153,7 @@ function trPreTrip_(env) {
   var cfg = env.cfg, c = [], t = (env.trips || []).filter(function(x) { return x.start > env.today; })[0] || null, next = '';
   c.push(env.triggers.nightlyRun ? trCheck_('ok', 'It runs in the nightly run') : trCheck_('bad', 'The nightly run’s trigger is missing', 'setup'));
   var off = env.stepOff('checkPreTripBriefings_');
-  if (off) c.push(trCheck_('bad', 'Its step is off: ' + off + ' is off in Feature Flags', 'flags'));
+  if (off) c.push(trCheck_('off', 'Its step is off: ' + off + ' is off in Feature Flags', 'flags'));
   else if (trCfgOff_(cfg, 'pretrip_briefing_enabled')) c.push(trCheck_('bad', 'pretrip_briefing_enabled is false in Config', 'config'));
   else c.push(trCheck_('ok', 'Pre-trip briefing is on'));
   var hrs = parseInt(cfg.pretrip_briefing_hours, 10) || 48;
@@ -165,7 +170,7 @@ function trPostTrip_(env) {
   var recap = parseInt(cfg.posttrip_recap_delay_days, 10); recap = recap >= 0 ? recap : 2;
   c.push(env.triggers.nightlyRun ? trCheck_('ok', 'It runs in the nightly run') : trCheck_('bad', 'The nightly run’s trigger is missing', 'setup'));
   var off = env.stepOff('checkPostTripCapture_');
-  if (off) c.push(trCheck_('bad', 'Its step is off: ' + off + ' is off in Feature Flags', 'flags'));
+  if (off) c.push(trCheck_('off', 'Its step is off: ' + off + ' is off in Feature Flags', 'flags'));
   else if (trCfgOff_(cfg, 'posttrip_capture_enabled')) c.push(trCheck_('bad', 'posttrip_capture_enabled is false in Config', 'config'));
   else c.push(trCheck_('ok', 'Post-trip capture is on'));
   // The trip whose recap is still ahead: one just ended, else the next one.
@@ -222,8 +227,8 @@ function trCheckin_(env, which) {
   var wd = env.checkinAt(which, false), we = env.checkinAt(which, true);
   c.push(trTickCheck_(env));
   if (which === 'morning' && trCfgOff_(cfg, 'wellness_log_enabled', true)) c.push(trCheck_('bad', 'wellness_log_enabled is false in Config', 'config'));
-  c.push(env.delivery(key) === 'off' ? trCheck_('bad', 'Notifications › ' + (which === 'morning' ? 'Morning check-in' : 'Gym check-in') + ' is Off', 'notifications')
-                                     : trCheck_('ok', 'Notifications › ' + (which === 'morning' ? 'Morning check-in' : 'Gym check-in') + ' is on'));
+  c.push(env.delivery(key) === 'off' ? trCheck_('off', 'Notifications › ' + (which === 'morning' ? 'Morning check-in' : 'Evening check-in') + ' is Off', 'notifications')
+                                     : trCheck_('ok', 'Notifications › ' + (which === 'morning' ? 'Morning check-in' : 'Evening check-in') + ' is on'));
   c = c.concat(trSlackChecks_(env, 'chat', '#vera-chat'));
   if (env.holds(key)) c.push(trCheck_('warn', 'Away mode is on' + (env.away && env.away.until ? ' until ' + trDay_(env.away.until) : '') + ': it’s held till you’re back'));
   c.push(trTapCheck_(env));
@@ -284,7 +289,7 @@ function trAll_(env) {
   if (env.slack) items = items.concat([trCheckin_(env, 'morning'), trCheckin_(env, 'evening'), trPushes_(env)]);
   if (env.nightHour != null) items = items.concat([trNightly_(env), trJobs_(env)]);
   if (env.connRows) items.push(trConnItem_(env.connRows));
-  var n = { ok: 0, warn: 0, bad: 0 };
+  var n = { ok: 0, warn: 0, bad: 0, off: 0 };
   items.forEach(function(i) { n[i.lvl]++; });
   return { ok: true, checkedAt: env.now.toISOString(), day: env.today, items: items, counts: n };
 }

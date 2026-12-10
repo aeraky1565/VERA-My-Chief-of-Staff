@@ -199,7 +199,7 @@ const NOTIF_REGISTRY = [
   { key: 'act_now_vera',        label: 'VERA Decision Deadline', emoji: '⏳', category: 'Act now',             channel: 'vera-act-now',       description: 'A return window or free cancellation ending in the next 2 days, from Planned purchases and Flags with a deadline', locked: false, whileAway: 'due' },
   // Routines
   { key: 'weekend_memo',        label: 'Weekend Memo',          emoji: '🗓️', category: 'Routines',             channel: 'email',              description: 'Wednesday at weekend_planner_hour, by email, with no Slack ping', locked: false, whileAway: 'hold' },
-  { key: 'gym_checkin',        label: 'Gym Check-in',          emoji: '🏋️',  category: 'Routines',             channel: 'vera-chat',          description: 'Post-gym session check-in', locked: false, whileAway: 'hold' },
+  { key: 'gym_checkin',        label: 'Evening Check-in',      emoji: '🏋️',  category: 'Routines',             channel: 'vera-chat',          description: 'Evening check-in on movement: did you move today, and how', locked: false, whileAway: 'hold' },
   { key: 'monthly_review',        label: 'Monthly Life Review',   emoji: '🌙', category: 'Routines',             channel: 'vera-notifications', description: 'Monthly reflection nudge', locked: false, whileAway: 'hold' },
   { key: 'weekly_trend_review',   label: 'Weekly Trend Review',   emoji: '📊', category: 'Routines',             channel: 'vera-notifications', description: 'Sunday week-over-week metric digest', locked: false, whileAway: 'hold' },
   { key: 'usps_mail',           label: 'USPS Mail Scan',        emoji: '📬', category: 'Routines',             channel: 'vera-notifications', description: 'Daily USPS mail notification', locked: false, whileAway: 'hold' },

@@ -14,8 +14,14 @@ const ui = (from, to) => b => ({ 'docs/app.js': swap(b['docs/app.js'], from, to)
 const SRV = 'test_testspage.js', UI = 'test_testspage_ui.js', T = 'TestsPage.js', CO = 'Co' + 'de.js', WP = 'WeekendPlanner.js';
 const CONTROLS = [
   // the gates
-  ['a warning outranks a failure', on(T, "return bad.length ? { lvl: 'bad'", "return warn.length ? { lvl: 'warn', why: warn[0].text, fix: warn[0].fix } : bad.length ? { lvl: 'bad'"), SRV],
-  ['the morning email ignores Notifications', on(T, "c.push(dl === 'off' ? trCheck_('bad', 'Notifications › Morning email is Off', 'notifications')", "c.push(false ? trCheck_('bad', 'Notifications › Morning email is Off', 'notifications')"), SRV],
+  ['a warning outranks a failure', on(T, "var top = off[0] || bad[0] || warn[0];", "var top = off[0] || warn[0] || bad[0];"), SRV],
+  ['something you turned off shows red when anything else is wrong', on(T, "var top = off[0] || bad[0] || warn[0];", "var top = bad[0] || off[0] || warn[0];"), SRV],
+  ['the morning email ignores Notifications', on(T, "c.push(dl === 'off' ? trCheck_('off', 'Notifications › Morning email is Off', 'notifications')", "c.push(false ? trCheck_('off', 'Notifications › Morning email is Off', 'notifications')"), SRV],
+  ['Notifications Off is red again', on(T, "trCheck_('off', 'Notifications › Morning email is Off', 'notifications')", "trCheck_('bad', 'Notifications › Morning email is Off', 'notifications')"), SRV],
+  ['the Feature Flags planner switch is red again', on(T, "trCheck_('off', 'Weekend planner is off in Feature Flags', 'flags')", "trCheck_('bad', 'Weekend planner is off in Feature Flags', 'flags')"), SRV],
+  ['a step off in Feature Flags is red again', on(T, "trCheck_('off', 'Its step is off: ' + off + ' is off in Feature Flags', 'flags')", "trCheck_('bad', 'Its step is off: ' + off + ' is off in Feature Flags', 'flags')"), SRV],
+  ['the 6 AM line names what you turned off', on(T, "var bad = ((r && r.items) || []).filter(function(i) { return i.lvl === 'bad'; });", "var bad = ((r && r.items) || []).filter(function(i) { return i.lvl === 'bad' || i.lvl === 'off'; });"), SRV],
+  ['switched-off items aren’t counted', on(T, "var n = { ok: 0, warn: 0, bad: 0, off: 0 };", "var n = { ok: 0, warn: 0, bad: 0 };"), SRV],
   ['a missing trigger is fine', on(T, "trCheck_('bad', 'Its trigger is missing (morningNudge)', 'setup')", "trCheck_('ok', 'Its trigger is missing (morningNudge)', 'setup')"), SRV],
   ['an unreadable calendar is fine', on(T, "trCheck_('bad', 'The calendar can’t be read'", "trCheck_('ok', 'The calendar can’t be read'"), SRV],
   ['the memo reads its switch in capitals only (not as the sender does)', on(T, "if (trCfgOff_(cfg, 'reminders_enabled', true))", "if (trCfgOff_(cfg, 'reminders_enabled'))"), SRV],
@@ -32,6 +38,11 @@ const CONTROLS = [
   ['the memo test is stopped by the switch', on(WP, "if (!isTest && String(cfg['weekend_planner_enabled']", "if (String(cfg['weekend_planner_enabled']"), SRV],
   ['the test routes are open to anyone', on('WebApp.js', "case 'test_memo_send':     return jsonOut_(peopleOwnerOnly_() || webTestMemoSend_());", "case 'test_memo_send':     return jsonOut_(webTestMemoSend_());"), SRV],
   // the page
+  ['Home alerts on things you turned off', ui("function trBad_(d){return d&&d.items?d.items.filter(function(i){return i.lvl==='bad';}):[];}", "function trBad_(d){return d&&d.items?d.items.filter(function(i){return i.lvl==='bad'||i.lvl==='off';}):[];}"), UI],
+  ['the Overview hides the off count', ui("n.off?pill('off',n.off+' off',TEST_LVL_.off):null", "null"), UI],
+  ['an off card says it won’t go out', ui("it.lvl==='off'?'Off · you turned it off':", "it.lvl==='off'?'Won’t go out':"), UI],
+  ['an off card sends you to fix it, not turn it on', ui("(it.lvl==='off'?'Turn it on in ':'Fix it in ')", "('Fix it in ')"), UI],
+  ['a folder of off items looks red', ui("list.some(function(i){return i.lvl==='bad';})?'bad':", "list.some(function(i){return i.lvl==='bad'||i.lvl==='off';})?'bad':"), UI],
   ['it opens on Emails, not Overview', ui("var _f=React.useState('overview'),folder=_f[0]", "var _f=React.useState('emails'),folder=_f[0]"), UI],
   ['a row doesn’t open its card', ui("function open(k){setFolder(TF_[(by[k]||{}).group]||'emails');", "function open(k){return;setFolder(TF_[(by[k]||{}).group]||'emails');"), UI],
   ['the memo test sends without asking', ui("testSendRow_(h,sending,function(){if(sending)return;setResult(null);setErr('');setAsk(true);},'test-memo-send'", "testSendRow_(h,sending,function(){if(sending)return;setResult(null);setErr('');doSend();},'test-memo-send'"), UI],
@@ -41,7 +52,9 @@ const CONTROLS = [
   ['Home has no dot', ui("b.id==='home'&&homeBad>0?h('i',{className:'full-bar-dot'", "false?h('i',{className:'full-bar-dot'"), UI],
   ['Home’s line shows when all is well', ui("var bad=trBad_(useTestsAlert_(props.apiUrl,props.apiToken));if(!bad.length)return null;", "var bad=trBad_(useTestsAlert_(props.apiUrl,props.apiToken));if(!bad.length)bad=[{title:'—'}];"), UI],
   // release 2: Slack & check-ins, Scheduled jobs
-  ['a check-in ignores Notifications', on(T, "c.push(env.delivery(key) === 'off' ? trCheck_('bad',", "c.push(false ? trCheck_('bad',"), 'test_testspage_slack.js'],
+  ['a check-in ignores Notifications', on(T, "c.push(env.delivery(key) === 'off' ? trCheck_('off',", "c.push(false ? trCheck_('off',"), 'test_testspage_slack.js'],
+  ['a switched-off check-in is red again', on(T, "c.push(env.delivery(key) === 'off' ? trCheck_('off',", "c.push(env.delivery(key) === 'off' ? trCheck_('bad',"), 'test_testspage_slack.js'],
+  ['the evening check-in is called the gym check-in again', on(T, "(which === 'morning' ? 'Morning check-in' : 'Evening check-in') + ' is Off'", "(which === 'morning' ? 'Morning check-in' : 'Gym check-in') + ' is Off'"), 'test_testspage_slack.js'],
   ['a check-in ignores the Slack app refusing', on(T, "trCheck_('bad', 'VERA’s Slack app doesn’t answer'", "trCheck_('ok', 'VERA’s Slack app doesn’t answer'"), 'test_testspage_slack.js'],
   ['only the hourly check is as good as the 15-minute one', on(T, "return trCheck_('warn', 'Only the hourly check runs it", "return trCheck_('ok', 'Only the hourly check runs it"), 'test_testspage_slack.js'],
   ['away is ignored for check-ins', on(T, "  if (env.holds(key)) c.push(", "  if (false) c.push("), 'test_testspage_slack.js'],

@@ -32,7 +32,7 @@ console.log('Check-ins');
   check('morning: ready, next tomorrow 6:30, by the 15-minute check', m.lvl === 'ok' && m.next === 'tomorrow 6:30 AM' && /weekdays 6:30 AM · weekends 8:30 AM/.test(m.sched) && /15-minute check/.test(J(m.checks)) && m.group === 'slack', J([m.lvl, m.next, m.sched]));
   check('…its checks: Notifications, the Slack app, #vera-chat, taps coming back', /Morning check-in is on/.test(J(m.checks)) && /Slack app answers/.test(J(m.checks)) && /#vera-chat channel is set/.test(J(m.checks)) && /Taps reach VERA/.test(J(m.checks)));
   m = c.trCheckin_(env({ off: ['morning_checkin'] }), 'morning');
-  check('Off in Notifications: won’t go out', m.lvl === 'bad' && /Morning check-in is Off/.test(m.why) && m.fix === 'notifications');
+  check('Off in Notifications: off (grey), not red', m.lvl === 'off' && /Morning check-in is Off/.test(m.why) && m.fix === 'notifications');
   m = c.trCheckin_(env({ cfg: { wellness_log_enabled: 'FALSE' } }), 'morning');
   check('the wellness log off (any case, as its rule reads it): won’t go out', m.lvl === 'bad' && /wellness_log_enabled/.test(m.why));
   m = c.trCheckin_(env({ slack: { token: false } }), 'morning');
@@ -52,8 +52,8 @@ console.log('Check-ins');
   m = c.trCheckin_(env({ slack: { lastTap: null } }), 'morning');
   check('never a tap: worth knowing', m.lvl === 'warn' && /hasn’t seen a tap/.test(m.why));
   const e = c.trCheckin_(env(), 'evening');
-  check('evening: today 8:00 PM, read from the gym check-in setting', e.key === 'ci_evening' && e.next === 'today 8:00 PM' && /Gym check-in is on/.test(J(e.checks)), J([e.next]));
-  check('…switched off as the gym check-in', c.trCheckin_(env({ off: ['gym_checkin'] }), 'evening').lvl === 'bad');
+  check('evening: today 8:00 PM, read from the evening check-in setting', e.key === 'ci_evening' && e.next === 'today 8:00 PM' && /Evening check-in is on/.test(J(e.checks)) && !/Gym/.test(J(e.checks)), J([e.next]));
+  check('…switched off (its key is still gym_checkin): off, named Evening check-in', (x => x.lvl === 'off' && /Evening check-in is Off/.test(x.why))(c.trCheckin_(env({ off: ['gym_checkin'] }), 'evening')));
 }
 
 console.log('\nPushes');

@@ -8820,20 +8820,21 @@ function testDayMark_(items){if(items.some(function(it){return it.type==='flight
 // green, the one reason (tests_ready, TestsPage.js on the server — the same gates the real
 // run passes, checked each morning and on Refresh now; free, no AI). Emails holds the cards.
 var TEST_FIX_={notifications:['notifications','Notifications'],flags:['flags','Feature Flags'],config:['config','Config'],conn:['api_health','API health'],runlog:['run_log','Run log'],ai:['ai','AI']};
-var TEST_LVL_={ok:['#4ade80','#0f2a1c','#2f6b47'],warn:['#fbbf24','#2a2410','#6b5414'],bad:['#f87171','#2a1414','#6b2f2f']};
+// off: a switch you turned off yourself (Notifications or Feature Flags). Grey, never an alert.
+var TEST_LVL_={ok:['#4ade80','#0f2a1c','#2f6b47'],warn:['#fbbf24','#2a2410','#6b5414'],bad:['#f87171','#2a1414','#6b2f2f'],off:['#8a9abf','#101a30','#2a3a5c']};
 function testDot_(lvl){return React.createElement('i',{className:'test-dot test-dot-'+lvl,'aria-hidden':'true',style:{display:'inline-block',width:9,height:9,borderRadius:'50%',flexShrink:0,background:(TEST_LVL_[lvl]||TEST_LVL_.ok)[0]}});}
 // The verdict line on a card, with its checklist folded away (open when something is in the way).
 function TestVerdict(props){var h=React.createElement;var it=props.item;if(!it)return null;var c=TEST_LVL_[it.lvl]||TEST_LVL_.ok;var checks=it.checks||[];var good=checks.filter(function(x){return x.lvl==='ok';}).length;var fix=TEST_FIX_[it.fix];
   return h('div',{className:'test-verdict test-verdict-'+it.lvl,style:{display:'flex',flexDirection:'column',gap:6}},
     h('div',{style:{display:'flex',gap:10,alignItems:'flex-start',padding:'10px 12px',borderRadius:10,background:c[1],border:'1px solid '+c[2]}},
-      h('span',{'aria-hidden':'true',style:{fontSize:15,lineHeight:1.3}},it.lvl==='ok'?'✅':it.lvl==='bad'?'❌':'⚠️'),
+      h('span',{'aria-hidden':'true',style:{fontSize:15,lineHeight:1.3}},it.lvl==='ok'?'✅':it.lvl==='bad'?'❌':it.lvl==='off'?'⏸️':'⚠️'),
       h('div',{style:{display:'flex',flexDirection:'column',gap:2,minWidth:0}},
-        h('b',{className:'test-verdict-big',style:{fontSize:13,color:c[0]}},it.lvl==='ok'?'Ready'+(it.next?' · next: '+it.next:''):it.lvl==='bad'?(it.group==='jobs'?'Won’t run fully':'Won’t go out'):'Ready, with one thing to know'),
+        h('b',{className:'test-verdict-big',style:{fontSize:13,color:c[0]}},it.lvl==='ok'?'Ready'+(it.next?' · next: '+it.next:''):it.lvl==='bad'?(it.group==='jobs'?'Won’t run fully':'Won’t go out'):it.lvl==='off'?'Off · you turned it off':'Ready, with one thing to know'),
         it.why&&h('span',{className:'test-verdict-why',style:{fontSize:12,color:'#c9d3ea',lineHeight:1.45}},it.why),
-        fix&&props.go&&h('button',{type:'button',className:'test-fix','data-fix':it.fix,onClick:function(){props.go(fix[0]);},style:{alignSelf:'flex-start',background:'none',border:0,padding:0,minHeight:32,color:'#8ab4f8',fontWeight:700,fontSize:12,cursor:'pointer',textDecoration:'underline'}},'Fix it in '+fix[1]+' →'))),
+        fix&&props.go&&h('button',{type:'button',className:'test-fix','data-fix':it.fix,onClick:function(){props.go(fix[0]);},style:{alignSelf:'flex-start',background:'none',border:0,padding:0,minHeight:32,color:'#8ab4f8',fontWeight:700,fontSize:12,cursor:'pointer',textDecoration:'underline'}},(it.lvl==='off'?'Turn it on in ':'Fix it in ')+fix[1]+' →'))),
     checks.length>0&&h('details',{className:'test-checks',open:it.lvl==='bad'},
       h('summary',{style:{cursor:'pointer',fontSize:12,fontWeight:600,color:'#aab6d6',minHeight:32,display:'flex',alignItems:'center'}},good===checks.length?(checks.length===1?'The check passed':'All '+checks.length+' checks passed'):(checks.length===1?'The check needs a look':(checks.length-good)+' of '+checks.length+' checks need'+(checks.length-good===1?'s':'')+' a look')),
-      h('ul',{style:{listStyle:'none',margin:'4px 0 0',padding:0,display:'flex',flexDirection:'column',gap:4}},checks.map(function(x,i){return h('li',{key:i,className:'test-check test-check-'+x.lvl,style:{display:'grid',gridTemplateColumns:'16px minmax(0,1fr)',gap:8,fontSize:12.5,lineHeight:1.4,color:'#dde1f0'}},h('span',{style:{fontWeight:700,color:(TEST_LVL_[x.lvl]||TEST_LVL_.ok)[0]}},x.lvl==='ok'?'✓':x.lvl==='bad'?'✗':'!'),h('span',null,x.text));}))));}
+      h('ul',{style:{listStyle:'none',margin:'4px 0 0',padding:0,display:'flex',flexDirection:'column',gap:4}},checks.map(function(x,i){return h('li',{key:i,className:'test-check test-check-'+x.lvl,style:{display:'grid',gridTemplateColumns:'16px minmax(0,1fr)',gap:8,fontSize:12.5,lineHeight:1.4,color:'#dde1f0'}},h('span',{style:{fontWeight:700,color:(TEST_LVL_[x.lvl]||TEST_LVL_.ok)[0]}},x.lvl==='ok'?'✓':x.lvl==='bad'?'✗':x.lvl==='off'?'–':'!'),h('span',null,x.text));}))));}
 // Asked before a test that calls Claude: it builds the real email, and that costs a little.
 function TestCostAsk(props){var h=React.createElement;
   return h('div',{className:'test-cost',role:'group','aria-label':'This test costs a little',style:{display:'flex',flexDirection:'column',gap:8,padding:12,borderRadius:10,background:'#2a2410',border:'1px solid #6b5414'}},
@@ -8855,7 +8856,7 @@ function testAt_(){return new Date().toLocaleTimeString('en-US',{hour:'numeric',
 function TestMorningCard(props){var h=React.createElement;var it=props.item;
   var _ed=React.useState('today'),ed=_ed[0],setEd=_ed[1];var _s=React.useState(false),sending=_s[0],setSending=_s[1];var _r=React.useState(null),result=_r[0],setResult=_r[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];var _a=React.useState(false),ask=_a[0],setAsk=_a[1];
   function doSend(){if(sending)return;setAsk(false);setSending(true);setResult(null);setErr('');props.call('test_morning_send',{edition:ed}).then(function(d){if(!d.ok){setErr(d.error||'The email wasn’t sent.');return;}
-      setResult({at:testAt_(),subject:d.subject||'',empty:!!d.empty,note:it&&it.lvl==='bad'?'Sent as a test only. The real one still won’t go out: '+it.why+'.':''});}).catch(function(){setErr('Could not reach VERA. The email may still be on its way.');}).finally(function(){setSending(false);});}
+      setResult({at:testAt_(),subject:d.subject||'',empty:!!d.empty,note:it&&it.lvl==='bad'?'Sent as a test only. The real one still won’t go out: '+it.why+'.':it&&it.lvl==='off'?'Sent as a test only. The real one is off: '+it.why+'.':''});}).catch(function(){setErr('Could not reach VERA. The email may still be on its way.');}).finally(function(){setSending(false);});}
   function send(){if(sending)return;setResult(null);setErr('');if(ed==='today'){setAsk(true);return;}doSend();}
   return testCardBox_(h,'morning','Morning email',it?it.sched:'every morning',[
     h(TestVerdict,{key:'v',item:it,go:props.go}),
@@ -8866,7 +8867,7 @@ function TestMorningCard(props){var h=React.createElement;var it=props.item;
 function TestMemoCard(props){var h=React.createElement;var it=props.item;
   var _s=React.useState(false),sending=_s[0],setSending=_s[1];var _r=React.useState(null),result=_r[0],setResult=_r[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];var _a=React.useState(false),ask=_a[0],setAsk=_a[1];
   function doSend(){if(sending)return;setAsk(false);setSending(true);setResult(null);setErr('');props.call('test_memo_send',{}).then(function(d){if(!d.ok){setErr(d.error||'The memo wasn’t sent.');return;}
-      setResult({at:testAt_(),subject:d.subject||'',note:it&&it.lvl==='bad'?'Sent as a test only. The real one still won’t go out: '+it.why+'.':''});}).catch(function(){setErr('Could not reach VERA. The email may still be on its way.');}).finally(function(){setSending(false);});}
+      setResult({at:testAt_(),subject:d.subject||'',note:it&&it.lvl==='bad'?'Sent as a test only. The real one still won’t go out: '+it.why+'.':it&&it.lvl==='off'?'Sent as a test only. The real one is off: '+it.why+'.':''});}).catch(function(){setErr('Could not reach VERA. The email may still be on its way.');}).finally(function(){setSending(false);});}
   return testCardBox_(h,'memo','Weekend memo',it?it.sched:'Wednesdays',[
     h(TestVerdict,{key:'v',item:it,go:props.go}),
     h('span',{key:'n',style:{fontSize:12,color:'#aab6d6',lineHeight:1.45}},'This week’s memo, built now. It adds no calendar event and doesn’t count as this week’s, so the real one still goes.'),
@@ -9035,8 +9036,8 @@ function TestsPage(props){var h=React.createElement;
   function load(refresh){setBusy(true);setErr('');call('tests_ready',refresh?{refresh:'1'}:{}).then(function(d){if(!d||d.ok===false){setErr((d&&d.error)||'The checks didn’t run.');return;}setData(d);trAlertSet_(d);}).catch(function(){setErr('Could not reach VERA.');}).finally(function(){setBusy(false);});}
   React.useEffect(function(){if(props.apiUrl&&props.apiToken)load(false);},[props.apiUrl,props.apiToken]);
   var items=(data&&data.items)||[],by={};items.forEach(function(i){by[i.key]=i;});
-  var worst=function(list){return list.some(function(i){return i.lvl==='bad';})?'bad':list.some(function(i){return i.lvl==='warn';})?'warn':'ok';};
-  var n={ok:0,warn:0,bad:0};items.forEach(function(i){n[i.lvl]=(n[i.lvl]||0)+1;});
+  var worst=function(list){return list.some(function(i){return i.lvl==='bad';})?'bad':list.some(function(i){return i.lvl==='warn';})?'warn':list.length&&list.every(function(i){return i.lvl==='off';})?'off':'ok';};
+  var n={ok:0,warn:0,bad:0,off:0};items.forEach(function(i){n[i.lvl]=(n[i.lvl]||0)+1;});
   var TF_={emails:'emails',slack:'slack',jobs:'jobs',conn:'conn'};function open(k){setFolder(TF_[(by[k]||{}).group]||'emails');setTimeout(function(){var el=document.getElementById('tc-'+k);if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});},120);}
   var at=data&&data.checkedAt?new Date(data.checkedAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
   var pill=function(k,t,c){return h('span',{key:k,className:'test-pill test-pill-'+k,style:{fontSize:12,fontWeight:700,padding:'4px 10px',borderRadius:999,color:c[0],background:c[1],border:'1px solid '+c[2]}},t);};
@@ -9044,7 +9045,7 @@ function TestsPage(props){var h=React.createElement;
   var FOLDERS=[['overview','📋 Overview',null],['emails','📧 Emails',inG('emails').length?worst(inG('emails')):null],['slack','💬 Slack & check-ins',inG('slack').length?worst(inG('slack')):null],['jobs','⏱️ Scheduled jobs',inG('jobs').length?worst(inG('jobs')):null],['conn','🔌 Connections',inG('conn').length?worst(inG('conn')):null],['dry','🔬 Dry runs',null]];
   var overview=h('div',{className:'test-overview',style:{display:'flex',flexDirection:'column',gap:12}},
     h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}},
-      h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},n.ok?pill('ok',n.ok+' ready',TEST_LVL_.ok):null,n.warn?pill('warn',n.warn+' to know',TEST_LVL_.warn):null,n.bad?pill('bad',n.bad+' won’t go out',TEST_LVL_.bad):null),
+      h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},n.ok?pill('ok',n.ok+' ready',TEST_LVL_.ok):null,n.warn?pill('warn',n.warn+' to know',TEST_LVL_.warn):null,n.bad?pill('bad',n.bad+' won’t go out',TEST_LVL_.bad):null,n.off?pill('off',n.off+' off',TEST_LVL_.off):null),
       h('div',{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},at&&h('span',{className:'test-checked',style:{fontSize:12,color:'#8a9abf'}},(data.auto?'Checked automatically this morning':'Checked')+' at '+at),
         h('button',{type:'button',className:'test-refresh',disabled:busy,onClick:function(){load(true);},style:{minHeight:44,padding:'0 16px',borderRadius:10,border:0,background:busy?'#2a3a5c':'#8ab4f8',color:busy?'#aab6d6':'#0b1430',fontWeight:700,fontSize:13,cursor:busy?'default':'pointer'}},busy?'Checking…':'Refresh now'))),
     h('span',{style:{fontSize:12,color:'#8a9abf',lineHeight:1.45}},'These checks are free: they read settings, triggers and the Run Log, and nothing uses AI. They run each morning on their own; a morning that finds something red posts one line in #vera-logs.'),
@@ -9055,7 +9056,7 @@ function TestsPage(props){var h=React.createElement;
       h('div',{className:'test-group','data-g':g[0],style:{fontSize:10,fontWeight:700,letterSpacing:1.2,color:'#8a9abf',margin:'10px 0 4px'}},g[1]),
       list.map(function(i){return h('button',{key:i.key,type:'button',className:'test-row','data-key':i.key,'data-lvl':i.lvl,onClick:function(){open(i.key);},
           style:{display:'grid',gridTemplateColumns:'14px minmax(0,1fr) auto',gap:10,alignItems:'center',padding:'10px 6px',minHeight:52,border:0,borderBottom:'1px solid #1c2a48',background:'none',textAlign:'left',color:'#dde1f0',cursor:'pointer',width:'100%'}},
-        testDot_(i.lvl),h('span',{style:{minWidth:0,display:'flex',flexDirection:'column',gap:2}},h('b',{style:{fontSize:13.5}},i.title),h('span',{style:{fontSize:12,color:i.lvl==='ok'?'#8a9abf':TEST_LVL_[i.lvl][0],lineHeight:1.4}},i.lvl==='ok'?i.sched:(i.lvl==='bad'?'Won’t go out: ':'')+i.why)),
+        testDot_(i.lvl),h('span',{style:{minWidth:0,display:'flex',flexDirection:'column',gap:2}},h('b',{style:{fontSize:13.5}},i.title),h('span',{style:{fontSize:12,color:i.lvl==='ok'?'#8a9abf':TEST_LVL_[i.lvl][0],lineHeight:1.4}},i.lvl==='ok'?i.sched:(i.lvl==='bad'?'Won’t go out: ':i.lvl==='off'?'Off: ':'')+i.why)),
         h('span',{style:{fontSize:12,color:'#aab6d6',textAlign:'right'}},i.next?'next: '+i.next:''));}));})),
     h('span',{style:{fontSize:12,color:'#8a9abf'}},'Tap one to open its card.'));
   return h('div',{className:'tests-page',style:{display:'flex',flexDirection:'column',gap:0}},

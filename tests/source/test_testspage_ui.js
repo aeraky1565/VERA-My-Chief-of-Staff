@@ -20,6 +20,13 @@ const READY = { ok: true, day: '2026-12-09', checkedAt: '2026-12-09T11:05:00Z', 
   item('travel', 'Travel day email', 'ok', '', '', 'Dec 22 · Chicago', 'each morning of a trip'),
   item('pre', 'Pre-trip emails', 'warn', 'Only 12 emails left in today’s quota', '', 'Dec 20 · Chicago', '48 h before · the night before'),
   item('post', 'Post-trip emails', 'ok', '', '', '', 'the day after · two days after')] };
+// Two things you switched off yourself (#tests: grey, never an alert) and the rest ready.
+const OFF = Object.assign({}, READY, { items: [
+  item('morning', 'Morning email', 'ok', '', '', 'tomorrow 7:00 AM', 'every day · 7:00 AM'),
+  item('memo', 'Weekend memo', 'off', 'Notifications › Weekend memo is Off', 'notifications', 'Wed Dec 16, 8:00 AM', 'Wednesdays · 8:00 AM', [{ lvl: 'ok', text: 'It runs from the hourly check' }, { lvl: 'off', text: 'Notifications › Weekend memo is Off', fix: 'notifications' }]),
+  item('travel', 'Travel day email', 'off', 'Notifications › Travel day briefing is Off', 'notifications', '', 'each morning of a trip', [{ lvl: 'off', text: 'Notifications › Travel day briefing is Off', fix: 'notifications' }]),
+  item('pre', 'Pre-trip emails', 'ok', '', '', 'Dec 20 · Chicago', '48 h before · the night before'),
+  item('post', 'Post-trip emails', 'ok', '', '', '', 'the day after · two days after')] });
 const GREEN = Object.assign({}, READY, { auto: false, items: READY.items.map(i => Object.assign({}, i, { lvl: 'ok', why: '', fix: '' })) });
 
 async function boot(page) {
@@ -109,6 +116,20 @@ const calls = (page, a) => page.evaluate(a => window.__calls.filter(c => c.actio
     check('…the line opens the Tests page', await page.evaluate(() => window.__opened) === 1);
     await mount(page, GREEN, GREEN, 'home');
     check('all ready: no line, no dot', !(await page.$('#tsprobe .tests-home-line')) && !(await page.$('#tsprobe .full-bar-dot')));
+    await mount(page, OFF, OFF, 'home');
+    check('only things you turned off: no Home line and no red dot', !(await page.$('#tsprobe .tests-home-line')) && !(await page.$('#tsprobe .full-bar-dot')));
+
+    console.log('\nSwitched off by you @ ' + width + 'px');
+    await mount(page, OFF, OFF);
+    const ov = await txt(page, '.test-overview') || '';
+    check('the counts keep them apart: "2 off", nothing "won’t go out"', /2 off/.test(ov) && /3 ready/.test(ov) && !/won’t go out/.test(ov), ov);
+    check('…a grey row that says Off and why, not red', await page.$eval('#tsprobe .test-row[data-key="memo"]', n => n.dataset.lvl) === 'off' && /Off: Notifications › Weekend memo is Off/.test(await txt(page, '.test-row[data-key="memo"]')) && !!(await page.$('#tsprobe .test-row[data-key="memo"] .test-dot-off')) && !(await page.$('#tsprobe .test-dot-bad')));
+    check('…and the Emails folder isn’t red', !(await page.$('#tsprobe .test-folder[data-f="emails"] .test-dot-bad')) && !!(await page.$('#tsprobe .test-folder[data-f="emails"] .test-dot-ok')));
+    await click(page, '.test-row[data-key="memo"]'); await wait(300);
+    const ov2 = await txt(page, '#tc-memo .test-verdict') || '';
+    check('…its card says Off, you turned it off, with the way back, the checklist folded', /Off · you turned it off/.test(ov2) && /Turn it on in Notifications/.test(ov2) && !/Won’t go out/.test(ov2) && !(await page.$eval('#tsprobe #tc-memo details.test-checks', d => d.open)), ov2);
+    await click(page, '.test-memo-send'); await click(page, '#tc-memo .test-cost-go'); await wait(250);
+    check('…a TEST still goes, and says the real one is off', /real one is off: Notifications › Weekend memo is Off/.test(await txt(page, '#tc-memo .test-sent') || ''));
     await page.close();
   }
   await browser.close();
