@@ -222,7 +222,7 @@ Home Front › House › Warranties & Service reads the `Home Items` tab (`homes
 - The first time, **Make the profile** brings in the details VERA saved from your HOA's website.
 - Lines marked 📋 (police non-emergency, towing…) print on your fridge sheet.
 - Passes with a deadline get Tasks: when the new ones come (asking your landlord, by name, if you rent), and two weeks before they must be up.
-- Today's flyers and HOA scan are on the **HOA & flyers** tab for where you live.
+- Each neighborhood has its own **HOA & flyers**: snap a flyer at the beach house and it stays with that neighborhood. VERA scans each HOA's website (and any extra pages you list) every Monday. Where you live you hear about everything; elsewhere only what you'd act on, like a new rule to pass to your tenant.
 
 ### Neighborhood (`Neighborhood.js`, `NeighborhoodWatchView`)
 

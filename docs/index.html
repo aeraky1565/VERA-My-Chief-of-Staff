@@ -16259,14 +16259,14 @@ function NeighborhoodsView(props){var h=React.createElement,C=EYC;
         return card('ng-hood'+(x.here?' ng-here':''),[title('🏘️ '+nm(x),x.here?pill('Where you live',C.gold):null),h('span',{key:'a',style:{fontSize:13,color:C.soft}},[x.area,x.homes.map(function(m){return m.nickname||m.name;}).join(', ')].filter(Boolean).join(' · ')),
           h('span',{key:'s',style:{fontSize:13,color:C.mute}},[(x.hoaName?'🏛️ '+x.hoaName:'No HOA'),nr?nr+' rules':''].filter(Boolean).join(' · ')),
           h('button',{key:'o',type:'button',className:'ng-open',onClick:function(){setCur(x.id);setTab('over');setEd(null);},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'Open')]);}),
-        h('button',{key:'add',type:'button',className:'ng-add',onClick:function(){setCur('new');setEd({name:'',nickname:'',area:'',hoaName:'',hoaContact:'',hoaWebsite:'',scanPages:'',notes:'',rows:[]});},style:Object.assign(btn(false),{alignSelf:'start',minHeight:52})},'＋ Add a neighborhood')),
+        h('button',{key:'add',type:'button',className:'ng-add',onClick:function(){setCur('new');setTab('over');setEd({name:'',nickname:'',area:'',hoaName:'',hoaContact:'',hoaWebsite:'',scanPages:'',notes:'',rows:[]});},style:Object.assign(btn(false),{alignSelf:'start',minHeight:52})},'＋ Add a neighborhood')),
       !list.length?h(NeighborhoodWatchView,{apiUrl:props.apiUrl,apiToken:props.apiToken}):null);}
   // ---- a profile (or a new one) ----
   var x=ng||ed,rows=ed&&ed.rows?ed.rows:(ng?ng.details:[]);
   var editing=!!ed;
   var startEdit=function(){setEd(Object.assign({},ng,{rows:ng.details.map(function(r){return Object.assign({},r);})}));};
   var setRows=function(rs){setEd(Object.assign({},ed,{rows:rs}));};
-  var tabs=NG_TABS_.filter(function(t){return editing||t[0]==='over'||(t[0]==='hoa'&&(x.here||x.hoaName||x.hoaWebsite))||(t[2]&&rows.some(function(r){return t[2].indexOf(r.section)!==-1;}));});
+  var tabs=NG_TABS_.filter(function(t){return editing||t[0]==='over'||t[0]==='hoa'||(t[2]&&rows.some(function(r){return t[2].indexOf(r.section)!==-1;}));});
   if(!tabs.some(function(t){return t[0]===tab;}))tab='over';
   var secCard=function(sec){var mine=rows.map(function(r,i){return [r,i];}).filter(function(p){return p[0].section===sec;});if(!editing&&!mine.length)return null;
     return card('ng-sec ng-sec-'+sec.replace(/ /g,''),[title(NG_SEC_ICON_[sec]+' '+sec,sec==='Numbers'||sec==='Parking'?h('span',{style:{fontSize:12,color:C.mute}},'📋 = on the fridge sheet'):null),
@@ -16296,7 +16296,8 @@ function NeighborhoodsView(props){var h=React.createElement,C=EYC;
           .concat(rows.filter(function(r){return r.section==='HOA';}).map(function(r){return [r.label,r.value];})).filter(Boolean).reduce(function(a,r,i){a.push(h('dt',{key:'k'+i,style:{color:C.mute}},r[0]),h('dd',{key:'v'+i,style:{margin:0,overflowWrap:'anywhere'}},r[1]));return a;},[])),
         ng?h('div',{key:'hs',style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}},h('span',{style:{fontSize:12,color:C.mute}},'Homes in it:'),(d.homes||[]).map(function(m){var on=m.neighborhood===ng.id;return h('button',{key:m.id,type:'button',className:'ng-home','aria-pressed':on?'true':'false',disabled:busy,onClick:function(){post({action:'ng_home',home:m.id,neighborhood:on?'':ng.id});},style:Object.assign(btn(false),{minHeight:36,borderColor:on?C.gold:C.br})},(on?'✓ ':'')+m.name);})):null]));
     if(editing)body.push(secCard('HOA'));}
-  if(tab==='hoa')body.push(x.here&&!editing?h(NeighborhoodWatchView,{key:'nw',apiUrl:props.apiUrl,apiToken:props.apiToken}):card('ng-hoa-other',[title('🏛️ '+(x.hoaName||'HOA')),h('span',{key:'i',style:{fontSize:13,color:C.soft}},[x.hoaContact,x.hoaWebsite].filter(Boolean).join(' · ')||'No HOA details yet.'),h('span',{key:'n',style:{fontSize:12,color:C.mute}},'Flyers and the website scan are kept for where you live; each neighborhood gets its own next.')]));
+  if(tab==='hoa')body.push(editing?card('ng-hoa-edit',[h('span',{key:'n',style:{fontSize:13,color:C.soft}},'Its HOA website and the pages to scan are on Overview.')]):[x.hoaName||x.hoaContact?card('ng-hoa-who',[title('🏛️ '+(x.hoaName||'HOA')),h('span',{key:'i',style:{fontSize:13,color:C.soft}},x.hoaContact||'')]):null,
+    h(NeighborhoodWatchView,{key:'nw'+x.id,apiUrl:props.apiUrl,apiToken:props.apiToken,ng:{id:x.id,name:x.name,here:!!x.here,hoaWebsite:x.hoaWebsite||''}})]);
   NG_TABS_.forEach(function(t){if(tab===t[0]&&t[2])t[2].forEach(function(sec){var c=secCard(sec);if(c)body.push(c);});});
   if(tab==='around'&&!x.here)body.push(h('span',{key:'note',style:{fontSize:12,color:C.mute}},'School zone, library and polling place show only where you live.'));
   var actions=h('div',{key:'act',style:{display:'flex',gap:8,flexWrap:'wrap'}},editing?[h('button',{key:'c',type:'button',onClick:function(){setEd(null);if(!ng)setCur('');},style:btn(false)},'Cancel'),
@@ -16306,28 +16307,31 @@ function NeighborhoodsView(props){var h=React.createElement,C=EYC;
   return h('div',{className:'ng-tab',style:{display:'flex',flexDirection:'column',gap:14,color:C.txt}},msg?h('div',{role:'status',className:'ng-msg',style:{fontSize:13,color:C.ok}},msg):null,
     h('button',{key:'back',type:'button',className:'ng-back',onClick:function(){setCur('');setEd(null);},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'← All neighborhoods'),head,body,actions);}
 // ---- /NeighborhoodsView ----
-function NeighborhoodWatchView({apiUrl,apiToken}){var h=React.createElement;
+// ng (#273): one neighborhood's flyers and HOA scans (blank-neighborhood ones belong where you live); its own HOA site.
+function NeighborhoodWatchView({apiUrl,apiToken,ng}){var h=React.createElement;
+  var mine=function(x){var v=String((x&&x.Neighborhood)||'');return !ng||v===ng.id||(!!ng.here&&!v);};
   var _f=React.useState(null),flyers=_f[0],setFlyers=_f[1];var _v=React.useState('week'),view=_v[0],setView=_v[1];var _x=React.useState(false),extracting=_x[0],setExtracting=_x[1];
   var _e=React.useState(null),draft=_e[0],setDraft=_e[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _t=React.useState(''),toast=_t[0],setToast=_t[1];
   var _u=React.useState(''),hoaUrl=_u[0],setHoaUrl=_u[1];var _i=React.useState(''),hoaIn=_i[0],setHoaIn=_i[1];var _s=React.useState(null),scans=_s[0],setScans=_s[1];var _n=React.useState(false),scanning=_n[0],setScanning=_n[1];
   var _g=React.useState(false),gear=_g[0],setGear=_g[1];var _hh=React.useState(false),hist=_hh[0],setHist=_hh[1];var _z=React.useState(null),zoom=_z[0],setZoom=_z[1];
   var fileRef=React.useRef(null);var today=hhToday_();
   var say=function(m){setToast(m);setTimeout(function(){setToast('');},3200);};
-  var load=function(){apiGet(apiUrl,apiToken,{action:'get_flyers'}).then(function(d){setFlyers(d.flyers||[]);}).catch(function(){setFlyers([]);});};
-  var loadScans=function(){apiGet(apiUrl,apiToken,{action:'get_hoa_scans'}).then(function(d){setScans(d.scans||[]);}).catch(function(){setScans([]);});};
+  var load=function(){apiGet(apiUrl,apiToken,{action:'get_flyers'}).then(function(d){setFlyers((d.flyers||[]).filter(mine));}).catch(function(){setFlyers([]);});};
+  var loadScans=function(){apiGet(apiUrl,apiToken,{action:'get_hoa_scans'}).then(function(d){setScans((d.scans||[]).filter(mine));}).catch(function(){setScans([]);});};
   React.useEffect(function(){if(!apiUrl||!apiToken)return;load();loadScans();apiGet(apiUrl,apiToken,{action:'get_hoa_config'}).then(function(d){setHoaUrl(d.url||'');setHoaIn(d.url||'');}).catch(function(){});},[apiUrl,apiToken]);
   var onFile=function(e){var file=e.target.files&&e.target.files[0];if(!file)return;e.target.value='';setExtracting(true);
     Promise.all([resizeImage(file,1600),nbThumb_(file)]).then(function(r){return apiPost(apiUrl,apiToken,{action:'extract_flyer',imageBase64:r[0].base64,imageMimeType:r[0].mimeType}).then(function(res){if(!res||res.ok===false)throw new Error((res&&res.error)||'VERA couldn’t read it.');var f=res.flyer||{};if(res.source&&res.source!=='ai')say(photoSrcLabel_(res.source)+'. Check the details before saving.');
       setDraft({title:f.title||'',type:f.type||'Event',date:f.date||'',time:f.time||'',location:f.location||'',description:f.description||'',recurring:f.recurring===true||f.recurring==='true',tags:Array.isArray(f.tags)?f.tags.join(', '):f.tags||'',notes:'',photo:r[1]});});})
       .catch(function(err){say('Couldn’t read the flyer: '+err.message);}).finally(function(){setExtracting(false);});};
-  var save=function(){setBusy(true);apiPost(apiUrl,apiToken,Object.assign({action:'save_flyer'},draft)).then(function(r){setDraft(null);load();say(r&&r.warning?r.warning:'Flyer saved ✓');}).catch(function(err){say('Not saved: '+err.message);}).finally(function(){setBusy(false);});};
+  var save=function(){setBusy(true);apiPost(apiUrl,apiToken,Object.assign({action:'save_flyer'},draft,ng?{neighborhood:ng.id}:{})).then(function(r){setDraft(null);load();say(r&&r.warning?r.warning:'Flyer saved ✓');}).catch(function(err){say('Not saved: '+err.message);}).finally(function(){setBusy(false);});};
   var rsvp=function(f,status){var next=f.Status===status?'':status;setBusy(true);
     apiGet(apiUrl,apiToken,{action:'update_flyer_status',row:String(f._row),status:next}).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'Not saved');
       setFlyers(function(p){return p.map(function(x){if(x._row!==f._row)return x;var n=Object.assign({},x,{Status:next});if(r.calendar==='added')n['Event ID']='on';if(r.calendar==='removed')n['Event ID']='';return n;});});
       say(r.warning?r.warning:r.calendar==='added'?'Going ✓ · on Joint Chaos':r.calendar==='removed'?'Taken off Joint Chaos':'Saved');}).catch(function(err){say('Not saved: '+err.message);}).finally(function(){setBusy(false);});};
   var del=function(f){if(!window.confirm('Delete this flyer?'))return;apiGet(apiUrl,apiToken,{action:'delete_flyer',row:String(f._row)}).then(function(){load();});};
-  var scanNow=function(){setScanning(true);apiGet(apiUrl,apiToken,{action:'run_hoa_scan'}).then(function(d){say('Scanned · '+(d.itemsFound||0)+' items · '+(d.flagsWritten||0)+' new flags');loadScans();}).catch(function(err){say('Scan error: '+err.message);}).finally(function(){setScanning(false);});};
+  var scanNow=function(){setScanning(true);apiGet(apiUrl,apiToken,Object.assign({action:'run_hoa_scan'},ng?{ng:ng.id}:{})).then(function(d){say('Scanned · '+(d.itemsFound||0)+' items · '+(d.flagsWritten||0)+' new flags');loadScans();}).catch(function(err){say('Scan error: '+err.message);}).finally(function(){setScanning(false);});};
   var saveUrl=function(){apiGet(apiUrl,apiToken,{action:'set_hoa_config',url:hoaIn.trim()}).then(function(r){if(r&&r.ok===false)throw new Error(r.error);setHoaUrl(hoaIn.trim());setGear(false);say('HOA link saved ✓');}).catch(function(err){say(err.message);});};
+  var ownSite=!!(ng&&(ng.hoaWebsite||!ng.here)),site=ownSite?String(ng.hoaWebsite||''):hoaUrl;
   var groups={week:[],later:[],past:[],undated:[]};(flyers||[]).forEach(function(f){var g=nbGroup_(f,today);if(groups[g])groups[g].push(f);});
   var byDate=function(a,b){return String(a.Date||'9999').localeCompare(String(b.Date||'9999'))||String(a.Time||'').localeCompare(String(b.Time||''));};
   groups.week.sort(byDate);groups.later.sort(byDate);groups.past.sort(function(a,b){return byDate(b,a);});
@@ -16343,12 +16347,13 @@ function NeighborhoodWatchView({apiUrl,apiToken}){var h=React.createElement;
         on?h('span',{className:'nb-cal'},'📅 On Joint Chaos ✓'):f.Date&&g!=='past'&&h('span',{className:'nb-dim'},'Going adds it to Joint Chaos'),
         h('button',{type:'button',className:'nb-del',onClick:function(){del(f);},'aria-label':'Delete this flyer'},'🗑')));};
   var hoaCard=function(full){return h('div',{className:'nb-hoa'},
-    h('div',{className:'nb-row'},h('b',null,'🏛 HOA site'),h('span',{className:'nb-dim'},hoaUrl?(ago?'scanned '+ago:'not scanned yet'):'no link yet')),
+    h('div',{className:'nb-row'},h('b',null,'🏛 HOA site'),h('span',{className:'nb-dim'},site?(ago?'scanned '+ago:'not scanned yet'):'no link yet')),
     last&&h('div',{className:'nb-sub'},(last['Items Found']||0)+' item'+(+last['Items Found']===1?'':'s')+' found · '+(last['New Flags']||0)+' new flag'+(+last['New Flags']===1?'':'s')+(last.Notes?' · '+last.Notes:'')),
-    h('div',{className:'nb-acts'},h('button',{type:'button',className:'btn nb-scan',disabled:scanning||!hoaUrl,onClick:scanNow},scanning?'Scanning…':'Scan now'),
+    h('div',{className:'nb-acts'},h('button',{type:'button',className:'btn nb-scan',disabled:scanning||!site,onClick:scanNow},scanning?'Scanning…':'Scan now'),
       h('button',{type:'button',className:'btn nb-hist','aria-expanded':hist,onClick:function(){setHist(!hist);if(!full)setView('hoa');}},'Scan history'+(scans?' · '+scans.length:'')),
       h('button',{type:'button',className:'btn nb-gear','aria-expanded':gear,onClick:function(){setGear(!gear);if(!full)setView('hoa');},'aria-label':'HOA link settings'},'⚙')),
-    full&&gear&&h('div',{className:'nb-gearbox'},h('label',{className:'nb-fld'},h('span',null,'HOA website link'),h('input',{type:'url',className:'nb-hoa-url',value:hoaIn,placeholder:'https://myhoa.example/events',onChange:function(e){setHoaIn(e.target.value);}})),
+    full&&gear&&ownSite&&h('div',{className:'nb-gearbox nb-own-site'},h('span',{className:'nb-dim'},(site?site+' · ':'')+'This neighborhood’s HOA website and pages are set in its profile: ✎ Edit, then Overview.')),
+    full&&gear&&!ownSite&&h('div',{className:'nb-gearbox'},h('label',{className:'nb-fld'},h('span',null,'HOA website link'),h('input',{type:'url',className:'nb-hoa-url',value:hoaIn,placeholder:'https://myhoa.example/events',onChange:function(e){setHoaIn(e.target.value);}})),
       h('div',{className:'nb-acts'},h('button',{type:'button',className:'btn btn-primary nb-hoa-save',disabled:!hoaIn.trim(),onClick:saveUrl},'Save link'),h('span',{className:'nb-dim'},'VERA scans it every Monday and flags anything new.'))),
     full&&hist&&h('div',{className:'nb-histlist'},scans===null?h('span',{className:'nb-dim'},'Loading…'):!scans.length?h('span',{className:'nb-dim'},'No scans yet.'):scans.map(function(s,i){var d=s['Scanned At']?new Date(s['Scanned At']):null;
       return h('div',{key:i,className:'nb-hrow'},h('span',null,d&&!isNaN(d)?d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' · '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'—'),

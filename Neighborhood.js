@@ -7,7 +7,7 @@
 //   - the nightly clean-up of flyers more than 30 days past.
 // ============================================================
 
-var NB_PHOTO_COL_ = 13, NB_EVENT_COL_ = 14;
+var NB_PHOTO_COL_ = 13, NB_EVENT_COL_ = 14, NB_NG_COL_ = 15;   // Neighborhood (#273): blank = where you live
 var NB_PHOTO_MAX_ = 45000;        // characters; a cell holds 50,000
 var NB_KEEP_PAST_DAYS_ = 30;
 
@@ -28,9 +28,9 @@ function nbExpired_(date, recurring, todayIso) {
 }
 
 function nbEnsureCols_(sh) {
-  if (sh.getMaxColumns() < NB_EVENT_COL_) sh.insertColumnsAfter(sh.getMaxColumns(), NB_EVENT_COL_ - sh.getMaxColumns());
-  var h = sh.getRange(1, NB_PHOTO_COL_, 1, 2).getValues()[0];
-  if (!String(h[0]).trim() || !String(h[1]).trim()) sh.getRange(1, NB_PHOTO_COL_, 1, 2).setValues([['Photo', 'Event ID']]);
+  if (sh.getMaxColumns() < NB_NG_COL_) sh.insertColumnsAfter(sh.getMaxColumns(), NB_NG_COL_ - sh.getMaxColumns());
+  var h = sh.getRange(1, NB_PHOTO_COL_, 1, 3).getValues()[0];
+  if (!String(h[0]).trim() || !String(h[1]).trim() || !String(h[2]).trim()) sh.getRange(1, NB_PHOTO_COL_, 1, 3).setValues([['Photo', 'Event ID', 'Neighborhood']]);
 }
 
 /** The Joint Chaos calendar (its name contains "joint chaos"), or null. */

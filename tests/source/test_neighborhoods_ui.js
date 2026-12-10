@@ -36,7 +36,10 @@ const FULL = { ok: true, today: '2026-12-10', canImport: false, book: [{ id: 'P2
     await page.waitForFunction(() => typeof NeighborhoodsView === 'function', null, { timeout: 15000 }).catch(() => {});
     const mount = async data => { await page.evaluate(({ data }) => {
       window.__posts = []; window.__data = data;
-      window.apiGet = (u, t, p) => Promise.resolve(JSON.parse(JSON.stringify(p.action === 'neighborhoods' ? window.__data : p.action === 'neighborhood_flyers' || p.action === 'get_neighborhood' ? { ok: true, flyers: [] } : { ok: true, flyers: [], scans: [] })));
+      window.__gets = [];
+      const FLY = [{ _row: 2, ID: 'f1', Title: 'Coat drive', Type: 'Event', Date: '2026-12-12', Neighborhood: '' }, { _row: 3, ID: 'f2', Title: 'Beach cleanup', Type: 'Event', Date: '2026-12-13', Neighborhood: 'N2' }, { _row: 4, ID: 'f3', Title: 'Board meeting', Type: 'Event', Date: '2026-12-14', Neighborhood: 'N1' }];
+      const SCANS = [{ 'Scanned At': '2026-12-07T09:00:00Z', 'Items Found': 3, 'New Flags': 1, Neighborhood: 'N1' }, { 'Scanned At': '2026-12-07T09:01:00Z', 'Items Found': 5, 'New Flags': 2, Neighborhood: 'N2' }];
+      window.apiGet = (u, t, p) => { window.__gets.push(p); return Promise.resolve(JSON.parse(JSON.stringify(p.action === 'neighborhoods' ? window.__data : p.action === 'get_flyers' ? { ok: true, flyers: FLY } : p.action === 'get_hoa_scans' ? { ok: true, scans: SCANS } : p.action === 'get_hoa_config' ? { ok: true, url: 'https://hoa.example/' } : p.action === 'run_hoa_scan' ? { ok: true, itemsFound: 4, flagsWritten: 1 } : { ok: true }))); };
       window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(b.action === 'ng_import' ? { ok: true, id: 'N1', details: 19, removed: 22, placed: 'Our townhouse' } : { ok: true, id: b.id || 'N9' }); };
       document.querySelectorAll('#ngprobe').forEach(n => n.remove());
       const host = document.createElement('div'); host.id = 'ngprobe'; host.style.padding = '0 12px'; document.body.prepend(host);
@@ -78,7 +81,16 @@ const FULL = { ok: true, today: '2026-12-10', canImport: false, book: [{ id: 'P2
     const sv = await last();
     check(L + ': editing: a new rule with 📋, saved with every line', sv.action === 'ng_save' && sv.id === 'N1' && sv.details.length === 8 && JSON.stringify(sv.details.find(x => x.label === 'Quiet hours')) === JSON.stringify({ section: 'Rules', label: 'Quiet hours', value: '10 PM – 7 AM', cheat: true, private: false, date: '', starts: '', link: '' }) && sv.details.find(x => x.section === 'Passes').date === '05-30', JSON.stringify(sv.details.slice(-2)));
     await click('.ng-back'); await wait(80); await page.$$eval('#ngprobe .ng-open', ns => ns[1].click()); await wait(120);
-    check(L + ': another neighborhood: its own rules; no HOA tab without one', JSON.stringify(await page.$$eval('#ngprobe [role="tab"]', ns => ns.map(n => n.innerText))) === '["Overview","Rules & parking"]');
+    check(L + ': another neighborhood: its own HOA & flyers (snap one there too) and its own rules', JSON.stringify(await page.$$eval('#ngprobe [role="tab"]', ns => ns.map(n => n.innerText))) === '["Overview","HOA & flyers","Rules & parking"]');
+    await click('.ng-tab-hoa'); await wait(250);
+    const dn = await page.$eval('#ngprobe .nb', n => n.innerText);
+    check(L + ': its flyers only, and no HOA site yet (set in its profile)', /Beach cleanup/.test(dn) && !/Coat drive|Board meeting/.test(dn) && /no link yet/.test(dn) && (await page.$eval('#ngprobe .nb-scan', n => n.disabled)), dn.slice(0, 300));
+    await click('.ng-back'); await wait(80); await page.$$eval('#ngprobe .ng-open', ns => ns[0].click()); await wait(120); await click('.ng-tab-hoa'); await wait(250);
+    const hr = await page.$eval('#ngprobe .nb', n => n.innerText);
+    check(L + ': where you live: its flyers and the older ones with no neighborhood; its own scans', /Coat drive/.test(hr) && /Board meeting/.test(hr) && !/Beach cleanup/.test(hr) && /3 items found · 1 new flag/.test(hr), hr.slice(0, 400));
+    await click('.nb-scan'); await wait(150);
+    check(L + ': Scan now scans this neighborhood', (await page.evaluate(() => window.__gets)).some(p => p.action === 'run_hoa_scan' && p.ng === 'N1'));
+    check(L + ': a flyer snapped here is saved with this neighborhood', /Object\.assign\(\{action:'save_flyer'\},draft,ng\?\{neighborhood:ng\.id\}:\{\}\)/.test(APP));
     await click('.ng-back'); await wait(80); await click('.ng-add'); await wait(80);
     await page.fill('#ngprobe input[aria-label="Name"]', 'Pine Court'); await page.fill('#ngprobe input[aria-label="HOA website"]', 'https://pine.example'); await click('.ng-save'); await wait(150);
     check(L + ': Add a neighborhood', (o => o.action === 'ng_save' && o.name === 'Pine Court' && o.hoaWebsite === 'https://pine.example' && !o.id)(await last()), JSON.stringify(await last()));

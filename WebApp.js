@@ -412,7 +412,7 @@ function doGet(e) {
       case 'get_hoa_config':     return jsonOut_(webGetHoaConfig_());
       case 'set_hoa_config':     return jsonOut_(webSetHoaConfig_(e));
       case 'get_hoa_scans':      return jsonOut_(webGetHoaScans_());
-      case 'run_hoa_scan':       return jsonOut_(webRunHoaScan_());
+      case 'run_hoa_scan':       return jsonOut_(webRunHoaScan_(e));
       // Resell List (Issue #170)
       case 'get_resell_list':    return jsonOut_(webGetResellList_());
       case 'add_resell_item':    return jsonOut_(webAddResellItem_(e));
@@ -12161,6 +12161,9 @@ function webSaveFlyer_(body) {
       Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'),
       (b.notes       || '').toString().trim()
     ]);
+    // Which neighborhood it's from (#273); blank = where you live.
+    var ngF = (b.neighborhood || '').toString().trim();
+    if (ngF) { nbEnsureCols_(sh); sh.getRange(sh.getLastRow(), NB_NG_COL_).setValue(ngF.slice(0, 40)); }
     // The flyer's thumbnail (Neighborhood.js), kept in its row.
     if (b.photo) {
       if (!nbPhotoOk_(b.photo)) return { ok: true, id: id, warning: 'The photo was too big to keep; the flyer is saved without it.' };
@@ -12336,18 +12339,12 @@ function webGetHoaScans_() {
  * GET run_hoa_scan — manually triggers the HOA website scanner.
  * Returns { ok, itemsFound, flagsWritten } after scan completes.
  */
-function webRunHoaScan_() {
+function webRunHoaScan_(e) {
   try {
-    // Run the scanner synchronously (GAS execution limit applies)
-    scanHoaWebsite_();
-    // Read back the latest scan row to report counts
-    var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
-    var sheet = ss.getSheetByName(TABS.NEIGHBORHOOD_HOA_SCANS);
-    if (sheet && sheet.getLastRow() >= 2) {
-      var lastRow = sheet.getRange(sheet.getLastRow(), 1, 1, 6).getValues()[0];
-      return { ok: true, itemsFound: lastRow[3] || 0, flagsWritten: lastRow[4] || 0 };
-    }
-    return { ok: true, itemsFound: 0, flagsWritten: 0 };
+    // Run the scanner synchronously (GAS execution limit applies): one neighborhood when ng is given (#273).
+    var ng = ((e && e.parameter) || {}).ng;
+    var r = scanHoaWebsite_(ng ? String(ng) : undefined) || {};
+    return { ok: true, itemsFound: r.items || 0, flagsWritten: r.flags || 0 };
   } catch (err) {
     return { ok: false, error: err.message };
   }

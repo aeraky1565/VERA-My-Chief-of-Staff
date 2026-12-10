@@ -5,7 +5,7 @@ const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_neighborhoods_out');
 
-const FILES = ['Neighborhoods.js', 'Homes.js', 'Code.js', 'TripIdeas.js', 'WebApp.js', 'NightlyRunner.js', 'docs/app.js', 'docs/index.html', 'docs/react.min.js', 'docs/react-dom.min.js'];
+const FILES = ['Neighborhoods.js', 'NeighborhoodWatcher.js', 'Neighborhood.js', 'Homes.js', 'Code.js', 'TripIdeas.js', 'WebApp.js', 'NightlyRunner.js', 'docs/app.js', 'docs/index.html', 'docs/react.min.js', 'docs/react-dom.min.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 
@@ -38,6 +38,17 @@ const CONTROLS = [
   ['homes don’t carry the 📋 lines', srv(HM, "nbCheat: h.neighborhood && typeof ngCheatRows_ === 'function' ? ngCheatRows_(ngDetails_(h.neighborhood)) : []", "nbCheat: []")],
   ['the lite viewer can change a neighborhood', srv(W, "case 'ng_save':                    return jsonOut_(peopleOwnerOnly_() || webNgSave_(body));", "case 'ng_save':                    return jsonOut_(webNgSave_(body));")],
   ['the nightly pass check is gone', srv('NightlyRunner.js', "    S('ngCheckPasses_', 1, function() { ngCheckPasses_(); }),\n", "")],
+  // part 2: HOA & flyers per neighborhood (test_hoa_neighborhoods.js)
+  ['elsewhere, every HOA item is flagged', srv('NeighborhoodWatcher.js', "if (!t.here && ['warning', 'violation', 'notice'].indexOf(item.type) === -1) return;", ""), 'test_hoa_neighborhoods.js'],
+  ['the flag keys don’t say which neighborhood', srv('NeighborhoodWatcher.js', "(t.here ? '' : t.ngId.toLowerCase().replace(/[^a-z0-9]+/g, '') + '_')", "''"), 'test_hoa_neighborhoods.js'],
+  ['the extra pages aren’t scanned', srv('NeighborhoodWatcher.js', "var urls = [site].concat(String(n.scanPages || '').split(/[,\\s]+/))", "var urls = [site]"), 'test_hoa_neighborhoods.js'],
+  ['where you live loses Config’s link', srv('NeighborhoodWatcher.js', "var site = n.hoaWebsite || (n.here ? cfgUrl : '');", "var site = n.hoaWebsite;"), 'test_hoa_neighborhoods.js'],
+  ['the scan log doesn’t say which neighborhood', srv('NeighborhoodWatcher.js', "t.urls.join(' '), items.length, flags.length, '', t.ngId]", "t.urls.join(' '), items.length, flags.length, '']"), 'test_hoa_neighborhoods.js'],
+  ['Scan now scans everyone', srv('NeighborhoodWatcher.js', "typeof ngId !== 'string' || !ngId || t.ngId === ngId", "true"), 'test_hoa_neighborhoods.js'],
+  ['a flyer forgets its neighborhood', srv(W, "if (ngF) { nbEnsureCols_(sh);", "if (false) { nbEnsureCols_(sh);"), 'test_hoa_neighborhoods.js'],
+  ['every neighborhood shows every flyer', ui("return !ng||v===ng.id||(!!ng.here&&!v);", "return true;"), UI],
+  ['Scan now doesn’t say which', ui("Object.assign({action:'run_hoa_scan'},ng?{ng:ng.id}:{})", "{action:'run_hoa_scan'}"), UI],
+  ['a new neighborhood opens on the last tab', ui("setCur('new');setTab('over');", "setCur('new');"), UI],
   // the dashboard
   ['Neighborhood still opens the old screen', ui("React.createElement(NeighborhoodsView,{apiUrl:apiUrl,apiToken:apiToken})", "React.createElement(NeighborhoodWatchView,{apiUrl:apiUrl,apiToken:apiToken})"), UI],
   ['empty tabs show', ui("(t[2]&&rows.some(function(r){return t[2].indexOf(r.section)!==-1;}))", "!!t[2]"), UI],
