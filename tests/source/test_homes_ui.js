@@ -23,9 +23,9 @@ const MAIN = { id: 'H1', name: 'Elm Court', nickname: 'The Mews', kind: 'main', 
   lease: { id: 'C1', name: 'Apartment lease', end: '2027-03-31' }, trash: TRASH,
   linked: [{ id: 'T1', task: 'Take Out Trash', due: '2026-12-13', recurring: 'Every Sunday' }], found: [{ id: 'T2', task: 'Take Out Recycling', night: 2, tag: 'x' }, { id: 'T3', task: 'Take Out Trash', night: 3, tag: 'y' }] };
 const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
-  homes: [MAIN, { id: 'H2', name: 'Beach house', nickname: 'The Salty Dune', kind: 'second', how: 'Own', address: '9 Dune Way, Nags Head, NC', victoria: false, weather: true, people: [], contracts: [], lease: null,
+  homes: [{ id: 'H2', name: 'Beach house', nickname: 'The Salty Dune', kind: 'second', how: 'Own', address: '9 Dune Way, Nags Head, NC', victoria: false, weather: true, people: [], contracts: [], lease: null,
       trash: { streams: [{ stream: 'Trash', days: [2] }], rule: 'none', holidays: [] }, linked: [], found: [] },
-    { id: 'H0', name: 'Old flat', kind: 'past', how: 'Renting', address: '3 Pine St', since: '2024-01-01', until: '2026-03-31', people: [], contracts: [], trash: { streams: [] }, linked: [], found: [] }],
+    MAIN, { id: 'H0', name: 'Old flat', kind: 'past', how: 'Renting', address: '3 Pine St', since: '2024-01-01', until: '2026-03-31', people: [], contracts: [], trash: { streams: [] }, linked: [], found: [] }],
   contracts: [{ id: 'C1', name: 'Apartment lease', home: 'H1' }, { id: 'C2', name: 'Renters insurance', category: 'Insurance', counterparty: 'Acme', end: '2027-04-01', home: '' }],
   book: [{ id: 'P1', name: 'Pat Lee' }, { id: 'P2', name: 'Kim Diaz' }] };
 

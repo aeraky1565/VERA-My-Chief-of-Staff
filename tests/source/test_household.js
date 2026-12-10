@@ -7,7 +7,7 @@
 //  - countdowns, the 12-month re-check, ⭐ lines, search, suggestions, the Contracts link;
 //  - the screen at phone and computer width: emergency card, tiles or list, masked values, copy,
 //    the edit sheet's switches, Still right, suggestions, the Contracts chip, the sitter guide,
-//    no Print button. Invented lines.
+//    the two print buttons (test_household_print.js has the rest). Invented lines.
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const REPO = path.join(__dirname, '..', '..');
 const ROOT = process.env.VERA_ROOT || REPO;
@@ -140,7 +140,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check('…opens Finances › Contracts', (await page.evaluate(() => window.__nav)).includes('finances:contracts'));
     await page.click('#hh .hh-to-guide'); await page.waitForTimeout(40);
     check('the sitter guide button opens the guide', (await page.evaluate(() => window.__nav)).includes('sub:guide'));
-    check('no Print button', !/Print/.test(txt));
+    check('printing: a fridge sheet and a full copy (#271)', /🧲 Fridge sheet/.test(txt) && /📄 Full copy/.test(txt));
     const sugg = await page.$$eval('#hh .hh-sug', ns => ns.map(n => n.innerText));
     check('suggestions for what’s missing', sugg.includes('＋ Gas shut-off') && !sugg.includes('＋ Wi-Fi password'), sugg.join());
     // the edit sheet

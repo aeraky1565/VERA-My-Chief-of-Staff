@@ -189,6 +189,12 @@ Home Front › House › Household is the `HouseholdInfo` tab: Section, Subsecti
 
 The screen has search (labels, values, notes, section names; never a private value), section tiles on a phone and a section list on a computer, 📋 copy on every line, countdowns for date values ("Lease ends · in 7 months"), and a **re-check** chip on a section nothing has changed in for 12 months; **Still right ✓** (`household_section_checked`) stamps today on that section's lines. Tap a line to edit it in a sheet with the ⭐ and Private switches. A dismissable row suggests common lines you don't have yet (Wi-Fi password, gas shut-off, trash day, vet…). A subsection whose lines name an active contract's company (or whose name matches it) links to Finances › Contracts ("Renews in 23 d · in Contracts"). The Print button is gone: the **🧾 Sitter guide** (Hosting) prints, copies and downloads a guide made from these lines.
 
+### Printing the cheat sheet
+
+- **🧲 Fridge sheet:** one page for the fridge: who to call, nearby help, shut-offs, the guest Wi-Fi as a QR code to scan, and around the house (trash days come from your home in Homes). Private numbers and health details never go on it. A line you haven't filled in leaves its space blank, so the page always looks the same. When something on it changes, the cheat sheet tells you it's out of date, with **Reprint**.
+- **📄 Full copy:** everything, with every number shown. Tick "I understand" first, and keep it somewhere safe.
+- VERA suggests lines most homes need (nearest ER, Poison Control, fire extinguisher…), and blocks for kids, pets and sitter notes when they apply.
+
 ### Homes
 
 **Household › Homes**, next to the cheat sheet: a profile for each property. One is your **main residence**, where you live now; others can be a second home, a rental you own, a shared home, one you're buying, or past homes (kept).

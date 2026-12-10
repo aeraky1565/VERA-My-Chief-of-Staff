@@ -28,11 +28,25 @@ const CONTROLS = [
   ['the edit sheet loses the section', swapIn(FULL, "if(s)r=Object.assign({section:s.section,subsection:(ss&&ss.subsection)||''},r);", '')],
   ['the Contracts chip goes nowhere', swapIn(FULL, "if(onOpenTab)onOpenTab('finances','contracts');", '')],
   ['the sections aren’t a list on a computer', swapIn(['docs/index.html'], ".hh-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; }", ".hh-body { display: flex; }")],
+  // #271 part 2: the print views (test_household_print.js)
+  ['the fridge sheet shows a private value', swapIn(FULL, "var ok=function(r){return !hhIsPrivate_(r)&&", "var ok=function(r){return true&&"), 'test_household_print.js'],
+  ['the fridge sheet shows health lines', swapIn(FULL, "&&!/medical|health|allerg|medication|doctor|insurance/i.test(r.section+' '+r.subsection);};", ";};"), 'test_household_print.js'],
+  ['an empty line prints its label', swapIn(FULL, "'<div class=\"ln'+(l[1]?'':' gap')", "'<div class=\"ln'+''"), 'test_household_print.js'],
+  ['the boxes grow and shrink', swapIn(FULL, "grid-template-rows:3.0in 2.9in 2.05in", "grid-template-rows:auto auto auto"), 'test_household_print.js'],
+  ['the Wi-Fi code isn’t escaped', swapIn(FULL, "return String(x||'').replace(/([\\\\;,:\"])/g,'\\\\$1');", "return String(x||'');"), 'test_household_print.js'],
+  ['the home network goes on the fridge', swapIn(FULL, "gs=rows.filter(function(r){return /guest.*(network|wi-?fi|ssid)/i.test(r.label);})[0]", "gs=rows.filter(function(r){return /network/i.test(r.label);})[0]"), 'test_household_print.js'],
+  ['the trash line ignores Homes', swapIn(FULL, "if(d[0]==='Trash & recycling'&&trashLine)v=trashLine;", ""), 'test_household_print.js'],
+  ['no Welcome with a nickname', swapIn(FULL, "(m.nick?'Welcome to '+hhEsc_(m.nick):'🏡 Our home')", "'🏡 Our home'"), 'test_household_print.js'],
+  ['the full copy prints without I understand', swapIn(FULL, "className:'btn btn-primary hh-full-go',disabled:!printAsk.ok,", "className:'btn btn-primary hh-full-go',disabled:false,"), 'test_household_print.js'],
+  ['no out-of-date notice', swapIn(FULL, "printedSig&&fridge&&printedSig!==hhFridgeSig_(fridge)&&", "false&&"), 'test_household_print.js'],
+  ['the person filter shows everyone', swapIn(FULL, "return !m||people.indexOf(m[1])===-1||m[1]===who;", "return true;"), 'test_household_print.js'],
+  ['a folded section still shows', swapIn(FULL, "!fold[s.section]&&(s.subsections||[]).map(", "(s.subsections||[]).map("), 'test_household_print.js'],
+  ['Poison Control starts empty', swapIn(FULL, "label:g.label,value:g.value||'',notes:''", "label:g.label,value:'',notes:''"), 'test_household_print.js'],
 ];
 const T = 'test_household.js';
 let allBit = true;
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
-CONTROLS.forEach(([name, mut]) => {
+CONTROLS.forEach(([name, mut, test]) => {
   fs.rmSync(OUT, { recursive: true, force: true });
   let patch; try { patch = mut(BASE); } catch (e) { console.log('\n=== CONTROL: ' + name + '\n  !! MUTATION THREW: ' + e.message); allBit = false; return; }
   const ui = Object.keys(patch).some(f => f.startsWith('docs/'));
@@ -40,7 +54,7 @@ CONTROLS.forEach(([name, mut]) => {
   const files = Object.assign({}, BASE, patch);
   Object.keys(files).forEach(f => { const d = path.join(OUT, f); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, files[f]); });
   fs.readdirSync(path.join(SRC_DIR, 'docs')).forEach(f => { const s = path.join(SRC_DIR, 'docs', f), d = path.join(OUT, 'docs', f); if (!fs.existsSync(d) && fs.statSync(s).isFile()) fs.copyFileSync(s, d); });
-  const r = cp.spawnSync('node', [T], { cwd: __dirname, encoding: 'utf8', timeout: 600000, env: Object.assign({}, process.env, { VERA_ROOT: OUT, VERA_CTL_FAST: '1' }) });
+  const r = cp.spawnSync('node', [test || T], { cwd: __dirname, encoding: 'utf8', timeout: 600000, env: Object.assign({}, process.env, { VERA_ROOT: OUT, VERA_CTL_FAST: '1' }) });
   const out = (r.stdout || '') + (r.stderr || '');
   const fails = (out.match(/^  FAIL .*$/gm) || []).length;
   console.log('\n=== CONTROL: ' + name);
