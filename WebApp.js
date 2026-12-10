@@ -202,6 +202,7 @@ function doGet(e) {
       case 'drive_setup':             return jsonOut_(webDriveSetup_());               // DriveSave.js — make the upload folders (owner)
       case 'ar_spot_photo':           return jsonOut_(webArSpotPhoto_(e.parameter));   // AirportRide.js — the photo of where you parked
       case 'subscriptions':           return jsonOut_(webGetSubscriptions_()); // Subscriptions.js — Home Front › Subscriptions: costs, card credits, Verizon perks, end dates
+      case 'homes':                   return jsonOut_(hmForViewer_(webGetHomes_())); // Homes.js — Household › Homes (#271): a profile per property
       case 'eyes':                    return jsonOut_(webGetEyes_()); // Eyes.js — Health › Care › Eyes: glasses and contacts prescriptions, usual brands, orders, supply
       case 'eye_photo':               return jsonOut_(webEyePhoto_(e));
       case 'coverage':                return jsonOut_(webGetCoverage_()); // Coverage.js — Health › Care › Coverage: cards (from the cheat sheet), covered, FSA questions, perks
@@ -852,6 +853,14 @@ function doPost(e) {
       case 'eye_order_log':              return jsonOut_(webEyeOrderLog_(body));
       case 'eye_order_delete':           return jsonOut_(webEyeOrderDelete_(body));
       case 'eye_order_received':         return jsonOut_(webEyeOrderReceived_(body));
+      case 'home_save':                  return jsonOut_(peopleOwnerOnly_() || webHomeSave_(body));          // Homes.js (#271)
+      case 'home_make_main':             return jsonOut_(peopleOwnerOnly_() || webHomeMakeMain_(body));
+      case 'home_delete':                return jsonOut_(peopleOwnerOnly_() || webHomeDelete_(body));
+      case 'home_person':                return jsonOut_(peopleOwnerOnly_() || webHomePerson_(body));
+      case 'home_contract':              return jsonOut_(peopleOwnerOnly_() || webHomeContract_(body));
+      case 'home_trash_save':            return jsonOut_(peopleOwnerOnly_() || webHomeTrashSave_(body));
+      case 'home_trash_link':            return jsonOut_(peopleOwnerOnly_() || webHomeTrashLink_(body));
+      case 'home_setup':                 return jsonOut_(peopleOwnerOnly_() || webHomeSetup_(body));
       case 'bills_schedule_save':        return jsonOut_(webSaveBillSchedule_(body));
       case 'bills_schedule_account':     return jsonOut_(webSaveBillAccount_(body));
       case 'bills_schedule_migrate':     return jsonOut_(webMigrateBillSchedule_(body));
@@ -1551,6 +1560,7 @@ function webCompleteTask_(id) {
   if (typeof tlTaskDone_ === 'function' && notes.indexOf('VERA trip list:') !== -1) { try { tlTaskDone_(notes); } catch (tlErr) { Logger.log('complete_task trip list: ' + tlErr.message); } }
   // Ticking a contacts change makes the next one, due a lens life from today (Eyes.js #270).
   if (typeof eySyncTasks_ === 'function' && notes.indexOf('VERA eyes:change|') !== -1) { try { eySyncTasks_(); } catch (eyErr) { Logger.log('complete_task eyes: ' + eyErr.message); } }
+  var homeTrash = typeof hmTrashAdjust_ === 'function' && notes.indexOf('VERA home trash:') !== -1;
 
   const isRecurring = recurringVal !== '' &&
     recurringVal.toLowerCase() !== 'no' &&
@@ -1590,7 +1600,9 @@ function webCompleteTask_(id) {
     return { ok: true, id: id, action: 'completed', flag: flag };
   }
 
-  const nextDateStr = Utilities.formatDate(nextDate, tz, 'yyyy-MM-dd');
+  var nextDateStr = Utilities.formatDate(nextDate, tz, 'yyyy-MM-dd');
+  // A home's trash Task: its holiday rule and Skip while away (Homes.js #271).
+  if (homeTrash) { try { nextDateStr = hmTrashAdjust_(notes, nextDateStr); } catch (hmErr) { Logger.log('complete_task trash: ' + hmErr.message); } }
   const todayStr    = Utilities.formatDate(today,    tz, 'yyyy-MM-dd');
   const dateKey     = Utilities.formatDate(today,    tz, 'yyyyMMdd');
 

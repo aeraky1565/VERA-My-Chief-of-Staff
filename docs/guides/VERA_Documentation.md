@@ -189,6 +189,16 @@ Home Front › House › Household is the `HouseholdInfo` tab: Section, Subsecti
 
 The screen has search (labels, values, notes, section names; never a private value), section tiles on a phone and a section list on a computer, 📋 copy on every line, countdowns for date values ("Lease ends · in 7 months"), and a **re-check** chip on a section nothing has changed in for 12 months; **Still right ✓** (`household_section_checked`) stamps today on that section's lines. Tap a line to edit it in a sheet with the ⭐ and Private switches. A dismissable row suggests common lines you don't have yet (Wi-Fi password, gas shut-off, trash day, vet…). A subsection whose lines name an active contract's company (or whose name matches it) links to Finances › Contracts ("Renews in 23 d · in Contracts"). The Print button is gone: the **🧾 Sitter guide** (Hosting) prints, copies and downloads a guide made from these lines.
 
+### Homes
+
+**Household › Homes**, next to the cheat sheet: a profile for each property. One is your **main residence**, where you live now; others can be a second home, a rental you own, a shared home, one you're buying, or past homes (kept).
+
+- **Getting started:** VERA offers to set up your main residence from what it already knows: your address, your lease and the trash Tasks you made. Tap **Make it the main residence**: your lease and Tasks are linked, nothing is made twice.
+- **Contracts** and **People** are linked, not copied: pick a lease or policy from Finances › Contracts, and a landlord or caretaker from People with their role.
+- **Trash:** set the pickup days, when bins go out, and what happens on holidays (skipped, a day later, or no change). For your main residence VERA keeps one repeating Task the evening before each pickup. Tasks you made yourself can be linked instead. **Skip while away** leaves them out while Away mode is on.
+- **Make this the main residence** when you move: the old home becomes a past home, and the weather and home address follow the new one.
+- When your lease ends and nothing's been updated, VERA adds a Task asking whether you renewed, went month to month, or are moving.
+
 ### Warranties & Service (`HomeSteward.js`, `HomestewardView`)
 
 Home Front › House › Warranties & Service reads the `Home Items` tab (`homesteward`), which gains two columns after Notes, named the first time a link is saved: **`Receipt`** and **`Manual`** (http(s) links, set from **＋ Links** on a card or when adding an item; `home_item_links`). The screen opens on three counters (Overdue, Due ≤ 14 d, Warranty ending), then the items in the order they need you: overdue service, service due within 14 days, a warranty ending within 60 days; everything else folds under **Later**. A card shows the interval and dates, a meter of how much of the warranty is used, **✓ Done today** (records the service and schedules the next, as before), **Snooze 1 wk** where something is due (`home_item_snooze`: Next Service a week from today), and the 📎 Receipt / 📘 Manual buttons.

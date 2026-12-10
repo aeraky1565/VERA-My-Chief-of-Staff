@@ -50,6 +50,7 @@ function nightlySteps_() {
     S('checkGymSessions_', 1, function() { checkGymSessions_(); }),
     S('checkRefills_', 1, function() { checkRefills_(); }),
     S('checkEyes_', 1, function() { checkEyes_(); }),
+    S('hmCheckHomes_', 1, function() { hmCheckHomes_(); }),
     S('checkHealthAppointments_', 1, function() { checkHealthAppointments_(); }),
     S('syncCalendarBirthdaysToImportantDates_', 1, function() { syncCalendarBirthdaysToImportantDates_(); }),
     S('syncImportantDatesToCalendar_', 1, function() { syncImportantDatesToCalendar_(); }),

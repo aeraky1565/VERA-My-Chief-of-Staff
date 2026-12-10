@@ -1,0 +1,109 @@
+// Household › Homes (HomesView, #271 part 1) in the full dashboard at phone and desktop width, on invented
+// data: the Cheat sheet | Homes switch; the first home from what VERA knows; the list (main first, past folded);
+// a profile's Overview, Trash (found Tasks to link, the pickup days, the holiday rule, the linked Tasks and the
+// lease), Contracts and People linked from their tabs; Make this the main residence; what Victoria sees; no
+// sideways scroll. All invented.
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const REPO = path.join(__dirname, '..', '..');
+const ROOT = process.env.VERA_PAGES_ROOT || process.env.VERA_ROOT || REPO;
+let pass = 0, fail = 0;
+const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (d !== undefined ? '  — ' + d : '')));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const APP = fs.readFileSync(path.join(ROOT, 'docs/app.js'), 'utf8');
+console.log('\nwhere it lives');
+check('Household shows the cheat sheet and Homes beside it', /React\.createElement\(HouseholdHomes,\{apiUrl:apiUrl,apiToken:apiToken,onPick:setSub,onOpenTab:onOpenTab\}\)/.test(APP) && /\[\['sheet','📋 Cheat sheet'\],\['homes','🏠 Homes'\]\]/.test(APP));
+
+const EMPTY = { ok: true, today: '2026-12-10', homes: [], contracts: [], book: [], holidays: ['New Year’s Day', 'Labor Day', 'Christmas'],
+  suggest: { address: '12 Elm Ct, Springfield, VA', lease: { id: 'C1', name: 'Apartment lease', start: '2026-04-01', end: '2027-03-31', counterparty: 'Pat Lee' },
+    streams: [{ stream: 'Trash', days: 'Mon, Thu' }, { stream: 'Recycling', days: 'Wed' }], rule: 'skip', holidays: ['Labor Day', 'Christmas'] } };
+const TRASH = { streams: [{ stream: 'Trash', days: [1, 4] }, { stream: 'Recycling', days: [3] }], binsOut: '8 PM', rule: 'skip', holidays: ['Labor Day', 'Christmas'], skipAway: false };
+const MAIN = { id: 'H1', name: 'Elm Court', nickname: 'The Mews', kind: 'main', how: 'Renting', address: '12 Elm Ct, Springfield, VA', since: '2026-04-01', until: '', victoria: true, weather: false,
+  people: [{ personId: 'P1', name: 'Pat Lee', role: 'Landlord', phone: '555-0101', email: '' }], contracts: [{ id: 'C1', name: 'Apartment lease', counterparty: 'Pat Lee', start: '2026-04-01', end: '2027-03-31', notice: '90', home: 'H1' }],
+  lease: { id: 'C1', name: 'Apartment lease', end: '2027-03-31' }, trash: TRASH,
+  linked: [{ id: 'T1', task: 'Take Out Trash', due: '2026-12-13', recurring: 'Every Sunday' }], found: [{ id: 'T2', task: 'Take Out Recycling', night: 2, tag: 'x' }, { id: 'T3', task: 'Take Out Trash', night: 3, tag: 'y' }] };
+const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
+  homes: [MAIN, { id: 'H2', name: 'Beach house', nickname: 'The Salty Dune', kind: 'second', how: 'Own', address: '9 Dune Way, Nags Head, NC', victoria: false, weather: true, people: [], contracts: [], lease: null,
+      trash: { streams: [{ stream: 'Trash', days: [2] }], rule: 'none', holidays: [] }, linked: [], found: [] },
+    { id: 'H0', name: 'Old flat', kind: 'past', how: 'Renting', address: '3 Pine St', since: '2024-01-01', until: '2026-03-31', people: [], contracts: [], trash: { streams: [] }, linked: [], found: [] }],
+  contracts: [{ id: 'C1', name: 'Apartment lease', home: 'H1' }, { id: 'C2', name: 'Renters insurance', category: 'Insurance', counterparty: 'Acme', end: '2027-04-01', home: '' }],
+  book: [{ id: 'P1', name: 'Pat Lee' }, { id: 'P2', name: 'Kim Diaz' }] };
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  for (const width of [390, 1280]) {
+    const L = 'full ' + width; console.log('\n' + L);
+    const page = await browser.newPage({ viewport: { width, height: 1000 } });
+    const errs = []; page.on('pageerror', e => errs.push(e.message));
+    page.on('dialog', dl => dl.accept());
+    await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => typeof HomesView === 'function', null, { timeout: 15000 }).catch(() => {});
+    const mount = async (data) => { await page.evaluate(({ data }) => {
+      window.__posts = []; window.__data = data;
+      window.apiGet = (u, t, p) => Promise.resolve(JSON.parse(JSON.stringify(p.action === 'homes' ? window.__data : { ok: false })));
+      window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(b.action === 'home_setup' ? { ok: true, id: 'H1', linked: 3, made: 0 } : b.action === 'home_trash_link' ? { ok: true, linked: 2 } : b.action === 'home_trash_save' ? { ok: true, made: 1, ended: 0 } : { ok: true, id: 'H9' }); };
+      document.querySelectorAll('#hmprobe').forEach(n => n.remove());
+      const host = document.createElement('div'); host.id = 'hmprobe'; host.style.padding = '0 12px'; document.body.prepend(host);
+      ReactDOM.createRoot(host).render(React.createElement(HomesView, { apiUrl: 'https://vera.test/exec', apiToken: 't' }));
+    }, { data }); await wait(350); };
+    const txt = s => page.$eval('#hmprobe ' + s, n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+    const click = s => page.$eval('#hmprobe ' + s, n => n.click());
+    const last = () => page.evaluate(() => window.__posts.slice(-1)[0] || {});
+    const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+
+    await mount(EMPTY);
+    const su = await txt('.hm-setup');
+    check(L + ': no homes: set up the main residence from what VERA found (address, lease, your trash Tasks)', /Set up where you live/.test(su) && /Apartment lease/.test(su) && /Pat Lee · ends Mar 31, 2027/.test(su) && /Trash Mon, Thu · Recycling Wed · linked, not made again · holidays skipped/.test(su)
+      && (await page.$eval('#hmprobe input[aria-label="Address"]', n => n.value)) === '12 Elm Ct, Springfield, VA', su);
+    await page.fill('#hmprobe input[aria-label="Nickname (optional)"]', 'The Mews'); await click('.hm-setup-go'); await wait(200);
+    const sp = await last();
+    check(L + ': Make it the main residence sends the lease, the days as weekdays, the rule and Link', sp.action === 'home_setup' && sp.nickname === 'The Mews' && sp.leaseId === 'C1' && JSON.stringify(sp.streams) === '[{"stream":"Trash","days":[1,4]},{"stream":"Recycling","days":[3]}]' && sp.rule === 'skip' && sp.link === true, JSON.stringify(sp));
+
+    await mount(FULL);
+    const cards = await page.$$eval('#hmprobe .hm-home', ns => ns.map(n => n.innerText.split('\n')[0]));
+    check(L + ': the list: main first with its nickname, then other homes; past homes folded', /The Mews · Elm Court/.test(cards[0]) && /The Salty Dune · Beach house/.test(cards[1]) && cards.length === 2 && /Past homes · 1/.test(await txt('.hm-past')), JSON.stringify(cards));
+    check(L + ': kinds as pills', /Main residence/.test(await txt('.hm-main')) && /Second home/.test(await txt('.hm-home:nth-child(2)')));
+    check(L + ': no sideways scroll (list)', await noScroll());
+    await page.$$eval('#hmprobe .hm-open', ns => ns[0].click()); await wait(150);
+    const ov = await txt('.hm-over');
+    check(L + ': Overview: how it’s yours, since, the contract with notice, the landlord from People', /How it’s yours Renting/.test(ov) && /Since Apr 1, 2026/.test(ov) && /Apartment lease: ends Mar 31, 2027 · 90 days’ notice/.test(ov) && /Pat Lee \(Landlord\)/.test(ov), ov);
+    await click('.hm-tab-trash'); await wait(120);
+    check(L + ': Trash: the Tasks found by hand, to link', /Found 2 trash Tasks you made earlier/.test(await txt('.hm-found')) && /Take Out Recycling \(Tue\)/.test(await txt('.hm-found')));
+    await click('.hm-trash-link'); await wait(150);
+    check(L + ': Link them sends the home', JSON.stringify(await last()) === '{"action":"home_trash_link","home":"H1"}' && /Linked 2 Tasks to Elm Court/.test(await txt('.hm-msg')));
+    const tr = await txt('.hm-trash');
+    check(L + ': the schedule: each stream’s days, the holiday rule (Skipped) and its holidays', /Trash Mon & Thu/.test(tr) && /Recycling Wed/.test(tr) && /Yard waste no pickup/.test(tr) && /no pickup that day, no makeup day/.test(tr)
+      && (await page.$eval('#hmprobe .hm-rule-skip', n => n.getAttribute('aria-pressed'))) === 'true' && JSON.stringify(await page.$$eval('#hmprobe .hm-hol[aria-pressed="true"]', ns => ns.map(n => n.innerText))) === '["Labor Day","Christmas"]', tr);
+    check(L + ': nothing changed → Save is off', await page.$eval('#hmprobe .hm-trash-save', n => n.disabled));
+    await click('.hm-day-Yardwaste-5'); await click('.hm-rule-shift'); await click('.hm-trash-save'); await wait(150);
+    const ts = await last();
+    check(L + ': adding yard waste on Friday and “a day later” saves the schedule', ts.action === 'home_trash_save' && ts.home === 'H1' && JSON.stringify(ts.streams[2]) === '{"stream":"Yard waste","days":[5]}' && ts.rule === 'shift' && JSON.stringify(ts.holidays) === '["Labor Day","Christmas"]' && /Saved: 1 Task made/.test(await txt('.hm-msg')), JSON.stringify(ts));
+    const lk = await txt('.hm-linked');
+    check(L + ': Linked Tasks: each one, and they run until the lease ends; renewal and lease end explained', /Take Out Trash Every Sunday · next due Dec 13, 2026/.test(lk) && /Runs until Mar 31, 2027 · the end of the Apartment lease/.test(lk) && /renewed, month to month, or moving\?/.test(lk), lk);
+    check(L + ': no sideways scroll (trash)', await noScroll());
+    await click('.hm-tab-contracts'); await wait(100); await click('.hm-link-open'); await wait(100);
+    check(L + ': Contracts: the linked lease, and the ones not linked yet to pick', /Apartment lease Pat Lee · Apr 1, 2026 → Mar 31, 2027 · 90 days’ notice/.test(await txt('.hm-contracts')) && /Renters insurance Insurance · Acme · to Apr 1, 2027/.test(await txt('.hm-contracts')));
+    await click('.hm-contracts .hm-link'); await wait(120);
+    check(L + ': Link sends the contract and the home', JSON.stringify(await last()) === '{"action":"home_contract","id":"C2","home":"H1"}');
+    await click('.hm-tab-people'); await wait(100); await click('.hm-person-open'); await wait(100);
+    check(L + ': People: the linked landlord; the picker offers only people not linked yet', /Pat Lee · Landlord 555-0101/.test(await txt('.hm-people')) && JSON.stringify(await page.$$eval('#hmprobe select[aria-label="Person"] option', ns => ns.map(n => n.innerText))) === '["Pick from People…","Kim Diaz"]');
+    await page.selectOption('#hmprobe select[aria-label="Person"]', 'P2'); await page.$$eval('#hmprobe .hm-role', ns => ns.find(n => n.innerText === 'Caretaker').click()); await click('.hm-person-save'); await wait(120);
+    check(L + ': Link sends the person and role', JSON.stringify(await last()) === '{"action":"home_person","home":"H1","personId":"P2","role":"Caretaker"}');
+    await click('.hm-back'); await wait(100); await page.$$eval('#hmprobe .hm-open', ns => ns[1].click()); await wait(120);
+    check(L + ': a second home’s trash is kept for reference', (await click('.hm-tab-trash'), await wait(100), /kept for reference/.test(await txt('.hm-trash'))) && (await page.$('#hmprobe .hm-linked')) === null);
+    await click('.hm-tab-over'); await wait(80); await click('.hm-make-main'); await wait(150);
+    check(L + ': Make this the main residence (after asking) sends the home', JSON.stringify(await last()) === '{"action":"home_make_main","id":"H2"}' && /Beach house is now the main residence/.test(await txt('.hm-msg')));
+    await click('.hm-back'); await wait(80); await click('.hm-add'); await wait(80);
+    await page.fill('#hmprobe .hm-form input[aria-label="Name"]', 'Oak Street'); await click('.hm-kp-rental'); await click('.hm-vic'); await click('.hm-save'); await wait(150);
+    check(L + ': Add a home: name, kind, Victoria sees it', (o => o.action === 'home_save' && o.name === 'Oak Street' && o.kind === 'rental' && o.victoria === 'true')(await last()), JSON.stringify(await last()));
+    await mount(Object.assign({}, FULL, { viewer: 'victoria', homes: [MAIN], book: [], contracts: [] }));
+    await page.$$eval('#hmprobe .hm-open', ns => ns[0].click()); await wait(120);
+    check(L + ': Victoria: no Add, no Settings, no linking; she still sees the schedule', (await page.$('#hmprobe .hm-tab-set')) === null && (await click('.hm-tab-trash'), await wait(80), (await page.$('#hmprobe .hm-trash-save')) === null && (await page.$('#hmprobe .hm-found')) === null) && /Trash Mon & Thu/.test(await txt('.hm-trash')));
+    check(L + ': buttons are big enough to tap', await page.$$eval('#hmprobe button', ns => ns.every(n => n.getBoundingClientRect().height >= 36)));
+    check(L + ': no page errors', errs.length === 0, errs.join(' | '));
+    await page.close();
+  }
+  await browser.close();
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
