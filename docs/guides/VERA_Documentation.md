@@ -260,8 +260,8 @@ The Chores tab gains `Owner` (Ahmed / Victoria / Either) and `Checked By` (from 
 
 - **Add a prescription:** pick Glasses or Contacts, then **Take a photo** or **Upload a file** (a photo or the PDF from the eye doctor). VERA reads the numbers in. Anything it wasn't sure of is marked: check it against the photo. Then **Save with the photo** (kept in a private VERA folder in your Drive) or **Save without the photo** (just the numbers). The new one becomes current, and the old one moves to History.
 - **The cards** show the prescription, when it expires, the photo, and **Copy for an online order**.
-- **Contacts:** log each order under Buying (boxes per eye) and set the usual contacts' days per pack (e.g. 90). VERA then shows how many days are left and when to reorder, with a **Reorder** link to your usual store.
-- **Eye exam:** comes from Appointments. **Book it** adds a call Task.
+- **Contacts:** set the usual contacts' lenses per pack (e.g. 6) and how long each lens lasts (a month, 2 weeks or a day) under Buying, and log each order with its boxes per eye. The count starts the day the order **arrives**: tap **They arrived today**. VERA counts in pairs ("Pair 2 of 6"), makes a "Change contacts" Task for each change (due a month after you ticked the last one), and a reorder Task and Flag a month before they run out: two months if your prescription expires first, so you can book the exam. When your next prescription is due soon after, it tells you how many pairs get you there. A **Reorder** link opens your usual store.
+- **Eye exam:** comes from Appointments. **Book it** adds a call Task; VERA adds one itself 2 months before your prescription expires if no exam is on the calendar. After the exam, a Task to order contacts on the new prescription follows.
 - **Reminders:** a flag 45 days before a prescription expires, and when contacts have 3 weeks left.
 
 ### Prescriptions: refilled today, refill flags, her lite Today (`Rx.js`, `PrescriptionsTab`)

@@ -466,16 +466,19 @@ Routes: GET `coverage`; POST `coverage_read_docs`, `perk_save`, `perk_delete` (o
 **Health › Care › Eyes** (lite: Family › Eyes). For each person (the owner, Config `eyes_people`, and anyone in the rows):
 
 - **Glasses** and **Contacts** cards: the Rx grid (SPH/CYL/AXIS/ADD, or PWR/CYL/AXIS), PD or BC · DIA, the lens, the exam and doctor, an expiry pill, **See the photo**, and **Copy for an online order**.
-- **Contacts supply**: the last contacts order (boxes per eye) × the usual contacts' days per pack, the days left, **Reorder by** (14 days before) and **Reorder** (the usual store's link).
+- **Contacts supply** (#270), in pairs (one lens per eye), counted from the day the order **arrived** (Eye Orders › Received; an order shows **On the way** until **They arrived today**). Each order is its own size: boxes per eye × the usual contacts' lenses per pack (1 box of 6 = 6 pairs, 2 = 12, 3 = 18). It shows **Pair N of M**, a strip of the pairs, the next change, the days left, the run-out date and the reorder date; a box that arrives while lenses are in use waits for them to run out. **Reorder** opens the usual store's link.
+  - **Change Tasks:** "Change contacts · pair N of M", due one lens life (a calendar month, 2 weeks; dailies have none) after the previous one was ticked; until it's ticked it's overdue and every later date waits. Ticking one makes the next straight away (`webCompleteTask_` → `eySyncTasks_`).
+  - **Reorder:** a Task and a Flag 1 month before the last pair ends, or 2 months when the prescription expires first ("Book eye exam, then reorder contacts"). The Flag goes High 2 weeks before they run out; both stop once the next order is logged. When the next prescription is due soon after, it says how many pairs bridge to it.
+  - **The next prescription:** 2 months before the prescription expires, with no exam on the calendar, Appointments' "Call … to book" Task. Once the exam is on the calendar, the final prescription is expected about 20 days later and "Order contacts on the new prescription · 12 months" is due a week after that.
 - **Eye exam**: read from Appointments (`DR: <person> - Eye Exam` events); **Book it** uses Appointments' `appt_book` (a call Task).
 - **＋ Add a prescription**: Glasses or Contacts, then **Take a photo** or **Upload a file** (an image or PDF). The page sizes a photo to 1600 px; `eye_read` sends it to Claude, which fills the numbers and lists what it wasn't sure of; those are marked until you type over them (`eyRxClean_` also marks off-step powers, an axis outside 0–180, an odd PD, BC or DIA). **Save with the photo** keeps the photo in the Drive folder "VERA Eye Prescriptions" (it needs the `drive.file` permission granted) and the row in **Eye Rx**; **Save without the photo** keeps just the numbers, the photo having only filled them in; the newest exam is the current one and the rest are **History**. Expiry, when not written: glasses 2 years, contacts 1 year from the exam.
-- **Buying**: **Eye Usual** (what, brand, pack, days per pack, store, link, price) and **Eye Orders** (date, what, boxes per eye, store, cost, paid with).
+- **Buying**: **Eye Usual** (what, brand, lenses per pack, each lens lasts: a month / 2 weeks / a day, store, link, price) and **Eye Orders** (date, what, boxes per eye, store, cost, paid with, notes, received).
 
 Photos (and Notes pictures) are saved with the Drive service under the narrow `drive.file` permission (`DriveSave.js`): VERA can make and read back only its own folders and files. The people are the household from the cheat sheet (as Coverage reads it), plus Config `owner_name` when set and `eyes_people`.
 
-Nightly `checkEyes_`: a flag 45 days before a prescription expires (High once expired), and one when contacts have 21 days or fewer left. Each flag closes itself.
+Nightly `checkEyes_`: a flag 45 days before a prescription expires (High once expired), the reorder flag above, and "Did your contacts arrive?" 14 days after ordering with nothing marked received. Each flag closes itself. It also makes the Tasks above (`eySyncTasks_`), each once: they're tagged `VERA eyes:change|…`, `VERA eyes:reorder|…`, `VERA eyes:neworder|…` in their notes.
 
-Routes: GET `eyes`, `eye_photo`; POST `eye_read`, `eye_save`, `eye_delete`, `eye_usual_save`, `eye_usual_delete`, `eye_order_log`, `eye_order_delete` (both of you).
+Routes: GET `eyes`, `eye_photo`; POST `eye_read`, `eye_save`, `eye_delete`, `eye_usual_save`, `eye_usual_delete`, `eye_order_log`, `eye_order_delete`, `eye_order_received` (both of you).
 
 ### Signal Learning & Noise Filtering (`SignalLearning.js`)
 

@@ -851,6 +851,7 @@ function doPost(e) {
       case 'eye_usual_delete':           return jsonOut_(webEyeUsualDelete_(body));
       case 'eye_order_log':              return jsonOut_(webEyeOrderLog_(body));
       case 'eye_order_delete':           return jsonOut_(webEyeOrderDelete_(body));
+      case 'eye_order_received':         return jsonOut_(webEyeOrderReceived_(body));
       case 'bills_schedule_save':        return jsonOut_(webSaveBillSchedule_(body));
       case 'bills_schedule_account':     return jsonOut_(webSaveBillAccount_(body));
       case 'bills_schedule_migrate':     return jsonOut_(webMigrateBillSchedule_(body));
@@ -1548,6 +1549,8 @@ function webCompleteTask_(id) {
   const notes        = String(rowData[6] || '').trim();
   // A Task mirrored from a trip list item ticks the item too (TripList.js).
   if (typeof tlTaskDone_ === 'function' && notes.indexOf('VERA trip list:') !== -1) { try { tlTaskDone_(notes); } catch (tlErr) { Logger.log('complete_task trip list: ' + tlErr.message); } }
+  // Ticking a contacts change makes the next one, due a lens life from today (Eyes.js #270).
+  if (typeof eySyncTasks_ === 'function' && notes.indexOf('VERA eyes:change|') !== -1) { try { eySyncTasks_(); } catch (eyErr) { Logger.log('complete_task eyes: ' + eyErr.message); } }
 
   const isRecurring = recurringVal !== '' &&
     recurringVal.toLowerCase() !== 'no' &&

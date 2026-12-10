@@ -24,9 +24,13 @@ const EYES = { ok: true, today: '2026-11-20', people: ['Pat', 'Sam'],
     { id: 'C1', person: 'Pat', kind: 'contacts', exam: '2025-12-01', expires: '2026-12-30', doctor: 'Dr. Lee', odSph: '-2.25', osSph: '-2.00', bc: '8.6', dia: '14.5', lens: 'Acme Daily', wear: 'daily', photo: '', copy: 'OD -2.25 · OS -2.00 · BC 8.6 · DIA 14.5 · Acme Daily' },
     { id: 'G2', person: 'Sam', kind: 'glasses', exam: '2024-08-04', expires: '2026-08-04', odSph: '-4.75', osSph: '-5.00', osCyl: '-0.25', osAxis: '90', pd: '60', photo: '', copy: 'OD -4.75 · OS -5.00 -0.25 x90 · PD 60' }],
   history: [{ id: 'G0', person: 'Pat', kind: 'glasses', exam: '2023-02-01', odSph: '-2.00', osSph: '-2.00', photo: 'F0', copy: 'OD -2.00 · OS -2.00' }],
-  usual: [{ id: 'U1', person: 'Pat', what: 'Contacts', brand: 'Acme Daily', pack: '90', daysPerPack: '90', store: 'LensShop', link: 'https://shop.test/acme', price: '62' }],
-  orders: [{ id: 'O1', person: 'Pat', date: '2026-09-28', what: 'Contacts', boxes: '1', store: 'LensShop', cost: '124', paidWith: 'FSA' }],
-  supply: { Pat: { lastOrder: '2026-09-28', boxes: 1, lastsTo: '2026-12-27', daysLeft: 37, reorderBy: '2026-12-13', store: 'LensShop', link: 'https://shop.test/acme' }, Sam: null },
+  usual: [{ id: 'U1', person: 'Pat', what: 'Contacts', brand: 'Acme Monthly', lensesPerPack: '6', lensLife: 'month', store: 'LensShop', link: 'https://shop.test/acme', price: '62' }],
+  orders: [{ id: 'O2', person: 'Pat', date: '2026-11-15', what: 'Contacts', boxes: '2', store: 'LensShop', cost: '248', paidWith: 'FSA', received: '' },
+    { id: 'O1', person: 'Pat', date: '2026-09-28', what: 'Contacts', boxes: '1', store: 'LensShop', cost: '124', paidWith: 'FSA', received: '2026-10-05' }],
+  supply: { Pat: { pending: [{ id: 'O2', date: '2026-11-15', days: 5 }], store: 'LensShop', link: 'https://shop.test/acme', life: 'month', lensesPerPack: 6, orderId: 'O1', received: '2026-10-05', pairs: 6, pair: 2,
+    starts: ['2026-10-05', '2026-11-08'], nextChange: { k: 3, of: 6, due: '2026-12-08', overdue: false }, queued: 0, lastsTo: '2027-04-08', daysLeft: 139, ordered: true,
+    reorderOn: '2027-03-08', highOn: '2027-03-25', rxFirst: false, rxExpires: '2027-11-01', bridge: 0, bookExamOn: '2027-09-01', examOn: '2027-11-01', examBooked: false, rxReadyOn: '2027-11-21', newOrderOn: '2027-11-28' },
+    Sam: { pending: [{ id: 'O9', date: '2026-11-01', days: 19 }], store: '', link: '', life: 'month', lensesPerPack: 6, onWay: true } },
   exams: [{ person: 'Pat', type: 'Eye Exam', provider: 'Dr. Lee', lastVisit: '2025-12-01', nextDue: '2026-12-01', daysUntil: 11 }] };
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAA7oAQPn1x3sAAAAAElFTkSuQmCC';
 
@@ -68,7 +72,12 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4G
     const g = await txt('.ey-glasses');
     check(L + ': glasses: the Rx grid, PD, the exam, good-to pill', /SPH CYL AXIS ADD OD -2\.25 -0\.50 180 — OS -2\.00 -0\.75 170 —/.test(g) && /PD 63/.test(g) && /good to Mar 12, 2027/.test(g) && /Dr\. Lee/.test(g), g);
     const cc = await txt('.ey-contacts');
-    check(L + ': contacts: PWR, BC · DIA, the lens, expires soon, supply left and reorder by', /PWR CYL AXIS OD -2\.25/.test(cc) && /BC · DIA 8\.6 · 14\.5/.test(cc) && /Acme Daily · daily/.test(cc) && /expires in 40 days/.test(cc) && /about 37 days/.test(cc) && /Reorder by Dec 13, 2026/.test(cc), cc);
+    check(L + ': contacts: PWR, BC · DIA, the lens, expires soon', /PWR CYL AXIS OD -2\.25/.test(cc) && /BC · DIA 8\.6 · 14\.5/.test(cc) && /Acme Daily · daily/.test(cc) && /expires in 40 days/.test(cc), cc);
+    check(L + ': supply in pairs: pair 2 of 6, days left, the next change, when they arrived and run out', /Pair 2 of 6/.test(cc) && /about 139 days left/.test(cc) && /Next change Dec 8, 2026 · a Task/.test(cc) && /Arrived Oct 5, 2026/.test(cc) && /Run out Apr 8, 2027/.test(cc), cc);
+    check(L + ': the strip shows each pair: used, this one, to come', JSON.stringify(await page.$$eval('#eyprobe .ey-pair', ns => ns.map(n => n.className.replace('ey-pair', '').trim() || '-'))) === '["used","now","-","-","-","-"]');
+    check(L + ': the next order is logged, so the reorder says ordered; it waits on the way, and starts after these', /Reorder ordered ✓/.test(cc) && /On the way · ordered Nov 15, 2026\. It starts when these run out\./.test(cc) && /New prescription exam expected ≈ Nov 1, 2027 · book by Sep 1, 2027 → order ≈ Nov 28, 2027/.test(cc), cc);
+    await click('.ey-contacts .ey-received'); await wait(150);
+    check(L + ': They arrived today marks the order received', JSON.stringify(await last()) === '{"action":"eye_order_received","id":"O2"}' && /Marked received/.test(await txt('.ey-msg')));
     check(L + ': Reorder opens the usual store', (await page.$eval('#eyprobe .ey-reorder', n => n.getAttribute('href') + '|' + n.innerText)) === 'https://shop.test/acme|Reorder · LensShop');
     await page.$eval('#eyprobe .ey-glasses .ey-copy', n => n.click()); await wait(100);
     check(L + ': Copy for an online order', (await page.evaluate(() => window.__copied)) === EYES.current[0].copy && /Copied: OD -2\.25/.test(await txt('.ey-glasses')));
@@ -103,13 +112,13 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4G
     await page.$$eval('#eyprobe .ey-person', ns => ns.find(n => n.innerText.trim() === 'Pat').click()); await click('.ey-nav-hist'); await wait(120);
     check(L + ': History: the older glasses with its photo', /Glasses · Feb 1, 2023/.test(await txt('.ey-hist')) && /OD -2\.00 · OS -2\.00/.test(await txt('.ey-hist')));
     await click('.ey-nav-buy'); await wait(120);
-    check(L + ': Buying: the usual contacts and the order', /Contacts Acme Daily · 90-pack · 90 days a pack · LensShop · \$62/.test(await txt('.ey-usual')) && /Sep 28, 2026 · Contacts · 1 per eye LensShop · \$124 · FSA/.test(await txt('.ey-orders')));
+    check(L + ': Buying: the usual contacts (lenses a box, how long each lasts) and the orders, arrived or on the way', /Contacts Acme Monthly · 6 lenses a box · each lasts a month · LensShop · \$62/.test(await txt('.ey-usual')) && /Sep 28, 2026 · Contacts · 1 per eye arrived Oct 5, 2026 · LensShop · \$124 · FSA/.test(await txt('.ey-orders')) && /Nov 15, 2026 · Contacts · 2 per eye on the way · LensShop/.test(await txt('.ey-orders')), await txt('.ey-orders'));
     await click('.ey-order-add'); await wait(80);
-    await page.fill('#eyprobe .ey-order-form input[aria-label="Boxes per eye"]', '2'); await click('.ey-order-save'); await wait(150);
-    check(L + ': Log an order sends the person, today, the store from the usual item and boxes', (o => o.action === 'eye_order_log' && o.person === 'Pat' && o.date === '2026-11-20' && o.store === 'LensShop' && o.boxes === '2')(await last()), JSON.stringify(await last()));
+    await page.fill('#eyprobe .ey-order-form input[aria-label="Boxes per eye"]', '3'); await page.fill('#eyprobe .ey-order-form input[aria-label="Arrived (if it has)"]', '2026-11-20'); await click('.ey-order-save'); await wait(150);
+    check(L + ': Log an order sends the person, today, the store from the usual item, boxes (any number) and the day it arrived', (o => o.action === 'eye_order_log' && o.person === 'Pat' && o.date === '2026-11-20' && o.store === 'LensShop' && o.boxes === '3' && o.received === '2026-11-20')(await last()), JSON.stringify(await last()));
     await click('.ey-usual-add'); await wait(80);
-    await page.fill('#eyprobe .ey-usual-form input[aria-label="Brand"]', 'Drops Co'); await page.fill('#eyprobe .ey-usual-form input[aria-label="What"]', 'Drops'); await click('.ey-usual-save'); await wait(150);
-    check(L + ': Add a brand or store saves it for that person', (o => o.action === 'eye_usual_save' && o.person === 'Pat' && o.what === 'Drops' && o.brand === 'Drops Co')(await last()));
+    await page.fill('#eyprobe .ey-usual-form input[aria-label="Brand"]', 'Two Week Co'); await click('.ey-life-2weeks'); await click('.ey-usual-save'); await wait(150);
+    check(L + ': Add a brand or store saves it for that person: 6 lenses a pack, each lasting 2 weeks', (o => o.action === 'eye_usual_save' && o.person === 'Pat' && o.what === 'Contacts' && o.brand === 'Two Week Co' && o.lensesPerPack === '6' && o.lensLife === '2weeks')(await last()), JSON.stringify(await last()));
     await click('.ey-nav-now'); await wait(80);
     check(L + ': buttons are big enough to tap', await page.$$eval('#eyprobe button', ns => ns.every(n => n.getBoundingClientRect().height >= 36)));
     check(L + ': no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));

@@ -4454,10 +4454,11 @@ function CoverageTab(props){var h=React.createElement,C=CVC;
 // ---- /CoverageTab ----
 // ---- EyesTab (Health › Care › Eyes) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // Glasses and contacts prescriptions for each person: the current ones (Rx grid, expiry, the photo,
-// Copy for an online order), contacts supply from logged orders, the eye exam from Appointments with
+// Copy for an online order), contacts in pairs from the day they arrived (#270), the eye exam from Appointments with
 // Book it, Add a prescription from a photo or PDF (VERA reads it; unsure numbers are marked), the
 // history, and what each person buys and where.
 var EYC={card:'#0d1b3e',br:'#1e3060',deep:'#070f1e',line:'#1c2a48',txt:'#dde1f0',mute:'#8a9abf',soft:'#aab6d6',acc:'#8ab4f8',gold:'#d4b35a',ok:'#8fe3c4',warn:'#f6d27a',bad:'#ffb4a9'};
+var EY_LIFE_={month:'a month','2weeks':'2 weeks',day:'a day'};
 var EY_GRID={glasses:[['SPH','Sph'],['CYL','Cyl'],['AXIS','Axis'],['ADD','Add']],contacts:[['PWR','Sph'],['CYL','Cyl'],['AXIS','Axis']]};
 function eyDay_(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return s||'';return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+(+m[3])+', '+m[1];}
 function eyDaysTo_(iso,today){if(!iso||!today)return null;var a=Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10)),b=Date.UTC(+today.slice(0,4),+today.slice(5,7)-1,+today.slice(8,10));return Math.round((a-b)/86400000);}
@@ -4524,13 +4525,29 @@ function EyesTab(props){var h=React.createElement,C=EYC;
         h('span',{key:'e',style:{color:C.mute}},'Exam'),h('span',{key:'f'},(r.exam?eyDay_(r.exam):'—')+(r.doctor?' · '+r.doctor:''))),
       kind==='contacts'?supplyEl():null,
       rxActions(r),copied===r.id?h('span',{key:'cp',className:'ey-copied',style:{fontSize:13,color:C.ok}},'Copied: '+r.copy):null,photoEl(r)]);};
+  // Contacts in pairs, counted from the day they arrived (#270): pair N of M, the next change, a strip of the pairs, the reorder.
   var supplyEl=function(){var s=d.supply&&d.supply[who];
-    if(!s)return h('span',{key:'s',className:'ey-supply ey-supply-none',style:{fontSize:13,color:C.mute}},'Log an order (Buying) and set the usual contacts’ days per pack to see how long they last.');
-    var total=Math.max(1,(s.boxes||1)*90),pct=Math.max(0,Math.min(100,s.daysLeft/Math.max(s.daysLeft,eyDaysTo_(s.lastsTo,s.lastOrder)||1)*100)),low=s.daysLeft<=21;
-    return h('div',{key:'s',className:'ey-supply',style:{display:'flex',flexDirection:'column',gap:6}},
-      h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:14}},h('span',{style:{color:C.soft}},'Supply left'),h('b',{style:Object.assign({color:low?C.warn:C.txt},num)},s.daysLeft<=0?'run out':'about '+s.daysLeft+' days')),
-      h('div',{style:{height:8,borderRadius:5,background:C.deep,overflow:'hidden'}},h('div',{style:{width:pct+'%',height:8,background:low?C.warn:C.ok}})),
-      h('span',{style:{fontSize:12,color:C.mute}},'From the order on '+eyDay_(s.lastOrder)+' ('+s.boxes+' per eye). Reorder by '+eyDay_(s.reorderBy)+'.'),
+    if(!s)return h('span',{key:'s',className:'ey-supply ey-supply-none',style:{fontSize:13,color:C.mute}},'Set the usual contacts’ lenses per pack (Buying) and log an order to see how long they last.');
+    var recBtn=function(o){return h('button',{key:'r'+o.id,type:'button',className:'ey-received',disabled:busy,onClick:function(){post({action:'eye_order_received',id:o.id},function(){flash('Marked received: the count starts today.');});},style:Object.assign(btn(true),{alignSelf:'flex-start'})},'They arrived today');};
+    var pend=(s.pending||[]).map(function(o){return h('div',{key:'p'+o.id,className:'ey-onway',style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',fontSize:13,color:C.soft}},
+      h('span',null,'📦 On the way · ordered '+eyDay_(o.date)+(o.days>=14?' · did it arrive?':'')+(s.onWay?'':'. It starts when these run out.')),recBtn(o));});
+    if(s.onWay)return h('div',{key:'s',className:'ey-supply',style:{display:'flex',flexDirection:'column',gap:8}},h('span',{style:{fontSize:14,color:C.soft}},'The count starts the day they arrive.'),pend);
+    var nc=s.nextChange,low=d.today>=s.reorderOn&&!s.ordered,used=Math.max(0,s.pair-1);
+    var strip=h('div',{className:'ey-pairs','aria-label':'Pair '+s.pair+' of '+s.pairs,style:{display:'grid',gridTemplateColumns:'repeat('+Math.min(s.pairs,24)+',minmax(0,1fr))',gap:3}},
+      Array.from({length:Math.min(s.pairs,24)},function(_,i){var k=i+1;return h('span',{key:k,className:'ey-pair'+(k<s.pair?' used':k===s.pair?' now':''),style:{height:10,borderRadius:3,background:k<s.pair?C.line:k===s.pair?C.gold:C.deep,border:'1px solid '+(k===s.pair?C.gold:C.br)}});}));
+    var row=function(k,a,b,col){return [h('span',{key:k+'a',style:{color:C.mute}},a),h('span',{key:k+'b',style:Object.assign({color:col||C.txt},num)},b)];};
+    return h('div',{key:'s',className:'ey-supply',style:{display:'flex',flexDirection:'column',gap:8}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',fontSize:14}},h('b',{className:'ey-pairnow'},s.life==='day'?'Day '+s.pair+' of '+s.pairs:'Pair '+s.pair+' of '+s.pairs),
+        h('b',{className:'ey-left',style:Object.assign({color:s.daysLeft<=14?C.bad:low?C.warn:C.ok},num)},s.daysLeft<=0?'run out':'about '+s.daysLeft+' days left')),
+      strip,
+      h('div',{className:'ey-dates',style:{display:'grid',gridTemplateColumns:'auto 1fr',gap:'4px 12px',fontSize:13}},
+        nc?row('c','Next change',eyDay_(nc.due)+(nc.overdue?' · overdue: tick it in Tasks':' · a Task'),nc.overdue?C.warn:null):null,
+        row('a','Arrived',eyDay_(s.received)+(s.queued?' · another box waits after these':'')),
+        row('e','Run out',eyDay_(s.lastsTo)),
+        s.ordered?row('o','Reorder','ordered ✓',C.ok):row('o',s.rxFirst?'Book exam, then reorder':'Reorder',eyDay_(s.reorderOn)+(s.rxFirst?' · 2 months ahead: the prescription expires '+eyDay_(s.rxExpires):' · 1 month ahead'),low?C.warn:null),
+        s.bridge&&!s.ordered?row('b','Next order',' about '+s.bridge+' pairs bridge to your new prescription (≈ '+eyDay_(s.newOrderOn)+')',C.soft):null,
+        s.examOn?row('x','New prescription',(s.examBooked?'exam '+eyDay_(s.examOn):'exam expected ≈ '+eyDay_(s.examOn)+' · book by '+eyDay_(s.bookExamOn))+' → order ≈ '+eyDay_(s.newOrderOn),C.soft):null),
+      pend,
       s.link?h('a',{className:'ey-reorder',href:s.link,target:'_blank',rel:'noopener',style:Object.assign(btn(true),{display:'inline-flex',alignItems:'center',alignSelf:'flex-start',textDecoration:'none'})},'Reorder'+(s.store?' · '+s.store:'')):null);};
   var exams=(d.exams||[]).filter(function(x){return x.person===who;});
   var examEl=card('ey-exam',[title('Eye exam',exams[0]&&exams[0].daysUntil!=null?(exams[0].daysUntil<0?pill('ey-due','overdue',C.bad):exams[0].daysUntil<=30?pill('ey-due','due '+eyDay_(exams[0].nextDue),C.warn):pill('ey-due','due '+eyDay_(exams[0].nextDue),C.acc)):null),
@@ -4594,27 +4611,29 @@ function EyesTab(props){var h=React.createElement,C=EYC;
   var setU=function(k,v){setUform(function(f){var n=Object.assign({},f);n[k]=v;return n;});},setO=function(k,v){setOform(function(f){var n=Object.assign({},f);n[k]=v;return n;});};
   var buyEl=[card('ey-usual',[title('What '+who+' buys, and where'),
       usual.map(function(x){return h('div',{key:x.id,className:'ey-usual-row',style:{display:'flex',justifyContent:'space-between',gap:10,alignItems:'center',padding:'8px 0',borderTop:'1px solid '+C.line,fontSize:14}},
-        h('span',{style:{minWidth:0}},h('b',null,x.what),h('br'),h('span',{style:{fontSize:13,color:C.soft}},[x.brand,x.pack?x.pack+'-pack':'',x.daysPerPack?x.daysPerPack+' days a pack':'',x.store,x.price?'$'+x.price:''].filter(Boolean).join(' · '))),
+        h('span',{style:{minWidth:0}},h('b',null,x.what),h('br'),h('span',{style:{fontSize:13,color:C.soft}},[x.brand,x.lensesPerPack?x.lensesPerPack+' lenses a box':'',x.lensLife?'each lasts '+(EY_LIFE_[x.lensLife]||x.lensLife):'',x.store,x.price?'$'+x.price:''].filter(Boolean).join(' · '))),
         h('span',{style:{display:'flex',gap:6,flex:'none'}},x.link?h('a',{href:x.link,target:'_blank',rel:'noopener',style:Object.assign(btn(false),{display:'inline-flex',alignItems:'center',minHeight:36,textDecoration:'none'})},'Open'):null,
           h('button',{type:'button',onClick:function(){setUform(Object.assign({},x));},style:Object.assign(btn(false),{minHeight:36})},'✎')));}),
       uform?h('div',{key:'f',className:'ey-usual-form',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:8}},
-        input('What',uform.what,function(v){setU('what',v);}),input('Brand',uform.brand,function(v){setU('brand',v);}),input('Pack',uform.pack,function(v){setU('pack',v);}),
-        input('Days per pack',uform.daysPerPack,function(v){setU('daysPerPack',v);}),input('Store',uform.store,function(v){setU('store',v);}),input('Link',uform.link,function(v){setU('link',v);}),input('Price',uform.price,function(v){setU('price',v);}),
+        input('What',uform.what,function(v){setU('what',v);}),input('Brand',uform.brand,function(v){setU('brand',v);}),input('Lenses per pack',uform.lensesPerPack,function(v){setU('lensesPerPack',v);},{attrs:{inputMode:'numeric'}}),
+        h('div',{role:'group','aria-label':'Each lens lasts',className:'ey-life',style:{display:'flex',flexDirection:'column',gap:3,fontSize:12,color:C.mute,gridColumn:'1 / -1'}},'Each lens lasts',
+          h('div',{style:{display:'flex',gap:6}},[['month','A month'],['2weeks','2 weeks'],['day','A day']].map(function(o){return chip((uform.lensLife||'month')===o[0],'ey-life-'+o[0],o[1],function(){setU('lensLife',o[0]);});}))),
+        input('Store',uform.store,function(v){setU('store',v);}),input('Link',uform.link,function(v){setU('link',v);}),input('Price',uform.price,function(v){setU('price',v);}),
         h('div',{style:{display:'flex',gap:8,gridColumn:'1 / -1',flexWrap:'wrap'}},h('button',{type:'button',onClick:function(){setUform(null);},style:btn(false)},'Cancel'),
           uform.id?h('button',{type:'button',onClick:function(){post({action:'eye_usual_delete',id:uform.id},function(){setUform(null);});},style:btn(false)},'Remove'):null,
           h('button',{type:'button',className:'ey-usual-save',disabled:busy,onClick:function(){post(Object.assign({action:'eye_usual_save',person:who},uform),function(){setUform(null);flash('Saved.');});},style:btn(true)},'Save')))
-        :h('button',{key:'a',type:'button',className:'ey-usual-add',onClick:function(){setUform({what:'Contacts',brand:'',pack:'90',daysPerPack:'90',store:'',link:'',price:''});},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'＋ Add a brand or store')]),
+        :h('button',{key:'a',type:'button',className:'ey-usual-add',onClick:function(){setUform({what:'Contacts',brand:'',lensesPerPack:'6',lensLife:'month',store:'',link:'',price:''});},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'＋ Add a brand or store')]),
     card('ey-orders',[title('Orders'),
       orders.map(function(o){return h('div',{key:o.id,className:'ey-order-row',style:{display:'flex',justifyContent:'space-between',gap:10,alignItems:'center',padding:'8px 0',borderTop:'1px solid '+C.line,fontSize:14}},
-        h('span',{style:{minWidth:0}},eyDay_(o.date)+' · '+o.what+(o.boxes?' · '+o.boxes+' per eye':''),h('br'),h('span',{style:{fontSize:13,color:C.soft}},[o.store,o.cost?'$'+o.cost:'',o.paidWith].filter(Boolean).join(' · '))),
+        h('span',{style:{minWidth:0}},eyDay_(o.date)+' · '+o.what+(o.boxes?' · '+o.boxes+' per eye':''),h('br'),h('span',{style:{fontSize:13,color:C.soft}},[/contact/i.test(o.what)?(o.received?'arrived '+eyDay_(o.received):'on the way'):'',o.store,o.cost?'$'+o.cost:'',o.paidWith].filter(Boolean).join(' · '))),
         h('button',{type:'button','aria-label':'Remove this order',onClick:function(){post({action:'eye_order_delete',id:o.id});},style:Object.assign(btn(false),{minHeight:36,flex:'none'})},'×'));}),
       oform?h('div',{key:'f',className:'ey-order-form',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:8}},
-        input('Date',oform.date,function(v){setO('date',v);},{attrs:{type:'date'}}),input('What',oform.what,function(v){setO('what',v);}),input('Boxes per eye',oform.boxes,function(v){setO('boxes',v);}),
+        input('Date',oform.date,function(v){setO('date',v);},{attrs:{type:'date'}}),input('Arrived (if it has)',oform.received,function(v){setO('received',v);},{attrs:{type:'date'}}),input('What',oform.what,function(v){setO('what',v);}),input('Boxes per eye',oform.boxes,function(v){setO('boxes',v);}),
         input('Store',oform.store,function(v){setO('store',v);}),input('Cost',oform.cost,function(v){setO('cost',v);}),input('Paid with',oform.paidWith,function(v){setO('paidWith',v);}),
         h('div',{style:{display:'flex',gap:8,gridColumn:'1 / -1'}},h('button',{type:'button',onClick:function(){setOform(null);},style:btn(false)},'Cancel'),
           h('button',{type:'button',className:'ey-order-save',disabled:busy,onClick:function(){post(Object.assign({action:'eye_order_log',person:who},oform),function(){setOform(null);flash('Order logged.');});},style:btn(true)},'Log it')))
-        :h('button',{key:'a',type:'button',className:'ey-order-add',onClick:function(){var u0=usual.filter(function(x){return /contact/i.test(x.what);})[0];setOform({date:d.today,what:'Contacts',boxes:'',store:u0?u0.store:'',cost:'',paidWith:''});},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'＋ Log an order'),
-      h('span',{key:'n',style:{fontSize:12,color:C.mute}},'Glasses and contacts are FSA eligible. Boxes per eye × days per pack tells VERA when the contacts run out.')])];
+        :h('button',{key:'a',type:'button',className:'ey-order-add',onClick:function(){var u0=usual.filter(function(x){return /contact/i.test(x.what);})[0];setOform({date:d.today,received:'',what:'Contacts',boxes:'',store:u0?u0.store:'',cost:'',paidWith:''});},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'＋ Log an order'),
+      h('span',{key:'n',style:{fontSize:12,color:C.mute}},'Glasses and contacts are FSA eligible. Boxes per eye × lenses per box is how many pairs; the count starts the day they arrive.')])];
   return h('div',{className:'ey-tab',style:{display:'flex',flexDirection:'column',gap:14,color:C.txt}},
     h('div',{role:'group','aria-label':'Person',style:{display:'flex',gap:6,flexWrap:'wrap'}},people.map(function(p){return chip(p===who,'ey-person',p,function(){setPerson(p);setForm(null);setPhoto(null);});})),
     h('div',{role:'tablist','aria-label':'Eyes',style:{display:'flex',gap:6}},[['now','Now'],['hist','History'],['buy','Buying']].map(function(t){return h('button',{key:t[0],type:'button',role:'tab','aria-selected':view===t[0]?'true':'false',className:'ey-nav-'+t[0],onClick:function(){setView(t[0]);},

@@ -6,24 +6,35 @@
 //
 //   Eye Rx       one row per prescription; the newest saved for a person + kind is the current one,
 //                earlier ones are its history. The photo lives in a private Drive folder.
-//   Eye Usual    what each person buys (contacts, frames, solution) and where.
-//   Eye Orders   what was bought, when, how many boxes per eye: the supply left and the reorder date.
+//   Eye Usual    what each person buys (contacts, frames, solution) and where; for contacts, how
+//                many lenses a pack holds and how long each lens lasts (a month, 2 weeks, a day).
+//   Eye Orders   what was bought, when, how many boxes per eye, and when it arrived (Received).
 //
-// The yearly exam isn't kept here: it comes from Appointments ("DR: <person> - Eye Exam" events)
-// and Book it uses Appointments' own appt_book. Nightly checkEyes_ flags a prescription 45 days
-// before it expires and contacts with fewer than 21 days left; each flag closes itself.
+// Contacts (#270): the count starts on the Received date, in pairs (one lens per eye). Each change
+// is a Task "Change contacts · pair N of M", due one lens life after the last one was ticked, so a
+// late tick moves every later date. A received order that arrives early queues behind the lenses in
+// use. Reorder: a Task and a Flag 1 month before the last pair ends, 2 months when the prescription
+// expires first (book the exam, then reorder); High 2 weeks out; both close when the next order is
+// logged. When the next prescription is due soon after, the reorder says how many pairs bridge to it.
+// The yearly exam isn't kept here: it comes from Appointments ("DR: <person> - Eye Exam" events);
+// a "book it" Task comes 2 months before the prescription expires (Appointments' own appt_book),
+// and once the exam is on the calendar an "order on the new prescription" Task follows it.
+// Nightly checkEyes_ raises the flags (each closes itself) and makes the Tasks (each once).
 // ============================================================
 
 var EY_RX_TAB_ = 'Eye Rx';
 var EY_RX_HEADERS_ = ['ID', 'Person', 'Kind', 'Exam', 'Expires', 'Doctor', 'OD SPH', 'OD CYL', 'OD AXIS', 'OD ADD', 'OS SPH', 'OS CYL', 'OS AXIS', 'OS ADD',
   'PD', 'BC', 'DIA', 'Lens', 'Wear', 'Photo', 'Notes', 'Updated'];
 var EY_USUAL_TAB_ = 'Eye Usual';
-var EY_USUAL_HEADERS_ = ['ID', 'Person', 'What', 'Brand', 'Pack', 'Days per pack', 'Store', 'Link', 'Price'];
+var EY_USUAL_HEADERS_ = ['ID', 'Person', 'What', 'Brand', 'Lenses per pack', 'Each lens lasts', 'Store', 'Link', 'Price'];
 var EY_ORDER_TAB_ = 'Eye Orders';
-var EY_ORDER_HEADERS_ = ['ID', 'Person', 'Date', 'What', 'Boxes per eye', 'Store', 'Cost', 'Paid with', 'Notes'];
+var EY_ORDER_HEADERS_ = ['ID', 'Person', 'Date', 'What', 'Boxes per eye', 'Store', 'Cost', 'Paid with', 'Notes', 'Received'];
 var EY_FOLDER_ = 'prescriptions';   // DriveSave.js kind: Docs › Files › Prescriptions
 var EY_FLAG_PREFIX_ = 'EYES|';
-var EY_EXPIRY_LEAD_DAYS_ = 45, EY_SUPPLY_LEAD_DAYS_ = 21, EY_REORDER_DAYS_ = 14;
+var EY_EXPIRY_LEAD_DAYS_ = 45, EY_HIGH_DAYS_ = 14, EY_ARRIVE_DAYS_ = 14;
+var EY_RX_READY_DAYS_ = 20, EY_NEW_ORDER_DAYS_ = 7;   // the exam → the final prescription → the order on it
+var EY_TASK_TAG_ = 'VERA eyes:';
+var EY_LIFE_WORDS_ = { month: 'a month', '2weeks': '2 weeks', day: 'a day' };
 var EY_MAX_B64_ = 14000000;   // ~10 MB
 var EY_MIMES_ = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
 // The numbers a prescription carries, by kind (the dashboard shows the same).
@@ -87,19 +98,104 @@ function eyUtc_(iso) { var p = iso.split('-'); return Date.UTC(+p[0], +p[1] - 1,
 function eyDays_(fromIso, toIso) { return Math.round((eyUtc_(toIso) - eyUtc_(fromIso)) / 86400000); }
 function eyAddDays_(iso, n) { var d = new Date(eyUtc_(iso) + n * 86400000); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
 
+/** Pure: how long one lens lasts, from what's typed: 'month' (the default), '2weeks' or 'day'. A bare number is days. */
+function eyLife_(v) {
+  var t = eyText_(v).toLowerCase();
+  if (!t) return 'month';
+  if (/day|daily/.test(t) && !/\d\d/.test(t)) return 'day';
+  if (/2 ?weeks?|two weeks|bi-?weekly|fortnight/.test(t)) return '2weeks';
+  if (/month/.test(t)) return 'month';
+  var n = Number(t.replace(/[^\d.]/g, ''));
+  return n > 0 && n <= 2 ? 'day' : n > 2 && n <= 20 ? '2weeks' : 'month';
+}
+/** Pure: a date N months on, kept on the same day or the month's last day (Jan 31 → Feb 28). */
+function eyAddMonths_(iso, n) {
+  var p = iso.split('-').map(Number), m = p[1] - 1 + n, y = p[0] + Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+  var last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(Math.min(p[2], last)).padStart(2, '0');
+}
+/** Pure: k lens lives after a date (calendar months for monthly lenses). */
+function eyLifeAdd_(iso, life, k) { return life === 'day' ? eyAddDays_(iso, k) : life === '2weeks' ? eyAddDays_(iso, 14 * k) : eyAddMonths_(iso, k); }
+/** Pure: the change Task's tag for a person, an order and a pair. */
+function eyChangeTag_(person, orderId, k) { return EY_TASK_TAG_ + 'change|' + person + '|' + orderId + '|' + k; }
+
 /**
- * Pure: how long a person's contacts last. The last contacts order (boxes per eye) × the usual
- * contacts' days per pack, from that order's date. → { lastOrder, lastsTo, daysLeft, reorderBy } or null.
+ * Pure: a person's contacts, in pairs, counted from the day they arrived (#270). Each order is its own
+ * size: boxes per eye × lenses per pack (2 boxes of 6 = 12 pairs; 3 boxes = 18).
+ *   orders  Eye Orders rows; usual  Eye Usual rows; ticks  { tag: day the change Task was ticked };
+ *   rxExpires  the contacts prescription's expiry; exam  { on, booked } from Appointments, or null.
+ * → null (no usual contacts or no order), or { pending, orderId, received, pairs, pair, life, starts,
+ *   nextChange: {k, due, overdue}, lastsTo, daysLeft, ordered, reorderOn, highOn, rxFirst, bridge,
+ *   bookExamOn, examOn, examBooked, rxReadyOn, newOrderOn, lastOrder, boxes, reorderBy, store, link }.
  */
-function eySupply_(person, orders, usual, today) {
-  var mine = (orders || []).filter(function(o) { return o.person === person && /contact/i.test(o.what) && /^\d{4}-\d{2}-\d{2}$/.test(o.date); })
-    .sort(function(a, b) { return a.date < b.date ? 1 : -1; });
-  var u = (usual || []).filter(function(x) { return x.person === person && /contact/i.test(x.what) && Number(x.daysPerPack) > 0; })[0];
-  if (!mine.length || !u) return null;
-  var o = mine[0], days = Math.round(Number(o.boxes || 0) * Number(u.daysPerPack));
-  if (!(days > 0)) return null;
-  var lastsTo = eyAddDays_(o.date, days);
-  return { lastOrder: o.date, boxes: Number(o.boxes), lastsTo: lastsTo, daysLeft: eyDays_(today, lastsTo), reorderBy: eyAddDays_(lastsTo, -EY_REORDER_DAYS_), store: u.store, link: u.link };
+function eySupply_(person, orders, usual, today, ticks, rxExpires, exam) {
+  ticks = ticks || {};
+  var u = (usual || []).filter(function(x) { return x.person === person && /contact/i.test(x.what) && Number(x.lensesPerPack) > 0; })[0];
+  var mine = (orders || []).filter(function(o) { return o.person === person && /contact/i.test(o.what) && /^\d{4}-\d{2}-\d{2}$/.test(o.date); });
+  if (!u || !mine.length) return null;
+  var life = eyLife_(u.lensLife), lpp = Number(u.lensesPerPack);
+  var pending = mine.filter(function(o) { return !o.received; }).sort(function(a, b) { return a.date < b.date ? -1 : 1; })
+    .map(function(o) { return { id: o.id, date: o.date, days: eyDays_(o.date, today) }; });
+  var got = mine.filter(function(o) { return o.received; }).sort(function(a, b) { return a.received < b.received ? -1 : a.received > b.received ? 1 : (a.date < b.date ? -1 : 1); });
+  var base = { pending: pending, store: u.store, link: u.link, life: life, lensesPerPack: lpp };
+  if (!got.length) return Object.assign(base, { onWay: true });
+  // Each received order in turn; one that arrives while lenses are still in use waits for them to run out.
+  var chain = [], prevEnd = '';
+  got.forEach(function(o) {
+    var n = Math.max(1, Math.round((Number(o.boxes) || 1) * lpp)), start = prevEnd && prevEnd > o.received ? prevEnd : o.received;
+    var starts = [start], dues = [''], ticked = 1;
+    for (var k = 2; k <= n; k++) {
+      var due = eyLifeAdd_(starts[k - 2], life, 1), t = life === 'day' ? '' : (ticks[eyChangeTag_(person, o.id, k)] || '');
+      dues.push(due);
+      if (life === 'day') { starts.push(due); continue; }
+      if (t && ticked === k - 1) { starts.push(t); ticked = k; }
+      else starts.push(due < today ? today : due);   // not ticked yet: the counter waits; an overdue one counts from today
+    }
+    var end = eyLifeAdd_(starts[n - 1], life, 1);
+    chain.push({ o: o, n: n, start: start, starts: starts, dues: dues, ticked: ticked, end: end }); prevEnd = end;
+  });
+  var cur = chain[0];
+  chain.forEach(function(c) { if (c.start <= today) cur = c; });
+  var last = chain[chain.length - 1], lastsTo = last.end;
+  var pair = life === 'day' ? Math.min(cur.n, Math.max(1, eyDays_(cur.start, today) + 1)) : cur.ticked;
+  var nextChange = null;
+  if (life !== 'day' && cur.ticked < cur.n && cur.start <= today) { var nk = cur.ticked + 1; nextChange = { k: nk, of: cur.n, due: cur.dues[nk - 1], overdue: cur.dues[nk - 1] < today }; }
+  var rxFirst = !!rxExpires && rxExpires < lastsTo, lead = rxFirst ? 2 : 1;
+  var reorderOn = life === 'month' ? eyAddMonths_(lastsTo, -lead) : eyAddDays_(lastsTo, -30 * lead);
+  // The next exam: on the calendar when it's booked, else expected when the prescription runs out.
+  var examOn = exam && exam.on ? exam.on : (rxExpires || ''), rxReadyOn = examOn ? eyAddDays_(examOn, EY_RX_READY_DAYS_) : '';
+  var newOrderOn = rxReadyOn ? eyAddDays_(rxReadyOn, EY_NEW_ORDER_DAYS_) : '';
+  var bridge = !rxFirst && newOrderOn > lastsTo && life === 'month' ? Math.round(eyDays_(lastsTo, newOrderOn) / 30.4) : 0;
+  return Object.assign(base, { orderId: cur.o.id, received: cur.o.received, pairs: cur.n, pair: pair, starts: cur.starts, nextChange: nextChange,
+    queued: chain.length - 1 - chain.indexOf(cur), lastsTo: lastsTo, daysLeft: eyDays_(today, lastsTo), ordered: pending.length > 0,
+    reorderOn: reorderOn, highOn: eyAddDays_(lastsTo, -EY_HIGH_DAYS_), rxFirst: rxFirst, rxExpires: rxExpires || '', bridge: bridge > 0 && bridge < 12 ? bridge : 0,
+    bookExamOn: rxExpires ? eyAddMonths_(rxExpires, -2) : '', examOn: examOn, examBooked: !!(exam && exam.on), rxReadyOn: rxReadyOn, newOrderOn: newOrderOn,
+    lastOrder: cur.o.date, latestOrder: mine.map(function(o) { return o.date; }).sort().pop(), boxes: Number(cur.o.boxes) || 1, reorderBy: reorderOn });
+}
+
+/** Pure: "Oct 2027". */
+function eyMonth_(iso) { return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+iso.slice(5, 7) - 1] + ' ' + iso.slice(0, 4); }
+/** Pure: the words for the reorder (the Flag's reason and the Task's notes). */
+function eyReorderText_(s) {
+  var b = s.bridge ? ' Your new prescription’s lenses are due about ' + eyMonth_(s.newOrderOn) + ', so you need about ' + s.bridge + ' pair' + (s.bridge === 1 ? '' : 's') + ' to bridge to it; one box per eye (' + s.lensesPerPack + ' pairs) lasts to about ' + eyMonth_(eyLifeAdd_(s.lastsTo, s.life, s.lensesPerPack)) + '.' : '';
+  return 'The last pair runs out ' + s.lastsTo + '.' + (s.rxFirst ? ' The prescription expires ' + s.rxExpires + ', before that, and the exam and testing take about a month: book the exam first.' : '') + b +
+    ' Log the order in Health › Care › Eyes › Buying and this closes.';
+}
+
+/**
+ * Pure: the Tasks a person's contacts want, not made yet. tagsSeen: every tag already on a Task (any status).
+ * → [{ tag, text, due, notes }]: the next change, the reorder, and the order on the new prescription.
+ */
+function eyTaskPlan_(person, s, today, tagsSeen, forWho) {
+  var out = [], seen = tagsSeen || {}, who = forWho ? ' for ' + person : '';
+  if (!s || s.onWay) return out;
+  var add = function(tag, text, due, notes) { if (!seen[tag]) out.push({ tag: tag, text: text, due: due, notes: notes }); };
+  if (s.nextChange) add(eyChangeTag_(person, s.orderId, s.nextChange.k), 'Change contacts · pair ' + s.nextChange.k + ' of ' + s.nextChange.of + who, s.nextChange.due,
+    'The next change is due ' + EY_LIFE_WORDS_[s.life] + ' after you tick this.');
+  if (!s.ordered && today >= s.reorderOn) add(EY_TASK_TAG_ + 'reorder|' + person + '|' + s.orderId, (s.rxFirst ? 'Book eye exam, then reorder contacts' : 'Reorder contacts' + (s.store ? ' · ' + s.store : '')) + who, s.reorderOn, eyReorderText_(s));
+  if (s.examBooked && s.examOn && today >= s.examOn && !s.ordered && s.latestOrder < s.examOn) add(EY_TASK_TAG_ + 'neworder|' + person + '|' + s.examOn, 'Order contacts on the new prescription · 12 months' + who, s.newOrderOn,
+    'The exam was ' + s.examOn + '; the final prescription is usually ready about 3 weeks later. Save it in Health › Care › Eyes, then order.');
+  return out;
 }
 
 /** Pure: what changed from the last prescription of that kind → [{field, from, to}]. */
@@ -129,9 +225,14 @@ function eyFlags_(rxCurrent, supply, today) {
       reason: 'Expires ' + r.expires + (r.doctor ? ' · ' + r.doctor : '') + '. Book the eye exam from Health › Care › Eyes, then add the new prescription.', urgency: d < 0 ? 'High' : 'Medium' };
   });
   Object.keys(supply || {}).forEach(function(p) { var s = supply[p];
-    if (!s || s.daysLeft > EY_SUPPLY_LEAD_DAYS_) return;
-    wanted[EY_FLAG_PREFIX_ + 'supply|' + p] = { flag: '👁 ' + p + '’s contacts ' + (s.daysLeft <= 0 ? 'have run out' : 'run out in ' + s.daysLeft + ' day' + (s.daysLeft === 1 ? '' : 's')),
-      reason: 'From the order on ' + s.lastOrder + ' (' + s.boxes + ' boxes per eye). Reorder' + (s.store ? ' from ' + s.store : '') + ' and log the order in Health › Care › Eyes.', urgency: s.daysLeft <= 7 ? 'High' : 'Medium' };
+    if (!s) return;
+    // Did it arrive? 14 days after ordering with nothing marked received.
+    (s.pending || []).forEach(function(o) { if (o.days < EY_ARRIVE_DAYS_) return;
+      wanted[EY_FLAG_PREFIX_ + 'arrive|' + o.id] = { flag: '📦 Did ' + p + '’s contacts arrive?', reason: 'Ordered ' + o.date + ', not marked received yet. Mark it received in Health › Care › Eyes › Buying: the count starts that day.', urgency: 'Medium' }; });
+    if (s.onWay || s.ordered || today < s.reorderOn) return;
+    var left = s.daysLeft <= 0 ? 'have run out' : 'run out in ' + s.daysLeft + ' day' + (s.daysLeft === 1 ? '' : 's');
+    wanted[EY_FLAG_PREFIX_ + 'supply|' + p] = { flag: (s.rxFirst ? '👓 ' + p + ': book the eye exam, then reorder contacts (they ' + left + ')' : '👁 ' + p + '’s contacts ' + left),
+      reason: eyReorderText_(s), urgency: today >= s.highOn || s.daysLeft <= 0 ? 'High' : 'Medium' };
   });
   return wanted;
 }
@@ -150,12 +251,13 @@ function eyRxRows_() {
 }
 function eyUsualRows_() {
   return tiRows_(eySheet_(EY_USUAL_TAB_, EY_USUAL_HEADERS_), EY_USUAL_HEADERS_.length).filter(function(r) { return eyText_(r[0]); }).map(function(r) {
-    return { id: eyText_(r[0]), person: eyText_(r[1]), what: eyText_(r[2]), brand: eyText_(r[3]), pack: eyText_(r[4]), daysPerPack: eyText_(r[5]), store: eyText_(r[6]), link: eyText_(r[7]), price: eyText_(r[8]) };
+    var lpp = eyText_(r[4]).replace(/[^\d.]/g, '');
+    return { id: eyText_(r[0]), person: eyText_(r[1]), what: eyText_(r[2]), brand: eyText_(r[3]), lensesPerPack: lpp, lensLife: eyText_(r[5]) ? eyLife_(r[5]) : '', store: eyText_(r[6]), link: eyText_(r[7]), price: eyText_(r[8]) };
   });
 }
 function eyOrderRows_() {
   return tiRows_(eySheet_(EY_ORDER_TAB_, EY_ORDER_HEADERS_), EY_ORDER_HEADERS_.length).filter(function(r) { return eyText_(r[0]); }).map(function(r) {
-    return { id: eyText_(r[0]), person: eyText_(r[1]), date: eyYmd_(r[2]), what: eyText_(r[3]), boxes: eyText_(r[4]), store: eyText_(r[5]), cost: eyText_(r[6]), paidWith: eyText_(r[7]), notes: eyText_(r[8]) };
+    return { id: eyText_(r[0]), person: eyText_(r[1]), date: eyYmd_(r[2]), what: eyText_(r[3]), boxes: eyText_(r[4]), store: eyText_(r[5]), cost: eyText_(r[6]), paidWith: eyText_(r[7]), notes: eyText_(r[8]), received: eyYmd_(r[9]) };
   });
 }
 
@@ -182,13 +284,40 @@ function webGetEyes_() {
   try { var on = peopleOwnerName_(); if (on && on !== 'Owner') add(on); } catch (e) {}
   rows.concat(usual, orders).forEach(function(x) { add(x.person); });
   try { (getConfigValues().eyes_people || '').split(',').forEach(function(p) { add(eyText_(p)); }); } catch (e) {}
-  var supply = {}; people.forEach(function(p) { supply[p] = eySupply_(p, orders, usual, today); });
   var exams = [];
   try { exams = (getHealthAppointments_() || []).filter(function(a) { return /eye|optom|ophthal/i.test(a.type); })
     .map(function(a) { return { person: a.person, type: a.type, provider: a.provider, lastVisit: a.lastVisit, nextDue: a.nextDue, daysUntil: a.daysUntil, scheduledNext: a.scheduledNext }; }); } catch (e) {}
   exams.forEach(function(x) { add(x.person); });
+  var tasks = eyTaskRows_(), ticks = eyTicks_(tasks), supply = {};
+  people.forEach(function(p) {
+    var rx = cur.current.filter(function(r) { return r.person === p && r.kind === 'contacts'; })[0];
+    var ex = exams.filter(function(x) { return x.person === p; })[0], rxExam = rx ? rx.exam : '';
+    // The next exam counts once it's on the calendar: booked ahead, or a visit after the current prescription's exam.
+    var on = ex ? (ex.scheduledNext || (ex.lastVisit && rxExam && ex.lastVisit > rxExam ? ex.lastVisit : '')) : '';
+    supply[p] = eySupply_(p, orders, usual, today, ticks, rx ? rx.expires : '', on ? { on: on } : null);
+  });
   return { ok: true, today: today, people: people, current: cur.current.map(function(r) { return Object.assign(r, { copy: eyCopyText_(r) }); }), history: cur.history,
     usual: usual, orders: orders.sort(function(a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 40), supply: supply, exams: exams };
+}
+
+/** The Tasks tab's rows (ID, Task, Added, Due, Status, Recurring, Notes, Flagged, Completed), or [] when there's none. */
+function eyTaskRows_() {
+  var sh = getSpreadsheet().getSheetByName(TABS.TASKS);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues();
+}
+/** Pure: { change tag: the day its Task was ticked } from the Tasks rows. */
+function eyTicks_(rows) {
+  var out = {};
+  (rows || []).forEach(function(r) { var n = eyText_(r[6]), m = n.match(/VERA eyes:change\|[^|]+\|[^|]+\|\d+/);
+    if (m && eyText_(r[4]) === 'Done') out[m[0]] = eyYmd_(r[8]) || eyYmd_(r[3]); });
+  return out;
+}
+/** Pure: every VERA eyes tag already on a Task, any status → { tag: true }. */
+function eyTagsSeen_(rows) {
+  var out = {};
+  (rows || []).forEach(function(r) { var m = eyText_(r[6]).match(/VERA eyes:[a-z]+\|.*?(?= \(from Health|$)/); if (m) out[m[0]] = true; });
+  return out;
 }
 
 // ---- reading a photo -------------------------------------------------------------------------
@@ -284,30 +413,45 @@ function eyDelete_(tab, headers, id) {
 /** POST eye_delete { id } — the photo stays in Drive. */
 function webEyeDelete_(body) { return eyDelete_(EY_RX_TAB_, EY_RX_HEADERS_, body && body.id); }
 
-/** POST eye_usual_save { id?, person, what, brand, pack, daysPerPack, store, link, price } */
+/** POST eye_usual_save { id?, person, what, brand, lensesPerPack, lensLife ('month' | '2weeks' | 'day'), store, link, price } */
 function webEyeUsualSave_(body) {
   var b = body || {}, person = eyText_(b.person).slice(0, 40), what = eyText_(b.what).slice(0, 40);
   if (!person || !what) return { ok: false, error: 'Say whose it is and what it is.' };
   if ([person, what, b.brand, b.store].some(function(x) { return /^[=+@]/.test(eyText_(x)); })) return { ok: false, error: 'A name can’t start with =, + or @.' };
   var link = eyText_(b.link); if (link && !/^https?:\/\//i.test(link)) return { ok: false, error: 'The link should start with https://' };
-  var dpp = eyText_(b.daysPerPack); if (dpp && !(Number(dpp) > 0)) return { ok: false, error: 'Days per pack is a number, like 90.' };
+  var lpp = eyText_(b.lensesPerPack); if (lpp && !(Number(lpp) > 0 && Number(lpp) <= 400)) return { ok: false, error: 'Lenses per pack is a number, like 6.' };
+  var life = eyText_(b.lensLife); if (life && ['month', '2weeks', 'day'].indexOf(life) === -1) return { ok: false, error: 'Each lens lasts a month, 2 weeks or a day.' };
   return tiLocked_(function() { var sh = eySheet_(EY_USUAL_TAB_, EY_USUAL_HEADERS_), id = eyText_(b.id) || tiMintId_('EU-');
-    var row = [id, person, what, eyText_(b.brand).slice(0, 80), eyText_(b.pack).slice(0, 20), dpp, eyText_(b.store).slice(0, 60), link.slice(0, 300), eyText_(b.price).slice(0, 20)];
+    var row = [id, person, what, eyText_(b.brand).slice(0, 80), lpp, life, eyText_(b.store).slice(0, 60), link.slice(0, 300), eyText_(b.price).slice(0, 20)];
     var at = tiRowOf_(sh, EY_USUAL_HEADERS_.length, id); if (at === -1) sh.appendRow(row); else sh.getRange(at, 1, 1, row.length).setValues([row]);
     return { ok: true, id: id }; });
 }
 function webEyeUsualDelete_(body) { return eyDelete_(EY_USUAL_TAB_, EY_USUAL_HEADERS_, body && body.id); }
 
-/** POST eye_order_log { person, date, what, boxes, store, cost, paidWith, notes } */
+/** POST eye_order_log { person, date, what, boxes, store, cost, paidWith, notes, received? } */
 function webEyeOrderLog_(body) {
   var b = body || {}, person = eyText_(b.person).slice(0, 40), date = eyText_(b.date) || eyToday_();
   if (!person) return { ok: false, error: 'Whose order is it?' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Pick the order date.' };
   var boxes = eyText_(b.boxes); if (boxes && !(Number(boxes) > 0)) return { ok: false, error: 'Boxes per eye is a number.' };
+  var rec = eyText_(b.received); if (rec && (!/^\d{4}-\d{2}-\d{2}$/.test(rec) || rec < date)) return { ok: false, error: 'The day it arrived is a date on or after the order.' };
   if ([person, b.what, b.store].some(function(x) { return /^[=+@]/.test(eyText_(x)); })) return { ok: false, error: 'A name can’t start with =, + or @.' };
   return tiLocked_(function() { var id = tiMintId_('EO-');
-    eySheet_(EY_ORDER_TAB_, EY_ORDER_HEADERS_).appendRow([id, person, date, eyText_(b.what).slice(0, 40) || 'Contacts', boxes, eyText_(b.store).slice(0, 60), eyText_(b.cost).slice(0, 20), eyText_(b.paidWith).slice(0, 30), eyText_(b.notes).slice(0, 200)]);
+    eySheet_(EY_ORDER_TAB_, EY_ORDER_HEADERS_).appendRow([id, person, date, eyText_(b.what).slice(0, 40) || 'Contacts', boxes, eyText_(b.store).slice(0, 60), eyText_(b.cost).slice(0, 20), eyText_(b.paidWith).slice(0, 30), eyText_(b.notes).slice(0, 200), rec]);
     return { ok: true, id: id }; });
+}
+/** POST eye_order_received { id, date? (default today; '' clears) } — the count starts the day it arrived. */
+function webEyeOrderReceived_(body) {
+  var b = body || {}, id = eyText_(b.id), on = b.date === '' ? '' : (eyText_(b.date) || eyToday_());
+  if (!id) return { ok: false, error: 'id required' };
+  if (on && !/^\d{4}-\d{2}-\d{2}$/.test(on)) return { ok: false, error: 'Pick the day it arrived.' };
+  var r = tiLocked_(function() { var sh = eySheet_(EY_ORDER_TAB_, EY_ORDER_HEADERS_), at = tiRowOf_(sh, EY_ORDER_HEADERS_.length, id);
+    if (at === -1) return { ok: false, error: 'That order is gone.' };
+    var ordered = eyYmd_(sh.getRange(at, 3, 1, 1).getValues()[0][0]);
+    if (on && ordered && on < ordered) return { ok: false, error: 'It can’t arrive before it was ordered (' + ordered + ').' };
+    sh.getRange(at, 10, 1, 1).setNumberFormat('@').setValues([[on]]); return { ok: true, id: id, received: on }; });
+  if (r.ok) { try { eySyncTasks_(); } catch (e) { Logger.log('eye_order_received tasks: ' + e.message); } }
+  return r;
 }
 function webEyeOrderDelete_(body) { return eyDelete_(EY_ORDER_TAB_, EY_ORDER_HEADERS_, body && body.id); }
 
@@ -318,7 +462,41 @@ function checkEyes_() {
   if (!ss.getSheetByName(EY_RX_TAB_) && !ss.getSheetByName(EY_ORDER_TAB_)) return { skipped: 'no eye prescriptions yet' };
   var d = webGetEyes_(), wanted = eyFlags_(d.current, d.supply, d.today);
   upsertKeyedFlags_(flagSheet, EY_FLAG_PREFIX_, 'Eyes', wanted, d.today);
-  return { flags: Object.keys(wanted).length };
+  var made = eySyncTasks_(d);
+  return { flags: Object.keys(wanted).length, tasks: made };
+}
+
+/**
+ * The Tasks contacts want (eyTaskPlan_), each made once and tagged in its notes; and 2 months before a
+ * prescription expires, with no exam on the calendar or booked, Appointments' "Call … to book" Task.
+ * Runs nightly, and right after a change Task is ticked (WebApp.js webCompleteTask_). → how many made.
+ */
+function eySyncTasks_(d) {
+  d = d || webGetEyes_();
+  var sheet = getSpreadsheet().getSheetByName(TABS.TASKS);
+  if (!sheet) return 0;
+  var rows = eyTaskRows_(), seen = eyTagsSeen_(rows), made = 0, owner = '';
+  try { owner = peopleOwnerName_(); } catch (e) {}
+  Object.keys(d.supply || {}).forEach(function(p) {
+    eyTaskPlan_(p, d.supply[p], d.today, seen, owner && owner !== 'Owner' && p !== owner && (d.people || []).length > 1).forEach(function(t) {
+      veraLocked_(function() {
+        var id = taskNextId_(sheet, d.today.replace(/-/g, ''));
+        sheet.getRange(sheet.getLastRow() + 1, 1, 1, TASK_HEADERS.length).setValues([[id, t.text, d.today, t.due < d.today ? d.today : t.due, 'Open', '', t.tag + ' (from Health › Care › Eyes) ' + t.notes, '', '']]);
+      });
+      seen[t.tag] = true; made++;
+    });
+  });
+  // Book the exam: 2 months before the contacts (else glasses) prescription expires.
+  (d.people || []).forEach(function(p) {
+    var rx = (d.current || []).filter(function(r) { return r.person === p && r.expires; }).sort(function(a, b) { return a.kind === 'contacts' ? -1 : 1; })[0];
+    if (!rx || d.today < eyAddMonths_(rx.expires, -2)) return;
+    var ex = (d.exams || []).filter(function(x) { return x.person === p; })[0] || { type: 'Eye Exam' };
+    if (ex.scheduledNext || (ex.lastVisit && ex.lastVisit > rx.exam)) return;
+    var from = eyAddMonths_(rx.expires, -2), tag = (typeof APC_TASK_TAG_ === 'string' ? APC_TASK_TAG_ : 'VERA appt book:') + String(p).trim().toLowerCase() + '|' + String(ex.type).trim().toLowerCase();
+    if (rows.some(function(r) { return eyText_(r[6]).indexOf(tag) !== -1 && (eyYmd_(r[2]) || '') >= from; })) return;
+    try { var r = webApptBook_({ parameter: { person: p, type: ex.type } }); if (r && r.made) made++; } catch (e) { Logger.log('eyes book exam: ' + e.message); }
+  });
+  return made;
 }
 
 /** Chat: the current prescriptions for a person, as text. */
