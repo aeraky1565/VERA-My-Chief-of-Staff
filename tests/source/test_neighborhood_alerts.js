@@ -61,6 +61,8 @@ console.log('\nthe nightly run');
 NGS = [{ id: 'N1', name: 'Oakwood', here: true, area: 'Fairview, VA', details: D }, { id: 'N2', name: 'Dune Way', here: false, area: 'Seaside, NC', details: [{ section: 'Alerts', label: 'Severe weather', value: 'off' }] }];
 HOMES = [{ id: 'H3', name: 'Cabin', kind: 'second', weather: true, neighborhood: '', address: '1 Ridge Rd, Hill, NC' }, { id: 'H4', name: 'Old flat', kind: 'past', weather: true, address: '2 X St, Y, VA' }];
 NWS = { 12: A, 13: [] };
+NWS[('Seaside, NC').length] = [{ event: 'Hurricane Warning', severity: 'Extreme', headline: 'Off, so never read' }];   // Dune Way, weather off
+NWS[('Y, VA').length] = [{ event: 'Hurricane Warning', severity: 'Extreme', headline: 'A past home' }];   // the old flat
 NWS[('Hill, NC').length] = [{ event: 'Flood Warning', severity: 'Severe', headline: 'River flooding' }, { event: 'Heat Advisory', severity: 'Severe', headline: 'Hot' }];
 const r = run('naCheckAlerts_()');
 const ks = Object.keys(UPSERT[UPSERT.length - 1].wanted);
@@ -68,7 +70,9 @@ check('every switched-on alert where it’s on: weather, the county email, the h
 check('…homes outside a neighborhood with extreme weather alerts on: only the extreme kinds (a flood, not a heat advisory); past homes never', ks.includes('NBALERT|wx|home-H3|flood_warning') && !ks.includes('NBALERT|wx|home-H3|heat_advisory') && !ks.some(k => /H4/.test(k)), J(ks));
 check('…the NWS is asked by point, the county’s emails by sender for the last 2 days, the outage sender not at all (off)', FETCHED.some(u => /api\.weather\.gov\/alerts\/active\?point=12\.0000,-77\.0000/.test(u)) && J(SEARCHED) === J(['from:(alerts@county.example) newer_than:2d']));
 check('…one upsert under NBALERT|, so the ones that are over close', UPSERT[UPSERT.length - 1].prefix === 'NBALERT|' && UPSERT[UPSERT.length - 1].source === 'Neighborhood' && r.flags === ks.length);
-check('a sender with quotes or brackets is never searched', J(run('naMail_(X)', { X: 'a") OR ("b' })) === '[]');
+const before = SEARCHED.length;
+check('a sender with quotes or brackets is never searched', J(run('naMail_(X)', { X: 'a") OR ("b' })) === '[]' && SEARCHED.length === before);
+check('…weather switched off is never fetched', !FETCHED.some(u => /point=11\.0000/.test(u)));
 
 console.log('\nwiring');
 check('NBALERT| is a known automatic flag with what clears it', /\{ prefix: 'NBALERT\|',\s+clears: 'Clears once the alert is over/.test(FT));

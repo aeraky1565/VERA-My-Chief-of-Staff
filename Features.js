@@ -130,7 +130,7 @@ var FEATURES_ = [
   { k: 'tess_read', n: 'TESS job search', e: '💼', a: 'Assistants', kind: 'Assistants', d: 'Strong new matches, closing dates and application updates.', t: ['Hourly', 'Slack', 'TESS sheet'], v: 'owner',
     notif: ['act_now_tess', 'tess_follow_up'], cfg: [{ c: 'act_now_cap_tess', l: 'Act-now posts', type: 'num', def: '3', u: 'a day at most' }, { c: 'act_now_tess_min_score', l: 'Strong match from score', type: 'num', def: '85', u: 'of 100' }] },
   { k: 'willa_read', n: 'WILLA money planner', e: '💰', a: 'Assistants', kind: 'Assistants', d: 'CDs maturing and this month’s planned spending.', t: ['Hourly', 'Slack', 'WILLA sheet'], v: 'owner',
-    steps: ['checkPlannerCdMaturity_'], notif: ['act_now_willa'], cfg: [{ c: 'act_now_cap_willa', l: 'Act-now posts', type: 'num', def: '2', u: 'a day at most' }] },
+    steps: ['checkPlannerCdMaturity_', 'whCheckHomes_'], notif: ['act_now_willa'], cfg: [{ c: 'act_now_cap_willa', l: 'Act-now posts', type: 'num', def: '2', u: 'a day at most' }] },
   { k: 'agent_health', n: 'Agent health', e: '🤖', a: 'Assistants', kind: 'Background checks', d: 'Notices when an assistant is late or failed.', t: ['Nightly step', 'Flag', 'Slack'], v: 'na',
     steps: ['checkAgentHealth_'], notif: ['agent_down_aria', 'agent_down_tess', 'agent_down_hailey'], risky: 'If ARIA, TESS or HAILEY stops running, nothing will tell you.' },
   // System

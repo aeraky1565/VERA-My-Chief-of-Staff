@@ -834,6 +834,9 @@ function actNowAgentsSync_(now) {
       { who: 'WILLA', key: 'act_now_willa', cap: 'willa', id: wId, pick: function() {
         var cds = read(wId, 'CDs'), plans = read(wId, 'Plan items');
         return actNowWillaPicks_(cds.length ? parsed(nwParseCds_(cds)) : [], plans.length ? parsed(nwParsePlans_(plans)) : [], today, posted, 'https://docs.google.com/spreadsheets/d/' + wId + '/edit'); } },
+      { who: 'WILLA', key: 'act_now_willa', cap: 'willa', id: wId, pick: function() {   // #272: a tenant lease's notice date (WillaHomes.js)
+        if (typeof whLeasePicks_ !== 'function') return [];
+        return whLeasePicks_(hmHomes_(), hmContracts_(), today, posted, 'https://docs.google.com/spreadsheets/d/' + wId + '/edit'); } },
     ];
     var sent = 0;
     sources.forEach(function(s) {

@@ -6474,7 +6474,9 @@ function HomesView(props){var h=React.createElement,C=EYC;
   var body=null;
   if(cur==='new'&&form)body=homeForm(form,true);
   else if(hm){
-    var tabs=[['over','Overview'],['sheet','📋 Cheat sheet'],['trash','🗑️ Trash'],['contracts','Contracts'],['people','People']].concat(owner?[['set','Settings']]:[]);
+    // #272: WILLA's money, full dashboard and owner only (WillaHomeMoney isn't in the lite dashboard).
+    var WM=owner&&typeof WillaHomeMoney==='function'?WillaHomeMoney:null,owned=/\b(own|owned|bought|mortgage)/i.test(hm.how||'')&&!/rent/i.test(hm.how||'');
+    var tabs=[['over','Overview'],['sheet','📋 Cheat sheet'],['trash','🗑️ Trash'],['contracts','Contracts'],['people','People']].concat(WM&&hm.kind==='rental'?[['money','💰 Money']]:[]).concat(WM&&hm.kind==='main'&&owned?[['upkeep','🔧 Upkeep']]:[]).concat(owner?[['set','Settings']]:[]);
     var head=card('hm-head'+(hm.kind==='main'?' hm-main':''),[title((hm.kind==='main'?'🏡 ':'🏠 ')+nm(hm),kindPill(hm.kind)),h('span',{key:'a',style:{fontSize:13,color:C.soft}},[hm.how,hm.address].filter(Boolean).join(' · ')),
       h('div',{key:'t',role:'tablist','aria-label':'Profile',style:{display:'flex',gap:6,flexWrap:'wrap'}},tabs.map(function(t){return h('button',{key:t[0],type:'button',role:'tab','aria-selected':tab===t[0]?'true':'false',className:'hm-tab-'+t[0],onClick:function(){setTab(t[0]);setForm(null);setTf(null);setPick(null);if(t[0]==='sheet')loadSheet(hm.id);},
         style:{flex:'1 1 auto',minHeight:40,borderRadius:10,border:'1px solid '+(tab===t[0]?'#5c7cc4':C.br),background:tab===t[0]?'#1d2d57':'transparent',color:tab===t[0]?C.txt:C.soft,fontWeight:tab===t[0]?700:500,fontSize:14,cursor:'pointer',padding:'0 10px'}},t[1]);}))]);
@@ -6487,6 +6489,7 @@ function HomesView(props){var h=React.createElement,C=EYC;
       owner&&hm.kind!=='main'&&hm.kind!=='past'?card('hm-move',[title('📦 Moving here?'),h('span',{key:'i',style:{fontSize:13,color:C.soft}},'VERA makes a “Move to '+hm.name+'” project in Home Front › Projects: last year’s move merged with VERA’s steps, each dated from the move date'+(hm.kind==='buying'?' (lease-hunting steps left out)':'')+'.'),
         h('div',{key:'f',style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'flex-end'}},input('Move date',moveDate,function(v){setMoveDate(v);},{type:'date'}),
           h('button',{type:'button',className:'hm-move-go',disabled:busy||!moveDate,onClick:function(){post({action:'home_move_project',home:hm.id,date:moveDate},function(r){flash('Made “'+r.name+'”: '+r.steps+' steps in Home Front › Projects.');});},style:btn(true)},'Plan the move'))]):null];
+    if((tab==='money'||tab==='upkeep')&&WM)body=[head,h(WM,{key:'wm',apiUrl:props.apiUrl,apiToken:props.apiToken,home:hm,mode:tab})];
     if(tab==='set'&&owner)body=[head,homeForm(form&&form.id===hm.id?form:Object.assign({},hm),false)];
     if(tab==='sheet'){var S=sheet&&sheet.home===hm.id?sheet:null;
       var setRows=function(rows){setSheet(Object.assign({},S,{rows:rows,dirty:true}));};
@@ -8040,8 +8043,16 @@ function NetWorthTab(props) {
             e('span', { key: 'a' }, nwMoney_(x.amount))]);
         }));
 
+  var H = data.homes, homesSection = null;
+  if (H && (H.rental || H.home)) {
+    homesSection = e('section', { className: 'nw-homes', style: card },
+      e('h2', { style: h2 }, 'Homes in WILLA'),
+      H.rental ? listRow('rental', 'Rental equity', H.rental.count + ' rental' + (H.rental.count === 1 ? '' : 's') + ' · value − mortgage', nwMoney_(H.rental.value)) : null,
+      H.home ? listRow('home', 'Home equity', H.home.needValue ? 'Add a “Value now” column to Our Homes’ Mortgages to see it' : H.home.count + ' home' + (H.home.count === 1 ? '' : 's') + ' · value − mortgage', H.home.value == null ? '—' : nwMoney_(H.home.value)) : null,
+      e('div', { style: { fontSize: 12, color: C.faint, marginTop: 6 } }, 'From the Rentals and Our Homes tabs; not part of the balances above.'));
+  }
   return e('div', { className: 'nw-tab', style: { color: C.fg } },
-    headline, slicer, cdSection, rsuSection, planSection,
+    headline, homesSection, slicer, cdSection, rsuSection, planSection,
     e('div', { style: { fontSize: 12, color: C.faint, textAlign: 'center' } },
       'Read live from the planner sheet when this tab opens. VERA never writes to it.'));
 }

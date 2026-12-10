@@ -215,6 +215,13 @@ Home Front › House › Warranties & Service reads the `Home Items` tab (`homes
 
 **Overdue service (`checkHomeServiceOverdue_`, `HomeSteward.js`, nightly after the warranty check).** Each overdue item gets one Medium flag (`home_service_overdue_<item>`, closed once the date moves on) and one Task, "🔧 Service: <item>", due on the service date. The Task's due date follows a snooze, no second Task is made, and recording the service marks it Done. The morning nudge (`checkHomeServiceDue_`) is unchanged.
 
+### Rentals and your own homes (from WILLA)
+VERA reads WILLA's **Rentals** and **Our Homes** tabs and never changes them. Put the VERA home ID in their Property / Home column so each row lands on the right home.
+- A rental's profile has a **💰 Money** tab: rent (assumed paid on time, so there's nothing to log), running costs, cash flow, equity, a month-by-month chart, renovations, recent expenses and the mortgage, with links to open WILLA and log an expense there.
+- If you own your main residence, its profile has **🔧 Upkeep** with what upkeep has cost since you moved in. A home you rent shows no money.
+- **Finances › Rentals** adds them up; **Net worth** shows rental and home equity.
+- VERA tells you when a renovation passes 90% of its budget, when a mortgage rate is about to reset, and (in #vera-act-now) two weeks before a tenant lease's notice date. Each January it adds a Schedule E line per rental to Tax Documents.
+
 ### Neighborhood profiles
 
 **Home Front › House › Neighborhood** has a profile for each community you have a home in, with where you live first: the HOA (who manages it, meetings, dues), parking and passes, rules, numbers to know, the HOA's documents, amenities, neighbors from People, and a small Around here (school zone, library and polling place for where you live).

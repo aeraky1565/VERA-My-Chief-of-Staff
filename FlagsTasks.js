@@ -52,6 +52,7 @@ var AUTO_FLAG_KINDS_ = [
   { prefix: 'SEASON|',           clears: 'Clears once the season has passed; resolve it when you’ve checked what you still have.' },
   { prefix: 'TECH|',             clears: 'Clears once the date is updated on the item in Home Front › Warranties & Service, or has passed.' },
   { prefix: 'EYES|',             clears: 'Clears once a new prescription or a contacts order is saved in Health › Care › Eyes.' },
+  { prefix: 'WILLAHOME|',        clears: 'Clears on its own: a renovation once it’s done or back under 90% of its budget in WILLA, a rate reset once the date passes.' },
   { prefix: 'NBALERT|',          clears: 'Clears once the alert is over (the weather alert expires, the email is older than 2 days, the hauler’s page no longer says it). Switch alerts in Home Front › Neighborhood › Alerts.' },
   { prefix: 'GC|',               clears: 'Clears once the card is used up, given, its balance or date changes, or the date passes (Home Front › Savings › Gift cards).' },
   { prefix: 'AR|',               clears: 'Clears once the parking confirmation email arrives, you choose Uber or Dropped off, or the flight and the reservation match again (trip summary › Getting to the airport).' },

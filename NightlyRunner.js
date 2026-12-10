@@ -137,6 +137,7 @@ function nightlySteps_() {
     S('tripListSync_', 3, function() { tripListSync_(); }),   // TripList.js: each item and its Task agree
     S('seedNetWorthMappingConfig_', 3, function() { seedNetWorthMappingConfig_(); }),
     S('checkPlannerCdMaturity_', 3, function() { checkPlannerCdMaturity_(); }),
+    S('whCheckHomes_', 3, function() { whCheckHomes_(); }),
     S('fsNightly_', 3, function() { fsNightly_(); }),
     S('carCredNightly_', 3, function() { carCredNightly_(); }),
     S('tpNightly_', 3, function() { tpNightly_(); }),

@@ -249,6 +249,7 @@ function doGet(e) {
       case 'add_bank_account':      return jsonOut_(webAddBankAccount_(e));
       case 'update_bank_account':   return jsonOut_(webUpdateBankAccount_(e));
       case 'delete_bank_account':   return jsonOut_(webDeleteBankAccount_(e));
+      case 'willa_homes':           return jsonOut_(webGetWillaHomes_()); // WillaHomes.js (#272): rentals and your own homes, read from WILLA, never written
       case 'net_worth':             return jsonOut_(webGetNetWorth_());   // NetWorth.js — reads the planner sheet, never writes it
       case 'planner_goals':         return jsonOut_(webGetPlannerGoals_()); // PlannerGoals.js — reads the planner sheet, never writes it
       case 'health_accounts':       return jsonOut_(webGetHealthAccounts_());       // HealthAccounts.js — reads the FSA sheet, never writes it

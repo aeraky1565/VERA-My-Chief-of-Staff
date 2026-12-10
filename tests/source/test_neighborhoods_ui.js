@@ -108,7 +108,9 @@ const FULL = { ok: true, today: '2026-12-10', canImport: false, book: [{ id: 'P2
     check(L + ': Scan now scans this neighborhood', (await page.evaluate(() => window.__gets)).some(p => p.action === 'run_hoa_scan' && p.ng === 'N1'));
     check(L + ': a flyer snapped here is saved with this neighborhood', /Object\.assign\(\{action:'save_flyer'\},draft,ng\?\{neighborhood:ng\.id\}:\{\}\)/.test(APP));
     await click('.ng-back'); await wait(80); await click('.ng-add'); await wait(80);
-    await page.fill('#ngprobe input[aria-label="Name"]', 'Pine Court'); await page.fill('#ngprobe input[aria-label="HOA website"]', 'https://pine.example'); await click('.ng-save'); await wait(150);
+    const nameIn = await page.$('#ngprobe input[aria-label="Name"]');
+    check(L + ': ＋ Add a neighborhood opens its form', !!nameIn);
+    if (nameIn) { await page.fill('#ngprobe input[aria-label="Name"]', 'Pine Court'); await page.fill('#ngprobe input[aria-label="HOA website"]', 'https://pine.example'); await click('.ng-save'); await wait(150); }
     check(L + ': Add a neighborhood', (o => o.action === 'ng_save' && o.name === 'Pine Court' && o.hoaWebsite === 'https://pine.example' && !o.id)(await last()), JSON.stringify(await last()));
     check(L + ': no sideways scroll (profile)', await noScroll());
     check(L + ': buttons are big enough to tap', await page.$$eval('#ngprobe button', ns => ns.every(n => n.getBoundingClientRect().height >= 36)));

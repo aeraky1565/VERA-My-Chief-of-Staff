@@ -372,6 +372,12 @@ function webGetNetWorth_() {
     data.cds.items.forEach(function(cd) { cd.bucketKey = 'cds'; cd.cls = cdsCls; cd.tax = cdsTax; });
   }
 
+  // #272: Rental equity and Home equity, from WILLA's Rentals and Our Homes tabs (WillaHomes.js).
+  data.homes = null;
+  // Owner only: Victoria doesn't see rental or home money, for now.
+  var ownerView = typeof peopleOwnerOnly_ !== 'function' || !peopleOwnerOnly_();
+  try { if (ownerView && typeof whEquity_ === 'function') data.homes = whEquity_(sheetId); } catch (e) { data.homes = null; }
+
   data.ok = true;
   data.configured = true;
   data.staleAfterDays = 60;
