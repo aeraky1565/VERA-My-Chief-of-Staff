@@ -1,0 +1,93 @@
+// Home Front › Neighborhood (NeighborhoodsView, #273 part 1) in the full dashboard at phone and desktop width,
+// on invented data: Home Front's Neighborhood opens it; Bring in from Config; the list (where you live first);
+// a profile's Overview (homes in it), HOA & flyers (today's screen where you live), Rules & parking (📋 lines,
+// passes with their dates), Documents (links), Around here; editing lines and saving; adding one; no sideways
+// scroll. All invented.
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const REPO = path.join(__dirname, '..', '..');
+const ROOT = process.env.VERA_PAGES_ROOT || process.env.VERA_ROOT || REPO;
+let pass = 0, fail = 0;
+const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (d !== undefined ? '  — ' + d : '')));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const APP = fs.readFileSync(path.join(ROOT, 'docs/app.js'), 'utf8');
+console.log('\nwhere it lives');
+check('Home Front › Neighborhood opens the neighborhood profiles', /sub==='neighborhood_watch'&&\/\*#__PURE__\*\/React\.createElement\(NeighborhoodsView,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP));
+
+const EMPTY = { ok: true, today: '2026-12-10', neighborhoods: [], homes: [{ id: 'H1', name: 'Our townhouse', kind: 'main', neighborhood: '' }], book: [], sections: [], canImport: true };
+const D = (n, sec, label, value, x) => Object.assign({ ng: n, section: sec, label, value, cheat: false, private: false, date: '', starts: '', link: '' }, x || {});
+const FULL = { ok: true, today: '2026-12-10', canImport: false, book: [{ id: 'P2', name: 'Kim Diaz' }],
+  homes: [{ id: 'H1', name: 'Our townhouse', kind: 'main', neighborhood: 'N1' }, { id: 'H2', name: 'Beach house', kind: 'second', neighborhood: 'N2' }],
+  neighborhoods: [
+    { id: 'N1', name: 'Oakwood Commons', nickname: '', area: 'Fairview, VA', hoaName: 'Oakwood HOA', hoaContact: 'Acme Management', hoaWebsite: 'https://www.example.org/', scanPages: '', here: true,
+      homes: [{ id: 'H1', name: 'Our townhouse', kind: 'main' }], details: [D('N1', 'HOA', 'Dues', '$300 a quarter'), D('N1', 'Parking', 'Your spaces', '1 spot + 2 permit', { cheat: true }),
+        D('N1', 'Passes', 'Resident hangtags', '3 from your landlord', { date: '05-30', starts: '02-01' }), D('N1', 'Rules', 'Pets', 'Leashed'), D('N1', 'Numbers', 'Police (non-emergency)', '555-0131', { cheat: true }),
+        D('N1', 'Documents', 'Parking regulations', 'amended 2022', { link: 'https://www.example.org/a.pdf' }), D('N1', 'Around here', 'Polling place', 'Central High')] },
+    { id: 'N2', name: 'Dune Way', nickname: 'The Dunes', area: 'Seaside, NC', hoaName: '', hoaContact: '', hoaWebsite: '', scanPages: '', here: false, homes: [{ id: 'H2', name: 'Beach house', kind: 'second' }],
+      details: [D('N2', 'Rules', 'Deck lights', 'Off after 11 PM', { cheat: true })] }] };
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  for (const width of [390, 1280]) {
+    const L = 'full ' + width; console.log('\n' + L);
+    const page = await browser.newPage({ viewport: { width, height: 1000 } });
+    const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('dialog', dl => dl.accept());
+    await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => typeof NeighborhoodsView === 'function', null, { timeout: 15000 }).catch(() => {});
+    const mount = async data => { await page.evaluate(({ data }) => {
+      window.__posts = []; window.__data = data;
+      window.apiGet = (u, t, p) => Promise.resolve(JSON.parse(JSON.stringify(p.action === 'neighborhoods' ? window.__data : p.action === 'neighborhood_flyers' || p.action === 'get_neighborhood' ? { ok: true, flyers: [] } : { ok: true, flyers: [], scans: [] })));
+      window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(b.action === 'ng_import' ? { ok: true, id: 'N1', details: 19, removed: 22, placed: 'Our townhouse' } : { ok: true, id: b.id || 'N9' }); };
+      document.querySelectorAll('#ngprobe').forEach(n => n.remove());
+      const host = document.createElement('div'); host.id = 'ngprobe'; host.style.padding = '0 12px'; document.body.prepend(host);
+      ReactDOM.createRoot(host).render(React.createElement(NeighborhoodsView, { apiUrl: 'https://vera.test/exec', apiToken: 't' }));
+    }, { data }); await wait(350); };
+    const txt = s => page.$eval('#ngprobe ' + s, n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+    const click = s => page.$eval('#ngprobe ' + s, n => n.click());
+    const last = () => page.evaluate(() => window.__posts.slice(-1)[0] || {});
+    const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+
+    await mount(EMPTY);
+    check(L + ': none yet: bring in the profile from Config', /Bring in your neighborhood/.test(await txt('.ng-import')) && /nb_… lines then leave Config/.test(await txt('.ng-import')));
+    await click('.ng-import-go'); await wait(150);
+    check(L + ': Make the profile sends it and says what happened', JSON.stringify(await last()) === '{"action":"ng_import"}' && /Brought in: 19 lines, Our townhouse placed in it; 22 Config lines removed/.test(await txt('.ng-msg')));
+    check(L + ': with none yet, today’s Neighborhood screen is still there below', await page.$('#ngprobe .ng-import') !== null && (await page.$$('#ngprobe .ng-hood')).length === 0);
+
+    await mount(FULL);
+    const cards = await page.$$eval('#ngprobe .ng-hood', ns => ns.map(n => n.innerText.split('\n')[0]));
+    check(L + ': the list: where you live first (pill), then the others with their nickname', /Oakwood Commons/.test(cards[0]) && /The Dunes · Dune Way/.test(cards[1]) && /Where you live/.test(await txt('.ng-here')), JSON.stringify(cards));
+    check(L + ': no sideways scroll (list)', await noScroll());
+    await page.$$eval('#ngprobe .ng-open', ns => ns[0].click()); await wait(150);
+    const tabs = await page.$$eval('#ngprobe [role="tab"]', ns => ns.map(n => n.innerText));
+    check(L + ': only the tabs with something in them (no Amenities, no Neighbors)', JSON.stringify(tabs) === '["Overview","HOA & flyers","Rules & parking","Documents","Around here"]', JSON.stringify(tabs));
+    const ov = await txt('.ng-over');
+    check(L + ': Overview: homes here, the HOA, its manager and dues', /Homes here Our townhouse/.test(ov) && /HOA Oakwood HOA/.test(ov) && /Managed by Acme Management/.test(ov) && /Dues \$300 a quarter/.test(ov), ov);
+    await page.$$eval('#ngprobe .ng-home', ns => ns.find(n => /Beach house/.test(n.innerText)).click()); await wait(120);
+    check(L + ': putting a home in this neighborhood', JSON.stringify(await last()) === '{"action":"ng_home","home":"H2","neighborhood":"N1"}');
+    await click('.ng-tab-rules'); await wait(100);
+    const ru = await page.$eval('#ngprobe', n => n.innerText);
+    check(L + ': Rules & parking: 📋 lines marked, the hangtags with when they’re due and come', /📋 Your spaces/.test(ru) && /📋 Police \(non-emergency\)/.test(ru) && /Resident hangtags\s+3 from your landlord · due 05-30 · come 02-01/.test(ru) && /Pets\s+Leashed/.test(ru), ru.slice(0, 600));
+    await click('.ng-tab-docs'); await wait(80);
+    check(L + ': Documents open the HOA’s copy', (await page.$eval('#ngprobe .ng-doc', n => n.getAttribute('href'))) === 'https://www.example.org/a.pdf');
+    await click('.ng-edit'); await wait(80); await click('.ng-tab-rules'); await wait(80);
+    await click('.ng-add-Rules'); await wait(60);
+    const ins = await page.$$('#ngprobe .ng-sec-Rules .ng-edit-line');
+    await (await ins[ins.length - 1].$('input[aria-label="Label"]')).fill('Quiet hours'); await (await ins[ins.length - 1].$('input[aria-label="Value"]')).fill('10 PM – 7 AM');
+    await (await ins[ins.length - 1].$('.ng-cheat')).evaluate(n => n.click()); await wait(60);
+    await click('.ng-save'); await wait(150);
+    const sv = await last();
+    check(L + ': editing: a new rule with 📋, saved with every line', sv.action === 'ng_save' && sv.id === 'N1' && sv.details.length === 8 && JSON.stringify(sv.details.find(x => x.label === 'Quiet hours')) === JSON.stringify({ section: 'Rules', label: 'Quiet hours', value: '10 PM – 7 AM', cheat: true, private: false, date: '', starts: '', link: '' }) && sv.details.find(x => x.section === 'Passes').date === '05-30', JSON.stringify(sv.details.slice(-2)));
+    await click('.ng-back'); await wait(80); await page.$$eval('#ngprobe .ng-open', ns => ns[1].click()); await wait(120);
+    check(L + ': another neighborhood: its own rules; no HOA tab without one', JSON.stringify(await page.$$eval('#ngprobe [role="tab"]', ns => ns.map(n => n.innerText))) === '["Overview","Rules & parking"]');
+    await click('.ng-back'); await wait(80); await click('.ng-add'); await wait(80);
+    await page.fill('#ngprobe input[aria-label="Name"]', 'Pine Court'); await page.fill('#ngprobe input[aria-label="HOA website"]', 'https://pine.example'); await click('.ng-save'); await wait(150);
+    check(L + ': Add a neighborhood', (o => o.action === 'ng_save' && o.name === 'Pine Court' && o.hoaWebsite === 'https://pine.example' && !o.id)(await last()), JSON.stringify(await last()));
+    check(L + ': no sideways scroll (profile)', await noScroll());
+    check(L + ': buttons are big enough to tap', await page.$$eval('#ngprobe button', ns => ns.every(n => n.getBoundingClientRect().height >= 36)));
+    check(L + ': no page errors', errs.length === 0, errs.join(' | '));
+    await page.close();
+  }
+  await browser.close();
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

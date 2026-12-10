@@ -31,7 +31,7 @@
 // ============================================================
 
 var HM_TAB_ = 'Homes';
-var HM_HEADERS_ = ['ID', 'Name', 'Nickname', 'Kind', 'How', 'Address', 'Since', 'Until', 'Victoria Sees', 'Weather Alerts', 'Notes', 'Updated'];
+var HM_HEADERS_ = ['ID', 'Name', 'Nickname', 'Kind', 'How', 'Address', 'Since', 'Until', 'Victoria Sees', 'Weather Alerts', 'Notes', 'Updated', 'Neighborhood'];
 var HM_PEOPLE_TAB_ = 'Home People';
 var HM_PEOPLE_HEADERS_ = ['Home', 'Person ID', 'Role'];
 var HM_TRASH_TAB_ = 'Home Trash';
@@ -181,7 +181,7 @@ function hmHomes_() {
   return hmRows_(HM_TAB_, HM_HEADERS_).filter(function(r) { return hmText_(r[0]); }).map(function(r) {
     var k = hmText_(r[3]).toLowerCase();
     return { id: hmText_(r[0]), name: hmText_(r[1]), nickname: hmText_(r[2]), kind: HM_KINDS_.indexOf(k) === -1 ? 'second' : k, how: hmText_(r[4]),
-      address: hmText_(r[5]), since: hmYmd_(r[6]), until: hmYmd_(r[7]), victoria: hmYes_(r[8]), weather: hmYes_(r[9]), notes: hmText_(r[10]), updated: hmText_(r[11]) };
+      address: hmText_(r[5]), since: hmYmd_(r[6]), until: hmYmd_(r[7]), victoria: hmYes_(r[8]), weather: hmYes_(r[9]), notes: hmText_(r[10]), updated: hmText_(r[11]), neighborhood: hmText_(r[12]) };
   });
 }
 function hmPeopleLinks_() {
@@ -248,7 +248,9 @@ function webGetHomes_() {
     return Object.assign({}, h, {
       people: links.filter(function(l) { return l.home === h.id; }).map(function(l) { return Object.assign({ personId: l.personId, role: l.role }, book[l.personId] || { name: '(not in People any more)' }); }),
       contracts: contracts.filter(function(c) { return c.home === h.id; }), lease: hmLease_(h.id, contracts),
-      trash: t, nights: nights, linked: linked, found: h.kind === 'main' ? hmTrashFound_(h.id, nights, rows) : []
+      trash: t, nights: nights, linked: linked, found: h.kind === 'main' ? hmTrashFound_(h.id, nights, rows) : [],
+      // The neighborhood's 📋 lines (police non-emergency, towing…) for this home's fridge sheet (#273).
+      nbCheat: h.neighborhood && typeof ngCheatRows_ === 'function' ? ngCheatRows_(ngDetails_(h.neighborhood)) : []
     });
   });
   var res = { ok: true, today: today, homes: out, contracts: contracts.map(function(c) { return { id: c.id, name: c.name, category: c.category, counterparty: c.counterparty, end: c.end, home: c.home }; }),
@@ -299,7 +301,8 @@ function webHomeSave_(body) {
   var r = tiLocked_(function() {
     var sh = hmSheet_(HM_TAB_, HM_HEADERS_, true); id = id || tiMintId_('HM-');
     row = [id, name, hmText_(b.nickname).slice(0, 40), kind, hmText_(b.how).slice(0, 40), hmText_(b.address).slice(0, 160), since, until,
-      String(b.victoria) === 'true' || kind === 'main' ? 'Yes' : 'No', String(b.weather) === 'true' ? 'Yes' : 'No', hmText_(b.notes).slice(0, 300), new Date().toISOString()];
+      String(b.victoria) === 'true' || kind === 'main' ? 'Yes' : 'No', String(b.weather) === 'true' ? 'Yes' : 'No', hmText_(b.notes).slice(0, 300), new Date().toISOString(),
+      b.neighborhood !== undefined ? hmText_(b.neighborhood) : ((hmHomes_().filter(function(x) { return x.id === id; })[0] || {}).neighborhood || '')];
     var at = tiRowOf_(sh, HM_HEADERS_.length, id);
     sh.getRange(at === -1 ? sh.getLastRow() + 1 : at, 1, 1, row.length).setNumberFormat('@').setValues([row]);
     return { ok: true, id: id };
@@ -707,4 +710,13 @@ function webHomeMoveProject_(body) {
     k++; });
   projRedate_(sheet, made.projectId);
   return { ok: true, projectId: made.projectId, name: name, steps: steps.length };
+}
+
+/** Which neighborhood a home is in (#273): the Homes tab's Neighborhood column. */
+function hmSetNeighborhood_(home, ng) {
+  return tiLocked_(function() {
+    var sh = hmSheet_(HM_TAB_, HM_HEADERS_, false), at = sh ? tiRowOf_(sh, HM_HEADERS_.length, hmText_(home)) : -1;
+    if (at === -1) return { ok: false, error: 'That home is gone.' };
+    sh.getRange(at, 13, 1, 1).setNumberFormat('@').setValues([[hmText_(ng)]]); return { ok: true };
+  });
 }

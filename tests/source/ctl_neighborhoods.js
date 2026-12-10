@@ -1,0 +1,86 @@
+// Negative controls for Home Front › Neighborhood (Neighborhoods.js, the Homes link, its routes, the nightly
+// pass check, and NeighborhoodsView): revert ONE rule at a time and confirm a test catches it.
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const REPO = path.join(__dirname, '..', '..');
+const SRC_DIR = process.env.VERA_ROOT || REPO;
+const OUT = path.join(__dirname, 'ctl_neighborhoods_out');
+
+const FILES = ['Neighborhoods.js', 'Homes.js', 'Code.js', 'TripIdeas.js', 'WebApp.js', 'NightlyRunner.js', 'docs/app.js', 'docs/index.html', 'docs/react.min.js', 'docs/react-dom.min.js'];
+const BASE = {};
+FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
+
+const swap = (src, from, to) => {
+  if (src.indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70));
+  return src.split(from).join(to);
+};
+const NG = 'Neighborhoods.js', HM = 'Homes.js', W = 'WebApp.js', A = 'docs/app.js', IX = 'docs/index.html';
+const srv = (f, from, to) => b => ({ [f]: swap(b[f], from, to) });
+const ui = (from, to) => b => ({ [A]: swap(b[A], from, to), [IX]: swap(b[IX], from, to) });
+const UI = 'test_neighborhoods_ui.js';
+
+const CONTROLS = [
+  ['"May 30" isn’t read', srv(NG, "if (m && mons.indexOf(m[1]) !== -1) return", "if (false) return")],
+  ['the hangtags have no deadline', srv(NG, "add('Passes', 'Resident hangtags', c('nb_parking_passes'), { date: dl ? ngMonthDay_(dl) : '', starts: st });", "add('Passes', 'Resident hangtags', c('nb_parking_passes'), { date: '', starts: st });")],
+  ['police and towing aren’t on the fridge sheet', srv(NG, "add('Numbers', 'Police (non-emergency)', c('nb_police_nonemergency'), { cheat: true });", "add('Numbers', 'Police (non-emergency)', c('nb_police_nonemergency'));")],
+  ['documents lose their links', srv(NG, "add('Documents', m[1].trim(), m[2] ? m[2].trim() : 'HOA copy', { link: m[3] });", "add('Documents', m[1].trim(), m[2] ? m[2].trim() : 'HOA copy');")],
+  ['the Config lines stay', srv(NG, "if (/^nb_[a-z0-9_]+$/.test(k) || /^NEIGHBORHOOD: /.test(k)) { sh.deleteRow(i + 2); n++; }", "")],
+  ['other Config lines go too', srv(NG, "if (/^nb_[a-z0-9_]+$/.test(k) || /^NEIGHBORHOOD: /.test(k))", "if (k)")],
+  ['the main residence isn’t placed in it', srv(NG, "homes: main ? [main.id] : []", "homes: []")],
+  ['bringing it in twice', srv(NG, "if (ngList_().length) return { ok: false, error: 'There’s already a neighborhood.' };", "")],
+  ['the polling place shows everywhere', srv(NG, "return here || !(d.section === 'Around here' && NG_MAIN_ONLY_.test(d.label));", "return true;")],
+  ['where you live isn’t first', srv(NG, "}).sort(function(a, b) { return (b.here ? 1 : 0) - (a.here ? 1 : 0); });", "});")],
+  ['any section is kept', srv(NG, "return d && NG_SECTIONS_.indexOf(ngText_(d.section)) !== -1 && ngText_(d.label);", "return d && ngText_(d.label);")],
+  ['a private 📋 line prints', srv(NG, "return d.cheat && ngText_(d.value) && !d.private;", "return d.cheat && ngText_(d.value);")],
+  ['the landlord isn’t named', srv(NG, "text: who ? 'Ask ' + who + ' for the new ' + what : 'Get the new ' + what", "text: 'Get the new ' + what")],
+  ['the put-up Task comes any time', srv(NG, "if (ngAddDays_(deadline, -14) <= today) out.push(", "if (true) out.push(")],
+  ['a pass Task is made every night', srv(NG, "if (rows.some(function(r) { return ngText_(r[6]).indexOf(t.tag) !== -1; })) return;", "")],
+  ['removing leaves homes pointing at it', srv(NG, "if (r.ok) { try { hmHomes_().filter(function(h) { return h.neighborhood === id; }).forEach(function(h) { hmSetNeighborhood_(h.id, ''); }); } catch (e) {} }", "")],
+  ['homes don’t carry the 📋 lines', srv(HM, "nbCheat: h.neighborhood && typeof ngCheatRows_ === 'function' ? ngCheatRows_(ngDetails_(h.neighborhood)) : []", "nbCheat: []")],
+  ['the lite viewer can change a neighborhood', srv(W, "case 'ng_save':                    return jsonOut_(peopleOwnerOnly_() || webNgSave_(body));", "case 'ng_save':                    return jsonOut_(webNgSave_(body));")],
+  ['the nightly pass check is gone', srv('NightlyRunner.js', "    S('ngCheckPasses_', 1, function() { ngCheckPasses_(); }),\n", "")],
+  // the dashboard
+  ['Neighborhood still opens the old screen', ui("React.createElement(NeighborhoodsView,{apiUrl:apiUrl,apiToken:apiToken})", "React.createElement(NeighborhoodWatchView,{apiUrl:apiUrl,apiToken:apiToken})"), UI],
+  ['empty tabs show', ui("(t[2]&&rows.some(function(r){return t[2].indexOf(r.section)!==-1;}))", "!!t[2]"), UI],
+  ['📋 isn’t marked', ui("return line(i,(r.cheat?'📋 ':'')+r.label,", "return line(i,r.label,"), UI],
+  ['the 📋 switch does nothing', ui("onClick:function(){set('cheat',!r.cheat);}", "onClick:function(){}"), UI],
+  ['Make the profile goes nowhere', ui("post({action:'ng_import'}", "post({action:'ng_none'}"), UI],
+];
+
+const HAS_BROWSER = (() => {
+  if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true;
+  try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; }
+})();
+
+let allBit = true;
+CONTROLS.forEach(function(c) {
+  const name = c[0];
+  if (c[2] && !HAS_BROWSER) { console.log('\n=== CONTROL: ' + name + '  (skipped: no browser here)'); return; }
+  fs.rmSync(OUT, { recursive: true, force: true });
+  let patch;
+  try { patch = c[1](BASE); }
+  catch (e) { console.log('\n=== CONTROL: ' + name); console.log('  !! MUTATION THREW: ' + e.message); allBit = false; return; }
+  const files = Object.assign({}, BASE, patch);
+  const changed = [];
+  Object.keys(files).forEach(f => {
+    if (files[f] !== BASE[f]) changed.push(f);
+    const dest = path.join(OUT, f);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, files[f]);
+  });
+  const test = c[2] || 'test_neighborhoods.js';
+  const r = cp.spawnSync('node', [test], { cwd: __dirname, encoding: 'utf8', env: Object.assign({}, process.env, { VERA_ROOT: OUT, VERA_PAGES_ROOT: OUT }) });
+  const out = (r.stdout || '') + (r.stderr || '');
+  const fails = (out.match(/^  FAIL .*$/gm) || []).map(s => s.replace(/^  FAIL /, '').trim().split('  — ')[0]);
+  const crashed = r.status !== 0 && fails.length === 0;
+  console.log('\n=== CONTROL: ' + name + '  (' + test + ')');
+  if (!changed.length) { console.log('  !! MUTATION DID NOT APPLY — vacuous'); allBit = false; return; }
+  if (crashed)         { console.log('  !! CRASHED with no clean assertion failure'); console.log(out.split('\n').slice(-6).join('\n')); allBit = false; return; }
+  if (!fails.length)   { console.log('  !! NOTHING BIT (patched: ' + changed.join(', ') + ')'); allBit = false; return; }
+  console.log('  ' + fails.length + ' bit:');
+  fails.slice(0, 3).forEach(f => console.log('    - ' + f));
+  if (fails.length > 3) console.log('    … and ' + (fails.length - 3) + ' more');
+});
+
+fs.rmSync(OUT, { recursive: true, force: true });
+console.log('\n' + (allBit ? 'ALL CONTROLS BIT' : 'SOME CONTROLS DID NOT BITE'));
+process.exit(allBit ? 0 : 1);

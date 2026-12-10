@@ -203,7 +203,8 @@ function doGet(e) {
       case 'ar_spot_photo':           return jsonOut_(webArSpotPhoto_(e.parameter));   // AirportRide.js — the photo of where you parked
       case 'subscriptions':           return jsonOut_(webGetSubscriptions_()); // Subscriptions.js — Home Front › Subscriptions: costs, card credits, Verizon perks, end dates
       case 'homes':                   return jsonOut_(hmForViewer_(webGetHomes_()));
-      case 'home_sheet':              return jsonOut_(webGetHomeSheet_(e));                 // Homes.js: a home's own cheat sheet // Homes.js — Household › Homes (#271): a profile per property
+      case 'home_sheet':              return jsonOut_(webGetHomeSheet_(e));                 // Homes.js: a home's own cheat sheet
+      case 'neighborhoods':           return jsonOut_(webGetNeighborhoods_());              // Neighborhoods.js (#273): a profile per community // Homes.js — Household › Homes (#271): a profile per property
       case 'eyes':                    return jsonOut_(webGetEyes_()); // Eyes.js — Health › Care › Eyes: glasses and contacts prescriptions, usual brands, orders, supply
       case 'eye_photo':               return jsonOut_(webEyePhoto_(e));
       case 'coverage':                return jsonOut_(webGetCoverage_()); // Coverage.js — Health › Care › Coverage: cards (from the cheat sheet), covered, FSA questions, perks
@@ -864,6 +865,10 @@ function doPost(e) {
       case 'home_setup':                 return jsonOut_(peopleOwnerOnly_() || webHomeSetup_(body));
       case 'home_sheet_save':            return jsonOut_(peopleOwnerOnly_() || webHomeSheetSave_(body));
       case 'home_move_project':          return jsonOut_(peopleOwnerOnly_() || webHomeMoveProject_(body));
+      case 'ng_save':                    return jsonOut_(peopleOwnerOnly_() || webNgSave_(body));             // Neighborhoods.js (#273)
+      case 'ng_home':                    return jsonOut_(peopleOwnerOnly_() || webNgHome_(body));
+      case 'ng_delete':                  return jsonOut_(peopleOwnerOnly_() || webNgDelete_(body));
+      case 'ng_import':                  return jsonOut_(peopleOwnerOnly_() || webNgImport_());
       case 'bills_schedule_save':        return jsonOut_(webSaveBillSchedule_(body));
       case 'bills_schedule_account':     return jsonOut_(webSaveBillAccount_(body));
       case 'bills_schedule_migrate':     return jsonOut_(webMigrateBillSchedule_(body));

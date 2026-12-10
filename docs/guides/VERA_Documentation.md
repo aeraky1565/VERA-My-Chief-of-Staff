@@ -215,6 +215,15 @@ Home Front › House › Warranties & Service reads the `Home Items` tab (`homes
 
 **Overdue service (`checkHomeServiceOverdue_`, `HomeSteward.js`, nightly after the warranty check).** Each overdue item gets one Medium flag (`home_service_overdue_<item>`, closed once the date moves on) and one Task, "🔧 Service: <item>", due on the service date. The Task's due date follows a snooze, no second Task is made, and recording the service marks it Done. The morning nudge (`checkHomeServiceDue_`) is unchanged.
 
+### Neighborhood profiles
+
+**Home Front › House › Neighborhood** has a profile for each community you have a home in, with where you live first: the HOA (who manages it, meetings, dues), parking and passes, rules, numbers to know, the HOA's documents, amenities, neighbors from People, and a small Around here (school zone, library and polling place for where you live).
+
+- The first time, **Make the profile** brings in the details VERA saved from your HOA's website.
+- Lines marked 📋 (police non-emergency, towing…) print on your fridge sheet.
+- Passes with a deadline get Tasks: when the new ones come (asking your landlord, by name, if you rent), and two weeks before they must be up.
+- Today's flyers and HOA scan are on the **HOA & flyers** tab for where you live.
+
 ### Neighborhood (`Neighborhood.js`, `NeighborhoodWatchView`)
 
 Home Front › House › Neighborhood is one list in date order: **This week** (today to 6 days out), **Later** (further out, recurring, or undated), **Past** (up to 30 days ago), and **HOA**. A flyer card shows the photo's thumbnail (tap to see it larger), the when, place and type, and three RSVP chips: **Going**, **Interested**, **Skip** (stored as Not Going). **Going puts the event on the Joint Chaos calendar** (a 2-hour event with a time, else all day) and keeps its id in the flyer's new `Event ID` column; any other answer, or tapping Going again to clear it, deletes VERA's event (`nbSyncRsvp_`, `Neighborhood.js`). Without a date or without a calendar named "…Joint Chaos" the answer is still saved and the screen says why nothing went on the calendar. "Add to calendar" (`flyer_to_calendar`) also uses Joint Chaos now.
