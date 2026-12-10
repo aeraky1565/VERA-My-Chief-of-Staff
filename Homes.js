@@ -317,6 +317,7 @@ function webHomeMakeMain_(body) {
   var homes = hmHomes_(), h = homes.filter(function(x) { return x.id === id; })[0];
   if (!h) return { ok: false, error: 'That home is gone.' };
   if (h.kind === 'main') return { ok: true, id: id };
+  var oldMain = hmMain_(homes);
   var r = tiLocked_(function() {
     var sh = hmSheet_(HM_TAB_, HM_HEADERS_, true);
     homes.forEach(function(x) {
@@ -327,6 +328,8 @@ function webHomeMakeMain_(body) {
     return { ok: true, id: id };
   });
   hmWriteThrough_(Object.assign({}, h, { kind: 'main' }));
+  // The Household cheat sheet now shows the new home's lines; the old home keeps its own (#271 part 3).
+  try { r.sheets = hmSwapSheets_(oldMain ? oldMain.id : '', id); } catch (e) { Logger.log('homes: sheet swap: ' + e.message); }
   return r;
 }
 
@@ -513,4 +516,195 @@ function hmForViewer_(d) {
   var owner = true; try { owner = !_veraWho_ || !!_veraWho_.owner; } catch (e) {}
   if (owner || !d || !d.homes) return d;
   return Object.assign({}, d, { viewer: 'victoria', homes: d.homes.filter(function(h) { return h.kind === 'main' || h.victoria; }), suggest: null, book: [], contracts: [] });
+}
+
+// ============================================================
+// #271 part 3: a cheat sheet per home, the swap on a move, and the moving project.
+//
+//   Home Details  Home | Section | Label | Value | Private | Star | Order
+//                 Each home other than the main residence keeps its own cheat sheet here, started
+//                 from a template for its kind and fully editable. The main residence's sheet is the
+//                 home part of the Household cheat sheet (HouseholdInfo: Home Base, Internet, Utilities,
+//                 Shut-offs, Trash, Nearby Help…), so nothing is typed twice. When another home becomes
+//                 the main residence (webHomeMakeMain_), those lines move to the old home's Home Details
+//                 and the new home's lines move into HouseholdInfo: the Household cheat sheet then shows
+//                 the new home, and the old home keeps its sheet. The family lines (emergency contacts,
+//                 insurance, medical…) stay where they are.
+// ============================================================
+
+var HM_DETAILS_TAB_ = 'Home Details';
+var HM_DETAILS_HEADERS_ = ['Home', 'Section', 'Label', 'Value', 'Private', 'Star', 'Order'];
+/** Sections that belong to a home, not the family: they travel with a move. */
+var HM_HOME_SECTION_RE_ = /home base|address|wi-?fi|internet|utilit|shut.?off|safety|trash|recycl|nearby help|management|house rules|check.?(in|out)|caretaker|cleaner|season|parking|repair|codes|who handles/i;
+/** A starting cheat sheet per kind of home: [section, [lines]]. */
+var HM_TEMPLATES_ = {
+  main:   [['Home Base', ['Address', 'Landlord or owner', 'Spare key']], ['Internet', ['Wi-Fi network', 'Wi-Fi password', 'Guest Wi-Fi network', 'Guest Wi-Fi password']],
+           ['Utilities', ['Electric', 'Water', 'Gas', 'Internet provider']], ['Shut-offs', ['Water shut-off', 'Electrical panel', 'Gas shut-off', 'Fire extinguisher', 'First-aid kit', 'Smoke & CO detectors']],
+           ['Nearby Help', ['Nearest ER', 'Urgent care', 'Poison Control', 'Police (non-emergency)']]],
+  second: [['Check-in & check-out', ['Check-in', 'Check-out', 'Door code', 'Where the keys are']], ['House rules', ['Quiet hours', 'Pets', 'Smoking', 'Parking']], ['Caretaker & cleaner', ['Caretaker', 'Cleaner']],
+           ['Internet', ['Guest Wi-Fi network', 'Guest Wi-Fi password']], ['Shut-offs', ['Water shut-off', 'Electrical panel', 'Gas shut-off', 'Fire extinguisher']],
+           ['Nearby Help', ['Nearest ER', 'Urgent care', 'Poison Control', 'Police (non-emergency)']], ['Open & close for the season', ['Opening', 'Closing']]],
+  rental: [['Management office', ['Office', 'After-hours maintenance']], ['How to report a repair', ['Report a repair']], ['House rules', ['Quiet hours', 'Pets', 'Smoking', 'Parking']],
+           ['Shut-offs', ['Water shut-off', 'Electrical panel', 'Gas shut-off']], ['Nearby Help', ['Nearest ER', 'Urgent care', 'Poison Control']]],
+  shared: [['Wi-Fi & codes', ['Wi-Fi network', 'Wi-Fi password', 'Door code']], ['Who handles what', ['Bills', 'Repairs', 'Scheduling stays']]]
+};
+HM_TEMPLATES_.buying = HM_TEMPLATES_.main; HM_TEMPLATES_.past = [];
+
+/** Pure: a kind's template as rows ({section, label, value: '', private, order}). Passwords and codes start private. */
+function hmTemplateRows_(kind) {
+  var out = [], n = 0;
+  (HM_TEMPLATES_[kind] || HM_TEMPLATES_.second).forEach(function(sec) { sec[1].forEach(function(l) {
+    out.push({ section: sec[0], label: l, value: l === 'Poison Control' ? '1-800-222-1222' : '', private: /password|code/i.test(l) && !/guest/i.test(l), star: false, order: ++n });
+  }); });
+  return out;
+}
+/** Pure: rows → the cheat sheet's shape ({ sections: [{ section, subsections: [{ subsection: '', rows }] }] }), empty lines kept. */
+function hmSheetShape_(rows) {
+  var order = [], by = {};
+  (rows || []).slice().sort(function(a, b) { return (a.order || 0) - (b.order || 0); }).forEach(function(r, i) {
+    if (!by[r.section]) { by[r.section] = []; order.push(r.section); }
+    by[r.section].push({ rowNum: 'd' + i, label: r.label, value: r.value, private: !!r.private, star: !!r.star });
+  });
+  return { sections: order.map(function(s) { return { section: s, subsections: [{ subsection: '', rows: by[s] }] }; }) };
+}
+
+function hmDetails_(home) {
+  return hmRows_(HM_DETAILS_TAB_, HM_DETAILS_HEADERS_).filter(function(r) { return hmText_(r[0]) && (!home || hmText_(r[0]) === home); }).map(function(r) {
+    return { home: hmText_(r[0]), section: hmText_(r[1]), label: hmText_(r[2]), value: hmText_(r[3]), private: hmYes_(r[4]), star: hmYes_(r[5]), order: Number(r[6]) || 0 };
+  });
+}
+/** Writes a home's whole sheet (replacing what it had). */
+function hmDetailsWrite_(home, rows) {
+  var sh = hmSheet_(HM_DETAILS_TAB_, HM_DETAILS_HEADERS_, true);
+  for (var i = sh.getLastRow(); i >= 2; i--) if (hmText_(sh.getRange(i, 1).getValue()) === home) sh.deleteRow(i);
+  var out = (rows || []).map(function(r, k) { return [home, hmText_(r.section).slice(0, 60), hmText_(r.label).slice(0, 80), String(r.value == null ? '' : r.value).slice(0, 500),
+    r.private ? 'Yes' : 'No', r.star ? 'Yes' : 'No', k + 1]; });
+  if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, HM_DETAILS_HEADERS_.length).setNumberFormat('@').setValues(out);
+  return out.length;
+}
+
+/** GET home_sheet { home } → { ok, home, main, rows, sheet } — the main residence's comes from the Household cheat sheet. */
+function webGetHomeSheet_(e) {
+  var id = hmText_(e && e.parameter && e.parameter.home), h = hmHomes_().filter(function(x) { return x.id === id; })[0];
+  if (!h) return { ok: false, error: 'That home is gone.' };
+  var owner = true; try { owner = !_veraWho_ || !!_veraWho_.owner; } catch (err0) {}
+  if (!owner && h.kind !== 'main' && !h.victoria) return { ok: false, error: 'That home isn’t shared with you.' };
+  if (h.kind === 'main') {
+    var rows = [];
+    try { (getHouseholdInfoData_().sections || []).forEach(function(s) { if (!HM_HOME_SECTION_RE_.test(s.section)) return;
+      (s.subsections || []).forEach(function(ss) { (ss.rows || []).forEach(function(r) { rows.push({ section: s.section, label: r.label, value: r.value, private: !!r.private, star: !!r.star }); }); }); }); } catch (err) {}
+    return { ok: true, home: id, main: true, rows: rows };
+  }
+  var mine = hmDetails_(id);
+  return { ok: true, home: id, main: false, rows: mine, started: mine.length > 0, template: mine.length ? [] : hmTemplateRows_(h.kind) };
+}
+
+/** POST home_sheet_save { home, rows: [{section, label, value, private, star}] } — another home's cheat sheet, whole. */
+function webHomeSheetSave_(body) {
+  var b = body || {}, id = hmText_(b.home), h = hmHomes_().filter(function(x) { return x.id === id; })[0];
+  if (!h) return { ok: false, error: 'That home is gone.' };
+  if (h.kind === 'main') return { ok: false, error: 'The main residence’s sheet is the Household cheat sheet: edit it there.' };
+  var rows = (Array.isArray(b.rows) ? b.rows : []).filter(function(r) { return r && hmText_(r.section) && hmText_(r.label); });
+  if (rows.some(function(r) { return /^[=+@]/.test(hmText_(r.section)) || /^[=+@]/.test(hmText_(r.label)) || /^[=+@]/.test(hmText_(r.value)); })) return { ok: false, error: 'A line can’t start with =, + or @.' };
+  if (rows.length > 300) return { ok: false, error: 'That’s more lines than a cheat sheet holds (300).' };
+  var n = tiLocked_(function() { return hmDetailsWrite_(id, rows); });
+  return { ok: true, lines: n };
+}
+
+/**
+ * On a move: the old main residence's home lines leave the Household cheat sheet for its own Home Details;
+ * the new one's Home Details lines come in. Family lines stay. → { out, in }.
+ */
+function hmSwapSheets_(oldId, newId) {
+  var ss = getSpreadsheet(), hh = ss.getSheetByName(TABS.HOUSEHOLD_INFO), moved = { out: 0, in: 0 };
+  if (!hh) return moved;
+  var today = hmToday_();
+  return tiLocked_(function() {
+    var last = hh.getLastRow(), data = last >= 2 ? hh.getRange(2, 1, last - 1, 8).getValues() : [], leaving = [];
+    data.forEach(function(r, i) { if (hmText_(r[0]) && hmText_(r[2]) && HM_HOME_SECTION_RE_.test(hmText_(r[0]))) leaving.push({ i: i, row: r }); });
+    if (oldId && leaving.length) {
+      hmDetailsWrite_(oldId, hmDetails_(oldId).concat(leaving.map(function(x) { return { section: hmText_(x.row[0]), label: hmText_(x.row[2]), value: formatDateVal_(x.row[3]), private: hmYes_(x.row[6]), star: hmYes_(x.row[7]) }; })));
+      for (var k = leaving.length - 1; k >= 0; k--) hh.deleteRow(leaving[k].i + 2);
+      moved.out = leaving.length;
+    }
+    var incoming = newId ? hmDetails_(newId).filter(function(r) { return String(r.value).trim(); }) : [];
+    if (incoming.length) {
+      hh.getRange(hh.getLastRow() + 1, 1, incoming.length, 8).setValues(incoming.map(function(r) { return [r.section, '', r.label, r.value, '', today, r.private ? 'Yes' : 'No', r.star ? 'Yes' : 'No']; }));
+      hmDetailsWrite_(newId, []);
+      moved.in = incoming.length;
+    }
+    return moved;
+  });
+}
+
+// ---- the moving project --------------------------------------------------------------------------
+
+/**
+ * The default moving list: last year's "Move Out / Move In (May 2026)" project merged with VERA's defaults.
+ * [phase, step, days before the move (negative = after), only when: '' | 'renting' (the new place is
+ * rented) | 'buying' | 'renting now' (leaving a rented home)].
+ */
+var HM_MOVE_STEPS_ = [
+  ['Find and secure the new place', 'Write a must-have vs nice-to-have list: bedrooms, parking, laundry, pets', 70, 'renting'],
+  ['Find and secure the new place', 'Set up saved searches and alerts for listings', 70, 'renting'],
+  ['Find and secure the new place', 'Check credit scores; gather pay stubs, ID and bank statements for applications', 63, 'renting'],
+  ['Find and secure the new place', 'Schedule 3–5 viewings in the first two weeks', 63, 'renting'],
+  ['Find and secure the new place', 'Apply to your top 2–3; don’t wait for the perfect one', 49, 'renting'],
+  ['Find and secure the new place', 'Sign the lease, or close on the home', 30, ''],
+  ['Find and secure the new place', 'Pay the deposit and first month, or closing costs: confirm wire or check', 30, ''],
+  ['Find and secure the new place', 'Homeowners insurance quote before closing', 45, 'buying'],
+  ['Leave the old place', 'Give written notice to the landlord (the lease’s notice period, from Contracts)', 60, 'renting now'],
+  ['Movers and packing', 'Get quotes from at least 3 moving companies', 42, ''],
+  ['Movers and packing', 'Make a home inventory, room by room: moving, selling, donating, staying', 42, ''],
+  ['Movers and packing', 'Declutter: sell, donate or discard what isn’t moving', 35, ''],
+  ['Movers and packing', 'Order packing supplies: boxes, tape, bubble wrap, labels', 28, ''],
+  ['Movers and packing', 'Book the movers: date, time, insurance, large items', 28, ''],
+  ['Movers and packing', 'Pack the non-essentials: off-season clothes, books, décor', 21, ''],
+  ['Movers and packing', 'Arrange large items moving separately: book the pickup', 14, ''],
+  ['Addresses and utilities', 'Forward mail with USPS', 14, ''],
+  ['Addresses and utilities', 'Change your address: banks, cards, employer, subscriptions, government', 14, ''],
+  ['Addresses and utilities', 'Set up electric and internet at the new place', 14, ''],
+  ['Addresses and utilities', 'Cancel or transfer utilities at the old place, effective move-out', 30, ''],
+  ['Addresses and utilities', 'Move or cancel renters insurance; start homeowners if you bought', 0, ''],
+  ['Addresses and utilities', 'Set the trash & recycling days for the new home (Household › Homes › Trash): VERA swaps the Tasks and updates the fridge sheet', 0, ''],
+  ['Move week', 'Confirm the move-in date and coordinate with the movers', 7, ''],
+  ['Move week', 'Pick up the new keys and parking permits; do the move-in walk-through', 2, ''],
+  ['Move week', 'Clean the old place to lease standard', 2, 'renting now'],
+  ['Move week', 'Walk through the old place: photos and video of its condition', 2, 'renting now'],
+  ['Move week', 'Return the keys; get written move-out confirmation', 0, 'renting now'],
+  ['Move week', 'Make the new home the main residence (Household › Homes): the cheat sheet, weather and home address follow it', 0, ''],
+  ['New neighborhood', 'Sign up for the county’s emergency alerts', -3, ''],
+  ['New neighborhood', 'Update your voter registration; note the new polling place', -14, ''],
+  ['New neighborhood', 'Get a parking permit if the street needs one', -7, ''],
+  ['New neighborhood', 'Find the nearest ER, urgent care and vet (fills Nearby Help)', -7, ''],
+  ['New neighborhood', 'Get a library card', -30, ''],
+  ['After the move', 'Update your driver’s license and car registration', -30, ''],
+  ['After the move', 'Follow up on the security deposit if it’s not back within the legal window', -30, 'renting now']];
+
+/** Pure: the steps for this move. buying: the new place is bought; rentingNow: leaving a rented home. */
+function hmMoveSteps_(buying, rentingNow) {
+  return HM_MOVE_STEPS_.filter(function(s) { return !s[3] || (s[3] === 'renting' && !buying) || (s[3] === 'buying' && buying) || (s[3] === 'renting now' && rentingNow); });
+}
+
+/** POST home_move_project { home, date } — "Move to <home>" in Home Front › Projects, each step dated from the move. */
+function webHomeMoveProject_(body) {
+  var b = body || {}, id = hmText_(b.home), date = hmText_(b.date);
+  var homes = hmHomes_(), to = homes.filter(function(x) { return x.id === id; })[0], from = hmMain_(homes);
+  if (!to) return { ok: false, error: 'That home is gone.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Pick the move date.' };
+  var name = 'Move to ' + to.name, sheet = getSpreadsheet().getSheetByName(TABS.PROJECTS);
+  if (!sheet) return { ok: false, error: 'No Projects tab yet.' };
+  if (sheet.getLastRow() >= 2 && sheet.getRange(2, 2, sheet.getLastRow() - 1, 1).getValues().some(function(r) { return hmText_(r[0]) === name; }))
+    return { ok: false, error: 'There’s already a “' + name + '” project in Home Front › Projects.' };
+  var buying = to.kind === 'buying' || /own|bought|buy/i.test(to.how), rentingNow = !!from && /rent|lease/i.test(from.how);
+  var steps = hmMoveSteps_(buying, rentingNow);
+  var made = createProject_(name, steps.map(function(s) { return s[1].replace(/\|/g, '/') + '|Medium|' + s[0]; }), 'Shared', 'home:' + id);
+  // Target date and Days Before on every row, then the due dates from them (Projects.js projRedate_).
+  var last = sheet.getLastRow(), rows = sheet.getRange(2, 1, last - 1, PROJECT_HEADERS.length).getValues(), k = 0;
+  rows.forEach(function(r, i) { if (hmText_(r[PROJ_COL.ID]) !== made.projectId) return;
+    sheet.getRange(i + 2, PROJ_COL.TARGET_DATE + 1).setValue(date);
+    sheet.getRange(i + 2, PROJ_COL.BEFORE + 1).setValue(steps[k] ? steps[k][2] : '');
+    k++; });
+  projRedate_(sheet, made.projectId);
+  return { ok: true, projectId: made.projectId, name: name, steps: steps.length };
 }

@@ -16497,7 +16497,7 @@ function hhPeople_(data){var seen=[];((data&&data.sections)||[]).forEach(functio
 // Pure: the sections with only the shared lines and one person's (no filter → everything).
 function hhForPerson_(secs,who,people){if(!who)return secs;return secs.map(function(s){var subs=(s.subsections||[]).filter(function(ss){var m=String(ss.subsection||'').match(/[–—-]\s*([A-Z][\w’']+)\s*$/);return !m||people.indexOf(m[1])===-1||m[1]===who;});return Object.assign({},s,{subsections:subs});}).filter(function(s){return s.subsections.length;});}
 // ---- /Cheat sheet print views ----
-// ---- HomesView (Household › Homes, #271) ----
+// ---- HomesView (Household › Homes, #271) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // A profile per property: the main residence first, then other homes, past homes folded. A profile has
 // Overview, Trash, Contracts, People and Settings. Contracts and People are linked (Finances › Contracts,
 // People › People), never copied. Trash keeps the main residence's recurring Tasks in step; Tasks made by
@@ -16505,11 +16505,14 @@ function hhForPerson_(secs,who,people){if(!who)return secs;return secs.map(funct
 var HM_KIND_={main:['Main residence','#d4b35a'],second:['Second home','#8ab4f8'],rental:['Rental you own','#8fe3c4'],shared:['Shared ownership','#c9a7f5'],buying:['Buying','#f6d27a'],past:['Past home','#8a9abf']};
 var HM_DAYS_=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 var HM_RULE_={skip:['Skipped','no pickup that day, no makeup day: that night has no Task'],shift:['A day later','pickup on or after a holiday moves a day later that week'],none:['No change','holidays change nothing']};
+function hmToday2_(){var t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
 function hmDay_(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return s||'';return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+(+m[3])+', '+m[1];}
 function HomesView(props){var h=React.createElement,C=EYC;
   var _d=React.useState(null),d=_d[0],setD=_d[1];var _c=React.useState(''),cur=_c[0],setCur=_c[1];var _t=React.useState('over'),tab=_t[0],setTab=_t[1];
   var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _f=React.useState(null),form=_f[0],setForm=_f[1];
   var _tr=React.useState(null),tf=_tr[0],setTf=_tr[1];var _p=React.useState(null),pick=_p[0],setPick=_p[1];
+  var _sh=React.useState(null),sheet=_sh[0],setSheet=_sh[1];var _mv=React.useState(''),moveDate=_mv[0],setMoveDate=_mv[1];
+  var loadSheet=function(id){setSheet({loading:true,home:id});apiGet(props.apiUrl,props.apiToken,{action:'home_sheet',home:id}).then(function(r){setSheet(Object.assign({home:id},r||{},{rows:((r&&r.rows&&r.rows.length?r.rows:(r&&r.template))||[]).map(function(x){return Object.assign({},x);}),dirty:false}));}).catch(function(e){setSheet({home:id,ok:false,error:e.message});});};
   var load=function(){return apiGet(props.apiUrl,props.apiToken,{action:'homes'}).then(function(r){setD(r||{ok:false});}).catch(function(e){setD({ok:false,error:e.message});});};
   React.useEffect(function(){if(props.apiUrl&&props.apiToken)load();},[props.apiUrl,props.apiToken]);
   var flash=function(t){setMsg(t);setTimeout(function(){setMsg('');},5000);};
@@ -16561,17 +16564,40 @@ function HomesView(props){var h=React.createElement,C=EYC;
   var body=null;
   if(cur==='new'&&form)body=homeForm(form,true);
   else if(hm){
-    var tabs=[['over','Overview'],['trash','🗑️ Trash'],['contracts','Contracts'],['people','People']].concat(owner?[['set','Settings']]:[]);
+    var tabs=[['over','Overview'],['sheet','📋 Cheat sheet'],['trash','🗑️ Trash'],['contracts','Contracts'],['people','People']].concat(owner?[['set','Settings']]:[]);
     var head=card('hm-head'+(hm.kind==='main'?' hm-main':''),[title((hm.kind==='main'?'🏡 ':'🏠 ')+nm(hm),kindPill(hm.kind)),h('span',{key:'a',style:{fontSize:13,color:C.soft}},[hm.how,hm.address].filter(Boolean).join(' · ')),
-      h('div',{key:'t',role:'tablist','aria-label':'Profile',style:{display:'flex',gap:6,flexWrap:'wrap'}},tabs.map(function(t){return h('button',{key:t[0],type:'button',role:'tab','aria-selected':tab===t[0]?'true':'false',className:'hm-tab-'+t[0],onClick:function(){setTab(t[0]);setForm(null);setTf(null);setPick(null);},
+      h('div',{key:'t',role:'tablist','aria-label':'Profile',style:{display:'flex',gap:6,flexWrap:'wrap'}},tabs.map(function(t){return h('button',{key:t[0],type:'button',role:'tab','aria-selected':tab===t[0]?'true':'false',className:'hm-tab-'+t[0],onClick:function(){setTab(t[0]);setForm(null);setTf(null);setPick(null);if(t[0]==='sheet')loadSheet(hm.id);},
         style:{flex:'1 1 auto',minHeight:40,borderRadius:10,border:'1px solid '+(tab===t[0]?'#5c7cc4':C.br),background:tab===t[0]?'#1d2d57':'transparent',color:tab===t[0]?C.txt:C.soft,fontWeight:tab===t[0]?700:500,fontSize:14,cursor:'pointer',padding:'0 10px'}},t[1]);}))]);
     var main=homes.filter(function(x){return x.kind==='main';})[0];
     if(tab==='over')body=[head,card('hm-over',[h('dl',{key:'kv',style:{display:'grid',gridTemplateColumns:'auto 1fr',gap:'6px 14px',margin:0,fontSize:14}},
         [hm.nickname?['Nickname',hm.nickname]:null,['How it’s yours',hm.how||'—'],hm.since?['Since',hmDay_(hm.since)]:null,hm.until?['Until',hmDay_(hm.until)]:null,['Address',hm.address||'—'],
           hm.contracts.length?['Contracts',hm.contracts.map(function(c){return c.name+': ends '+hmDay_(c.end)+(c.notice?' · '+c.notice+' days’ notice':'');}).join(' · ')]:null,
           hm.people.length?['People',hm.people.map(function(p){return p.name+' ('+p.role+')';}).join(' · ')]:null].filter(Boolean).reduce(function(a,r,i){a.push(h('dt',{key:'k'+i,style:{color:C.mute}},r[0]),h('dd',{key:'v'+i,style:{margin:0}},r[1]));return a;},[])),
-      owner&&hm.kind!=='main'&&hm.kind!=='past'?h('button',{key:'mm',type:'button',className:'hm-make-main',disabled:busy,onClick:function(){if(window.confirm('Make '+hm.name+' the main residence? '+(main?main.name+' becomes a past home (kept). ':'')+'Weather, home address and everything automatic will follow it.'))post({action:'home_make_main',id:hm.id},function(){flash(hm.name+' is now the main residence.');});},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'Make this the main residence…'):null])];
+      owner&&hm.kind!=='main'&&hm.kind!=='past'?h('button',{key:'mm',type:'button',className:'hm-make-main',disabled:busy,onClick:function(){if(window.confirm('Make '+hm.name+' the main residence? '+(main?main.name+' becomes a past home (kept), with its own cheat sheet. ':'')+'The Household cheat sheet shows '+hm.name+'’s lines, and weather, home address and everything automatic follow it.'))post({action:'home_make_main',id:hm.id},function(){flash(hm.name+' is now the main residence.');});},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'Make this the main residence…'):null]),
+      owner&&hm.kind!=='main'&&hm.kind!=='past'?card('hm-move',[title('📦 Moving here?'),h('span',{key:'i',style:{fontSize:13,color:C.soft}},'VERA makes a “Move to '+hm.name+'” project in Home Front › Projects: last year’s move merged with VERA’s steps, each dated from the move date'+(hm.kind==='buying'?' (lease-hunting steps left out)':'')+'.'),
+        h('div',{key:'f',style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'flex-end'}},input('Move date',moveDate,function(v){setMoveDate(v);},{type:'date'}),
+          h('button',{type:'button',className:'hm-move-go',disabled:busy||!moveDate,onClick:function(){post({action:'home_move_project',home:hm.id,date:moveDate},function(r){flash('Made “'+r.name+'”: '+r.steps+' steps in Home Front › Projects.');});},style:btn(true)},'Plan the move'))]):null];
     if(tab==='set'&&owner)body=[head,homeForm(form&&form.id===hm.id?form:Object.assign({},hm),false)];
+    if(tab==='sheet'){var S=sheet&&sheet.home===hm.id?sheet:null;
+      var setRows=function(rows){setSheet(Object.assign({},S,{rows:rows,dirty:true}));};
+      var secNames=S&&S.rows?S.rows.reduce(function(a,r){if(a.indexOf(r.section)===-1)a.push(r.section);return a;},[]):[];
+      var canPrint=typeof hhFridgeHtml_==='function'&&S&&S.rows&&S.rows.length;
+      var shape=S&&S.rows?{sections:secNames.map(function(sn){return {section:sn,subsections:[{subsection:'',rows:S.rows.filter(function(r){return r.section===sn&&String(r.value||'').trim();}).map(function(r,i){return Object.assign({rowNum:sn+i},r);})}]};})}:{sections:[]};
+      body=[head,!S||S.loading?h('span',{key:'l',style:{fontSize:13,color:C.mute}},'Reading the cheat sheet…'):S.ok===false?h('span',{key:'e',style:{fontSize:13,color:C.bad}},S.error):
+        card('hm-sheet',[title('📋 '+hm.name+' cheat sheet',canPrint?h('span',{style:{display:'flex',gap:6,flexWrap:'wrap'}},h('button',{type:'button',className:'hm-sheet-fridge',onClick:function(){hhOpenPrint_(hhFridgeHtml_(hhFridgeModel_(shape,hhTrashLine_({homes:[Object.assign({},hm,{kind:'main'})]}),hm.nickname),hmToday2_()),flash);},style:Object.assign(btn(false),{minHeight:36})},'🧲 Fridge sheet'),
+            h('button',{type:'button',className:'hm-sheet-full',onClick:function(){if(window.confirm('The full copy shows every number, private ones included. Print it?'))hhOpenPrint_(hhFullHtml_(shape,hmToday2_()),flash);},style:Object.assign(btn(false),{minHeight:36})},'📄 Full')):null),
+          S.main?h('span',{key:'m',className:'hm-sheet-main',style:{fontSize:13,color:C.soft}},'This is the home part of your Household cheat sheet: edit it there, it’s the same lines. When another home becomes the main residence, the Household cheat sheet shows that home’s lines instead, and these stay with '+hm.name+'.')
+            :h('span',{key:'t',className:'hm-sheet-note',style:{fontSize:13,color:C.soft}},S.started?'Its own sheet: a line left empty prints as blank space.':'Started from the '+(HM_KIND_[hm.kind]||HM_KIND_.second)[0].toLowerCase()+' template: fill in what you know and Save. Empty lines print as blank space.'),
+          secNames.map(function(sn){return h('div',{key:sn,className:'hm-sheet-sec',style:{display:'flex',flexDirection:'column',gap:4,borderTop:'1px solid '+C.line,paddingTop:8}},h('b',{style:{fontSize:14}},sn),
+            S.rows.map(function(r,i){if(r.section!==sn)return null;var empty=!String(r.value||'').trim();
+              return S.main||!owner?h('div',{key:i,className:'hm-sheet-line',style:{display:'grid',gridTemplateColumns:'minmax(0,40%) minmax(0,1fr)',gap:8,fontSize:13}},h('span',{style:{color:C.mute}},r.label),h('span',null,empty?h('i',{style:{color:C.mute}},'Not filled in · prints as blank space'):r.private?'••••'+String(r.value).slice(-4):r.value))
+                :h('div',{key:i,className:'hm-sheet-line',style:{display:'grid',gridTemplateColumns:'minmax(0,38%) minmax(0,1fr) auto',gap:6,alignItems:'center'}},
+                  h('input',{'aria-label':'Label','value':r.label,onChange:function(ev){var rows=S.rows.slice();rows[i]=Object.assign({},r,{label:ev.target.value});setRows(rows);},style:{minHeight:38,borderRadius:8,border:'1px solid '+C.br,background:C.deep,color:C.soft,padding:'0 8px',fontSize:13,minWidth:0}}),
+                  h('input',{'aria-label':r.label,'value':r.value||'',placeholder:'Not filled in · prints as blank space',type:r.private?'password':'text',onChange:function(ev){var rows=S.rows.slice();rows[i]=Object.assign({},r,{value:ev.target.value});setRows(rows);},style:{minHeight:38,borderRadius:8,border:'1px solid '+C.br,background:C.deep,color:C.txt,padding:'0 8px',fontSize:13,minWidth:0}}),
+                  h('button',{type:'button','aria-label':'Remove '+r.label,onClick:function(){setRows(S.rows.filter(function(_,j){return j!==i;}));},style:Object.assign(btn(false),{minHeight:36,minWidth:36,padding:0})},'×'));}),
+            !S.main&&owner?h('button',{type:'button',className:'hm-sheet-add',onClick:function(){var rows=S.rows.slice(),at=0;rows.forEach(function(x,j){if(x.section===sn)at=j+1;});rows.splice(at,0,{section:sn,label:'New line',value:'',private:false});setRows(rows);},style:Object.assign(btn(false),{minHeight:36,alignSelf:'flex-start'})},'＋ Add a line'):null);}),
+          !S.main&&owner?h('div',{key:'a',style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',className:'hm-sheet-addsec',onClick:function(){var n=window.prompt('Section name');if(n&&n.trim())setRows(S.rows.concat([{section:n.trim(),label:'New line',value:'',private:false}]));},style:btn(false)},'＋ Add a section'),
+            h('button',{type:'button',className:'hm-sheet-save',disabled:busy||!S.dirty&&S.started,onClick:function(){post({action:'home_sheet_save',home:hm.id,rows:S.rows},function(r){flash('Saved '+r.lines+' lines.');loadSheet(hm.id);});},style:btn(true)},'Save')):null])];}
     if(tab==='contracts'){var free=(d.contracts||[]).filter(function(c){return !c.home;}).sort(function(a,b){return (/housing|insur|util/i.test(b.category)?1:0)-(/housing|insur|util/i.test(a.category)?1:0);});
       body=[head,card('hm-contracts',[title('Contracts',h('span',{style:{fontSize:12,color:C.mute}},'from Finances › Contracts')),
         hm.contracts.length?hm.contracts.map(function(c){return line(c.id,c.name,[c.counterparty,(c.start?hmDay_(c.start)+' → ':'')+hmDay_(c.end),c.notice?c.notice+' days’ notice':''].filter(Boolean).join(' · '),
@@ -17006,7 +17032,13 @@ function HfGuide(props){var h=React.createElement;
   var _d=React.useState(null),data=_d[0],setData=_d[1];var _o=React.useState(false),open=_o[0],setOpen=_o[1];
   var _p=React.useState('sitter'),preset=_p[0],setPreset=_p[1];var _k=React.useState({}),picked=_k[0],setPicked=_k[1];
   var _s=React.useState(false),secrets=_s[0],setSecrets=_s[1];var _n=React.useState(''),note=_n[0],setNote=_n[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];
-  React.useEffect(function(){apiGet(props.apiUrl,props.apiToken,{action:'get_household_info'}).then(function(r){setData(r&&r.sections?r:{sections:[]});}).catch(function(e){setData({sections:[],error:e.message});});},[props.apiUrl,props.apiToken]);
+  // Which home the guide is for (#271): the Household cheat sheet (where you live), or another home's own sheet.
+  var _hs=React.useState([]),gHomes=_hs[0],setGHomes=_hs[1];var _src=React.useState(''),src=_src[0],setSrc=_src[1];
+  React.useEffect(function(){setData(null);
+    if(!src)apiGet(props.apiUrl,props.apiToken,{action:'get_household_info'}).then(function(r){setData(r&&r.sections?r:{sections:[]});}).catch(function(e){setData({sections:[],error:e.message});});
+    else apiGet(props.apiUrl,props.apiToken,{action:'home_sheet',home:src}).then(function(r){var rows=((r&&r.rows)||[]).filter(function(x){return String(x.value||'').trim();}),order=[];rows.forEach(function(x){if(order.indexOf(x.section)===-1)order.push(x.section);});
+      setData({sections:order.map(function(sn){return {section:sn,subsections:[{subsection:'',rows:rows.filter(function(x){return x.section===sn;}).map(function(x,i){return Object.assign({rowNum:sn+i},x);})}]};}),error:r&&r.ok===false?r.error:''});}).catch(function(e){setData({sections:[],error:e.message});});},[props.apiUrl,props.apiToken,src]);
+  React.useEffect(function(){apiGet(props.apiUrl,props.apiToken,{action:'homes'}).then(function(r){setGHomes(((r&&r.homes)||[]).filter(function(x){return x.kind!=='main'&&x.kind!=='past';}));}).catch(function(){});},[props.apiUrl,props.apiToken]);
   var names=((data&&data.sections)||[]).map(function(s){return s.section;});
   var pickFor=function(p){var mem=hfGuideLoad_();var base=hfGuidePreset_(names,p==='custom'?'sitter':p);var keep=mem[p]||{};var out={};names.forEach(function(n){out[n]=n in keep?!!keep[n]:base[n];});return out;};
   var start=function(){var mem=hfGuideLoad_();var p=mem._last||'sitter';setPreset(p);setPicked(pickFor(p));setSecrets(!!mem._secrets);setMsg('');setOpen(true);};
@@ -17022,6 +17054,7 @@ function HfGuide(props){var h=React.createElement;
   var chip=function(on){return {flex:1,minHeight:40,borderRadius:999,cursor:'pointer',fontSize:13,fontWeight:600,background:on?'#c9a84c':'transparent',border:'1px solid '+(on?'#c9a84c':'#2a3a5c'),color:on?'#1a1405':'#cfd8ef'};};
   return h('div',{className:'hf-guide',style:{display:'flex',flexDirection:'column',gap:12,maxWidth:760}},
     h('span',{style:{fontSize:13,color:'#8a9abf',lineHeight:1.45}},'One page for a sitter or visiting family, built from your Household cheat sheet: Wi-Fi, the house, who to call. You choose what goes in; nothing is shared until you print, copy or download it.'),
+    gHomes.length?h('div',{className:'hf-guide-homes',role:'group','aria-label':'Which home',style:{display:'flex',gap:6,flexWrap:'wrap'}},[{id:'',name:'Where you live'}].concat(gHomes).map(function(x){return h('button',{key:x.id||'main',type:'button',className:'hf-guide-home','aria-pressed':src===x.id?'true':'false',onClick:function(){setSrc(x.id);setOpen(false);},style:Object.assign({},chip(src===x.id),{flex:'0 0 auto',padding:'0 14px'})},x.id?(x.nickname||x.name):x.name);})):null,
     !data?h('span',{style:{fontSize:13,color:'#8a9abf'}},'Loading the cheat sheet…')
     :!names.length?h('span',{className:'hf-guide-empty',style:{fontSize:13,color:'#8a9abf'}},data.error?'Couldn’t read the cheat sheet: '+data.error:'The Household cheat sheet is empty. Add sections there first.')
     :h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}},

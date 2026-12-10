@@ -7,7 +7,7 @@ const fs = require('fs'), vm = require('vm'), path = require('path');
 const REPO = path.join(__dirname, '..', '..');
 const ROOT = process.env.VERA_ROOT || REPO;
 const read = f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return fs.readFileSync(path.join(REPO, f), 'utf8'); } };
-const HM = read('Homes.js'), WEB = read('WebApp.js'), CODE = read('Code.js'), TI = read('TripIdeas.js'), NR = read('NightlyRunner.js');
+const HM = read('Homes.js'), WEB = read('WebApp.js'), CODE = read('Code.js'), TI = read('TripIdeas.js'), NR = read('NightlyRunner.js'), PJ = read('Projects.js');
 
 let pass = 0, fail = 0;
 const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (d !== undefined ? '  — ' + d : '')));
@@ -30,6 +30,10 @@ const STORE = {
     ['T5', 'Water Plants', '2026-06-02', '2026-12-15', 'Open', 'Weekly', '', '', '']],
   Contracts: [CONTRACTH, ['C1', 'Townhome Lease', '', 'Pat & Sam Lee', '2026-04-01', '2027-03-31', 'No', '90', '3500', 'Active', '', ''],
     ['C2', 'Renters Insurance', 'Insurance', 'Acme', '2026-04-01', '2027-04-01', 'No', '60', '12', 'Active', '', '']],
+  HouseholdInfo: [['Section', 'Subsection', 'Label', 'Value', 'Notes', 'LastUpdated', 'Private', 'Emergency'],
+    ['Home Base', '', 'Address', '12 Elm Ct', '', '2026-04-01', 'No', 'No'], ['Internet', '', 'Wi-Fi password', 'elm-pass', '', '2026-04-01', 'Yes', 'No'],
+    ['Emergency contacts', '', 'Name', 'Sam Lee 555-0110', '', '2026-04-01', 'No', 'Yes'], ['Shut-offs', '', 'Water shut-off', 'Closet', '', '2026-04-01', 'No', 'No']],
+  Projects: [['Project ID', 'Project Name', 'Task', 'Status', 'Priority', 'Due Date', 'Notes', 'Owner', 'Completed On', 'Target Date', 'Phase', 'Sequence', 'Context', 'Days Before', 'Waiting On']],
 };
 let TODAY = '2026-12-10', OWNER = true, AWAY = { on: false };
 const CONFIG = { home_address: 'Little River Run Drive, Annandale, VA 22003', nb_trash_holiday_rule: 'skip', nb_trash_holidays: 'New Year’s Day, July 4, Labor Day, Thanksgiving, Christmas' }, CONFIG_SET = {};
@@ -46,7 +50,9 @@ function fakeSheet(name) {
 }
 const ss = { getSheetByName: n => STORE[n] ? fakeSheet(n) : null, insertSheet: n => { STORE[n] = []; return fakeSheet(n); } };
 const S = {
-  getSpreadsheet: () => ss, TABS: { TASKS: 'Tasks', CONTRACTS: 'Contracts' }, TASK_HEADERS: TASKH, CONTRACT_HEADERS: CONTRACTH,
+  getSpreadsheet: () => ss, TABS: { TASKS: 'Tasks', CONTRACTS: 'Contracts', HOUSEHOLD_INFO: 'HouseholdInfo', PROJECTS: 'Projects' }, TASK_HEADERS: TASKH, CONTRACT_HEADERS: CONTRACTH,
+  PROJECT_HEADERS: STORE.Projects[0], formatDateVal_: v => String(v == null ? '' : v),
+  getHouseholdInfoData_: () => { const secs = []; STORE.HouseholdInfo.slice(1).forEach(r => { let s = secs.find(x => x.section === r[0]); if (!s) secs.push(s = { section: r[0], subsections: [{ subsection: '', rows: [] }] }); s.subsections[0].rows.push({ label: r[2], value: r[3], private: r[6] === 'Yes' }); }); return { sections: secs }; },
   Session: { getScriptTimeZone: () => 'UTC' }, Utilities: { getUuid: () => String(Math.random()).slice(2, 10) + '-x', formatDate: () => TODAY },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, Logger: { log() {} },
   veraLocked_: fn => fn(), taskNextId_: (sh, key) => 'TASK-' + key + '-' + String(STORE.Tasks.length).padStart(2, '0'),
@@ -58,6 +64,9 @@ vm.createContext(S);
 vm.runInContext(extractFn(CODE, 'ensureSheet'), S);
 ['tiSchema_', 'tiRows_', 'tiRowOf_', 'tiMintId_', 'tiLocked_'].forEach(n => vm.runInContext(extractFn(TI, n), S));
 vm.runInContext(HM, S);
+['normalizeProjectOwner_', 'ensureProjectsSchema_', 'createProject_', 'projDateStr_', 'projBeforeVal_', 'projShiftDate_', 'projRedate_'].forEach(n => vm.runInContext(extractFn(PJ, n), S));
+(a => vm.runInContext(PJ.slice(a, PJ.indexOf('};', a) + 2), S))(PJ.indexOf('var PROJ_COL = {'));
+(a => vm.runInContext(PJ.slice(a, PJ.indexOf(';', a) + 1), S))(PJ.indexOf('var PROJECT_OWNERS_ ='));
 const run = (expr, vars) => { Object.assign(S, vars || {}); return vm.runInContext(expr, S); };
 
 console.log('\nholidays and pickup days');
@@ -132,11 +141,41 @@ check('making another home the main: the old one becomes a past home (kept, unti
 run('webHomeMakeMain_(B)', { B: { id: H1 } });
 run('webHomeSave_(B)', { B: { id: r.id, name: 'New place', kind: 'buying', address: '4 Oak Ct, Fairfax, VA 22030' } });
 
+console.log('\na cheat sheet per home');
+const OAK = run('webHomeSave_(B)', { B: { name: 'Oak Street', kind: 'rental', how: 'Own, rented out', address: '7 Oak St, Richmond, VA' } }).id;
+let hs = run('webGetHomeSheet_(E)', { E: { parameter: { home: OAK } } });
+check('a new rental starts from the rental template (written for the tenant); nothing saved yet', hs.ok && !hs.main && hs.started === false && hs.rows.length === 0
+  && J([...new Set(hs.template.map(r => r.section))]) === J(['Management office', 'How to report a repair', 'House rules', 'Shut-offs', 'Nearby Help']) && hs.template.find(r => r.label === 'Poison Control').value === '1-800-222-1222', J(hs.template.map(r => r.section)));
+check('templates: a second home has check-in, house rules, caretaker and the season; door codes start private, the guest password doesn’t', (t => t.some(r => r.section === 'House rules') && t.some(r => r.section === 'Open & close for the season') && t.find(r => r.label === 'Door code').private === true && t.find(r => r.label === 'Guest Wi-Fi password').private === false)(run('hmTemplateRows_("second")')));
+const oakRows = hs.template.map(r => Object.assign({}, r, r.label === 'Office' ? { value: 'Keystone PM 555-0400' } : {}));
+r = run('webHomeSheetSave_(B)', { B: { home: OAK, rows: oakRows } });
+check('saving keeps every line, empty ones too (they print as blank space)', r.ok && r.lines === oakRows.length && run('webGetHomeSheet_(E)', { E: { parameter: { home: OAK } } }).rows.find(x => x.label === 'Office').value === 'Keystone PM 555-0400' && run('webGetHomeSheet_(E).started', { E: { parameter: { home: OAK } } }) === true);
+check('a formula-like line is refused; the main residence’s sheet is edited in the Household cheat sheet', /can’t start with/.test(run('webHomeSheetSave_(B).error', { B: { home: OAK, rows: [{ section: 'X', label: '=SUM(A1)', value: '' }] } })) && /Household cheat sheet/.test(run('webHomeSheetSave_(B).error', { B: { home: H1, rows: [] } })));
+hs = run('webGetHomeSheet_(E)', { E: { parameter: { home: H1 } } });
+check('the main residence’s sheet is the home part of the Household cheat sheet: not the family lines', hs.main && J(hs.rows.map(x => x.label)) === J(['Address', 'Wi-Fi password', 'Water shut-off']), J(hs.rows));
+
+console.log('\nmoving');
+r = run('webHomeMoveProject_(B)', { B: { home: OAK, date: '2027-06-01' } });
+const proj = STORE.Projects.slice(1).filter(x => x[0] === r.projectId);
+check('Plan the move makes “Move to Oak Street” in Projects, every step dated from the move day', r.ok && r.name === 'Move to Oak Street' && proj.length === r.steps && proj.every(x => x[9] === '2027-06-01' && /^\d{4}-\d{2}-\d{2}$/.test(x[5])), J(proj[0]));
+check('…with its phases: notice 60 days before, the voter registration 2 weeks after', (n => n && n[5] === '2027-04-02' && n[10] === 'Leave the old place')(proj.find(x => /Give written notice/.test(x[2]))) && (v => v && v[5] === '2027-06-15')(proj.find(x => /voter registration/.test(x[2]))));
+check('a home you own: the lease-hunting steps go and the insurance quote comes; renting the new place, they stay', !proj.some(x => /saved searches/.test(x[2])) && proj.some(x => /Homeowners insurance quote/.test(x[2])) && run('hmMoveSteps_(false, true)').some(x => /saved searches/.test(x[1])) && (a => !a.some(x => /saved searches/.test(x[1])) && a.some(x => /Homeowners insurance quote/.test(x[1])))(run('hmMoveSteps_(true, false)')) && !run('hmMoveSteps_(true, false)').some(x => /Give written notice/.test(x[1])));
+check('a second plan for the same move is refused; a move needs a date', /already a “Move to Oak Street”/.test(run('webHomeMoveProject_(B).error', { B: { home: OAK, date: '2027-06-01' } })) && /Pick the move date/.test(run('webHomeMoveProject_(B).error', { B: { home: OAK } })));
+run('webHomeMakeMain_(B)', { B: { id: OAK, since: '2027-06-01' } });
+check('moving in: the old home’s lines leave the Household cheat sheet for its own sheet; the family lines stay', !STORE.HouseholdInfo.some(r => r[2] === 'Address' && r[3] === '12 Elm Ct') && STORE.HouseholdInfo.some(r => r[2] === 'Name' && /Sam Lee/.test(r[3]))
+  && J(run('webGetHomeSheet_(E)', { E: { parameter: { home: H1 } } }).rows.map(x => x.label + '=' + x.value)) === J(['Address=12 Elm Ct', 'Wi-Fi password=elm-pass', 'Water shut-off=Closet']), J(STORE.HouseholdInfo));
+check('…and the new home’s filled lines come in (empty ones don’t)', STORE.HouseholdInfo.some(r => r[0] === 'Management office' && r[2] === 'Office' && r[3] === 'Keystone PM 555-0400') && !STORE.HouseholdInfo.some(r => r[2] === 'Report a repair') && run('webGetHomeSheet_(E).main', { E: { parameter: { home: OAK } } }) === true);
+check('…the old private line stays private', (STORE['Home Details'].find(r => r[2] === 'Wi-Fi password') || [])[4] === 'Yes');
+run('webHomeMakeMain_(B)', { B: { id: H1 } });
+check('moving back swaps them back', STORE.HouseholdInfo.some(r => r[2] === 'Address' && r[3] === '12 Elm Ct') && !STORE.HouseholdInfo.some(r => r[2] === 'Office'));
+
 console.log('\nwhat Victoria sees');
 OWNER = false;
 d = run('hmForViewer_(webGetHomes_())');
-check('Victoria sees the main residence and homes marked for her, without People or Contracts lists', d.viewer === 'victoria' && J(d.homes.map(h => h.kind)) === '["main"]' && d.book.length === 0 && d.contracts.length === 0, J(d.homes.map(h => h.name)));
-check('…and every Homes change is the owner’s only', ['home_save', 'home_make_main', 'home_delete', 'home_person', 'home_contract', 'home_trash_save', 'home_trash_link', 'home_setup'].every(a => new RegExp("case '" + a + "':\\s+return jsonOut_\\(peopleOwnerOnly_\\(\\) \\|\\| webHome\\w+_\\(body\\)\\);").test(WEB)));
+check('Victoria sees the main residence and homes marked for her (a home that was the main stays shared), not the others, without People or Contracts lists', d.viewer === 'victoria' && J(d.homes.map(h => h.name)) === '["Our townhouse","Oak Street"]' && d.book.length === 0 && d.contracts.length === 0, J(d.homes.map(h => h.name)));
+const NEWP = run('hmHomes_()').find(h => h.name === 'New place').id;
+check('…another home’s sheet only when it’s shared with her', /isn’t shared with you/.test(run('webGetHomeSheet_(E).error', { E: { parameter: { home: NEWP } } })) && run('webGetHomeSheet_(E).ok', { E: { parameter: { home: H1 } } }) === true);
+check('…and every Homes change is the owner’s only', ['home_save', 'home_make_main', 'home_delete', 'home_person', 'home_contract', 'home_trash_save', 'home_trash_link', 'home_setup', 'home_sheet_save', 'home_move_project'].every(a => new RegExp("case '" + a + "':\\s+return jsonOut_\\(peopleOwnerOnly_\\(\\) \\|\\| webHome\\w+_\\(body\\)\\);").test(WEB)));
 OWNER = true;
 
 console.log('\nthe lease ending');

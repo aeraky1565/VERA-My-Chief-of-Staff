@@ -5,7 +5,7 @@ const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_homes_out');
 
-const FILES = ['Homes.js', 'Code.js', 'TripIdeas.js', 'WebApp.js', 'NightlyRunner.js', 'docs/app.js', 'docs/index.html', 'docs/react.min.js', 'docs/react-dom.min.js'];
+const FILES = ['Homes.js', 'Code.js', 'TripIdeas.js', 'WebApp.js', 'NightlyRunner.js', 'Projects.js', 'docs/dashboard-lite.html', 'docs/app.js', 'docs/index.html', 'docs/react.min.js', 'docs/react-dom.min.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 
@@ -40,6 +40,16 @@ const CONTROLS = [
   ['Victoria sees every home', srv(HM, "homes: d.homes.filter(function(h) { return h.kind === 'main' || h.victoria; })", "homes: d.homes")],
   ['Victoria can change homes', srv(W, "case 'home_save':                  return jsonOut_(peopleOwnerOnly_() || webHomeSave_(body));", "case 'home_save':                  return jsonOut_(webHomeSave_(body));")],
   ['the nightly step is gone', srv('NightlyRunner.js', "    S('hmCheckHomes_', 1, function() { hmCheckHomes_(); }),\n", "")],
+  // part 3: a cheat sheet per home, the swap, the moving project
+  ['every home gets the second-home template', srv(HM, "(HM_TEMPLATES_[kind] || HM_TEMPLATES_.second).forEach(", "(HM_TEMPLATES_.second).forEach(")],
+  ['moving doesn’t take the old home’s lines out', srv(HM, "if (oldId && leaving.length) {", "if (false) {")],
+  ['moving takes the family lines too', srv(HM, "var HM_HOME_SECTION_RE_ = /home base", "var HM_HOME_SECTION_RE_ = /.|home base")],
+  ['empty lines come into the Household cheat sheet', srv(HM, "var incoming = newId ? hmDetails_(newId).filter(function(r) { return String(r.value).trim(); }) : [];", "var incoming = newId ? hmDetails_(newId) : [];")],
+  ['the move’s steps aren’t dated', srv(HM, "  projRedate_(sheet, made.projectId);\n", "")],
+  ['buying keeps the lease-hunting steps', srv(HM, "(s[3] === 'renting' && !buying)", "(s[3] === 'renting')")],
+  ['the lite viewer reads a home not shared', srv(HM, "if (!owner && h.kind !== 'main' && !h.victoria) return", "if (false) return")],
+  ['the sheet save goes nowhere', ui("post({action:'home_sheet_save',home:hm.id,rows:S.rows}", "post({action:'home_sheet_none',home:hm.id,rows:S.rows}"), UI],
+  ['the guide ignores which home', ui("else apiGet(props.apiUrl,props.apiToken,{action:'home_sheet',home:src})", "else apiGet(props.apiUrl,props.apiToken,{action:'get_household_info'})"), UI],
   // the dashboard
   ['Homes isn’t beside the cheat sheet', ui("React.createElement(HouseholdHomes,{apiUrl:apiUrl,apiToken:apiToken,onPick:setSub,onOpenTab:onOpenTab})", "React.createElement(HouseholdView,{apiUrl:apiUrl,apiToken:apiToken,onPick:setSub,onOpenTab:onOpenTab})"), UI],
   ['setup doesn’t link your Tasks', ui("rule:s.rule,holidays:s.holidays||[],link:true}", "rule:s.rule,holidays:s.holidays||[],link:false}"), UI],

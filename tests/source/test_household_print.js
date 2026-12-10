@@ -21,13 +21,13 @@ vm.runInContext(APP.slice(qa, qb + '  return qrcode;\n}();'.length), U);
 ['ppQrRows_', 'hhIsPrivate_', 'hhRows_', 'hhFind_', 'hhFridgeModel_', 'hhWifiCode_', 'hhQrSvg_', 'hhEsc_', 'hhFridgeSig_', 'hhFridgeHtml_', 'hhFullHtml_', 'hhTrashLine_', 'hhPeople_', 'hhForPerson_'].forEach(n => vm.runInContext(fnSrc(APP, n), U));
 
 const DATA = { sections: [
-  { section: 'Home base', subsections: [{ subsection: '', rows: [{ rowNum: 2, label: 'Address', value: '12 Elm Ct, Springfield' }, { rowNum: 3, label: 'Landlord', value: 'Pat Lee · 555-0101' }, { rowNum: 4, label: 'Spare key', value: 'With Sam (brother)' }] }] },
+  { section: 'Home base', subsections: [{ subsection: '', rows: [{ rowNum: 2, label: 'Address', value: '12 Elm Ct, Springfield' }, { rowNum: 3, label: 'Landlord', value: 'Pat Lee · 555-0101' }, { rowNum: 4, label: 'Spare key', value: 'With Sam (brother)' }, { rowNum: 40, label: 'After hours', value: 'Gate code 4411', private: true }] }] },
   { section: 'Emergency contacts', subsections: [{ subsection: '', rows: [{ rowNum: 5, label: 'Name', value: 'Sam Lee · 555-0110' }] }] },
   { section: 'Internet', subsections: [{ subsection: '', rows: [{ rowNum: 6, label: 'Wi-Fi network', value: 'ElmHome' }, { rowNum: 7, label: 'Wi-Fi password', value: 'secret;pw', private: true },
     { rowNum: 8, label: 'Guest Wi-Fi network', value: 'Elm,Guest' }, { rowNum: 9, label: 'Guest Wi-Fi password', value: 'welcome:2027', private: true }] }] },
   { section: 'Shut-offs', subsections: [{ subsection: '', rows: [{ rowNum: 10, label: 'Water shut-off', value: 'Utility closet' }, { rowNum: 11, label: 'Electrical panel', value: 'Hall closet' }] }] },
   { section: 'Nearby Help', subsections: [{ subsection: '', rows: [{ rowNum: 12, label: 'Nearest ER', value: 'County General · 555-0900' }, { rowNum: 13, label: 'Police (non-emergency)', value: '555-0911' }] }] },
-  { section: 'Medical', subsections: [{ subsection: 'Health – Pat', rows: [{ rowNum: 14, label: 'Allergies', value: 'Penicillin' }, { rowNum: 15, label: 'Doctor', value: 'Dr. Iris' }] }, { subsection: 'Health – Sam', rows: [{ rowNum: 16, label: 'Allergies', value: 'None' }] }] },
+  { section: 'Medical', subsections: [{ subsection: 'Health – Pat', rows: [{ rowNum: 14, label: 'Allergies', value: 'Penicillin' }, { rowNum: 15, label: 'Doctor', value: 'Dr. Iris' }] }, { subsection: 'Health – Sam', rows: [{ rowNum: 16, label: 'Allergies', value: 'None' }, { rowNum: 41, label: 'Urgent care', value: 'Kids clinic on Oak' }] }] },
   { section: 'Insurance', subsections: [{ subsection: 'Auto – Pat', rows: [{ rowNum: 17, label: 'Policy number', value: 'POL-2208' }] }] }] };
 const HOMES = { homes: [{ kind: 'main', nickname: 'The Mews', trash: { streams: [{ stream: 'Trash', days: [1, 4] }, { stream: 'Recycling', days: [3] }], binsOut: '8 PM' } }] };
 
@@ -42,7 +42,7 @@ check('Shut-offs: water and the panel; gas, extinguisher and first-aid kit blank
 check('Around the house: trash from Homes, who has the spare key', v('house', 'Trash & recycling') === trash && v('house', 'Spare key') === 'With Sam (brother)');
 check('the guest network, never the home one', M.wifi.ssid === 'Elm,Guest' && M.wifi.pw === 'welcome:2027');
 const html = U.hhFridgeHtml_(M, '2026-12-10');
-check('never a private value, a policy number or a health line', !/secret;pw|POL-2208|Penicillin|Dr\. Iris/.test(html));
+check('never a private value, a policy number or a health line (even with a matching label)', !/secret;pw|POL-2208|Penicillin|Dr\. Iris|Gate code 4411|Kids clinic/.test(html));
 check('“Welcome to” the nickname; the address for 911; printed date', /Welcome to The Mews/.test(html) && /12 Elm Ct, Springfield/.test(html) && /Printed 2026-12-10/.test(html));
 check('an empty line keeps its slot but prints nothing visible (hidden, not removed)', (html.match(/class="ln gap"/g) || []).length === 8 && /\.ln\.gap\{visibility:hidden\}/.test(html));
 check('…and every box is a fixed size', /grid-template-rows:3\.0in 2\.9in 2\.05in/.test(html));
@@ -103,7 +103,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.click('#hh-sec-shut-offs .hh-fold'); await page.waitForTimeout(80);
     check(L + ': a section folds', !/Utility closet/.test(await page.$eval('#hh-sec-shut-offs', n => n.innerText)) && (await page.$eval('#hh-sec-shut-offs .hh-fold', n => n.getAttribute('aria-expanded'))) === 'false');
     const sug = await page.$$eval('#hh .hh-suggest .hh-sug', ns => ns.map(n => n.innerText));
-    check(L + ': the new lines are suggested when missing (Urgent care, Poison Control, Fire extinguisher); not ones you have', sug.includes('＋ Urgent care') && sug.includes('＋ Poison Control') && sug.includes('＋ Fire extinguisher') && !sug.includes('＋ Nearest ER'), sug.join());
+    check(L + ': the new lines are suggested when missing (First-aid kit, Poison Control, Fire extinguisher); not ones you have', sug.includes('＋ First-aid kit') && sug.includes('＋ Poison Control') && sug.includes('＋ Fire extinguisher') && !sug.includes('＋ Nearest ER'), sug.join());
     await page.$$eval('#hh .hh-suggest .hh-sug', ns => ns.find(n => n.innerText === '＋ Poison Control').click()); await page.waitForTimeout(80);
     check(L + ': adding Poison Control starts with the national number', (await page.$eval('#hh .hh-in-value', n => n.value)) === '1-800-222-1222' && (await page.$eval('#hh .hh-in-section', n => n.value)) === 'Nearby Help');
     await page.click('#hh .hh-sheet-wrap', { position: { x: 5, y: 5 } }); await page.waitForTimeout(80);

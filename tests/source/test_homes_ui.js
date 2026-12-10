@@ -10,8 +10,11 @@ const ROOT = process.env.VERA_PAGES_ROOT || process.env.VERA_ROOT || REPO;
 let pass = 0, fail = 0;
 const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (d !== undefined ? '  — ' + d : '')));
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const APP = fs.readFileSync(path.join(ROOT, 'docs/app.js'), 'utf8');
+const APP = fs.readFileSync(path.join(ROOT, 'docs/app.js'), 'utf8'), LITE = fs.readFileSync(path.join(ROOT, 'docs/dashboard-lite.html'), 'utf8');
+const blk = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); return i === -1 || j === -1 ? '' : s.slice(i, j + b.length); };
 console.log('\nwhere it lives');
+check('lite carries HomesView and the guide word for word, with Homes beside its cheat sheet', blk(APP, '// ---- HomesView (Household › Homes, #271) — SHARED VERBATIM', '// ---- /HomesView ----').length > 5000 && blk(APP, '// ---- HomesView (Household › Homes, #271) — SHARED VERBATIM', '// ---- /HomesView ----') === blk(LITE, '// ---- HomesView (Household › Homes, #271) — SHARED VERBATIM', '// ---- /HomesView ----')
+  && blk(APP, '// ---- HfNav (Home Front groups)', '// ---- /HfNav ----') === blk(LITE, '// ---- HfNav (Home Front groups)', '// ---- /HfNav ----') && /<HouseholdHomesLite apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE) && /v === 'homes' \? <HomesView/.test(LITE));
 check('Household shows the cheat sheet and Homes beside it', /React\.createElement\(HouseholdHomes,\{apiUrl:apiUrl,apiToken:apiToken,onPick:setSub,onOpenTab:onOpenTab\}\)/.test(APP) && /\[\['sheet','📋 Cheat sheet'\],\['homes','🏠 Homes'\]\]/.test(APP));
 
 const EMPTY = { ok: true, today: '2026-12-10', homes: [], contracts: [], book: [], holidays: ['New Year’s Day', 'Labor Day', 'Christmas'],
@@ -40,7 +43,8 @@ const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
     await page.waitForFunction(() => typeof HomesView === 'function', null, { timeout: 15000 }).catch(() => {});
     const mount = async (data) => { await page.evaluate(({ data }) => {
       window.__posts = []; window.__data = data;
-      window.apiGet = (u, t, p) => Promise.resolve(JSON.parse(JSON.stringify(p.action === 'homes' ? window.__data : { ok: false })));
+      window.apiGet = (u, t, p) => Promise.resolve(JSON.parse(JSON.stringify(p.action === 'homes' ? window.__data : p.action === 'home_sheet' ? (p.home === 'H1' ? { ok: true, main: true, rows: [{ section: 'Home Base', label: 'Address', value: '12 Elm Ct' }] }
+        : { ok: true, main: false, started: false, rows: [], template: [{ section: 'Check-in & check-out', label: 'Check-out', value: '' }, { section: 'House rules', label: 'Quiet hours', value: '' }, { section: 'Nearby Help', label: 'Poison Control', value: '1-800-222-1222' }] }) : { ok: false })));
       window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(b.action === 'home_setup' ? { ok: true, id: 'H1', linked: 3, made: 0 } : b.action === 'home_trash_link' ? { ok: true, linked: 2 } : b.action === 'home_trash_save' ? { ok: true, made: 1, ended: 0 } : { ok: true, id: 'H9' }); };
       document.querySelectorAll('#hmprobe').forEach(n => n.remove());
       const host = document.createElement('div'); host.id = 'hmprobe'; host.style.padding = '0 12px'; document.body.prepend(host);
@@ -91,14 +95,34 @@ const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
     check(L + ': Link sends the person and role', JSON.stringify(await last()) === '{"action":"home_person","home":"H1","personId":"P2","role":"Caretaker"}');
     await click('.hm-back'); await wait(100); await page.$$eval('#hmprobe .hm-open', ns => ns[1].click()); await wait(120);
     check(L + ': a second home’s trash is kept for reference', (await click('.hm-tab-trash'), await wait(100), /kept for reference/.test(await txt('.hm-trash'))) && (await page.$('#hmprobe .hm-linked')) === null);
-    await click('.hm-tab-over'); await wait(80); await click('.hm-make-main'); await wait(150);
+    await click('.hm-tab-sheet'); await wait(150);
+    const sh = await txt('.hm-sheet');
+    check(L + ': another home’s cheat sheet starts from its template; empty lines say they print as blank space', /Started from the second home template/.test(sh) && /Check-in & check-out/.test(sh) && /House rules/.test(sh) && (await page.$eval('#hmprobe input[aria-label="Check-out"]', n => n.placeholder)) === 'Not filled in · prints as blank space', sh);
+    await page.fill('#hmprobe input[aria-label="Check-out"]', '11 AM'); await page.$$eval('#hmprobe .hm-sheet-add', ns => ns[1].click()); await wait(60); await click('.hm-sheet-save'); await wait(150);
+    const ss = await page.evaluate(() => window.__posts.filter(p => p.action === 'home_sheet_save').slice(-1)[0] || {});
+    check(L + ': Save sends the whole sheet, the new line in its section', ss.home === 'H2' && ss.rows.length === 4 && ss.rows[0].value === '11 AM' && ss.rows[2].section === 'House rules' && ss.rows[2].label === 'New line', JSON.stringify(ss.rows));
+    check(L + ': its own fridge sheet and full copy', !!(await page.$('#hmprobe .hm-sheet-fridge')) && !!(await page.$('#hmprobe .hm-sheet-full')));
+    await click('.hm-tab-over'); await wait(80);
+    await page.fill('#hmprobe .hm-move input[aria-label="Move date"]', '2027-06-01'); await click('.hm-move-go'); await wait(150);
+    check(L + ': Plan the move sends the home and the date', JSON.stringify(await last()) === '{"action":"home_move_project","home":"H2","date":"2027-06-01"}');
+    await click('.hm-make-main'); await wait(150);
     check(L + ': Make this the main residence (after asking) sends the home', JSON.stringify(await last()) === '{"action":"home_make_main","id":"H2"}' && /Beach house is now the main residence/.test(await txt('.hm-msg')));
+    await click('.hm-back'); await wait(80); await page.$$eval('#hmprobe .hm-open', ns => ns[0].click()); await wait(100); await click('.hm-tab-sheet'); await wait(150);
+    check(L + ': the main residence’s sheet is the Household cheat sheet’s home part, shown not edited here', /This is the home part of your Household cheat sheet/.test(await txt('.hm-sheet')) && /Address 12 Elm Ct/.test(await txt('.hm-sheet')) && !(await page.$('#hmprobe .hm-sheet-save')));
     await click('.hm-back'); await wait(80); await click('.hm-add'); await wait(80);
     await page.fill('#hmprobe .hm-form input[aria-label="Name"]', 'Oak Street'); await click('.hm-kp-rental'); await click('.hm-vic'); await click('.hm-save'); await wait(150);
     check(L + ': Add a home: name, kind, Victoria sees it', (o => o.action === 'home_save' && o.name === 'Oak Street' && o.kind === 'rental' && o.victoria === 'true')(await last()), JSON.stringify(await last()));
     await mount(Object.assign({}, FULL, { viewer: 'victoria', homes: [MAIN], book: [], contracts: [] }));
     await page.$$eval('#hmprobe .hm-open', ns => ns[0].click()); await wait(120);
     check(L + ': Victoria: no Add, no Settings, no linking; she still sees the schedule', (await page.$('#hmprobe .hm-tab-set')) === null && (await click('.hm-tab-trash'), await wait(80), (await page.$('#hmprobe .hm-trash-save')) === null && (await page.$('#hmprobe .hm-found')) === null) && /Trash Mon & Thu/.test(await txt('.hm-trash')));
+    // the guide: which home
+    await page.evaluate(({ data }) => { document.querySelectorAll('#hmprobe').forEach(n => n.remove()); window.__data = data;
+      window.apiGet = (u, t, p) => { window.__gets = (window.__gets || []).concat([p]); return Promise.resolve(JSON.parse(JSON.stringify(p.action === 'homes' ? data : p.action === 'home_sheet' ? { ok: true, rows: [{ section: 'House rules', label: 'Quiet hours', value: '10 PM' }] } : { ok: true, sections: [{ section: 'Internet', subsections: [{ subsection: '', rows: [{ label: 'Wi-Fi', value: 'Elm' }] }] }] }))); };
+      const host = document.createElement('div'); host.id = 'hmprobe'; document.body.prepend(host); ReactDOM.createRoot(host).render(React.createElement(HfGuide, { apiUrl: 'https://vera.test/exec', apiToken: 't' })); }, { data: FULL });
+    await wait(300);
+    check(L + ': the guide offers where you live and the other homes', JSON.stringify(await page.$$eval('#hmprobe .hf-guide-home', ns => ns.map(n => n.innerText))) === '["Where you live","The Salty Dune"]');
+    await page.$$eval('#hmprobe .hf-guide-home', ns => ns[1].click()); await wait(250);
+    check(L + ': picking the beach house builds the guide from its own sheet', (await page.evaluate(() => window.__gets)).some(p => p.action === 'home_sheet' && p.home === 'H2') && /1 sections to choose from/.test(await page.$eval('#hmprobe', n => n.innerText)));
     check(L + ': buttons are big enough to tap', await page.$$eval('#hmprobe button', ns => ns.every(n => n.getBoundingClientRect().height >= 36)));
     check(L + ': no page errors', errs.length === 0, errs.join(' | '));
     await page.close();

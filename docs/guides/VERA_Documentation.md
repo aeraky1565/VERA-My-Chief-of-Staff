@@ -204,6 +204,8 @@ The screen has search (labels, values, notes, section names; never a private val
 - **Trash:** set the pickup days, when bins go out, and what happens on holidays (skipped, a day later, or no change). For your main residence VERA keeps one repeating Task the evening before each pickup. Tasks you made yourself can be linked instead. **Skip while away** leaves them out while Away mode is on.
 - **Make this the main residence** when you move: the old home becomes a past home, and the weather and home address follow the new one.
 - When your lease ends and nothing's been updated, VERA adds a Task asking whether you renewed, went month to month, or are moving.
+- **📋 Each home has its own cheat sheet.** Your main residence's is the home part of the Household cheat sheet. Another home's starts from a template (a beach house gets check-in, house rules and a caretaker; a rental gets the management office and how to report a repair) and has its own fridge sheet. The sitter & guest guide can be made from any home's sheet.
+- **Moving:** on the new home, **Plan the move** makes a "Move to …" project with every step dated from the move day. When you **Make this the main residence**, the Household cheat sheet switches to the new home's lines, and the old home keeps its own.
 
 ### Warranties & Service (`HomeSteward.js`, `HomestewardView`)
 

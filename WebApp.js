@@ -202,7 +202,8 @@ function doGet(e) {
       case 'drive_setup':             return jsonOut_(webDriveSetup_());               // DriveSave.js — make the upload folders (owner)
       case 'ar_spot_photo':           return jsonOut_(webArSpotPhoto_(e.parameter));   // AirportRide.js — the photo of where you parked
       case 'subscriptions':           return jsonOut_(webGetSubscriptions_()); // Subscriptions.js — Home Front › Subscriptions: costs, card credits, Verizon perks, end dates
-      case 'homes':                   return jsonOut_(hmForViewer_(webGetHomes_())); // Homes.js — Household › Homes (#271): a profile per property
+      case 'homes':                   return jsonOut_(hmForViewer_(webGetHomes_()));
+      case 'home_sheet':              return jsonOut_(webGetHomeSheet_(e));                 // Homes.js: a home's own cheat sheet // Homes.js — Household › Homes (#271): a profile per property
       case 'eyes':                    return jsonOut_(webGetEyes_()); // Eyes.js — Health › Care › Eyes: glasses and contacts prescriptions, usual brands, orders, supply
       case 'eye_photo':               return jsonOut_(webEyePhoto_(e));
       case 'coverage':                return jsonOut_(webGetCoverage_()); // Coverage.js — Health › Care › Coverage: cards (from the cheat sheet), covered, FSA questions, perks
@@ -861,6 +862,8 @@ function doPost(e) {
       case 'home_trash_save':            return jsonOut_(peopleOwnerOnly_() || webHomeTrashSave_(body));
       case 'home_trash_link':            return jsonOut_(peopleOwnerOnly_() || webHomeTrashLink_(body));
       case 'home_setup':                 return jsonOut_(peopleOwnerOnly_() || webHomeSetup_(body));
+      case 'home_sheet_save':            return jsonOut_(peopleOwnerOnly_() || webHomeSheetSave_(body));
+      case 'home_move_project':          return jsonOut_(peopleOwnerOnly_() || webHomeMoveProject_(body));
       case 'bills_schedule_save':        return jsonOut_(webSaveBillSchedule_(body));
       case 'bills_schedule_account':     return jsonOut_(webSaveBillAccount_(body));
       case 'bills_schedule_migrate':     return jsonOut_(webMigrateBillSchedule_(body));
