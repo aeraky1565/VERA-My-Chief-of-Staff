@@ -27,7 +27,7 @@ var NG_TAB_ = 'Neighborhoods';
 var NG_HEADERS_ = ['ID', 'Name', 'Nickname', 'Area', 'HOA Name', 'HOA Contact', 'HOA Website', 'Scan Pages', 'Notes', 'Updated'];
 var NG_DETAILS_TAB_ = 'Neighborhood Details';
 var NG_DETAILS_HEADERS_ = ['Neighborhood', 'Section', 'Label', 'Value', 'Cheat Sheet', 'Private', 'Date', 'Starts', 'Link', 'Order'];
-var NG_SECTIONS_ = ['HOA', 'Parking', 'Passes', 'Rules', 'Numbers', 'Documents', 'Amenities', 'Neighbors', 'Around here'];
+var NG_SECTIONS_ = ['HOA', 'Parking', 'Passes', 'Rules', 'Numbers', 'Documents', 'Amenities', 'Neighbors', 'Around here', 'Alerts'];
 var NG_PASS_TAG_ = 'VERA nb pass:';
 var NG_MAIN_ONLY_ = /school|library|polling/i;   // Around here lines shown only where you live
 
@@ -108,7 +108,9 @@ function ngFromConfig_(cfg) {
     add('Documents', m[1].trim(), m[2] ? m[2].trim() : 'HOA copy', { link: m[3] });
   });
   add('Around here', 'Polling place', c('nb_polling_place'));
-  if (c('nb_trash_alerts_url')) add('Rules', 'Trash hauler alerts', c('nb_trash_alerts_url'), { link: c('nb_trash_alerts_url') });
+  // Alerts (part 3): severe weather on where you live; the hauler's service alerts page.
+  add('Alerts', 'Severe weather', 'on');
+  if (c('nb_trash_alerts_url')) add('Alerts', 'Trash hauler', 'on', { link: c('nb_trash_alerts_url') });
   return { ng: { name: nm, nickname: '', area: area, hoaName: hoaName, hoaContact: [c('nb_management'), c('nb_management_email')].filter(Boolean).join(' · '),
     hoaWebsite: c('neighborhood_hoa_url'), scanPages: c('nb_scan_urls'), notes: '' }, details: d };
 }
@@ -145,9 +147,11 @@ function webGetNeighborhoods_() {
   try { homes = hmHomes_(); } catch (e) {}
   try { book = hmPeopleBook_(); } catch (e) {}
   var main = homes.filter(function(h) { return h.kind === 'main'; })[0], hereId = main ? main.neighborhood : '';
+  // What's new (#273 part 3): each neighborhood's open alert and HOA flags.
+  var flags = []; try { var fs = getSpreadsheet().getSheetByName(TABS.FLAGS); if (fs && fs.getLastRow() >= 2 && typeof naNews_ === 'function') flags = fs.getRange(2, 1, fs.getLastRow() - 1, 10).getValues(); } catch (e) {}
   var out = list.map(function(n) {
     var det = all.filter(function(d) { return d.ng === n.id; }), here = n.id === hereId;
-    return Object.assign({}, n, { here: here, homes: homes.filter(function(h) { return h.neighborhood === n.id; }).map(function(h) { return { id: h.id, name: h.name, nickname: h.nickname, kind: h.kind }; }),
+    return Object.assign({}, n, { here: here, news: typeof naNews_ === 'function' ? naNews_(n.id, here, flags) : [], homes: homes.filter(function(h) { return h.neighborhood === n.id; }).map(function(h) { return { id: h.id, name: h.name, nickname: h.nickname, kind: h.kind }; }),
       details: det.filter(function(d) { return here || !(d.section === 'Around here' && NG_MAIN_ONLY_.test(d.label)); })
         .map(function(d) { return d.section === 'Neighbors' && book[d.link] ? Object.assign({}, d, { person: book[d.link] }) : d; }) });
   }).sort(function(a, b) { return (b.here ? 1 : 0) - (a.here ? 1 : 0); });

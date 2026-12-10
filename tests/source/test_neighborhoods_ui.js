@@ -22,9 +22,11 @@ const FULL = { ok: true, today: '2026-12-10', canImport: false, book: [{ id: 'P2
     { id: 'N1', name: 'Oakwood Commons', nickname: '', area: 'Fairview, VA', hoaName: 'Oakwood HOA', hoaContact: 'Acme Management', hoaWebsite: 'https://www.example.org/', scanPages: '', here: true,
       homes: [{ id: 'H1', name: 'Our townhouse', kind: 'main' }], details: [D('N1', 'HOA', 'Dues', '$300 a quarter'), D('N1', 'Parking', 'Your spaces', '1 spot + 2 permit', { cheat: true }),
         D('N1', 'Passes', 'Resident hangtags', '3 from your landlord', { date: '05-30', starts: '02-01' }), D('N1', 'Rules', 'Pets', 'Leashed'), D('N1', 'Numbers', 'Police (non-emergency)', '555-0131', { cheat: true }),
-        D('N1', 'Documents', 'Parking regulations', 'amended 2022', { link: 'https://www.example.org/a.pdf' }), D('N1', 'Around here', 'Polling place', 'Central High')] },
+        D('N1', 'Documents', 'Parking regulations', 'amended 2022', { link: 'https://www.example.org/a.pdf' }), D('N1', 'Around here', 'Polling place', 'Central High'),
+        D('N1', 'Alerts', 'Severe weather', 'on'), D('N1', 'Alerts', 'County alerts', 'on', { link: 'alerts@county.example' })],
+      news: [{ date: '2026-12-10', flag: '🌀 Winter Storm Warning', reason: 'until Fri 6 PM', urgency: 'High' }, { date: '2026-12-08', flag: '[HOA] Board meeting', reason: 'Jan 12', urgency: 'Medium' }] },
     { id: 'N2', name: 'Dune Way', nickname: 'The Dunes', area: 'Seaside, NC', hoaName: '', hoaContact: '', hoaWebsite: '', scanPages: '', here: false, homes: [{ id: 'H2', name: 'Beach house', kind: 'second' }],
-      details: [D('N2', 'Rules', 'Deck lights', 'Off after 11 PM', { cheat: true })] }] };
+      details: [D('N2', 'Rules', 'Deck lights', 'Off after 11 PM', { cheat: true })], news: [{ date: '2026-12-09', flag: '🗑️ Trash service: no pickup Friday', reason: '', urgency: 'Medium' }] }] };
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -59,10 +61,24 @@ const FULL = { ok: true, today: '2026-12-10', canImport: false, book: [{ id: 'P2
     await mount(FULL);
     const cards = await page.$$eval('#ngprobe .ng-hood', ns => ns.map(n => n.innerText.split('\n')[0]));
     check(L + ': the list: where you live first (pill), then the others with their nickname', /Oakwood Commons/.test(cards[0]) && /The Dunes · Dune Way/.test(cards[1]) && /Where you live/.test(await txt('.ng-here')), JSON.stringify(cards));
+    const nw = await txt('.ng-news');
+    check(L + ': What’s new across your neighborhoods: newest first, urgent marked, where it is when not where you live', /🌀 Winter Storm Warning\s+2026-12-10 · until Fri 6 PM\s*urgent/.test(nw) && /🗑️ Trash service: no pickup Friday\s+The Dunes · 2026-12-09/.test(nw) && nw.indexOf('Winter Storm') < nw.indexOf('Trash service') && nw.indexOf('Trash service') < nw.indexOf('Board meeting'), nw);
     check(L + ': no sideways scroll (list)', await noScroll());
     await page.$$eval('#ngprobe .ng-open', ns => ns[0].click()); await wait(150);
     const tabs = await page.$$eval('#ngprobe [role="tab"]', ns => ns.map(n => n.innerText));
-    check(L + ': only the tabs with something in them (no Amenities, no Neighbors)', JSON.stringify(tabs) === '["Overview","HOA & flyers","Rules & parking","Documents","Around here"]', JSON.stringify(tabs));
+    check(L + ': only the tabs with something in them (no Amenities, no Neighbors)', JSON.stringify(tabs) === '["Overview","HOA & flyers","Rules & parking","Documents","Around here","Alerts"]', JSON.stringify(tabs));
+    check(L + ': Overview has this neighborhood’s What’s new', /What’s new 🌀 Winter Storm Warning/.test(await txt('.ng-own-news')));
+    await click('.ng-tab-alerts'); await wait(80);
+    const al = await txt('.ng-sec-Alerts');
+    check(L + ': Alerts: what’s on and who sends it; where it goes, where you live', /Severe weather on/.test(al) && /County alerts on · alerts@county\.example/.test(al) && /urgent ones go to #vera-act-now/.test(al), al);
+    await click('.ng-edit'); await wait(80); await click('.ng-tab-alerts'); await wait(80);
+    check(L + ': editing Alerts offers the ones not set yet', JSON.stringify(await page.$$eval('#ngprobe .ng-alert-add', ns => ns.map(n => n.innerText))) === '["＋ Power outages","＋ Trash hauler"]');
+    await page.$$eval('#ngprobe .ng-alert-add', ns => ns[0].click()); await wait(60);
+    const ol = await page.$$('#ngprobe .ng-sec-Alerts .ng-edit-line');
+    await (await ol[ol.length - 1].$('input[aria-label="Who sends them"]')).fill('outage@power.example');
+    await click('.ng-save'); await wait(150);
+    check(L + ': …saved with who sends them', (o => o.action === 'ng_save' && JSON.stringify(o.details.filter(x => x.section === 'Alerts').map(x => [x.label, x.value, x.link])) === JSON.stringify([['Severe weather', 'on', ''], ['County alerts', 'on', 'alerts@county.example'], ['Power outages', 'on', 'outage@power.example']]))(await last()), JSON.stringify((await last()).details));
+    await click('.ng-tab-over'); await wait(60);
     const ov = await txt('.ng-over');
     check(L + ': Overview: homes here, the HOA, its manager and dues', /Homes here Our townhouse/.test(ov) && /HOA Oakwood HOA/.test(ov) && /Managed by Acme Management/.test(ov) && /Dues \$300 a quarter/.test(ov), ov);
     await page.$$eval('#ngprobe .ng-home', ns => ns.find(n => /Beach house/.test(n.innerText)).click()); await wait(120);
@@ -79,7 +95,7 @@ const FULL = { ok: true, today: '2026-12-10', canImport: false, book: [{ id: 'P2
     await (await ins[ins.length - 1].$('.ng-cheat')).evaluate(n => n.click()); await wait(60);
     await click('.ng-save'); await wait(150);
     const sv = await last();
-    check(L + ': editing: a new rule with 📋, saved with every line', sv.action === 'ng_save' && sv.id === 'N1' && sv.details.length === 8 && JSON.stringify(sv.details.find(x => x.label === 'Quiet hours')) === JSON.stringify({ section: 'Rules', label: 'Quiet hours', value: '10 PM – 7 AM', cheat: true, private: false, date: '', starts: '', link: '' }) && sv.details.find(x => x.section === 'Passes').date === '05-30', JSON.stringify(sv.details.slice(-2)));
+    check(L + ': editing: a new rule with 📋, saved with every line', sv.action === 'ng_save' && sv.id === 'N1' && sv.details.length === 10 && JSON.stringify(sv.details.find(x => x.label === 'Quiet hours')) === JSON.stringify({ section: 'Rules', label: 'Quiet hours', value: '10 PM – 7 AM', cheat: true, private: false, date: '', starts: '', link: '' }) && sv.details.find(x => x.section === 'Passes').date === '05-30', JSON.stringify(sv.details.slice(-2)));
     await click('.ng-back'); await wait(80); await page.$$eval('#ngprobe .ng-open', ns => ns[1].click()); await wait(120);
     check(L + ': another neighborhood: its own HOA & flyers (snap one there too) and its own rules', JSON.stringify(await page.$$eval('#ngprobe [role="tab"]', ns => ns.map(n => n.innerText))) === '["Overview","HOA & flyers","Rules & parking"]');
     await click('.ng-tab-hoa'); await wait(250);

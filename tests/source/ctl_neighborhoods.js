@@ -5,7 +5,7 @@ const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_neighborhoods_out');
 
-const FILES = ['Neighborhoods.js', 'NeighborhoodWatcher.js', 'Neighborhood.js', 'Homes.js', 'Code.js', 'TripIdeas.js', 'WebApp.js', 'NightlyRunner.js', 'docs/app.js', 'docs/index.html', 'docs/react.min.js', 'docs/react-dom.min.js'];
+const FILES = ['NeighborhoodAlerts.js', 'FlagsTasks.js', 'Neighborhoods.js', 'NeighborhoodWatcher.js', 'Neighborhood.js', 'Homes.js', 'Code.js', 'TripIdeas.js', 'WebApp.js', 'NightlyRunner.js', 'docs/app.js', 'docs/index.html', 'docs/react.min.js', 'docs/react-dom.min.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 
@@ -49,6 +49,21 @@ const CONTROLS = [
   ['every neighborhood shows every flyer', ui("return !ng||v===ng.id||(!!ng.here&&!v);", "return true;"), UI],
   ['Scan now doesn’t say which', ui("Object.assign({action:'run_hoa_scan'},ng?{ng:ng.id}:{})", "{action:'run_hoa_scan'}"), UI],
   ['a new neighborhood opens on the last tab', ui("setCur('new');setTab('over');", "setCur('new');"), UI],
+  // part 3: alerts (test_neighborhood_alerts.js)
+  ['a moderate weather alert flags', srv('NeighborhoodAlerts.js', "if (!a || ['Extreme', 'Severe'].indexOf(a.severity) === -1) return;", "if (!a) return;"), 'test_neighborhood_alerts.js'],
+  ['an updated weather alert gets a new line', srv('NeighborhoodAlerts.js', "'wx|' + place.id + '|' + naText_(a.event)", "'wx|' + place.id + '|' + naText_(a.expires) + naText_(a.event)"), 'test_neighborhood_alerts.js'],
+  ['severe weather where you live isn’t urgent', srv('NeighborhoodAlerts.js', "urgency: a.severity === 'Extreme' || here ? 'High' : 'Medium'", "urgency: a.severity === 'Extreme' ? 'High' : 'Medium'"), 'test_neighborhood_alerts.js'],
+  ['a boil-water email isn’t urgent', srv('NeighborhoodAlerts.js', "urgency: NA_URGENT_RE_.test(t.subject) ? 'High' : 'Medium'", "urgency: 'Medium'"), 'test_neighborhood_alerts.js'],
+  ['every sentence on the hauler’s page flags', srv('NeighborhoodAlerts.js', "!NA_HAULER_RE_.test(s)", "false"), 'test_neighborhood_alerts.js'],
+  ['What’s new mixes neighborhoods', srv('NeighborhoodAlerts.js', "return key.indexOf(NA_PREFIX_) === 0 ? key.split('|')[2] === ngId : hoaPre.test(key);", "return true;"), 'test_neighborhood_alerts.js'],
+  ['weather switched off is still checked', srv('NeighborhoodAlerts.js', "if (s.weather) { var g", "if (true) { var g"), 'test_neighborhood_alerts.js'],
+  ['past homes are checked', srv('NeighborhoodAlerts.js', "h.weather && h.kind !== 'past' && ", "h.weather && "), 'test_neighborhood_alerts.js'],
+  ['homes outside a neighborhood get every alert', srv('NeighborhoodAlerts.js', ".filter(function(a) { return a.severity === 'Extreme' || /hurricane|tropical|flood|freeze|blizzard|ice storm|fire|smoke/i.test(a.event); })", ""), 'test_neighborhood_alerts.js'],
+  ['a sender with quotes is searched', srv('NeighborhoodAlerts.js', "if (!sender || /[\"()]/.test(sender)) return [];", "if (!sender) return [];"), 'test_neighborhood_alerts.js'],
+  ['NBALERT isn’t a known automatic flag', srv('FlagsTasks.js', "  { prefix: 'NBALERT|',", "  { prefix: 'NBALERT_OFF|',"), 'test_neighborhood_alerts.js'],
+  ['the nightly alerts are gone', srv('NightlyRunner.js', "    S('naCheckAlerts_', 1, function() { naCheckAlerts_(); }),\n", ""), 'test_neighborhood_alerts.js'],
+  ['no What’s new on the list', ui("return all.length?card('ng-news',", "return false?card('ng-news',"), UI],
+  ['editing Alerts offers ones already set', ui("Object.keys(NG_ALERT_HINT_).filter(function(k){return !mine.some(function(p){return p[0].label===k;});})", "Object.keys(NG_ALERT_HINT_)"), UI],
   // the dashboard
   ['Neighborhood still opens the old screen', ui("React.createElement(NeighborhoodsView,{apiUrl:apiUrl,apiToken:apiToken})", "React.createElement(NeighborhoodWatchView,{apiUrl:apiUrl,apiToken:apiToken})"), UI],
   ['empty tabs show', ui("(t[2]&&rows.some(function(r){return t[2].indexOf(r.section)!==-1;}))", "!!t[2]"), UI],

@@ -22,7 +22,7 @@ const page = ['Welcome to Maple Ridge HOA', 'Annual board meeting - January 20, 
 let hoa = S.wnHoaItems_(page, '2026-12-01');
 check('HOA: dated, upcoming notices, meetings, warnings and events', J(hoa.map(x => [x.type, x.title, x.date])) === J([['meeting', 'Annual board meeting', '2027-01-20'], ['warning', 'Pool closed for repairs until Feb 3, 2027.', '2027-02-03'], ['event', 'Yard sale Saturday April 10, 2027', '2027-04-10']]), J(hoa.map(x => [x.type, x.title, x.date])));
 check('HOA: past dates, undated lines and repeats left out; each marked', !hoa.some(x => /Holiday|dog|Water/.test(x.title)) && hoa.length === 3 && hoa.every(x => /Read without AI/.test(x.description)));
-check('HOA wired: AI down → read the page; nothing readable → no flags this run', /if \(claudeResp\.getResponseCode\(\) !== 200 && typeof wnHoaItems_ === 'function'\) \{\s*\/\/[^\n]*\n[^\n]*\n\s*items = wnHoaItems_\(wnText_\(html\),/.test(NW));
+check('HOA wired: AI down → read the page; nothing readable → no flags this run', /if \(claudeResp\.getResponseCode\(\) !== 200 && typeof wnHoaItems_ === 'function'\) \{\s*\/\/[^\n]*\n\s*items = wnHoaItems_\(wnText_\(html\),/.test(NW));
 
 // ---- parking ----
 const rates = 'Parking at IAD. Garage 1: $29 per day. Economy Lot: $17 / day, shuttle every 10 minutes. Hourly $6.';

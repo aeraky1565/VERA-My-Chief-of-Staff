@@ -226,7 +226,7 @@ console.log('\nsaving a setting from the dashboard');
   check('the HOA page reads and saves it through the helper, and refuses a non-link',
         /var url = veraSetting_\(NEIGHBORHOOD_HOA_URL_KEY\);/.test(web) && /veraSetSetting_\(NEIGHBORHOOD_HOA_URL_KEY, url\)/.test(web) && /isn’t a web link/.test(web)
         && !/setProperty\(NEIGHBORHOOD_HOA_URL_KEY/.test(web));
-  check('the HOA scan reads it from Config first', /var hoaUrl = veraSetting_\(NEIGHBORHOOD_HOA_URL_KEY\);/.test(nw));
+  check('the HOA scan reads it from Config first', /cfgUrl = veraSetting_\(NEIGHBORHOOD_HOA_URL_KEY\) \|\| ''/.test(nw));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

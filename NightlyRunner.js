@@ -52,6 +52,7 @@ function nightlySteps_() {
     S('checkEyes_', 1, function() { checkEyes_(); }),
     S('hmCheckHomes_', 1, function() { hmCheckHomes_(); }),
     S('ngCheckPasses_', 1, function() { ngCheckPasses_(); }),
+    S('naCheckAlerts_', 1, function() { naCheckAlerts_(); }),
     S('checkHealthAppointments_', 1, function() { checkHealthAppointments_(); }),
     S('syncCalendarBirthdaysToImportantDates_', 1, function() { syncCalendarBirthdaysToImportantDates_(); }),
     S('syncImportantDatesToCalendar_', 1, function() { syncImportantDatesToCalendar_(); }),
