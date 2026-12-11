@@ -1522,16 +1522,71 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
     .hh-tog input { width: 18px; height: 18px; }
     .hh-sheet-a { display: flex; gap: 8px; flex-wrap: wrap; }
     .hh-del { margin-left: auto; color: #f28b82; border-color: #4a2020; }
-    @media (min-width: 900px) {
-      .hh-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
-      .hh-toc { grid-template-columns: 1fr; position: sticky; top: 12px; gap: 4px; }
-      .hh-tile { flex-direction: row; justify-content: space-between; align-items: center; border-color: transparent; background: transparent; padding: 7px 10px; }
-      .hh-tile:hover { background: #1e2a4a; }
-      .hh-secs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-      .hh-sheet-wrap { align-items: center; }
-      .hh-sheet { border-radius: 16px; }
-    }
-    @media (min-width: 1400px) { .hh-secs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 900px) { .hh-sheet-wrap { align-items: center; } .hh-sheet { border-radius: 16px; } }
+    /* the cheat sheet, as designed (cheat sheet redesign mockup) */
+    .hh { display: flex; flex-direction: column; gap: 12px; }
+    .hh-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+    .hh-findbar { position: sticky; top: 0; z-index: 5; background: linear-gradient(#0b1430 85%, rgba(11,20,48,0)); padding: 6px 0 10px; display: flex; flex-direction: column; gap: 8px; }
+    .hh-searchrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .hh-searchbox { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #1e3060; background: #070f1e; min-width: 0; }
+    .hh-searchbox .hh-search { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; padding: 0; }
+    .hh-who { display: flex; gap: 0; border: 1px solid #1e3060; border-radius: 12px; overflow: hidden; flex-wrap: nowrap; }
+    .hh-who-b { border: 0; border-radius: 0; min-height: 42px; padding: 0 14px; background: transparent; font-weight: 600; }
+    .hh-who-b[aria-pressed="true"] { border: 0; background: rgba(212,179,90,.16); }
+    .hh-toc { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .hh-toc::-webkit-scrollbar { display: none; }
+    .hh-tile { flex: none; flex-direction: row; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: #0b1734; border: 1px solid #1e3060; color: #aab6d6; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+    .hh-tile b { font-size: 11px; color: #8a9abf; font-weight: 600; }
+    .hh-top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+    @media (max-width: 820px) { .hh-top { grid-template-columns: minmax(0, 1fr); } }
+    .hh-em { background: #3a1820; border: 1px solid #7a3440; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+    .hh-em h2, .hh-favs h2 { margin: 0; font: 600 15px 'Space Grotesk', Inter, sans-serif; }
+    .hh-em h2 { color: #ffc9c0; }
+    .hh-egrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 6px; }
+    .hh-etile { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.22); border: 1px solid rgba(255,180,169,.18); min-width: 0; }
+    .hh-etile-k { font-size: 11px; color: #e6a9a0; letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere; }
+    .hh-etile-v { font: inherit; font-size: 13.5px; font-weight: 700; color: #e8eaf6; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; overflow-wrap: anywhere; min-height: 24px; }
+    .hh-etile small { color: #e6a9a0; font-size: 11.5px; }
+    .hh-tel { color: #8ab4f8; font-size: 12.5px; font-weight: 600; text-decoration: none; min-height: 24px; display: inline-flex; align-items: center; }
+    .hh-favs { background: #0d1b3e; border: 1px solid #1e3060; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .hh-favs h2 { color: #e8eaf6; }
+    .hh-favs h2 .hh-dim { font-weight: 400; }
+    .hh-secs { display: block; columns: 3 340px; column-gap: 12px; }
+    .hh-sec { break-inside: avoid; display: block; margin: 0 0 12px; padding: 0; background: #0d1b3e; border: 1px solid #1e3060; border-radius: 14px; overflow: hidden; scroll-margin-top: 120px; }
+    .hh-sec-h { margin: 0; padding: 4px 12px; background: #0b1734; border-bottom: 1px solid #1c2a48; }
+    .hh-sec.closed .hh-sec-h { border-bottom: 0; }
+    .hh-fold { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; }
+    .hh-fold b { font: 600 15px 'Space Grotesk', Inter, sans-serif; color: #e8eaf6; }
+    .hh-meta { font-size: 11.5px; color: #8a9abf; white-space: nowrap; }
+    .hh-sec-b { padding: 2px 12px 8px; display: flex; flex-direction: column; }
+    .hh-acts button { border: 0; min-width: 34px; min-height: 34px; color: #8a9abf; font-size: 14px; }
+    .hh-acts button:hover { background: #070f1e; color: #e8eaf6; }
+    .hh-fav.on { color: #d4b35a; }
+    .hh-ins { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; padding: 8px 0 4px; }
+    .hh-icard-wrap.open { grid-column: 1 / -1; }
+    .hh-icard { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 12px; padding: 9px 10px; background: linear-gradient(135deg, #16285a, #0f1d42); border: 1px solid #2a3f7a; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .hh-icard-k { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #9fb3e6; }
+    .hh-icard b { font-size: 13.5px; overflow-wrap: anywhere; }
+    .hh-icard-p { font-size: 12px; color: #aab6d6; }
+    .hh-icard-id { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: #aab6d6; }
+    .hh-icard-rows { padding: 4px 2px 0; }
+    .hh-sec-b > .hh-contract { align-self: flex-start; margin-top: 6px; }
+    .hh-miss { display: grid; grid-template-columns: minmax(84px, 38%) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-top: 6px; padding: 6px 8px; border: 1px dashed #2a3a5e; border-radius: 10px; }
+    .hh-miss-add { font: inherit; font-size: 12.5px; font-weight: 600; color: #8ab4f8; background: none; border: 0; cursor: pointer; min-height: 36px; padding: 0 6px; }
+    .hh-blocks { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+    .hh-foot .btn, .hh-block-add, .hh .hh-sheet-link { font: inherit; font-size: 13px; font-weight: 600; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid #1e3060; background: transparent; color: #e8eaf6; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; cursor: pointer; }
+    .hh-foot .btn:hover, .hh-block-add:hover, .hh .hh-sheet-link:hover { background: #0d1b3e; }
+    .hh-foot .hh-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hh-blocks-h { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #8a9abf; }
+    .hh-block-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+    .hh-block { border: 1px dashed #2a3a5e; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .hh-block b { font: 600 15px 'Space Grotesk', Inter, sans-serif; color: #e8eaf6; }
+    .hh-block ul { margin: 0; padding-left: 18px; font-size: 12.5px; color: #aab6d6; display: flex; flex-direction: column; gap: 2px; }
+    .hh-block-add { align-self: flex-start; font-size: 13px; min-height: 40px; }
+    .hh-block-line { font: inherit; font-size: 12.5px; color: #aab6d6; background: none; border: 0; padding: 2px 0; text-align: left; cursor: pointer; min-height: 26px; }
+    .hh-block-line:hover { color: #e8eaf6; text-decoration: underline; }
+    .hh-suggest { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; background: none; border: 0; padding: 0; }
+    .hh-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid #1c2a48; padding-top: 12px; }
     /* Home Front › Warranties & Service */
     .hs { display: flex; flex-direction: column; gap: 10px; }
     .hs-top { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
@@ -16487,8 +16542,6 @@ function hhDateIn_(value,today){var v=String(value||'').trim(),iso='',m;
   if(d===0)return 'today';var a=Math.abs(d),u=a<45?a+' day'+(a===1?'':'s'):a<548?Math.round(a/30.4)+' months':Math.round(a/365)+' years';return d>0?'in '+u:u+' ago';}
 // Pure: a section is worth re-checking when nothing in it changed for a year.
 function hhStale_(updated,today){return !!updated&&hhDays_(String(updated).slice(0,10),today)>=HH_STALE_DAYS_;}
-// Pure: every ⭐ line, in sheet order.
-function hhStarred_(data){var out=[];((data&&data.sections)||[]).forEach(function(s){(s.subsections||[]).forEach(function(ss){(ss.rows||[]).forEach(function(r){if(r.star)out.push(Object.assign({section:s.section,subsection:ss.subsection||''},r));});});});return out;}
 // Pure: the sections and lines a search keeps (label, value, notes, section, subsection).
 function hhFilter_(data,q){var t=String(q||'').trim().toLowerCase();var secs=(data&&data.sections)||[];if(!t)return secs;
   return secs.map(function(s){var hitS=s.section.toLowerCase().indexOf(t)!==-1;return Object.assign({},s,{subsections:(s.subsections||[]).map(function(ss){return Object.assign({},ss,{rows:(ss.rows||[]).filter(function(r){
@@ -16502,17 +16555,34 @@ function hhContractFor_(sectionName,ss,contracts){var low=function(x){return Str
   return (contracts||[]).filter(function(c){return !/terminated|cancel/i.test(String(c.status||''));}).filter(function(c){var cp=low(c.counterparty),nm=low(c.name);
     return (cp.length>=3&&vals.some(function(v){return v.indexOf(cp)!==-1;}))||(nm.length>=3&&(heads.indexOf(nm)!==-1||(low(ss.subsection).length>=3&&nm.indexOf(low(ss.subsection))!==-1)));})[0]||null;}
 function hhContractText_(c){if(!c)return '';var d=c.daysUntil;return d==null?'In Contracts':d<0?'Ended · in Contracts':d===0?'Renews today · in Contracts':'Renews in '+d+' d · in Contracts';}
+// Pure: every 🚨 Emergency line (the sheet's Emergency column, `star`), in sheet order.
+function hhStarred_(data){var out=[];((data&&data.sections)||[]).forEach(function(s){(s.subsections||[]).forEach(function(ss){(ss.rows||[]).forEach(function(r){if(r.star)out.push(Object.assign({section:s.section,subsection:ss.subsection||''},r));});});});return out;}
+// Pure: every ⭐ Starred line (the sheet's Starred column, `fav`): the lines you reach for most.
+function hhFavs_(data){var out=[];((data&&data.sections)||[]).forEach(function(s){(s.subsections||[]).forEach(function(ss){(ss.rows||[]).forEach(function(r){if(r.fav)out.push(Object.assign({section:s.section,subsection:ss.subsection||''},r));});});});return out;}
+// Pure: the first phone number in a value, as {show, tel}; null when there isn't one.
+function hhPhone_(v){var m=/(\+?1[\s.-]?)?(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})|\b1-8\d\d-\d{3}-\d{4}\b|\b\d{3}-\d{4}\b/.exec(String(v||''));if(!m)return null;var d=m[0].replace(/[^\d+]/g,'');return {show:m[0].trim(),tel:'tel:'+d};}
+// Pure: a section's short name for its chip ("Emergency Contacts" → "Emergency").
+function hhShort_(name){return String(name||'').replace(/ Location$/,'').replace(/^Emergency Contacts$/i,'Emergency').replace(/^Shut-offs & Safety$/i,'Shut-offs').replace(/^Nearby Help$/i,'Nearby');}
+// Pure: how many lines a section holds.
+function hhCount_(s){var n=0;(s.subsections||[]).forEach(function(ss){n+=(ss.rows||[]).length;});return n;}
+// Pure: whether a suggested line belongs in this section (same first word, any case: "Shut-offs" ↔ "Shut-offs & Safety").
+function hhSameSection_(a,b){var w=function(x){return String(x||'').toLowerCase().split(/[\s&]+/)[0];};return !!w(a)&&w(a)===w(b);}
+// Pure: an insurance subsection as a card: the company, the plan, the member/policy number (masked unless shown).
+function hhInsCard_(ss){var rows=ss.rows||[],pick=function(re){return rows.filter(function(r){return re.test(r.label);})[0];};
+  var co=pick(/provider|company|carrier|insurer/i),plan=pick(/^plan( name)?$/i),id=pick(/member|policy|id\b|number/i);
+  return {title:String(ss.subsection||'Insurance'),company:co?String(co.value):'',plan:plan?String(plan.value):'',id:id||null};}
 function hhToday_(){var t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
 function hhSlug_(s){return 'hh-sec-'+String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-');}
-function HouseholdLine({r,revealed,onReveal,onCopy,copied,onOpen,today}){var h=React.createElement;var priv=hhIsPrivate_(r),show=!priv||revealed;var when=show?hhDateIn_(r.value,today):'';
+function HouseholdLine({r,revealed,onReveal,onCopy,copied,onOpen,onFav,today,withSub}){var h=React.createElement;var priv=hhIsPrivate_(r),show=!priv||revealed;var when=show?hhDateIn_(r.value,today):'';
   return h('div',{className:'hh-line','data-row':r.rowNum},
     h('button',{type:'button',className:'hh-line-main',onClick:function(){onOpen(r);},'aria-label':'Edit '+r.label},
-      h('span',{className:'hh-k'},(r.star?'⭐ ':'')+r.label),
+      h('span',{className:'hh-k'},r.label+(withSub&&r.subsection?' · '+r.subsection:'')),
       h('span',{className:'hh-v'+(priv&&!show?' hh-masked':'')},show?r.value:hfGuideMask_(r.value),when&&h('span',{className:'hh-when'},when),r.notes&&h('small',null,r.notes))),
-    h('span',{className:'hh-acts'},priv&&h('button',{type:'button',className:'hh-reveal',onClick:function(){onReveal(r);},'aria-label':show?'Hide':'Show'},show?'🙈':'👁'),
-      h('button',{type:'button',className:'hh-copy',onClick:function(){onCopy(r);},'aria-label':'Copy '+r.label},copied?'✓':'📋')));}
+    h('span',{className:'hh-acts'},priv&&h('button',{type:'button',className:'hh-reveal',onClick:function(){onReveal(r);},'aria-label':show?'Hide':'Show',title:show?'Hide':'Show'},show?'🙈':'👁'),
+      h('button',{type:'button',className:'hh-copy',onClick:function(){onCopy(r);},'aria-label':'Copy '+r.label,title:'Copy'},copied?'✓':'⧉'),
+      onFav&&h('button',{type:'button',className:'hh-fav'+(r.fav?' on':''),'aria-pressed':r.fav?'true':'false',onClick:function(){onFav(r);},'aria-label':(r.fav?'Unstar ':'Star ')+r.label,title:r.fav?'Starred':'Star'},r.fav?'★':'☆')));}
 function HouseholdEdit({initial,sections,busy,onSave,onDelete,onClose}){var h=React.createElement;
-  var _f=React.useState(Object.assign({section:'',subsection:'',label:'',value:'',notes:'',star:false},initial,{private:hhIsPrivate_(initial)})),f=_f[0],setF=_f[1];
+  var _f=React.useState(Object.assign({section:'',subsection:'',label:'',value:'',notes:'',star:false,fav:false},initial,{private:hhIsPrivate_(initial)})),f=_f[0],setF=_f[1];
   var set=function(k,v){setF(function(p){var n=Object.assign({},p);n[k]=v;return n;});};var ok=f.section.trim()&&f.label.trim()&&String(f.value).trim();
   var fld=function(k,label,ph,list){return h('label',{className:'hh-fld'},h('span',null,label),h('input',{className:'hh-in hh-in-'+k,value:f[k]||'',placeholder:ph||'',list:list,onChange:function(e){set(k,e.target.value);}}));};
   var tog=function(k,label){return h('label',{className:'hh-tog'},h('input',{type:'checkbox',className:'hh-tog-'+k,checked:!!f[k],onChange:function(e){set(k,e.target.checked);}}),label);};
@@ -16520,7 +16590,7 @@ function HouseholdEdit({initial,sections,busy,onSave,onDelete,onClose}){var h=Re
     h('div',{className:'hh-sheet-h'},h('b',null,initial.rowNum?'Edit: '+initial.label:'Add a line'),initial.updated&&h('span',{className:'hh-dim'},'Updated '+String(initial.updated).slice(0,10))),
     h('datalist',{id:'hh-secs'},(sections||[]).map(function(s){return h('option',{key:s,value:s});})),
     fld('section','Section','e.g. Internet','hh-secs'),fld('subsection','Subsection (optional)','e.g. Health – Ahmed'),fld('label','Label','e.g. Password'),fld('value','Value',''),fld('notes','Note (optional)',''),
-    tog('star','⭐ On the emergency card'),tog('private','Private: hidden until tapped, and masked in a sitter guide unless you include private lines'),
+    tog('star','🚨 In an emergency: on the red card and the fridge sheet'),tog('fav','⭐ Starred: one of the lines you reach for most'),tog('private','Private: hidden until tapped, and masked in a sitter guide unless you include private lines'),
     h('div',{className:'hh-sheet-a'},h('button',{type:'button',className:'btn btn-primary hh-save',disabled:busy||!ok,onClick:function(){onSave(f);}},busy?'Saving…':'Save'),
       h('button',{type:'button',className:'btn hh-cancel',onClick:onClose},'Cancel'),initial.rowNum&&h('button',{type:'button',className:'btn hh-del',disabled:busy,onClick:function(){onDelete(initial);}},'Delete line'))));}
 // ---- Cheat sheet print views (#271 part 2) ----
@@ -16846,7 +16916,7 @@ function HouseholdView({apiUrl,apiToken,onPick,onOpenTab}){var h=React.createEle
   var _e=React.useState(null),edit=_e[0],setEdit=_e[1];var _k=React.useState([]),contracts=_k[0],setContracts=_k[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];
   var _o=React.useState(function(){try{return localStorage.getItem(HH_SUGGEST_OFF_)==='1';}catch(e){return false;}}),sugOff=_o[0],setSugOff=_o[1];
   var _hm=React.useState(null),homes=_hm[0],setHomes=_hm[1];var _w=React.useState(''),who=_w[0],setWho=_w[1];var _fo=React.useState({}),fold=_fo[0],setFold=_fo[1];
-  var _pa=React.useState(null),printAsk=_pa[0],setPrintAsk=_pa[1];var _bk=React.useState(''),block=_bk[0],setBlock=_bk[1];
+  var _pa=React.useState(null),printAsk=_pa[0],setPrintAsk=_pa[1];var _io=React.useState({}),insOpen=_io[0],setInsOpen=_io[1];
   var _sg=React.useState(function(){try{return localStorage.getItem(HH_FRIDGE_SIG_)||'';}catch(e){return '';}}),printedSig=_sg[0],setPrintedSig=_sg[1];
   var today=hhToday_();
   React.useEffect(function(){if(apiUrl&&apiToken)apiGet(apiUrl,apiToken,{action:'homes'}).then(function(r){setHomes(r||null);}).catch(function(){});},[apiUrl,apiToken]);
@@ -16857,48 +16927,80 @@ function HouseholdView({apiUrl,apiToken,onPick,onOpenTab}){var h=React.createEle
   var load=function(){if(!apiUrl||!apiToken)return;setLoading(true);apiGet(apiUrl,apiToken,{action:'get_household_info'}).then(function(r){setData(r||{sections:[]});}).catch(function(e){setData({sections:[],error:e.message});}).finally(function(){setLoading(false);});};
   React.useEffect(function(){load();apiGet(apiUrl,apiToken,{action:'get_contracts'}).then(function(r){setContracts((r&&r.contracts)||[]);}).catch(function(){});},[apiUrl,apiToken]);
   var copy=function(r){var t=String(r.value);var done=function(){setCopied(r.rowNum);setTimeout(function(){setCopied(null);},1400);};try{navigator.clipboard.writeText(t).then(done,function(){setMsg('Couldn’t copy here.');});}catch(e){setMsg('Couldn’t copy here.');}};
-  var save=function(f){setBusy(true);setMsg('');var base={section:f.section.trim(),subsection:(f.subsection||'').trim(),label:f.label.trim(),value:String(f.value).trim(),notes:(f.notes||'').trim(),private:String(!!f.private),star:String(!!f.star)};
-    apiGet(apiUrl,apiToken,Object.assign({action:edit&&edit.rowNum?'update_household_row':'add_household_row'},edit&&edit.rowNum?{rowNum:edit.rowNum}:{},base)).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'Not saved');setEdit(null);setMsg('✓ Saved');load();}).catch(function(e){setMsg('Not saved: '+e.message);}).finally(function(){setBusy(false);});};
+  var fields=function(f){return {section:String(f.section||'').trim(),subsection:String(f.subsection||'').trim(),label:String(f.label||'').trim(),value:String(f.value).trim(),notes:String(f.notes||'').trim(),private:String(!!f.private),star:String(!!f.star),fav:String(!!f.fav)};};
+  var save=function(f){setBusy(true);setMsg('');
+    apiGet(apiUrl,apiToken,Object.assign({action:edit&&edit.rowNum?'update_household_row':'add_household_row'},edit&&edit.rowNum?{rowNum:edit.rowNum}:{},fields(f))).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'Not saved');setEdit(null);setMsg('✓ Saved');load();}).catch(function(e){setMsg('Not saved: '+e.message);}).finally(function(){setBusy(false);});};
+  // ☆ on a line: flips Starred only; everything else on the line is sent as it is.
+  var toggleFav=function(r){var f=fields(Object.assign({},r,{private:hhIsPrivate_(r),fav:!r.fav}));setBusy(true);
+    apiGet(apiUrl,apiToken,Object.assign({action:'update_household_row',rowNum:r.rowNum},f)).then(function(x){if(x&&x.ok===false)throw new Error(x.error||'Not saved');load();}).catch(function(e){setMsg('Not saved: '+e.message);}).finally(function(){setBusy(false);});};
   var del=function(r){if(!window.confirm('Delete "'+r.label+'"?'))return;setBusy(true);apiGet(apiUrl,apiToken,{action:'delete_household_row',rowNum:r.rowNum}).then(function(){setEdit(null);load();}).catch(function(e){setMsg('Not deleted: '+e.message);}).finally(function(){setBusy(false);});};
   var checked=function(sec){setBusy(true);apiGet(apiUrl,apiToken,{action:'household_section_checked',section:sec}).then(function(r){if(r&&r.ok===false)throw new Error(r.error);setMsg('✓ '+sec+' marked as still right');load();}).catch(function(e){setMsg('Not saved: '+e.message);}).finally(function(){setBusy(false);});};
   var hideSug=function(){setSugOff(true);try{localStorage.setItem(HH_SUGGEST_OFF_,'1');}catch(e){}};
   if(loading&&!data)return h('div',{className:'hh-empty'},'Loading the cheat sheet…');
-  var secs=(data&&data.sections)||[],people=hhPeople_(data),shown=hhForPerson_(hhFilter_(data,q),who,people),stars=hhStarred_(data),missing=sugOff?[]:hhMissing_(data);
-  var line=function(r,s,ss){if(s)r=Object.assign({section:s.section,subsection:(ss&&ss.subsection)||''},r);return h(HouseholdLine,{key:r.rowNum,r:r,today:today,revealed:!!rev[r.rowNum],copied:copied===r.rowNum,onCopy:copy,onOpen:function(x){setEdit(x);},
-    onReveal:function(x){setRev(function(p){var n=Object.assign({},p);n[x.rowNum]=!p[x.rowNum];return n;});}});};
+  var secs=(data&&data.sections)||[],people=hhPeople_(data),shown=hhForPerson_(hhFilter_(data,q),who,people),emer=hhStarred_({sections:hhForPerson_(secs,who,people)}),favs=hhFavs_({sections:hhForPerson_(secs,who,people)});
+  var missing=sugOff?[]:hhMissing_(data),inline=function(name){return missing.filter(function(g){return hhSameSection_(g.section,name);});},loose=missing.filter(function(g){return !secs.some(function(s){return hhSameSection_(g.section,s.section);});});
+  var last=secs.reduce(function(a,s){var u=String(s.lastUpdated||'').slice(0,10);return u>a?u:a;},'');
+  var reveal=function(x){setRev(function(p){var n=Object.assign({},p);n[x.rowNum]=!p[x.rowNum];return n;});};
+  var line=function(r,s,ss,withSub){if(s)r=Object.assign({section:s.section,subsection:(ss&&ss.subsection)||''},r);return h(HouseholdLine,{key:r.rowNum,r:r,today:today,withSub:withSub,revealed:!!rev[r.rowNum],copied:copied===r.rowNum,onCopy:copy,onOpen:function(x){setEdit(x);},onReveal:reveal,onFav:busy?null:toggleFav});};
   var jump=function(name){setQ('');setTimeout(function(){var el=document.getElementById(hhSlug_(name));if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});},30);};
+  var tile=function(r){var priv=hhIsPrivate_(r),show=!priv||rev[r.rowNum],ph=show?hhPhone_(r.value):null;
+    return h('div',{key:r.rowNum,className:'hh-etile','data-row':r.rowNum},h('span',{className:'hh-etile-k'},(r.subsection?r.subsection+' · ':'')+r.label),
+      h('button',{type:'button',className:'hh-etile-v'+(show?'':' hh-masked'),onClick:function(){if(priv)reveal(r);else setEdit(r);},'aria-label':priv&&!show?'Show '+r.label:'Edit '+r.label},show?String(r.value).replace(ph?ph.show:'\u0000','').replace(/\s*[·—-]\s*$/,'').trim()||r.value:hfGuideMask_(r.value)),
+      ph&&h('a',{className:'hh-tel',href:ph.tel},'📞 '+ph.show),r.notes&&h('small',null,r.notes));};
+  var insCards=function(s){return h('div',{className:'hh-ins'},(s.subsections||[]).map(function(ss){var c=hhInsCard_(ss),key=s.section+'|'+(ss.subsection||''),open=!!insOpen[key],id=c.id,priv=id&&hhIsPrivate_(id),show=id&&(!priv||rev[id.rowNum]);
+    return h('div',{key:key,className:'hh-icard-wrap'+(open?' open':'')},
+      h('button',{type:'button',className:'hh-icard','aria-expanded':open?'true':'false',onClick:function(){setInsOpen(function(p){var n=Object.assign({},p);n[key]=!p[key];return n;});}},
+        h('span',{className:'hh-icard-k'},c.title),h('b',null,c.company||c.plan||'Tap for details'),c.plan&&c.company?h('span',{className:'hh-icard-p'},c.plan):null,
+        id?h('span',{className:'hh-icard-id'},id.label+' '+(show?id.value:hfGuideMask_(id.value))):h('span',{className:'hh-icard-id'},'tap for details')),
+      open&&h('div',{className:'hh-icard-rows'},(ss.rows||[]).map(function(r){return line(r,s,ss);})));}));};
+  var miss=function(g){return h('div',{key:g.label,className:'hh-miss'},h('span',{className:'hh-k'},g.label),h('span',{className:'hh-dim'},'Not filled in · prints as blank space'),
+    h('button',{type:'button',className:'hh-miss-add','aria-label':'Add '+g.label,onClick:function(){setEdit({section:g.section,subsection:'',label:g.label,value:g.value||'',notes:'',private:!!g.private});}},'＋ Add'));};
+  var blocks=Object.keys(HH_BLOCKS_).filter(function(k){return !secs.some(function(s){return hhSameSection_(s.section,HH_BLOCKS_[k].section);});});
   return h('div',{className:'hh'},
-    h('div',{className:'hh-top'},h('div',{className:'hh-title'},h('b',null,'Household cheat sheet'),h('span',{className:'hh-dim'},'The quick reference for the house; the sitter guide is made from it')),
-      h('div',{className:'hh-tools'},h('button',{type:'button',className:'btn btn-primary hh-add',onClick:function(){setEdit({section:'',subsection:'',label:'',value:'',notes:''});}},'＋ Add a line'),
-        h('button',{type:'button',className:'btn hh-print-fridge',disabled:!secs.length,onClick:printFridge},'🧲 Fridge sheet'),
-        h('button',{type:'button',className:'btn hh-print-full',disabled:!secs.length,onClick:function(){setPrintAsk({ok:false});}},'📄 Full copy'),
-        onPick&&h('button',{type:'button',className:'btn hh-to-guide',onClick:function(){onPick('guide');}},'🧾 Sitter guide'),
-        data&&data.sheetUrl&&h('a',{className:'btn hh-sheet-link',href:data.sheetUrl,target:'_blank',rel:'noreferrer'},'Open the sheet ↗'))),
+    h('div',{className:'hh-head'},h('span',{className:'hh-dim'},'The quick reference for the house; the sitter guide is made from it'),last&&h('span',{className:'hh-dim hh-last'},'last change '+hfDay_(last,today))),
     msg&&h('div',{className:'hh-msg',role:'status'},msg),
-    printedSig&&fridge&&printedSig!==hhFridgeSig_(fridge)&&h('div',{className:'hh-stale-print',role:'status'},h('span',null,'🧲 Your fridge sheet is out of date: a line on it changed.'),h('button',{type:'button',className:'btn hh-reprint',onClick:printFridge},'Reprint')),
     printAsk&&h('div',{className:'hh-sheet-wrap',onClick:function(){setPrintAsk(null);}},h('div',{className:'hh-sheet hh-full-ask',role:'dialog','aria-label':'Print the full copy',onClick:function(e){e.stopPropagation();}},
       h('div',{className:'hh-sheet-h'},h('b',null,'📄 Full copy · every number shown')),
       h('p',{className:'hh-dim',style:{fontSize:13}},'Every section and line, with IDs, account and policy numbers and both Wi-Fi passwords. Keep it in the safe or go bag; shred older copies.'),
       h('label',{className:'hh-tog'},h('input',{type:'checkbox',className:'hh-understand',checked:!!printAsk.ok,onChange:function(e){setPrintAsk({ok:e.target.checked});}}),'I understand it shows every private number'),
       h('div',{className:'hh-sheet-a'},h('button',{type:'button',className:'btn',onClick:function(){setPrintAsk(null);}},'Cancel'),h('button',{type:'button',className:'btn btn-primary hh-full-go',disabled:!printAsk.ok,onClick:printFull},'Print or save as PDF')))),
-    !secs.length?h('div',{className:'hh-empty'},'No lines yet. Add the Wi-Fi, the shut-offs and who to call, and the sitter guide builds itself from them.'):h(React.Fragment,null,
-      stars.length>0&&h('div',{className:'hh-em'},h('div',{className:'hh-em-h'},h('b',null,'🚨 In an emergency'),h('span',{className:'hh-dim'},stars.length+' ⭐')),stars.map(function(r){return line(r);})),
-      h('div',{className:'hh-findbar'},h('input',{className:'hh-search',type:'search',value:q,placeholder:'Search: wifi, gas, policy, passport…','aria-label':'Search the cheat sheet',onChange:function(e){setQ(e.target.value);}}),
-        people.length?h('div',{className:'hh-who',role:'group','aria-label':'Whose lines'},[''].concat(people).map(function(p){return h('button',{key:p||'both',type:'button',className:'hh-who-b','aria-pressed':who===p?'true':'false',onClick:function(){setWho(p);}},p||'Both');})):null),
-      h('div',{className:'hh-body'},
-        h('nav',{className:'hh-toc','aria-label':'Sections'},secs.map(function(s){var n=0;(s.subsections||[]).forEach(function(ss){n+=(ss.rows||[]).length;});var st=hhStale_(s.lastUpdated,today);
-          return h('button',{key:s.section,type:'button',className:'hh-tile'+(st?' stale':''),onClick:function(){jump(s.section);}},h('b',null,hhIcon_(s.section)+' '+s.section),h('span',{className:'hh-dim'},n+' line'+(n===1?'':'s')+(s.lastUpdated?' · '+String(s.lastUpdated).slice(0,10):'')));})),
-        h('div',{className:'hh-secs'},q&&!shown.length&&h('div',{className:'hh-empty'},'Nothing matches “'+q+'”.'),
-          shown.map(function(s){var st=hhStale_(s.lastUpdated,today);
-            return h('section',{key:s.section,id:hhSlug_(s.section),className:'hh-sec'},
-              h('div',{className:'hh-sec-h'},h('button',{type:'button',className:'hh-fold','aria-expanded':fold[s.section]?'false':'true',onClick:function(){setFold(function(p){var n=Object.assign({},p);n[s.section]=!p[s.section];return n;});}},h('b',null,(fold[s.section]?'▸ ':'▾ ')+hhIcon_(s.section)+' '+s.section)),st?h('span',{className:'hh-stale'},'A year since updated',h('button',{type:'button',className:'hh-checked',disabled:busy,onClick:function(){checked(s.section);}},'Still right ✓')):s.lastUpdated&&h('span',{className:'hh-dim'},'Updated '+String(s.lastUpdated).slice(0,10))),
-              !fold[s.section]&&(s.subsections||[]).map(function(ss){var c=hhContractFor_(s.section,ss,contracts);
+    !secs.length?h('div',{className:'hh-empty'},'No lines yet. Add the Wi-Fi, the shut-offs and who to call, and the sitter guide builds itself from them.',h('div',{style:{marginTop:10}},h('button',{type:'button',className:'btn btn-primary hh-add',onClick:function(){setEdit({section:'',subsection:'',label:'',value:'',notes:''});}},'＋ Add a line'))):h(React.Fragment,null,
+      h('div',{className:'hh-findbar'},
+        h('div',{className:'hh-searchrow'},h('label',{className:'hh-searchbox'},h('span',{'aria-hidden':'true'},'🔍'),h('input',{className:'hh-search',type:'search',value:q,placeholder:'Find anything: “member ID”, “water”, “Victoria”…','aria-label':'Search the cheat sheet',onChange:function(e){setQ(e.target.value);}})),
+          people.length?h('div',{className:'hh-who',role:'group','aria-label':'Whose lines'},[''].concat(people).map(function(p){return h('button',{key:p||'both',type:'button',className:'hh-who-b','aria-pressed':who===p?'true':'false',onClick:function(){setWho(p);}},p||'Both');})):null),
+        h('nav',{className:'hh-toc','aria-label':'Sections'},secs.map(function(s){var st=hhStale_(s.lastUpdated,today);
+          return h('button',{key:s.section,type:'button',className:'hh-tile'+(st?' stale':''),onClick:function(){jump(s.section);}},hhIcon_(s.section)+' '+hhShort_(s.section),h('b',null,hhCount_(s)));}))),
+      printedSig&&fridge&&printedSig!==hhFridgeSig_(fridge)&&h('div',{className:'hh-stale-print',role:'status'},h('span',null,'🧲 Your fridge sheet is out of date: a line on it changed.'),h('button',{type:'button',className:'btn hh-reprint',onClick:printFridge},'Reprint')),
+      !q&&h('div',{className:'hh-top'},
+        h('section',{className:'hh-em','aria-label':'In an emergency'},h('h2',null,'🚨 In an emergency'),
+          emer.length?h('div',{className:'hh-egrid'},emer.map(tile)):h('span',{className:'hh-dim hh-em-empty'},'Turn on “In an emergency” for a line (tap it) to pin it here and on the fridge sheet.')),
+        h('section',{className:'hh-favs','aria-label':'Starred'},h('h2',null,'⭐ Starred',h('span',{className:'hh-dim'},' · the lines you reach for most')),
+          favs.length?favs.map(function(r){return line(r,null,null,true);}):h('span',{className:'hh-dim hh-favs-empty'},'Tap ☆ on any line to keep it here.'))),
+      h('div',{className:'hh-secs'},q&&!shown.length&&h('div',{className:'hh-empty'},'Nothing matches “'+q+'”.'),
+        shown.map(function(s){var st=hhStale_(s.lastUpdated,today),n=hhCount_(s),closed=!!fold[s.section],ins=/insur/i.test(s.section)&&!q,adds=q?[]:inline(s.section);
+          return h('section',{key:s.section,id:hhSlug_(s.section),className:'hh-sec'+(closed?' closed':'')},
+            h('div',{className:'hh-sec-h'},h('button',{type:'button',className:'hh-fold','aria-expanded':closed?'false':'true',onClick:function(){setFold(function(p){var x=Object.assign({},p);x[s.section]=!p[s.section];return x;});}},
+                h('b',null,hhIcon_(s.section)+' '+s.section),h('span',{className:'hh-meta'},n+' line'+(n===1?'':'s')+' '+(closed?'▸':'▾'))),
+              st?h('span',{className:'hh-stale'},'A year since updated',h('button',{type:'button',className:'hh-checked',disabled:busy,onClick:function(){checked(s.section);}},'Still right ✓')):null),
+            !closed&&h('div',{className:'hh-sec-b'},
+              ins?insCards(s):(s.subsections||[]).map(function(ss){var c=hhContractFor_(s.section,ss,contracts);
                 return h('div',{key:ss.subsection||'_',className:'hh-sub'},(ss.subsection||c)&&h('div',{className:'hh-sub-h'},h('span',null,ss.subsection),c&&h('button',{type:'button',className:'hh-contract',onClick:function(){if(onOpenTab)onOpenTab('finances','contracts');}},hhContractText_(c))),(ss.rows||[]).map(function(r){return line(r,s,ss);}));}),
-              !fold[s.section]&&h('button',{type:'button',className:'hh-add-in',onClick:function(){setEdit({section:s.section,subsection:'',label:'',value:'',notes:''});}},'＋ Add to '+s.section));}))),
-      missing.length>0&&!q&&h('div',{className:'hh-suggest'},h('div',{className:'hh-sug-h'},h('b',null,'Often in a cheat sheet, not in yours yet'),h('button',{type:'button',className:'hh-sug-off',onClick:hideSug},'Hide ✕')),
-        h('div',{className:'hh-sug-list'},missing.map(function(g){return h('button',{key:g.label,type:'button',className:'hh-sug',onClick:function(){setEdit({section:g.section,subsection:'',label:g.label,value:g.value||'',notes:'',private:!!g.private});}},'＋ '+g.label);}))),
-      !q&&h('div',{className:'hh-blocks'},h('span',{className:'hh-dim'},'Add a block when it applies:'),Object.keys(HH_BLOCKS_).map(function(k){var b=HH_BLOCKS_[k];return h('button',{key:k,type:'button',className:'hh-sug hh-block-'+k,'aria-pressed':block===k?'true':'false',onClick:function(){setBlock(block===k?'':k);}},b.name);}),
-        block&&h('div',{className:'hh-sug-list'},HH_BLOCKS_[block].lines.filter(function(l){return !hhRows_(data).some(function(r){return r.section===HH_BLOCKS_[block].section&&r.label===l;});}).map(function(l){return h('button',{key:l,type:'button',className:'hh-sug hh-block-line',onClick:function(){setEdit({section:HH_BLOCKS_[block].section,subsection:'',label:l,value:'',notes:'',private:/code|microchip/i.test(l)});}},'＋ '+l);})))),
+              ins&&(s.subsections||[]).map(function(ss){var c=hhContractFor_(s.section,ss,contracts);return c?h('button',{key:'c'+ss.subsection,type:'button',className:'hh-contract',onClick:function(){if(onOpenTab)onOpenTab('finances','contracts');}},hhContractText_(c)):null;}),
+              adds.map(miss)));})),
+      !q&&blocks.length>0&&h('div',{className:'hh-blocks'},h('div',{className:'hh-blocks-h'},'Add a block when it applies'),
+        h('div',{className:'hh-block-grid'},blocks.map(function(k){var b=HH_BLOCKS_[k];
+          return h('div',{key:k,className:'hh-block hh-block-'+k},h('b',null,b.name),h('ul',null,b.lines.map(function(l){return h('li',{key:l},h('button',{type:'button',className:'hh-block-line',onClick:function(){setEdit({section:b.section,subsection:'',label:l,value:'',notes:'',private:/code|microchip/i.test(l)});}},l+(/code|microchip/i.test(l)?' 🔒':'')));})),
+            h('button',{type:'button',className:'btn hh-block-add',onClick:function(){setEdit({section:b.section,subsection:'',label:b.lines[0],value:'',notes:'',private:/code|microchip/i.test(b.lines[0])});}},'＋ Add '+b.name.replace(/^\S+\s/,'')));}))),
+      !q&&loose.length>0&&h('div',{className:'hh-suggest'},h('span',{className:'hh-dim'},'Worth adding:'),
+        loose.map(function(g){return h('button',{key:g.label,type:'button',className:'hh-sug',onClick:function(){setEdit({section:g.section,subsection:'',label:g.label,value:g.value||'',notes:'',private:!!g.private});}},'＋ '+g.label);}),
+        h('button',{type:'button',className:'hh-sug-off',onClick:hideSug},'Hide suggestions ✕')),
+      !q&&!loose.length&&missing.length>0&&h('div',{className:'hh-suggest'},h('span',{className:'hh-dim'},'The “Not filled in” lines are suggestions.'),h('button',{type:'button',className:'hh-sug-off',onClick:hideSug},'Hide suggestions ✕')),
+      h('div',{className:'hh-foot'},h('span',{className:'hh-dim'},'🔒 Private lines stay hidden until you tap 👁. Copy works without revealing on screen.'),
+        h('div',{className:'hh-tools'},h('button',{type:'button',className:'btn hh-add',onClick:function(){setEdit({section:'',subsection:'',label:'',value:'',notes:''});}},'＋ Add a line'),
+          h('button',{type:'button',className:'btn hh-print-fridge',onClick:printFridge},'🧲 Fridge sheet'),
+          h('button',{type:'button',className:'btn hh-print-full',onClick:function(){setPrintAsk({ok:false});}},'📄 Full copy'),
+          onPick&&h('button',{type:'button',className:'btn hh-to-guide',onClick:function(){onPick('guide');}},'🧾 Sitter guide'),
+          data&&data.sheetUrl&&h('a',{className:'btn hh-sheet-link',href:data.sheetUrl,target:'_blank',rel:'noreferrer'},'Open the sheet ↗')))),
     edit&&h(HouseholdEdit,{initial:edit,sections:secs.map(function(s){return s.section;}),busy:busy,onSave:save,onDelete:del,onClose:function(){setEdit(null);}}));}
 
 // ---- HfNav (Home Front groups) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----

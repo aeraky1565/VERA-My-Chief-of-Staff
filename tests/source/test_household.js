@@ -21,7 +21,7 @@ function fnSrc(src, name) { const a = src.indexOf('function ' + name + '('); if 
 // ---- a fake HouseholdInfo sheet -----------------------------------------------------------------
 function fakeSheet(rows, maxCols) {
   const grid = rows.map(r => r.slice());
-  let cols = maxCols || 8;
+  let cols = maxCols || 9;
   const pad = r => { while (r.length < cols) r.push(''); return r; };
   grid.forEach(pad);
   const rng = (r, c, nr, nc) => ({
@@ -37,24 +37,25 @@ function ctx(sheet) {
     formatDateVal_: v => String(v == null ? '' : v), getSpreadsheet: () => ({ getSheetByName: () => sheet, insertSheet: () => sheet }) };
   vm.createContext(c); vm.runInContext(HH, c); return c;
 }
-const HEAD = ['Section', 'Subsection', 'Label', 'Value', 'Notes', 'LastUpdated', 'Private', 'Emergency'];
+const HEAD = ['Section', 'Subsection', 'Label', 'Value', 'Notes', 'LastUpdated', 'Private', 'Emergency', 'Starred'];
 
 console.log('\nthe sheet: Private and Emergency');
 {
   const sh = fakeSheet([HEAD, ['Internet', '', 'Password', 'grey-otter', '', '2026-10-02', 'Yes', ''], ['Internet', '', 'Account number', '88123310', '', '2026-10-02', '', ''],
-    ['Emergency contacts', '', 'Call first', 'Rania · 555-0131', '', '2025-01-02', 'No', 'Yes'], ['Home base', '', 'Address', '412 Linden Ct', '', '2026-10-02', 'no', 'TRUE']]);
+    ['Emergency contacts', '', 'Call first', 'Rania · 555-0131', '', '2025-01-02', 'No', 'Yes'], ['Home base', '', 'Address', '412 Linden Ct', '', '2026-10-02', 'no', 'TRUE', 'Yes']]);
   const c = ctx(sh);
   const d = c.getHouseholdInfoData_();
   const rows = {}; d.sections.forEach(s => s.subsections.forEach(ss => ss.rows.forEach(r => { rows[r.label] = r; })));
   check('Private reads as true / false, and blank as not set', rows.Password.private === true && rows['Call first'].private === false && rows['Account number'].private === null && rows.Address.private === false);
   check('Emergency reads as a star', rows['Call first'].star === true && rows.Address.star === true && rows.Password.star === false);
+  check('Starred reads on its own, apart from Emergency', rows.Address.fav === true && rows['Call first'].fav === false && rows.Password.fav === false);
   check('each line keeps its own updated date', rows['Call first'].updated === '2025-01-02');
   c.webUpdateHouseholdRow_({ parameter: { rowNum: '3', section: 'Internet', label: 'Account number', value: '88123310', private: 'true', star: 'false' } });
   check('a save writes the switches as Yes / No', J(sh.grid[2].slice(6, 8)) === J(['Yes', 'No']), J(sh.grid[2]));
   c.webUpdateHouseholdRow_({ parameter: { rowNum: '2', section: 'Internet', label: 'Password', value: 'new-pass' } });
   check('…and a save that doesn’t send them keeps them', sh.grid[1][3] === 'new-pass' && sh.grid[1][6] === 'Yes');
-  c.webAddHouseholdRow_({ parameter: { section: 'Shut-offs', label: 'Water', value: 'Basement', star: 'true' } });
-  check('a new line takes its switches', J(sh.grid[5].slice(0, 8)) === J(['Shut-offs', '', 'Water', 'Basement', '', '2026-11-16', '', 'Yes']), J(sh.grid[5]));
+  c.webAddHouseholdRow_({ parameter: { section: 'Shut-offs', label: 'Water', value: 'Basement', star: 'true', fav: 'true' } });
+  check('a new line takes its switches', J(sh.grid[5].slice(0, 9)) === J(['Shut-offs', '', 'Water', 'Basement', '', '2026-11-16', '', 'Yes', 'Yes']), J(sh.grid[5]));
   check('a line that has gone is refused, not written over', c.webUpdateHouseholdRow_({ parameter: { rowNum: '40', section: 'X', label: 'Y', value: 'Z' } }).ok === false);
   const r = c.webHouseholdSectionChecked_({ parameter: { section: 'Internet' } });
   check('Still right ✓ stamps today on that section only', r.ok && r.lines === 2 && sh.grid[1][5] === '2026-11-16' && sh.grid[2][5] === '2026-11-16' && sh.grid[3][5] === '2025-01-02');
@@ -63,7 +64,7 @@ console.log('\nthe sheet: Private and Emergency');
   const c2 = ctx(old);
   check('a sheet made before the columns still reads', c2.getHouseholdInfoData_().sections[0].subsections[0].rows[0].private === null);
   c2.webUpdateHouseholdRow_({ parameter: { rowNum: '2', section: 'Internet', label: 'Network', value: 'Maple', private: 'false' } });
-  check('…and the first save adds and names them', old.getMaxColumns() === 8 && J(old.grid[0].slice(6, 8)) === J(['Private', 'Emergency']) && old.grid[1][6] === 'No');
+  check('…and the first save adds and names them', old.getMaxColumns() === 9 && J(old.grid[0].slice(6, 9)) === J(['Private', 'Emergency', 'Starred']) && old.grid[1][6] === 'No');
   check('the route is wired', /case 'household_section_checked':\s*return jsonOut_\(webHouseholdSectionChecked_\(e\)\)/.test(WEB));
 }
 
@@ -125,7 +126,9 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     }, { data: Object.assign({ ok: true, sheetUrl: 'https://example.test/sheet' }, DATA), con: CON });
     await page.waitForTimeout(400);
     const txt = await page.$eval('#hh', n => n.innerText);
-    check('the emergency card: the ⭐ lines', /🚨 In an emergency/.test(txt) && (await page.$$('#hh .hh-em .hh-line')).length === 2);
+    check('the emergency card: a tile per Emergency line, its number to tap', /🚨 In an emergency/.test(txt) && (await page.$$('#hh .hh-em .hh-etile')).length === 2 && (await page.$eval('#hh .hh-em .hh-tel', n => n.getAttribute('href'))) === 'tel:5550131');
+    check('Starred: its own card, empty until a line is starred', /⭐ Starred/.test(txt) && !!(await page.$('#hh .hh-favs-empty')));
+    check('the section chips, with how many lines each', /Internet\s*2/.test(await page.$eval('#hh .hh-toc', n => n.innerText)));
     check('a private value is masked; the Show button reveals it', /••••1984/.test(txt) && !/grey-otter/.test(txt));
     await page.click('#hh .hh-sec .hh-line[data-row="3"] .hh-reveal'); await page.waitForTimeout(60);
     check('…', /grey-otter-1984/.test(await page.$eval('#hh .hh-sec .hh-line[data-row="3"]', n => n.innerText)));
@@ -134,6 +137,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check('a stale section: the chip and Still right ✓', /A year since updated/.test(await page.$eval('#hh-sec-insurance', n => n.innerText)));
     await page.click('#hh-sec-insurance .hh-checked'); await page.waitForTimeout(80);
     check('…which marks it, through its route', (await page.evaluate(() => window.__calls)).some(q => q.action === 'household_section_checked' && q.section === 'Insurance'));
+    check('insurance as cards: the company, the number masked', /Harbor Mutual/.test(await page.$eval('#hh-sec-insurance .hh-icard', n => n.innerText)) && /••••2208/.test(await page.$eval('#hh-sec-insurance .hh-icard', n => n.innerText)));
     const chip = await page.$eval('#hh-sec-insurance .hh-contract', n => n.innerText).catch(() => '');
     check('the Contracts link on the insurance it matches', chip === 'Renews in 23 d · in Contracts', chip);
     await page.click('#hh-sec-insurance .hh-contract'); await page.waitForTimeout(40);
@@ -141,16 +145,20 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.click('#hh .hh-to-guide'); await page.waitForTimeout(40);
     check('the sitter guide button opens the guide', (await page.evaluate(() => window.__nav)).includes('sub:guide'));
     check('printing: a fridge sheet and a full copy (#271)', /🧲 Fridge sheet/.test(txt) && /📄 Full copy/.test(txt));
-    const sugg = await page.$$eval('#hh .hh-sug', ns => ns.map(n => n.innerText));
-    check('suggestions for what’s missing', sugg.includes('＋ Gas shut-off') && !sugg.includes('＋ Wi-Fi password'), sugg.join());
+    const sugg = await page.$$eval('#hh .hh-miss .hh-k', ns => ns.map(n => n.innerText));
+    check('what’s missing sits in its own section, as a blank line to fill in', sugg.includes('Gas shut-off') && !sugg.includes('Wi-Fi password') && /Gas shut-off\s*Not filled in · prints as blank space/.test(await page.$eval('#hh-sec-shut-offs', n => n.innerText)), sugg.join());
+    await page.click('#hh .hh-sec .hh-line[data-row="2"] .hh-fav'); await page.waitForTimeout(100);
+    const fv = (await page.evaluate(() => window.__calls)).filter(q => q.action === 'update_household_row').pop() || {};
+    check('☆ stars a line, and leaves the rest of it as it was', fv.rowNum === 2 && fv.fav === 'true' && fv.label === 'Network' && fv.value === 'MapleHouse-5G' && fv.section === 'Internet' && fv.star === 'false', JSON.stringify(fv));
+    await page.click('#hh-sec-insurance .hh-icard'); await page.waitForTimeout(60);
     // the edit sheet
     await page.click('#hh .hh-sec .hh-line[data-row="7"] .hh-line-main'); await page.waitForTimeout(80);
-    check('tapping a line opens its edit sheet, Private already on for a policy number', !!(await page.$('#hh .hh-sheet')) && (await page.$eval('#hh .hh-tog-private', n => n.checked)) === true && (await page.$eval('#hh .hh-tog-star', n => n.checked)) === false);
-    await page.click('#hh .hh-tog-star'); await page.click('#hh .hh-tog-private'); await page.click('#hh .hh-save'); await page.waitForTimeout(100);
+    check('tapping a line opens its edit sheet, Private already on for a policy number', !!(await page.$('#hh .hh-sheet')) && (await page.$eval('#hh .hh-tog-private', n => n.checked)) === true && (await page.$eval('#hh .hh-tog-star', n => n.checked)) === false && (await page.$eval('#hh .hh-tog-fav', n => n.checked)) === false);
+    await page.click('#hh .hh-tog-star'); await page.click('#hh .hh-tog-fav'); await page.click('#hh .hh-tog-private'); await page.click('#hh .hh-save'); await page.waitForTimeout(100);
     const up = (await page.evaluate(() => window.__calls)).filter(q => q.action === 'update_household_row').pop() || {};
-    check('Save sends the line and both switches', up.rowNum === 7 && up.label === 'Policy number' && up.star === 'true' && up.private === 'false' && up.section === 'Insurance' && up.subsection === 'Auto', JSON.stringify(up));
+    check('Save sends the line and both switches', up.rowNum === 7 && up.label === 'Policy number' && up.star === 'true' && up.fav === 'true' && up.private === 'false' && up.section === 'Insurance' && up.subsection === 'Auto', JSON.stringify(up));
     check('…and closes the sheet', !(await page.$('#hh .hh-sheet')));
-    await page.click('#hh .hh-sug >> text=＋ Gas shut-off'); await page.waitForTimeout(60);
+    await page.click('#hh .hh-miss-add[aria-label="Add Gas shut-off"]'); await page.waitForTimeout(60);
     check('a suggestion opens a new line, filled in', (await page.$eval('#hh .hh-in-label', n => n.value)) === 'Gas shut-off' && (await page.$eval('#hh .hh-in-section', n => n.value)) === 'Shut-offs');
     await page.click('#hh .hh-cancel'); await page.waitForTimeout(40);
     await page.click('#hh .hh-sug-off'); await page.waitForTimeout(40);
@@ -159,9 +167,11 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check('search narrows to the matching lines', (await page.$$('#hh .hh-sec')).length === 1 && /Basement/.test(await page.$eval('#hh .hh-secs', n => n.innerText)));
     await page.fill('#hh .hh-search', ''); await page.waitForTimeout(40);
     const box = s => page.$eval(s, n => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; });
-    const toc = await box('#hh .hh-toc'), secs = await box('#hh .hh-secs');
-    if (width >= 900) check('a computer: the sections as a list on the left', toc[0] < secs[0] && Math.abs(toc[1] - secs[1]) < 4 && toc[2] < 260, J([toc, secs]));
-    else check('a phone: section tiles above the sections, two across', toc[1] < secs[1] && (await page.$$eval('#hh .hh-tile', ns => ns.slice(0, 2).map(n => Math.round(n.getBoundingClientRect().top)))).reduce((a, b) => a === b ? a : -1) !== -1, J([toc, secs]));
+    const toc = await box('#hh .hh-toc'), secs = await box('#hh .hh-secs'), em = await box('#hh .hh-em'), fav = await box('#hh .hh-favs');
+    check('the section chips in one row above the sections', toc[1] < secs[1] && (await page.$$eval('#hh .hh-tile', ns => new Set(ns.map(n => Math.round(n.getBoundingClientRect().top))).size)) === 1, J([toc, secs]));
+    const lefts = await page.$$eval('#hh .hh-sec', ns => new Set(ns.map(n => Math.round(n.getBoundingClientRect().left))).size);
+    if (width >= 900) check('a computer: the emergency card and Starred side by side, the sections in columns', em[1] === fav[1] && em[0] < fav[0] && lefts >= 2, J([em, fav, lefts]));
+    else check('a phone: one column, the emergency card first, then Starred', fav[1] > em[1] && lefts === 1, J([em, fav, lefts]));
     check('no sideways scroll, no page errors', !(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) && !errs.length, errs.join(' | '));
     await page.close();
   }

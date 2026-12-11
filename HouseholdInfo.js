@@ -1,13 +1,15 @@
 // ============================================================
 // HouseholdInfo.js — Household cheat sheet
 // Sheet: HouseholdInfo | columns: Section, Subsection, Label, Value, Notes, LastUpdated,
-//                         Private, Emergency
+//                         Private, Emergency, Starred
 // Private: Yes / No, or blank (blank = guessed from the label: IDs, account, policy and member
-//   numbers; the dashboard's hfGuidePrivate_). Emergency: Yes puts the line on the pinned card.
+//   numbers; the dashboard's hfGuidePrivate_). Emergency: Yes puts the line on the red 🚨 card (the
+//   field is `star`, which the guest page also reads). Starred: Yes puts it on the ⭐ Starred card,
+//   the lines you reach for most (the field is `fav`).
 // ============================================================
 
-var HH_COLS_ = 8;
-var HH_HEADERS_ = ['Section', 'Subsection', 'Label', 'Value', 'Notes', 'LastUpdated', 'Private', 'Emergency'];
+var HH_COLS_ = 9;
+var HH_HEADERS_ = ['Section', 'Subsection', 'Label', 'Value', 'Notes', 'LastUpdated', 'Private', 'Emergency', 'Starred'];
 
 /** Pure: a Yes/No cell as true / false, blank as null (not set). */
 function hhFlag_(v) {
@@ -19,11 +21,11 @@ function hhFlag_(v) {
   return null;
 }
 
-/** Names the two new columns on a sheet made before they existed. */
+/** Names the newer columns on a sheet made before they existed. */
 function hhEnsureCols_(sheet) {
   if (sheet.getMaxColumns() < HH_COLS_) sheet.insertColumnsAfter(sheet.getMaxColumns(), HH_COLS_ - sheet.getMaxColumns());
-  var head = sheet.getRange(1, 7, 1, 2).getValues()[0];
-  if (!String(head[0]).trim() || !String(head[1]).trim()) sheet.getRange(1, 7, 1, 2).setValues([['Private', 'Emergency']]);
+  var head = sheet.getRange(1, 7, 1, 3).getValues()[0];
+  if (!String(head[0]).trim() || !String(head[1]).trim() || !String(head[2]).trim()) sheet.getRange(1, 7, 1, 3).setValues([['Private', 'Emergency', 'Starred']]);
 }
 
 /** A flag param from the dashboard: 'true' / 'false', or absent (keep what's there). */
@@ -84,6 +86,7 @@ function getHouseholdInfoData_() {
       updated:   lastUpdated,
       private:   hhFlag_(row[6]),
       star:      hhFlag_(row[7]) === true,
+      fav:       hhFlag_(row[8]) === true,
     });
   });
 
@@ -122,10 +125,10 @@ function webUpdateHouseholdRow_(e) {
   if (rowNum > sheet.getLastRow()) return { ok: false, error: 'That line is gone; reload' };
 
   hhEnsureCols_(sheet);
-  const prev  = sheet.getRange(rowNum, 7, 1, 2).getValues()[0];
+  const prev  = sheet.getRange(rowNum, 7, 1, 3).getValues()[0];
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   sheet.getRange(rowNum, 1, 1, HH_COLS_).setValues([[section, subsection, label, value, notes, today,
-    hhParam_(e.parameter.private, prev[0]), hhParam_(e.parameter.star, prev[1])]]);
+    hhParam_(e.parameter.private, prev[0]), hhParam_(e.parameter.star, prev[1]), hhParam_(e.parameter.fav, prev[2])]]);
   return { ok: true };
 }
 
@@ -145,7 +148,7 @@ function webAddHouseholdRow_(e) {
   hhEnsureCols_(sheet);
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   sheet.appendRow([section, subsection, label, value, notes, today,
-    hhParam_(e.parameter.private, ''), hhParam_(e.parameter.star, '')]);
+    hhParam_(e.parameter.private, ''), hhParam_(e.parameter.star, ''), hhParam_(e.parameter.fav, '')]);
   return { ok: true };
 }
 

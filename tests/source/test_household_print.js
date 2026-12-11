@@ -105,14 +105,18 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.$$eval('#hh .hh-who-b', ns => ns.find(n => n.innerText === 'Both').click()); await page.waitForTimeout(80);
     await page.click('#hh-sec-shut-offs .hh-fold'); await page.waitForTimeout(80);
     check(L + ': a section folds', !/Utility closet/.test(await page.$eval('#hh-sec-shut-offs', n => n.innerText)) && (await page.$eval('#hh-sec-shut-offs .hh-fold', n => n.getAttribute('aria-expanded'))) === 'false');
-    const sug = await page.$$eval('#hh .hh-suggest .hh-sug', ns => ns.map(n => n.innerText));
-    check(L + ': the new lines are suggested when missing (First-aid kit, Poison Control, Fire extinguisher); not ones you have', sug.includes('＋ First-aid kit') && sug.includes('＋ Poison Control') && sug.includes('＋ Fire extinguisher') && !sug.includes('＋ Nearest ER'), sug.join());
-    await page.$$eval('#hh .hh-suggest .hh-sug', ns => ns.find(n => n.innerText === '＋ Poison Control').click()); await page.waitForTimeout(80);
+    await page.click('#hh-sec-shut-offs .hh-fold'); await page.waitForTimeout(80);
+    const sug = await page.$$eval('#hh .hh-miss .hh-k', ns => ns.map(n => n.innerText));
+    check(L + ': the new lines are suggested when missing (First-aid kit, Poison Control, Fire extinguisher), each blank in its own section; not ones you have', sug.includes('First-aid kit') && sug.includes('Poison Control') && sug.includes('Fire extinguisher') && !sug.includes('Nearest ER')
+      && /Poison Control/.test(await page.$eval('#hh-sec-nearby-help', n => n.innerText)), sug.join());
+    await page.click('#hh .hh-miss-add[aria-label="Add Poison Control"]'); await page.waitForTimeout(80);
     check(L + ': adding Poison Control starts with the national number', (await page.$eval('#hh .hh-in-value', n => n.value)) === '1-800-222-1222' && (await page.$eval('#hh .hh-in-section', n => n.value)) === 'Nearby Help');
     await page.click('#hh .hh-sheet-wrap', { position: { x: 5, y: 5 } }); await page.waitForTimeout(80);
-    await page.click('#hh .hh-block-pets'); await page.waitForTimeout(80);
-    check(L + ': a block (Pets) offers its lines; the microchip one starts private', JSON.stringify(await page.$$eval('#hh .hh-block-line', ns => ns.map(n => n.innerText))) === '["＋ Vet","＋ Emergency vet","＋ Food","＋ Medications","＋ Microchip number"]'
-      && (await page.$$eval('#hh .hh-block-line', ns => ns.find(n => /Microchip/.test(n.innerText)).click()), await page.waitForTimeout(80), await page.$eval('#hh .hh-tog-private', n => n.checked)));
+    check(L + ': a block (Pets) lists its lines; the microchip one starts private', JSON.stringify(await page.$$eval('#hh .hh-block-pets .hh-block-line', ns => ns.map(n => n.innerText))) === '["Vet","Emergency vet","Food","Medications","Microchip number 🔒"]'
+      && (await page.$$eval('#hh .hh-block-pets .hh-block-line', ns => ns.find(n => /Microchip/.test(n.innerText)).click()), await page.waitForTimeout(80), await page.$eval('#hh .hh-tog-private', n => n.checked)));
+    await page.click('#hh .hh-sheet-wrap', { position: { x: 5, y: 5 } }); await page.waitForTimeout(80);
+    await page.click('#hh .hh-block-pets .hh-block-add'); await page.waitForTimeout(80);
+    check(L + ': ＋ Add Pets starts its first line', (await page.$eval('#hh .hh-in-label', n => n.value)) === 'Vet' && (await page.$eval('#hh .hh-in-section', n => n.value)) === 'Pets');
     await page.click('#hh .hh-sheet-wrap', { position: { x: 5, y: 5 } }); await page.waitForTimeout(80);
     check(L + ': the search bar stays on top while scrolling', (await page.$eval('#hh .hh-findbar', n => getComputedStyle(n).position)) === 'sticky');
     check(L + ': no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
