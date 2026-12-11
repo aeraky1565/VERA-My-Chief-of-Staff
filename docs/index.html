@@ -16469,7 +16469,7 @@ var HH_SUGGEST_=[{label:'Wi-Fi password',section:'Internet',re:/wi-?fi|password/
 HH_SUGGEST_=HH_SUGGEST_.concat([{label:'Nearest ER',section:'Nearby Help',re:/nearest er|emergency room|hospital/i},{label:'Urgent care',section:'Nearby Help',re:/urgent care/i},
   {label:'Poison Control',section:'Nearby Help',re:/poison/i,value:'1-800-222-1222'},{label:'Police (non-emergency)',section:'Nearby Help',re:/police/i},{label:'Towed car?',section:'Nearby Help',re:/tow(ed|ing)/i},
   {label:'Fire extinguisher',section:'Shut-offs',re:/extinguisher/i},{label:'First-aid kit',section:'Shut-offs',re:/first.?aid/i},{label:'Smoke & CO detectors',section:'Shut-offs',re:/smoke|co detector|carbon monoxide/i},
-  {label:'Guest Wi-Fi network',section:'Internet',re:/guest.*(network|wi-?fi|ssid)/i},{label:'Guest Wi-Fi password',section:'Internet',re:/guest.*password/i,private:true}]);
+  {label:'Guest Wi-Fi network',section:'Internet',re:/^(?!.*password).*guest.*(network|wi-?fi|ssid)/i},{label:'Guest Wi-Fi password',section:'Internet',re:/guest.*password/i,private:true}]);
 var HH_SUGGEST_OFF_='vera_hh_suggest_off';
 var HH_STALE_DAYS_=365;
 // Pure: whether a line's value is private: its own switch, else guessed from the label.
@@ -16547,7 +16547,7 @@ function hhFridgeModel_(data,trashLine,nick,extra){var rows=hhRows_(data).concat
   Object.keys(HH_FRIDGE_).forEach(function(k){box[k]=HH_FRIDGE_[k].map(function(d){var r=hhFind_(rows,d[1],d[2]||null),v=r?String(r.value):'';
     if(!v&&d[0]==='Poison Control')v='1-800-222-1222';if(d[0]==='Trash & recycling'&&trashLine)v=trashLine;return [d[0],v,d[3]||''];});});
   var addr=rows.filter(function(r){return /^(home )?address$/i.test(r.label)&&!hhIsPrivate_(r);})[0];
-  var gs=rows.filter(function(r){return /guest.*(network|wi-?fi|ssid)/i.test(r.label);})[0],gp=rows.filter(function(r){return /guest.*password/i.test(r.label);})[0];
+  var gs=rows.filter(function(r){return /^(?!.*password).*guest.*(network|wi-?fi|ssid)/i.test(r.label);})[0],gp=rows.filter(function(r){return /guest.*password/i.test(r.label);})[0];
   return {address:addr?String(addr.value):'',nick:nick||'',boxes:box,wifi:gs?{ssid:String(gs.value),pw:gp?String(gp.value):'',hidden:false}:null};}
 // Pure: the standard Wi-Fi join code, with \ ; , : " escaped.
 function hhWifiCode_(w){var e=function(x){return String(x||'').replace(/([\\;,:"])/g,'\\$1');};return 'WIFI:T:'+(w.pw?'WPA':'nopass')+';S:'+e(w.ssid)+';P:'+e(w.pw)+';H:'+(w.hidden?'true':'false')+';;';}

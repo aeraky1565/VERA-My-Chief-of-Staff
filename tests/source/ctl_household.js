@@ -34,7 +34,7 @@ const CONTROLS = [
   ['an empty line prints its label', swapIn(FULL, "'<div class=\"ln'+(l[1]?'':' gap')", "'<div class=\"ln'+''"), 'test_household_print.js'],
   ['the boxes grow and shrink', swapIn(FULL, "grid-template-rows:3.0in 2.9in 2.05in", "grid-template-rows:auto auto auto"), 'test_household_print.js'],
   ['the Wi-Fi code isn’t escaped', swapIn(FULL, "return String(x||'').replace(/([\\\\;,:\"])/g,'\\\\$1');", "return String(x||'');"), 'test_household_print.js'],
-  ['the home network goes on the fridge', swapIn(FULL, "gs=rows.filter(function(r){return /guest.*(network|wi-?fi|ssid)/i.test(r.label);})[0]", "gs=rows.filter(function(r){return /network/i.test(r.label);})[0]"), 'test_household_print.js'],
+  ['the home network goes on the fridge', swapIn(FULL, "gs=rows.filter(function(r){return /^(?!.*password).*guest.*(network|wi-?fi|ssid)/i.test(r.label);})[0]", "gs=rows.filter(function(r){return /network/i.test(r.label);})[0]"), 'test_household_print.js'],
   ['the trash line ignores Homes', swapIn(FULL, "if(d[0]==='Trash & recycling'&&trashLine)v=trashLine;", ""), 'test_household_print.js'],
   ['no Welcome with a nickname', swapIn(FULL, "(m.nick?'Welcome to '+hhEsc_(m.nick):'🏡 Our home')", "'🏡 Our home'"), 'test_household_print.js'],
   ['the full copy prints without I understand', swapIn(FULL, "className:'btn btn-primary hh-full-go',disabled:!printAsk.ok,", "className:'btn btn-primary hh-full-go',disabled:false,"), 'test_household_print.js'],

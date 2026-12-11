@@ -41,6 +41,9 @@ check('Nearby help: the ER and police; Poison Control filled in even when it isn
 check('Shut-offs: water and the panel; gas, extinguisher and first-aid kit blank', v('shut', 'Water') === 'Utility closet' && v('shut', 'Gas') === '' && M.boxes.shut.length === 5);
 check('Around the house: trash from Homes, who has the spare key', v('house', 'Trash & recycling') === trash && v('house', 'Spare key') === 'With Sam (brother)');
 check('the guest network, never the home one', M.wifi.ssid === 'Elm,Guest' && M.wifi.pw === 'welcome:2027');
+{ const W = [{ section: 'Internet', subsections: [{ subsection: 'Wifi Guest', rows: [{ rowNum: 2, label: 'Guest Wi-Fi password', value: 'pw-first' }, { rowNum: 3, label: 'Guest Wi-Fi network', value: 'Net-Guest' }] }] }];
+  const M2 = U.hhFridgeModel_({ sections: W }, '', '');
+  check('the password line above the network line is never read as the network name', M2.wifi && M2.wifi.ssid === 'Net-Guest' && M2.wifi.pw === 'pw-first', JSON.stringify(M2.wifi)); }
 const html = U.hhFridgeHtml_(M, '2026-12-10');
 check('never a private value, a policy number or a health line (even with a matching label)', !/secret;pw|POL-2208|Penicillin|Dr\. Iris|Gate code 4411|Kids clinic/.test(html));
 check('“Welcome to” the nickname; the address for 911; printed date', /Welcome to The Mews/.test(html) && /12 Elm Ct, Springfield/.test(html) && /Printed 2026-12-10/.test(html));
