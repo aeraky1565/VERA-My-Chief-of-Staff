@@ -25,6 +25,11 @@ const CONTROLS = [
   ['a shorter away replaces a longer one', srv(L, "    if (now.on && (!now.until || now.until >= a.until)) return false;", ""), LT],
   ['Feature Flags off is ignored', srv(L, "    if (!a || now.off) return false;", "    if (!a) return false;"), LT],
   ['a past leave time waits for the timed check', srv(L, "    if (saved.leaveAt && saved.leaveAt <= lhNow_()) lhAwayOn_(saved);   // you've already left", ""), LT],
+  ['a trip under way isn’t seen', srv(L, "(t.startDate === tomorrow || (t.startDate <= today && (t.endDate || t.startDate) >= today))", "(t.startDate === today || t.startDate === tomorrow)"), LT],
+  ['a late leave time is never caught', srv(L, "  lhLate_(cands, due, now).forEach(function(run) {", "  [].forEach(function(run) {"), LT],
+  ['the catch-up repeats (undoes ending it early)', srv(L, "    if (!r.leaveAt || r.sent || r.leaveAt > now", "    if (!r.leaveAt || r.leaveAt > now"), LT],
+  ['a late leave time sends a stale message', srv(L, "function lhDue_(runs, now) {\n  return (runs || []).filter(function(r) { return r.leaveAt && !r.sent && r.leaveAt <= now && now < lhAddMin_(r.leaveAt, LH_WINDOW_MIN_); });", "function lhDue_(runs, now) {\n  return (runs || []).filter(function(r) { return r.leaveAt && !r.sent && r.leaveAt <= now; });"), LT],
+  ['a finished time away is caught', srv(L, "    return back >= today;", "    return true;"), LT],
 ];
 
 const HAS_BROWSER = (() => {

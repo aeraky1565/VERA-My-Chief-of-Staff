@@ -5605,7 +5605,7 @@ function LhChecklist(props){var h=React.createElement,C=LU_C;var v=props.view;
       h('fieldset',{style:{border:'none',padding:0,margin:0,display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}},h('legend',{style:{fontSize:12,color:C.mute,marginBottom:6}},'Who’s leaving'),
         hh.map(function(n){var on=(v.run.leaving||[]).some(function(x){return String(x).toLowerCase()===n.toLowerCase();});
           return h(LuChip,{key:n,className:'lh-leaving',v:n,on:on,onClick:function(){var next=on?(v.run.leaving||[]).filter(function(x){return String(x).toLowerCase()!==n.toLowerCase();}):(v.run.leaving||[]).concat([n]);post('lh_run_set',{leaving:next});}},luName_(n,props.who));})),
-      h('span',{style:{fontSize:12,color:C.faint,lineHeight:1.5}},'A message goes at that time if anything’s left (System › Notifications › Leaving Home). Nothing goes once everything is ticked.')));}
+      h('span',{style:{fontSize:12,color:C.faint,lineHeight:1.5}},'At that time Away mode turns on until you’re back, when you’re one of those leaving. A message goes too if anything’s left (System › Notifications › Leaving Home); nothing goes once everything is ticked.')));}
 
 // The trip's "Before you head out", inside the trip summary.
 function TsLeaveHome(props){var h=React.createElement;var trip=props.trip||{};var tk=trip.tripKey||(trip.startDate+'|'+trip.label);

@@ -202,6 +202,7 @@ const TRIP = { startDate: '2027-07-10', endDate: '2027-07-18', label: 'Lisbon', 
     check(L + ': both leaving adds the empty-house items', /Make my list \(11 things\)/.test(await text(page, '.lh-away-go')));
     await tap(page, '.lh-away-go'); await wait(150);
     check(L + ': a Heading out list appears with 0 of 11', (await page.$$('.lh-away')).length === 1 && /0 of 11/.test(await text(page, '.lh-away .lh-progress')));
+    check(L + ': the list says Away mode turns on at the leave time', /Away mode turns on until you’re back, when you’re one of those leaving/.test(await page.evaluate(() => document.body.innerText)));
     await tap(page, '.lh-away .lh-item >> nth=0 >> .lh-box');
     check(L + ': a tick: 1 of 11, ticked by You', /1 of 11/.test(await text(page, '.lh-away .lh-progress')) && /ticked by You · 2027-07-09 21:00/.test(await text(page, '.lh-away .lh-item >> nth=0')));
     await tap(page, '.lh-away-del');

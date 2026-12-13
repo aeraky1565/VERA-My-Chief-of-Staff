@@ -138,6 +138,15 @@ function lhMessage_(list) {
 }
 
 /** Runs due a morning message now: leave time passed, within the window, not sent. */
+/** Pure: lists whose leave time passed before the message window, never handled, and not over yet. */
+function lhLate_(runs, due, now) {
+  var today = String(now).slice(0, 10);
+  return (runs || []).filter(function(r) {
+    if (!r.leaveAt || r.sent || r.leaveAt > now || (due || []).indexOf(r) !== -1) return false;
+    var back = lhAddMin_(r.leaveAt.slice(0, 10) + 'T00:00', (Number(r.nights) || 0) * 1440).slice(0, 10);
+    return back >= today;
+  });
+}
 function lhDue_(runs, now) {
   return (runs || []).filter(function(r) { return r.leaveAt && !r.sent && r.leaveAt <= now && now < lhAddMin_(r.leaveAt, LH_WINDOW_MIN_); });
 }
@@ -424,7 +433,9 @@ function lhMorningCheck_() {
   var now = lhNow_(), today = now.slice(0, 10), tomorrow = lhAddMin_(today + 'T00:00', 1440).slice(0, 10);
   var runs = lhRuns_(), cands = runs.filter(function(r) { return r.kind === 'away'; });
   var trips = [];
-  try { trips = (readTripRegistry_().rows || []).filter(function(t) { return t.status !== 'cancelled' && (t.startDate === today || t.startDate === tomorrow); }); } catch (e) { trips = []; }
+  // Trips starting today or tomorrow, and trips already under way (a leave time that passed
+  // while nothing checked still sets Away mode).
+  try { trips = (readTripRegistry_().rows || []).filter(function(t) { return t.status !== 'cancelled' && t.startDate && (t.startDate === tomorrow || (t.startDate <= today && (t.endDate || t.startDate) >= today)); }); } catch (e) { trips = []; }
   if (!trips.length && !cands.length) return 0;
   var template = null, sent = 0;
   trips.forEach(function(t) {
@@ -434,6 +445,12 @@ function lhMorningCheck_() {
     else { template = template || lhTemplate_(true); cands.push(lhTripRun_(key, t.startDate, t.endDate || t.startDate, runs, lhHomes_(template))); }
   });
   var due = lhDue_(cands, now);
+  // Past the message window, not handled, and you're not back yet: Away mode only, no stale
+  // "head out" message; marked handled, so ending Away mode early by hand isn't undone.
+  lhLate_(cands, due, now).forEach(function(run) {
+    lhAwayOn_(run);
+    lhLocked_(function() { run.sent = lhStamp_(); lhSaveRun_(run); });
+  });
   if (!due.length) return 0;
   template = template || lhTemplate_(true);
   due.forEach(function(run) {

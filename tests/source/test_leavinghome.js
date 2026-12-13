@@ -241,6 +241,26 @@ console.log('\nheading out turns Away mode on');
   check('a Heading out list made after leaving: away now', J(c9.__away) === J([{ on: true, until: '2027-07-19', trip: 'Heading out' }]), J(c9.__away));
 }
 
+console.log('\na leave time that passed while nothing checked');
+{
+  const tpl = T.slice(0, 7);
+  const trips = [{ startDate: '2027-07-10', endDate: '2027-07-18', label: 'Lisbon', status: 'active' }];
+  const run = sent => [['TRIP-1', 'trip', '2027-07-10|Lisbon', 'Our home', '2027-07-10T07:00', 8, 'Ahmed, Victoria', '{}', '[]', sent, '']];
+  const c1 = ctx({ now: '2027-07-10T12:00', template: tpl, trips, runs: run('') });
+  c1.lhMorningCheck_();
+  check('5 hours late, not handled: Away mode on until you’re back, but no stale message', J(c1.__away) === J([{ on: true, until: '2027-07-18', trip: '2027-07-10|Lisbon' }]) && c1.__sent.length === 0, J(c1.__away));
+  check('…and marked handled, so it happens once', c1.__sheets['Leaving Home Runs'].data[1][9] !== '' && (c1.__away.length = 0, c1.lhMorningCheck_(), c1.__away.length === 0));
+  const c2 = ctx({ now: '2027-07-13T12:00', template: tpl, trips, runs: run('') });
+  c2.lhMorningCheck_();
+  check('a trip already under way (day 4) is still seen', c2.__away.length === 1);
+  const c3 = ctx({ now: '2027-07-10T12:00', template: tpl, trips, runs: run('2027-07-10 07:00') });
+  c3.lhMorningCheck_();
+  check('already handled (e.g. you ended Away mode early): left alone', c3.__away.length === 0);
+  const c4 = ctx({ now: '2027-07-19T12:00', template: tpl, trips: [], runs: [['AWAY-1', 'away', '', 'Our home', '2027-07-16T18:00', 2, 'Ahmed', '{}', '[]', '', '']] });
+  c4.lhMorningCheck_();
+  check('the time away is over: nothing', c4.__away.length === 0 && c4.__sent.length === 0);
+}
+
 console.log('\nthe night-before email');
 {
   const c = ctx({ now: '2027-07-09T21:00', template: T.slice(0, 7), travellers: ['Ahmed', 'Victoria'],
