@@ -254,7 +254,9 @@ function genProblemSummary_(problems) {
 // ============================================================
 
 function genItemKey_(person, item) {
-  return String(person || '').trim().toLowerCase() + '|' + String(item || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  // Case, spacing and punctuation don't make a new item: "Driver's license / ID" = "drivers license ID" (#277).
+  var norm = function(v) { return String(v || '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+  return norm(person) + '|' + norm(item);
 }
 
 /**
@@ -271,11 +273,14 @@ function genItemKey_(person, item) {
  * @returns {{deleteRows: number[], append: Array, keptDropped: Array}}
  */
 function planPackingRegeneration_(rows, newItems) {
-  var keptKeys = {}, deleteRows = [];
+  // VERA's unticked suggestions are replaced; everything that stays (ticked, yours, a staple,
+  // one copied from a past trip) blocks the same item from being added again (#277).
+  var keptKeys = {}, keptAi = {}, deleteRows = [];
   (rows || []).forEach(function(r) {
-    if (r.source !== 'ai') return;
-    if (r.checked) keptKeys[genItemKey_(r.person, r.item)] = r;
-    else deleteRows.push(r.rowNum);
+    if (r.source === 'ai' && !r.checked) { deleteRows.push(r.rowNum); return; }
+    var k = genItemKey_(r.person, r.item);
+    keptKeys[k] = r;
+    if (r.source === 'ai') keptAi[k] = r;
   });
   var newKeys = {}, append = [];
   (newItems || []).forEach(function(n) {
@@ -285,9 +290,9 @@ function planPackingRegeneration_(rows, newItems) {
     newKeys[k] = true;
     if (!keptKeys[k]) append.push(n);
   });
-  var keptDropped = Object.keys(keptKeys)
+  var keptDropped = Object.keys(keptAi)
     .filter(function(k) { return !newKeys[k]; })
-    .map(function(k) { return { id: keptKeys[k].id, person: keptKeys[k].person, item: keptKeys[k].item }; });
+    .map(function(k) { return { id: keptAi[k].id, person: keptAi[k].person, item: keptAi[k].item }; });
   deleteRows.sort(function(a, b) { return b - a; });   // bottom-up, so row numbers hold
   return { deleteRows: deleteRows, append: append, keptDropped: keptDropped };
 }

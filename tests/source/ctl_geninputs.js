@@ -24,6 +24,22 @@ const swap = (src, from, to) => {
 const GI = 'GenerationInputs.js', WEB = 'WebApp.js', CODE = 'Code.js', LITE = 'docs/dashboard-lite.html';
 
 const CONTROLS = {
+  // ---- #277: no item twice for a trip ------------------------------------------
+  'only VERA’s ticked items block a repeat again': b => ({
+    [GI]: swap(b[GI], "    var k = genItemKey_(r.person, r.item);\n    keptKeys[k] = r;", "    var k = genItemKey_(r.person, r.item);\n    if (r.source === 'ai') keptKeys[k] = r;"),
+  }),
+  'punctuation makes a new item again': b => ({
+    [GI]: swap(b[GI], ".replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();", ".replace(/\\s+/g, ' ').trim();"),
+  }),
+  'the trip’s rows found by name only again': b => ({
+    [WEB]: swap(b[WEB], "if (!tripRowIs_(allRows[i][1], allRows[i][PACKING_ITEM_HEADERS.length - 1], tripKey)) continue;", "if (!tripKeyMatches_(allRows[i][1], tripKey)) continue;"),
+  }),
+  'IDs numbered by a count again': b => ({
+    [WEB]: swap(b[WEB], "if (m && Number(m[1]) >= seq) seq = Number(m[1]) + 1;", "if (m) seq++;"),
+  }),
+  'no lock around the write': b => ({
+    [WEB]: swap(b[WEB], "var packLock = typeof pkLocked_ === 'function' ? pkLocked_ : function(fn) { return fn(); };", "var packLock = function(fn) { return fn(); };"),
+  }),
   // ---- the real defects, restored -----------------------------------------
   'dashboard-lite stops sending the end date again': b => ({
     [LITE]: swap(b[LITE], "action:'generate_packing',tripKey,startDate,endDate}", "action:'generate_packing',tripKey,startDate}"),
@@ -35,8 +51,8 @@ const CONTROLS = {
     [GI]: swap(b[GI], "  if (lat < 0) return { season: flip[north], basis: 'south' };\n", ''),
   }),
   'regenerating deletes checked items again': b => ({
-    [GI]: swap(b[GI], '    if (r.checked) keptKeys[genItemKey_(r.person, r.item)] = r;\n    else deleteRows.push(r.rowNum);',
-                      '    deleteRows.push(r.rowNum);'),
+    [GI]: swap(b[GI], "    if (r.source === 'ai' && !r.checked) { deleteRows.push(r.rowNum); return; }",
+                      "    if (r.source === 'ai') { deleteRows.push(r.rowNum); return; }"),
   }),
   'the missing end date is no longer filled from the trip': b => ({
     [GI]: swap(b[GI], '      if (rec && rec.endDate) e = rec.endDate;\n', ''),
@@ -156,7 +172,7 @@ const CONTROLS = {
     [GI]: swap(b[GI], '    if (!keptKeys[k]) append.push(n);', '    append.push(n);'),
   }),
   'item matching becomes case-sensitive': b => ({
-    [GI]: swap(b[GI], "String(item || '').trim().toLowerCase().replace(/\\s+/g, ' ')", "String(item || '').trim()"),
+    [GI]: swap(b[GI], "var norm = function(v) { return String(v || '').toLowerCase().replace(", "var norm = function(v) { return String(v || '').replace("),
   }),
 
   // ---- the record and its flags ------------------------------------------

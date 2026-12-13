@@ -6315,11 +6315,16 @@ function webGeneratePacking_(e) {
   // decides; bottom-to-top deletion keeps the row numbers valid.
   const packSheet = ss.getSheetByName(TABS.PACKING_ITEMS);
   if (!packSheet) throw new Error('PackingItems tab not found. Run setupVERA() to create it.');
+  // #277: read, replace and append under one lock, reading the list again inside it, so two
+  // generations at once (a double tap, Chat and the dashboard) can't both add the whole list.
+  var packLock = typeof pkLocked_ === 'function' ? pkLocked_ : function(fn) { return fn(); };
+  var regen = packLock(function() {
   var tripRows = [];
   if (packSheet.getLastRow() >= 2) {
     const allRows = packSheet.getRange(2, 1, packSheet.getLastRow() - 1, PACKING_ITEM_HEADERS.length).getValues();
     for (let i = 0; i < allRows.length; i++) {
-      if (!tripKeyMatches_(allRows[i][1], tripKey)) continue;
+      // The trip's rows by its Trip ID first, so a renamed trip's earlier rows are found too (#277, #239).
+      if (!tripRowIs_(allRows[i][1], allRows[i][PACKING_ITEM_HEADERS.length - 1], tripKey)) continue;
       tripRows.push({
         rowNum:  i + 2,
         id:      String(allRows[i][0]).trim(),
@@ -6344,10 +6349,13 @@ function webGeneratePacking_(e) {
   const tz      = Session.getScriptTimeZone();
   const dateKey = Utilities.formatDate(new Date(), tz, 'yyyyMMdd');
   const addedDate = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  // The next number is one past the highest today, never a count: after deletions a count
+  // reused an ID still on the list (#277).
   let seq = 1;
   if (packSheet.getLastRow() >= 2) {
     packSheet.getRange(2, 1, packSheet.getLastRow() - 1, 1).getValues().forEach(function(r) {
-      if (String(r[0]).indexOf('PACK-' + dateKey) === 0) seq++;
+      var m = String(r[0]).match(new RegExp('^PACK-' + dateKey + '-(\\d+)$'));
+      if (m && Number(m[1]) >= seq) seq = Number(m[1]) + 1;
     });
   }
 
@@ -6375,6 +6383,8 @@ function webGeneratePacking_(e) {
     packSheet.getRange(startRow, 8, allNewItems.length, 1).setNumberFormat('@');
     packSheet.getRange(startRow, 1, allNewItems.length, PACKING_ITEM_HEADERS.length).setValues(allNewItems);
   }
+  return regen;
+  });
 
   // Return all items for this trip, and say whether the trip had no characteristics
   // set. A blank field reads exactly like "not a beach trip" and would reproduce the
@@ -6400,7 +6410,8 @@ function webGeneratePacking_(e) {
   }), { weatherMode: weather.mode, kept: regen.keptDropped });
 
   // #234: staples from the profiles, and counts for the clothes. Never fails the list.
-  if (typeof pkAfterGenerate_ === 'function') pkAfterGenerate_(tripKey, startDate, endDate, pkTempsFrom_(weatherSummary));
+  // Under the same lock, so a second generation's staples see the first one's (#277).
+  if (typeof pkAfterGenerate_ === 'function') packLock(function() { pkAfterGenerate_(tripKey, startDate, endDate, pkTempsFrom_(weatherSummary)); });
 
   var packResult = webGetPacking_(e);
   packResult.characteristics        = traits;

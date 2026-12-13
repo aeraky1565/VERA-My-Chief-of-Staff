@@ -285,6 +285,33 @@ console.log('\nplanPackingRegeneration_: nothing you’ve packed is lost');
   check('a checked item the new list DROPPED is kept, and named', p.keptDropped.length === 1 && p.keptDropped[0].item === 'Wool socks' && p.keptDropped[0].person === 'ahmed', JSON.stringify(p.keptDropped));
 }
 
+console.log('\nno item twice for a trip (#277)');
+{
+  const S = sandbox();
+  S.rows = [
+    { rowNum: 2, id: 'P1', person: 'shared', item: 'Passports',             checked: false, source: 'manual' },
+    { rowNum: 3, id: 'P2', person: 'ahmed',  item: 'Reading glasses',       checked: false, source: 'staple' },
+    { rowNum: 4, id: 'P3', person: 'ahmed',  item: "Driver's license / ID", checked: true,  source: 'ai' },
+    { rowNum: 5, id: 'P4', person: 'victoria', item: 'Scarf',               checked: false, source: 'copied' },
+    { rowNum: 6, id: 'P5', person: 'ahmed',  item: 'Gloves',                checked: false, source: 'ai' },
+  ];
+  S.next = [
+    { person: 'shared', category: 'Docs', item: 'passports' }, { person: 'ahmed', category: 'Health', item: 'Reading Glasses' },
+    { person: 'ahmed', category: 'Docs', item: 'drivers license ID' }, { person: 'victoria', category: 'Clothing', item: 'Scarf.' },
+    { person: 'ahmed', category: 'Clothing', item: 'Gloves' }, { person: 'ahmed', category: 'Clothing', item: 'Beanie' }];
+  const p = vm.runInContext('planPackingRegeneration_(rows, next)', S);
+  check('nothing already on the list is added again, from any source (yours, a staple, ticked, copied)', p.append.map(a => a.item).join('|') === 'Gloves|Beanie', p.append.map(a => a.item).join('|'));
+  check('…only VERA’s unticked suggestions are replaced', JSON.stringify(p.deleteRows) === '[6]');
+  check('…the same item matches whatever its case, spacing or punctuation', vm.runInContext('genItemKey_("ahmed", "Driver\'s license / ID") === genItemKey_("Ahmed", " drivers  license ID ")', S));
+  check('…“kept and dropped” still names only VERA’s ticked items', p.keptDropped.length === 0, JSON.stringify(p.keptDropped));
+  // Two generations in a row: the second replaces the first's unticked items, so each stays once.
+  const apply = (rows, plan) => rows.filter(r => plan.deleteRows.indexOf(r.rowNum) === -1).concat(plan.append.map(a => ({ person: a.person, item: a.item, checked: false, source: 'ai' }))).map((r, i) => Object.assign({}, r, { rowNum: i + 2 }));
+  let list = apply(S.rows, p);
+  S.rows = list; list = apply(list, vm.runInContext('planPackingRegeneration_(rows, next)', S));
+  const keys = list.map(r => vm.runInContext('genItemKey_(P, I)', Object.assign(S, { P: r.person, I: r.item })));
+  check('generating twice leaves one copy of each item', keys.length === new Set(keys).size && keys.length === 6, JSON.stringify(list.map(r => r.item)));
+}
+
 // ============ the record and its flags ======================================
 
 function world() {
@@ -665,6 +692,9 @@ console.log('\nwiring');
   check('the weather lookup takes an already-resolved place', /const geo = preGeo \|\| geocodePackingDestination_\(destination\);/.test(WEB));
   check('…the month-only season is gone', !/var mo = parseInt\(startDate\.substring\(5, 7\), 10\);/.test(pack));
   check('…keeps checkmarks via the plan', /planPackingRegeneration_\(tripRows, proposed\)/.test(pack));
+  check('…reads, replaces and appends under one lock, reading the list again inside it (#277)', /var regen = packLock\(function\(\) \{\s+var tripRows = \[\];/.test(pack) && /return regen;\s+\}\);/.test(pack) && /typeof pkLocked_ === 'function' \? pkLocked_/.test(pack));
+  check('…finds the trip’s rows by its Trip ID first, so a renamed trip’s rows count (#277)', /if \(!tripRowIs_\(allRows\[i\]\[1\], allRows\[i\]\[PACKING_ITEM_HEADERS\.length - 1\], tripKey\)\) continue;/.test(pack) && !/tripKeyMatches_\(allRows\[i\]\[1\], tripKey\)/.test(pack));
+  check('…numbers new IDs past today’s highest, never by a count (#277)', /if \(m && Number\(m\[1\]\) >= seq\) seq = Number\(m\[1\]\) \+ 1;/.test(pack) && !/\) === 0\) seq\+\+;/.test(pack));
   check('…and records what it used', /recordGenerationInputs_\('packing', tripKey, packingInputFactors_\(/.test(pack));
   check('Discover does the same', /genTripDates_\(tripKey/.test(recs) && /recordGenerationInputs_\('discover', tripKey, discoverInputFactors_\(/.test(recs) &&
         /weather\.summary, recsSeason, recTraits\)/.test(recs));
