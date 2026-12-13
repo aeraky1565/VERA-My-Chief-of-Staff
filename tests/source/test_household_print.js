@@ -1,6 +1,7 @@
-// Household › Cheat sheet, #271 part 2: the fridge sheet (five fixed boxes; no private values and no
-// health lines; Poison Control filled in; the trash line from Homes; the guest Wi-Fi as a QR that decodes
-// to the standard join code; "Welcome to <nickname>"), the full copy (every number, after "I understand"),
+// Household › Cheat sheet, #271 part 2: the fridge sheet (built only from each line's Section / Section-Order:
+// the box it prints in and its place there, from HouseholdInfo and the neighborhood; no keyword matching; never
+// a private value; the guest Wi-Fi as a QR that decodes to the standard join code; "Welcome to <nickname>";
+// one page, whatever is on it), the full copy (every number, after "I understand"),
 // empty lines keeping their slot, the out-of-date notice, the person filter, folding, the new lines and the
 // Kids / Pets / Sitter blocks. The screen at phone and desktop width. Invented lines.
 const fs = require('fs'), vm = require('vm'), path = require('path');
@@ -17,42 +18,51 @@ const U = {}; vm.createContext(U);
 const qa = APP.indexOf('var qrcode = function()'), qb = APP.indexOf('  return qrcode;\n}();');
 vm.runInContext(APP.slice(qa, qb + '  return qrcode;\n}();'.length), U);
 ['hfGuideSensitive_', 'hfGuidePrivate_', 'hfGuideMask_'].forEach(n => { try { vm.runInContext(fnSrc(APP, n), U); } catch (e) {} });
-['HH_FRIDGE_', 'HH_BLOCKS_', 'HH_PRINT_CSS_'].forEach(n => vm.runInContext(varSrc(n), U));
-['ppQrRows_', 'hhIsPrivate_', 'hhRows_', 'hhFind_', 'hhFridgeModel_', 'hhWifiCode_', 'hhQrSvg_', 'hhEsc_', 'hhFridgeSig_', 'hhFridgeHtml_', 'hhFullHtml_', 'hhTrashLine_', 'hhPeople_', 'hhForPerson_'].forEach(n => vm.runInContext(fnSrc(APP, n), U));
+['HH_FRIDGE_BOXES_', 'HH_FRIDGE_KEYS_', 'HH_BLOCKS_', 'HH_PRINT_CSS_'].forEach(n => vm.runInContext(varSrc(n), U));
+['ppQrRows_', 'hhPhone_', 'hhFridgeVal_', 'hhIsPrivate_', 'hhRows_', 'hhFridgeModel_', 'hhBoxBySection_', 'hhFridgeLines_', 'hhWifiCode_', 'hhQrSvg_', 'hhEsc_', 'hhFridgeSig_', 'hhFridgeHtml_', 'hhFullHtml_', 'hhPeople_', 'hhForPerson_'].forEach(n => vm.runInContext(fnSrc(APP, n), U));
 
 const DATA = { sections: [
-  { section: 'Home base', subsections: [{ subsection: '', rows: [{ rowNum: 2, label: 'Address', value: '12 Elm Ct, Springfield' }, { rowNum: 3, label: 'Landlord', value: 'Pat Lee · 555-0101' }, { rowNum: 4, label: 'Spare key', value: 'With Sam (brother)' }, { rowNum: 40, label: 'After hours', value: 'Gate code 4411', private: true }] }] },
-  { section: 'Emergency contacts', subsections: [{ subsection: '', rows: [{ rowNum: 5, label: 'Name', value: 'Sam Lee · 555-0110' }] }] },
-  { section: 'Internet', subsections: [{ subsection: '', rows: [{ rowNum: 6, label: 'Wi-Fi network', value: 'ElmHome' }, { rowNum: 7, label: 'Wi-Fi password', value: 'secret;pw', private: true },
-    { rowNum: 8, label: 'Guest Wi-Fi network', value: 'Elm,Guest' }, { rowNum: 9, label: 'Guest Wi-Fi password', value: 'welcome:2027', private: true }] }] },
-  { section: 'Shut-offs', subsections: [{ subsection: '', rows: [{ rowNum: 10, label: 'Water shut-off', value: 'Utility closet' }, { rowNum: 11, label: 'Electrical panel', value: 'Hall closet' }] }] },
-  { section: 'Nearby Help', subsections: [{ subsection: '', rows: [{ rowNum: 12, label: 'Nearest ER', value: 'County General · 555-0900' }, { rowNum: 13, label: 'Police (non-emergency)', value: '555-0911' }] }] },
+  { section: 'Home base', subsections: [{ subsection: '', rows: [{ rowNum: 2, label: 'Address', value: '12 Elm Ct, Springfield', fridge: 'Address', fridgeOrder: 1 }, { rowNum: 3, label: 'Landlord', value: 'Pat Lee · 555-0101', fridge: 'Call', fridgeOrder: 2 }, { rowNum: 4, label: 'Spare key', value: 'With Sam (brother)', fridge: 'Around the house', fridgeOrder: 2 }, { rowNum: 40, label: 'After hours', value: 'Gate code 4411', private: true }] }] },
+  { section: 'Emergency contacts', subsections: [{ subsection: '', rows: [{ rowNum: 5, label: 'Name', value: 'Sam Lee · 555-0110', fridge: 'Call', fridgeOrder: 1 }] }] },
+  { section: 'Internet', subsections: [{ subsection: '', rows: [{ rowNum: 6, label: 'Wi-Fi network', value: 'ElmHome' }, { rowNum: 7, label: 'Wi-Fi password', value: 'secret;pw', private: true, fridge: 'Around the house', fridgeOrder: 9 },
+    { rowNum: 8, label: 'Guest Wi-Fi network', value: 'Elm,Guest', fridge: 'Guest Wi-Fi', fridgeOrder: 1 }, { rowNum: 9, label: 'Guest Wi-Fi password', value: 'welcome:2027', private: true, fridge: 'Guest Wi-Fi', fridgeOrder: 2 }] }] },
+  { section: 'Shut-offs', subsections: [{ subsection: '', rows: [{ rowNum: 10, label: 'Water shut-off', value: 'Utility closet', fridge: 'Shut-offs & safety', fridgeOrder: 1 }, { rowNum: 11, label: 'Electrical panel', value: 'Hall closet' }] }] },
+  { section: 'Nearby Help', subsections: [{ subsection: '', rows: [{ rowNum: 12, label: 'Nearest ER', value: 'County General · 555-0900', fridge: 'Nearby help', fridgeOrder: 1 }, { rowNum: 13, label: 'Police (non-emergency)', value: '555-0911' }] }] },
   { section: 'Medical', subsections: [{ subsection: 'Health – Pat', rows: [{ rowNum: 14, label: 'Allergies', value: 'Penicillin' }, { rowNum: 15, label: 'Doctor', value: 'Dr. Iris' }] }, { subsection: 'Health – Sam', rows: [{ rowNum: 16, label: 'Allergies', value: 'None' }, { rowNum: 41, label: 'Urgent care', value: 'Kids clinic on Oak' }] }] },
   { section: 'Insurance', subsections: [{ subsection: 'Auto – Pat', rows: [{ rowNum: 17, label: 'Policy number', value: 'POL-2208' }] }] }] };
-const HOMES = { homes: [{ kind: 'main', nickname: 'The Mews', trash: { streams: [{ stream: 'Trash', days: [1, 4] }, { stream: 'Recycling', days: [3] }], binsOut: '8 PM' } }] };
+const NB = [{ section: 'Numbers', label: 'Police (non-emergency)', value: '555-0911', fridge: 'Nearby help', fridgeOrder: 1 }, { section: 'Rules', label: 'Trash & recycling', value: 'Trash Mon & Thu\nRecycling Wed · bins out after dark', fridge: 'Around the house', fridgeOrder: 1 }];
+const HOMES = { homes: [{ kind: 'main', nickname: 'The Mews', nbCheat: NB, trash: { streams: [{ stream: 'Trash', days: [2] }] } }] };
 
 console.log('\nthe fridge sheet');
-const trash = U.hhTrashLine_(HOMES);
-check('the trash line comes from the main residence’s schedule in Homes', trash === 'Trash Mon & Thu · Recycling Wed · bins out 8 PM the night before', trash);
-const M = U.hhFridgeModel_(DATA, trash, 'The Mews');
-const v = (box, label) => (M.boxes[box].find(l => l[0] === label) || [])[1];
-check('Call: the emergency contact and the landlord; After hours and Roadside stay blank slots', v('call', 'Emergency contact') === 'Sam Lee · 555-0110' && v('call', 'Landlord') === 'Pat Lee · 555-0101' && v('call', 'After hours') === '' && M.boxes.call.length === 4);
-check('Nearby help: the ER and police; Poison Control filled in even when it isn’t in the sheet', v('near', 'Nearest ER') === 'County General · 555-0900' && v('near', 'Poison Control') === '1-800-222-1222' && v('near', 'Police, non-emergency') === '555-0911');
-check('Shut-offs: water and the panel; gas, extinguisher and first-aid kit blank', v('shut', 'Water') === 'Utility closet' && v('shut', 'Gas') === '' && M.boxes.shut.length === 5);
-check('Around the house: trash from Homes, who has the spare key', v('house', 'Trash & recycling') === trash && v('house', 'Spare key') === 'With Sam (brother)');
-check('the guest network, never the home one', M.wifi.ssid === 'Elm,Guest' && M.wifi.pw === 'welcome:2027');
-{ const W = [{ section: 'Internet', subsections: [{ subsection: 'Wifi Guest', rows: [{ rowNum: 2, label: 'Guest Wi-Fi password', value: 'pw-first' }, { rowNum: 3, label: 'Guest Wi-Fi network', value: 'Net-Guest' }] }] }];
-  const M2 = U.hhFridgeModel_({ sections: W }, '', '');
-  check('the password line above the network line is never read as the network name', M2.wifi && M2.wifi.ssid === 'Net-Guest' && M2.wifi.pw === 'pw-first', JSON.stringify(M2.wifi)); }
+const M = U.hhFridgeModel_(DATA, NB, 'The Mews');
+const labels = box => M.boxes[box].map(l => l[0]);
+check('only lines with a box print, in their box, by their order', J(labels('call')) === J(['Name', 'Landlord']) && J(labels('shut')) === J(['Water shut-off']) && M.address === '12 Elm Ct, Springfield');
+check('no keyword matching: a line with no box never prints, whatever its label (the electrical panel, the police line in the sheet)', !labels('shut').includes('Electrical panel') && !/Police/.test(J(DATA.sections.flatMap(x => x.subsections).flatMap(x => x.rows).filter(r => r.fridge && /Police/.test(r.label)))));
+check('the neighborhood’s lines join their boxes; on the same order number, Household first', J(labels('near')) === J(['Nearest ER', 'Police (non-emergency)']) && J(labels('house')) === J(['Trash & recycling', 'Spare key']));
+{ const tie = U.hhFridgeModel_({ sections: [{ section: 'X', subsections: [{ subsection: '', rows: [{ rowNum: 2, label: 'Ours', value: 'a', fridge: 'Call', fridgeOrder: 1 }, { rowNum: 3, label: 'Blank order', value: 'b', fridge: 'Call' }] }] }] }, [{ label: 'Theirs', value: 'c', fridge: 'Call', fridgeOrder: 1 }], '');
+  check('…and a line with no order goes after the numbered ones', J(tie.boxes.call.map(l => l[0])) === J(['Ours', 'Theirs', 'Blank order']), J(tie.boxes.call)); }
+check('a private line never prints, even with a box', !labels('house').includes('Wi-Fi password'));
+check('Guest Wi-Fi: its first line is the network, its second the password (private or not)', M.wifi.ssid === 'Elm,Guest' && M.wifi.pw === 'welcome:2027');
+{ const W = U.hhFridgeModel_({ sections: [{ section: 'Internet', subsections: [{ subsection: '', rows: [{ rowNum: 2, label: 'Guest Wi-Fi password', value: 'pw-2', fridge: 'Guest Wi-Fi', fridgeOrder: 2 }, { rowNum: 3, label: 'Guest Wi-Fi network', value: 'Net-1', fridge: 'Guest Wi-Fi', fridgeOrder: 1 }] }] }] }, [], '');
+  check('…by its order, not its place in the sheet or its label', W.wifi.ssid === 'Net-1' && W.wifi.pw === 'pw-2'); }
+check('the boxes are one fixed list, the same as the server’s', J(U.HH_FRIDGE_BOXES_) === J(['Address', 'Call', 'Nearby help', 'Shut-offs & safety', 'Guest Wi-Fi', 'Around the house'])
+  && /var HH_FRIDGE_BOXES_ = \['Address', 'Call', 'Nearby help', 'Shut-offs & safety', 'Guest Wi-Fi', 'Around the house'\];/.test(fs.readFileSync(path.join(ROOT, 'HouseholdInfo.js'), 'utf8')));
+check('another home’s own sheet (no box column): its lines boxed by their section’s name, else Around the house', (b => J(b.sections.map(x => x.subsections[0].rows[0].fridge)) === J(['Call', 'Around the house']))(U.hhBoxBySection_({ sections: [{ section: 'call', subsections: [{ rows: [{ label: 'Caretaker', value: 'x' }] }] }, { section: 'House rules', subsections: [{ rows: [{ label: 'Quiet', value: 'y' }] }] }] })));
+check('every entry in one format: the name in bold, the detail small under it, the phone on its own line', U.hhFridgeVal_('County General · 12 Main St · 555-0900') === '<b>County General</b><small>12 Main St</small><em class="ph">555-0900</em>'
+  && U.hhFridgeVal_('1-800-222-1222') === '<em class="ph">1-800-222-1222</em>' && U.hhFridgeVal_('Utility closet') === '<b>Utility closet</b>' && U.hhFridgeVal_('Pat Lee — (202) 555-0101') === '<b>Pat Lee</b><em class="ph">(202) 555-0101</em>');
+check('a value of several lines prints each line in that format', U.hhFridgeLines_('Trash Mon & Thu\nRecycling Wed · bins out after dark') === '<b>Trash Mon &amp; Thu</b><span class="br"></span><b>Recycling Wed</b><small>bins out after dark</small>');
 const html = U.hhFridgeHtml_(M, '2026-12-10');
-check('never a private value, a policy number or a health line (even with a matching label)', !/secret;pw|POL-2208|Penicillin|Dr\. Iris|Gate code 4411|Kids clinic/.test(html));
+check('…and no entry printed bigger than the rest', !/\.ln\.big/.test(U.HH_PRINT_CSS_) && !/class="ln[^"]*big/.test(html));
+check('never a private value, a policy number or a health line', !/secret;pw|POL-2208|Penicillin|Dr\. Iris|Gate code 4411|Kids clinic/.test(html));
 check('“Welcome to” the nickname; the address for 911; printed date', /Welcome to The Mews/.test(html) && /12 Elm Ct, Springfield/.test(html) && /Printed 2026-12-10/.test(html));
-check('an empty line keeps its slot but prints nothing visible (hidden, not removed)', (html.match(/class="ln gap"/g) || []).length === 8 && /\.ln\.gap\{visibility:hidden\}/.test(html));
-check('…and every box is a fixed size', /grid-template-rows:3\.0in 2\.9in 2\.05in/.test(html));
-check('without a nickname it says “Our home”', /🏡 Our home/.test(U.hhFridgeHtml_(U.hhFridgeModel_(DATA, '', ''), 'x')));
+{ const g = U.hhFridgeHtml_(U.hhFridgeModel_({ sections: [{ section: 'X', subsections: [{ subsection: '', rows: [{ rowNum: 2, label: 'Out-of-area contact', value: '', fridge: 'Call', fridgeOrder: 1 }] }] }] }, [], ''), 'x');
+  check('a line with a box but nothing in it keeps its slot and prints nothing visible', (g.match(/class="ln gap"/g) || []).length === 1 && /\.ln\.gap\{visibility:hidden\}/.test(g)); }
+check('Around the house runs in two columns; the boxes size to what’s in them', /<div class="box wide"><h2>Around the house<\/h2><div class="two">/.test(html) && /grid-auto-rows:auto/.test(html) && !/grid-template-rows:/.test(html));
+check('one page, always: the type steps down until it fits, and if it still can’t, the screen says so (not the printout)', /while\(pg\.scrollHeight>pg\.clientHeight\+1&&k>0\.76\)/.test(html) && /This doesn’t fit on one page/.test(html) && /@media print\{\.nofit\{display:none\}\}/.test(html) && !/<script>/.test(APP));
+check('without a nickname it says “Our home”', /🏡 Our home/.test(U.hhFridgeHtml_(U.hhFridgeModel_(DATA, [], ''), 'x')));
 check('the Wi-Fi join code escapes ; , : " and \\', U.hhWifiCode_({ ssid: 'Elm,Guest', pw: 'welcome:2027' }) === 'WIFI:T:WPA;S:Elm\\,Guest;P:welcome\\:2027;H:false;;' && U.hhWifiCode_({ ssid: 'Open' }) === 'WIFI:T:nopass;S:Open;P:;H:false;;');
 check('the QR is drawn on the device as an SVG', /^<svg[^>]+viewBox="0 0 \d+ \d+"/.test(U.hhQrSvg_('WIFI:T:WPA;S:x;P:y;H:false;;')) && /<rect x="\d+" y="\d+" width="1" height="1"\/>/.test(html));
-check('the signature changes when a line on the sheet changes', U.hhFridgeSig_(M) !== U.hhFridgeSig_(U.hhFridgeModel_(DATA, 'Trash Tue', 'The Mews')) && U.hhFridgeSig_(M) === U.hhFridgeSig_(U.hhFridgeModel_(DATA, trash, 'The Mews')));
+check('the signature changes when a line on the sheet changes, including a neighborhood one', U.hhFridgeSig_(M) !== U.hhFridgeSig_(U.hhFridgeModel_(DATA, [NB[0]], 'The Mews')) && U.hhFridgeSig_(M) === U.hhFridgeSig_(U.hhFridgeModel_(DATA, NB, 'The Mews')));
 
 console.log('\nthe full copy');
 const full = U.hhFullHtml_(DATA, '2026-12-10');
@@ -88,7 +98,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check(L + ': no out-of-date notice before anything is printed', !/out of date/.test(await txt()));
     await page.click('#hh .hh-print-fridge'); await page.waitForTimeout(400);
     const pr = await page.evaluate(() => window.__printed.slice(-1)[0] || '');
-    check(L + ': 🧲 Fridge sheet opens the print view: welcome, the trash line from Homes, the guest QR, no private value', /Welcome to The Mews/.test(pr) && /Trash Mon &amp; Thu · Recycling Wed/.test(pr) && /<svg/.test(pr) && !/secret;pw|Penicillin/.test(pr) && (await page.evaluate(() => window.__printCalls)) >= 1);
+    check(L + ': 🧲 Fridge sheet opens the print view: welcome, the neighborhood’s trash line in its box, the guest QR, no private value', /Welcome to The Mews/.test(pr) && /Trash Mon &amp; Thu<\/b><span class="br"><\/span><b>Recycling Wed/.test(pr) && /<svg/.test(pr) && !/secret;pw|Penicillin/.test(pr) && (await page.evaluate(() => window.__printCalls)) >= 1);
     await mount();
     check(L + ': after printing, still no notice (nothing changed)', !/out of date/.test(await txt()));
     await page.evaluate(() => { try { localStorage.setItem('vera_hh_fridge_sig', '["old"]'); } catch (e) {} });

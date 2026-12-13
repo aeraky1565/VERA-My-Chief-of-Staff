@@ -1,15 +1,29 @@
 // ============================================================
 // HouseholdInfo.js — Household cheat sheet
 // Sheet: HouseholdInfo | columns: Section, Subsection, Label, Value, Notes, LastUpdated,
-//                         Private, Emergency, Starred
+//                         Private, Emergency, Starred, Section, Section-Order
 // Private: Yes / No, or blank (blank = guessed from the label: IDs, account, policy and member
 //   numbers; the dashboard's hfGuidePrivate_). Emergency: Yes puts the line on the red 🚨 card (the
 //   field is `star`, which the guest page also reads). Starred: Yes puts it on the ⭐ Starred card,
 //   the lines you reach for most (the field is `fav`).
+// Section / Section-Order (J–K): the fridge-sheet box a line prints in (one of HH_FRIDGE_BOXES_; blank =
+//   not on the fridge sheet) and its place in that box. Nothing else decides what prints: no keywords.
 // ============================================================
 
-var HH_COLS_ = 9;
-var HH_HEADERS_ = ['Section', 'Subsection', 'Label', 'Value', 'Notes', 'LastUpdated', 'Private', 'Emergency', 'Starred'];
+var HH_COLS_ = 11;
+var HH_HEADERS_ = ['Section', 'Subsection', 'Label', 'Value', 'Notes', 'LastUpdated', 'Private', 'Emergency', 'Starred', 'Section', 'Section-Order'];
+// The fridge sheet's boxes, in page order. The dashboard keeps the same list (HH_FRIDGE_BOXES_ in docs/app.js).
+var HH_FRIDGE_BOXES_ = ['Address', 'Call', 'Nearby help', 'Shut-offs & safety', 'Guest Wi-Fi', 'Around the house'];
+
+/** Pure: a Section cell as one of the boxes, matched without case; '' when blank or not a box. */
+function hhBox_(v) {
+  var t = String(v == null ? '' : v).trim().toLowerCase();
+  for (var i = 0; i < HH_FRIDGE_BOXES_.length; i++) if (HH_FRIDGE_BOXES_[i].toLowerCase() === t) return HH_FRIDGE_BOXES_[i];
+  return '';
+}
+
+/** Pure: a Section-Order cell as a number (0 when blank). */
+function hhOrder_(v) { var n = Number(v); return isFinite(n) && n > 0 ? n : 0; }
 
 /** Pure: a Yes/No cell as true / false, blank as null (not set). */
 function hhFlag_(v) {
@@ -24,8 +38,30 @@ function hhFlag_(v) {
 /** Names the newer columns on a sheet made before they existed. */
 function hhEnsureCols_(sheet) {
   if (sheet.getMaxColumns() < HH_COLS_) sheet.insertColumnsAfter(sheet.getMaxColumns(), HH_COLS_ - sheet.getMaxColumns());
-  var head = sheet.getRange(1, 7, 1, 3).getValues()[0];
-  if (!String(head[0]).trim() || !String(head[1]).trim() || !String(head[2]).trim()) sheet.getRange(1, 7, 1, 3).setValues([['Private', 'Emergency', 'Starred']]);
+  var names = ['Private', 'Emergency', 'Starred', 'Section', 'Section-Order'];
+  var head = sheet.getRange(1, 7, 1, names.length).getValues()[0];
+  // Name only the blank ones: a header you set yourself stays as it is.
+  if (head.some(function(x) { return !String(x).trim(); })) sheet.getRange(1, 7, 1, names.length).setValues([head.map(function(x, i) { return String(x).trim() || names[i]; })]);
+}
+
+/**
+ * The fridge-sheet box and order sent from the dashboard: absent keeps what's there, '' clears it, and a
+ * box must be one of HH_FRIDGE_BOXES_. Returns { box, order } for the sheet, or { error }.
+ */
+function hhFridgeParams_(p, prevBox, prevOrder) {
+  var box = prevBox, order = prevOrder;
+  if (p.fridge !== undefined && p.fridge !== null) {
+    var t = String(p.fridge).trim();
+    if (t && !hhBox_(t)) return { error: 'The fridge sheet has no box called “' + t + '”.' };
+    box = hhBox_(t);
+  }
+  if (p.fridgeOrder !== undefined && p.fridgeOrder !== null) {
+    var n = String(p.fridgeOrder).trim();
+    if (n && !(Number(n) > 0 && Number(n) < 1000)) return { error: 'Order is a number, like 1 or 2.' };
+    order = n ? Number(n) : '';
+  }
+  if (!box) order = '';
+  return { box: box, order: order };
 }
 
 /** A flag param from the dashboard: 'true' / 'false', or absent (keep what's there). */
@@ -87,6 +123,8 @@ function getHouseholdInfoData_() {
       private:   hhFlag_(row[6]),
       star:      hhFlag_(row[7]) === true,
       fav:       hhFlag_(row[8]) === true,
+      fridge:    hhBox_(row[9]),
+      fridgeOrder: hhOrder_(row[10]),
     });
   });
 
@@ -125,10 +163,12 @@ function webUpdateHouseholdRow_(e) {
   if (rowNum > sheet.getLastRow()) return { ok: false, error: 'That line is gone; reload' };
 
   hhEnsureCols_(sheet);
-  const prev  = sheet.getRange(rowNum, 7, 1, 3).getValues()[0];
+  const prev  = sheet.getRange(rowNum, 7, 1, 5).getValues()[0];
+  const fr    = hhFridgeParams_(e.parameter, prev[3], prev[4]);
+  if (fr.error) return { ok: false, error: fr.error };
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   sheet.getRange(rowNum, 1, 1, HH_COLS_).setValues([[section, subsection, label, value, notes, today,
-    hhParam_(e.parameter.private, prev[0]), hhParam_(e.parameter.star, prev[1]), hhParam_(e.parameter.fav, prev[2])]]);
+    hhParam_(e.parameter.private, prev[0]), hhParam_(e.parameter.star, prev[1]), hhParam_(e.parameter.fav, prev[2]), fr.box, fr.order]]);
   return { ok: true };
 }
 
@@ -145,10 +185,12 @@ function webAddHouseholdRow_(e) {
   const sheet = ss.getSheetByName(TABS.HOUSEHOLD_INFO);
   if (!sheet) return { ok: false, error: 'HouseholdInfo sheet not found' };
 
+  const fr = hhFridgeParams_(e.parameter, '', '');
+  if (fr.error) return { ok: false, error: fr.error };
   hhEnsureCols_(sheet);
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   sheet.appendRow([section, subsection, label, value, notes, today,
-    hhParam_(e.parameter.private, ''), hhParam_(e.parameter.star, ''), hhParam_(e.parameter.fav, '')]);
+    hhParam_(e.parameter.private, ''), hhParam_(e.parameter.star, ''), hhParam_(e.parameter.fav, ''), fr.box, fr.order]);
   return { ok: true };
 }
 

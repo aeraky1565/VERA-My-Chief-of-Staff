@@ -21,7 +21,7 @@ function fnSrc(src, name) { const a = src.indexOf('function ' + name + '('); if 
 // ---- a fake HouseholdInfo sheet -----------------------------------------------------------------
 function fakeSheet(rows, maxCols) {
   const grid = rows.map(r => r.slice());
-  let cols = maxCols || 9;
+  let cols = maxCols || 11;
   const pad = r => { while (r.length < cols) r.push(''); return r; };
   grid.forEach(pad);
   const rng = (r, c, nr, nc) => ({
@@ -37,25 +37,34 @@ function ctx(sheet) {
     formatDateVal_: v => String(v == null ? '' : v), getSpreadsheet: () => ({ getSheetByName: () => sheet, insertSheet: () => sheet }) };
   vm.createContext(c); vm.runInContext(HH, c); return c;
 }
-const HEAD = ['Section', 'Subsection', 'Label', 'Value', 'Notes', 'LastUpdated', 'Private', 'Emergency', 'Starred'];
+const HEAD = ['Section', 'Subsection', 'Label', 'Value', 'Notes', 'LastUpdated', 'Private', 'Emergency', 'Starred', 'Section', 'Section-Order'];
 
 console.log('\nthe sheet: Private and Emergency');
 {
   const sh = fakeSheet([HEAD, ['Internet', '', 'Password', 'grey-otter', '', '2026-10-02', 'Yes', ''], ['Internet', '', 'Account number', '88123310', '', '2026-10-02', '', ''],
-    ['Emergency contacts', '', 'Call first', 'Rania · 555-0131', '', '2025-01-02', 'No', 'Yes'], ['Home base', '', 'Address', '412 Linden Ct', '', '2026-10-02', 'no', 'TRUE', 'Yes']]);
+    ['Emergency contacts', '', 'Call first', 'Rania · 555-0131', '', '2025-01-02', 'No', 'Yes'], ['Home base', '', 'Address', '412 Linden Ct', '', '2026-10-02', 'no', 'TRUE', 'Yes', 'address', '1']]);
   const c = ctx(sh);
   const d = c.getHouseholdInfoData_();
   const rows = {}; d.sections.forEach(s => s.subsections.forEach(ss => ss.rows.forEach(r => { rows[r.label] = r; })));
   check('Private reads as true / false, and blank as not set', rows.Password.private === true && rows['Call first'].private === false && rows['Account number'].private === null && rows.Address.private === false);
   check('Emergency reads as a star', rows['Call first'].star === true && rows.Address.star === true && rows.Password.star === false);
   check('Starred reads on its own, apart from Emergency', rows.Address.fav === true && rows['Call first'].fav === false && rows.Password.fav === false);
+  check('the fridge-sheet box and order read from J–K (any case); blank or not a box → none', rows.Address.fridge === 'Address' && rows.Address.fridgeOrder === 1 && rows.Password.fridge === '' && rows.Password.fridgeOrder === 0);
   check('each line keeps its own updated date', rows['Call first'].updated === '2025-01-02');
   c.webUpdateHouseholdRow_({ parameter: { rowNum: '3', section: 'Internet', label: 'Account number', value: '88123310', private: 'true', star: 'false' } });
   check('a save writes the switches as Yes / No', J(sh.grid[2].slice(6, 8)) === J(['Yes', 'No']), J(sh.grid[2]));
   c.webUpdateHouseholdRow_({ parameter: { rowNum: '2', section: 'Internet', label: 'Password', value: 'new-pass' } });
   check('…and a save that doesn’t send them keeps them', sh.grid[1][3] === 'new-pass' && sh.grid[1][6] === 'Yes');
   c.webAddHouseholdRow_({ parameter: { section: 'Shut-offs', label: 'Water', value: 'Basement', star: 'true', fav: 'true' } });
-  check('a new line takes its switches', J(sh.grid[5].slice(0, 9)) === J(['Shut-offs', '', 'Water', 'Basement', '', '2026-11-16', '', 'Yes', 'Yes']), J(sh.grid[5]));
+  check('a new line takes its switches', J(sh.grid[5].slice(0, 11)) === J(['Shut-offs', '', 'Water', 'Basement', '', '2026-11-16', '', 'Yes', 'Yes', '', '']), J(sh.grid[5]));
+  c.webUpdateHouseholdRow_({ parameter: { rowNum: '6', section: 'Shut-offs', label: 'Water', value: 'Basement', fridge: 'shut-offs & safety', fridgeOrder: '2' } });
+  check('a save puts a line in a fridge box, at its place', J(sh.grid[5].slice(9, 11)) === J(['Shut-offs & safety', 2]), J(sh.grid[5]));
+  c.webUpdateHouseholdRow_({ parameter: { rowNum: '6', section: 'Shut-offs', label: 'Water', value: 'Under the stairs' } });
+  check('…a save that doesn’t send them keeps them', J(sh.grid[5].slice(9, 11)) === J(['Shut-offs & safety', 2]) && sh.grid[5][3] === 'Under the stairs');
+  check('…a box that isn’t one is refused, and nothing is written', c.webUpdateHouseholdRow_({ parameter: { rowNum: '6', section: 'Shut-offs', label: 'Water', value: 'X', fridge: 'Pantry' } }).ok === false && sh.grid[5][3] === 'Under the stairs');
+  check('…and an order that isn’t a number too', c.webUpdateHouseholdRow_({ parameter: { rowNum: '6', section: 'Shut-offs', label: 'Water', value: 'X', fridgeOrder: 'first' } }).ok === false);
+  c.webUpdateHouseholdRow_({ parameter: { rowNum: '6', section: 'Shut-offs', label: 'Water', value: 'Under the stairs', fridge: '' } });
+  check('…clearing the box clears its order', J(sh.grid[5].slice(9, 11)) === J(['', '']));
   check('a line that has gone is refused, not written over', c.webUpdateHouseholdRow_({ parameter: { rowNum: '40', section: 'X', label: 'Y', value: 'Z' } }).ok === false);
   const r = c.webHouseholdSectionChecked_({ parameter: { section: 'Internet' } });
   check('Still right ✓ stamps today on that section only', r.ok && r.lines === 2 && sh.grid[1][5] === '2026-11-16' && sh.grid[2][5] === '2026-11-16' && sh.grid[3][5] === '2025-01-02');
@@ -64,7 +73,7 @@ console.log('\nthe sheet: Private and Emergency');
   const c2 = ctx(old);
   check('a sheet made before the columns still reads', c2.getHouseholdInfoData_().sections[0].subsections[0].rows[0].private === null);
   c2.webUpdateHouseholdRow_({ parameter: { rowNum: '2', section: 'Internet', label: 'Network', value: 'Maple', private: 'false' } });
-  check('…and the first save adds and names them', old.getMaxColumns() === 9 && J(old.grid[0].slice(6, 9)) === J(['Private', 'Emergency', 'Starred']) && old.grid[1][6] === 'No');
+  check('…and the first save adds and names them', old.getMaxColumns() === 11 && J(old.grid[0].slice(6, 11)) === J(['Private', 'Emergency', 'Starred', 'Section', 'Section-Order']) && old.grid[1][6] === 'No');
   check('the route is wired', /case 'household_section_checked':\s*return jsonOut_\(webHouseholdSectionChecked_\(e\)\)/.test(WEB));
 }
 
@@ -94,7 +103,7 @@ const DATA = { sections: [
   { section: 'Emergency contacts', lastUpdated: '2025-01-02', subsections: [{ subsection: '', rows: [{ rowNum: 4, label: 'Call first', value: 'Rania · 555-0131', star: true, private: false }] }] },
   { section: 'Internet', lastUpdated: '2026-10-02', subsections: [{ subsection: '', rows: [{ rowNum: 2, label: 'Network', value: 'MapleHouse-5G' }, { rowNum: 3, label: 'Password', value: 'grey-otter-1984', private: true }] }] },
   { section: 'Insurance', lastUpdated: '2024-03-01', subsections: [{ subsection: 'Auto', rows: [{ rowNum: 6, label: 'Provider', value: 'Harbor Mutual' }, { rowNum: 7, label: 'Policy number', value: 'POL-2208' }] }] },
-  { section: 'Shut-offs', lastUpdated: '2026-06-14', subsections: [{ subsection: '', rows: [{ rowNum: 9, label: 'Water', value: 'Basement, left of the heater', notes: 'red handle', star: true }] }] }] };
+  { section: 'Shut-offs', lastUpdated: '2026-06-14', subsections: [{ subsection: '', rows: [{ rowNum: 9, label: 'Water', value: 'Basement, left of the heater', notes: 'red handle', star: true, fridge: 'Shut-offs & safety', fridgeOrder: 1 }] }] }] };
 check('the emergency card is every ⭐ line, in sheet order', J(U.hhStarred_(DATA).map(r => r.rowNum)) === J([4, 9]));
 check('search finds labels, values, notes and section names', J(U.hhFilter_(DATA, 'maple').map(s => s.section)) === J(['Internet']) && U.hhFilter_(DATA, 'red handle').length === 1 && U.hhFilter_(DATA, 'insurance')[0].subsections[0].rows.length === 2);
 check('…but never a private value', U.hhFilter_(DATA, 'otter').length === 0);
@@ -128,6 +137,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     const txt = await page.$eval('#hh', n => n.innerText);
     check('the emergency card: a tile per Emergency line, its number to tap', /🚨 In an emergency/.test(txt) && (await page.$$('#hh .hh-em .hh-etile')).length === 2 && (await page.$eval('#hh .hh-em .hh-tel', n => n.getAttribute('href'))) === 'tel:5550131');
     check('Starred: its own card, empty until a line is starred', /⭐ Starred/.test(txt) && !!(await page.$('#hh .hh-favs-empty')));
+    check('a line on the fridge sheet says which box and where', (await page.$eval('#hh .hh-line[data-row="9"] .hh-frchip', n => n.innerText).catch(() => '')) === '🧲 Shut-offs & safety · 1' && !(await page.$('#hh .hh-line[data-row="2"] .hh-frchip')));
     check('the section chips, with how many lines each', /Internet\s*2/.test(await page.$eval('#hh .hh-toc', n => n.innerText)));
     check('a private value is masked; the Show button reveals it', /••••1984/.test(txt) && !/grey-otter/.test(txt));
     await page.click('#hh .hh-sec .hh-line[data-row="3"] .hh-reveal'); await page.waitForTimeout(60);
@@ -154,9 +164,11 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     // the edit sheet
     await page.click('#hh .hh-sec .hh-line[data-row="7"] .hh-line-main'); await page.waitForTimeout(80);
     check('tapping a line opens its edit sheet, Private already on for a policy number', !!(await page.$('#hh .hh-sheet')) && (await page.$eval('#hh .hh-tog-private', n => n.checked)) === true && (await page.$eval('#hh .hh-tog-star', n => n.checked)) === false && (await page.$eval('#hh .hh-tog-fav', n => n.checked)) === false);
+    check('the editor: not on the fridge sheet until a box is picked; then its order', (await page.$eval('#hh .hh-in-fridge', n => n.value)) === '' && !(await page.$('#hh .hh-in-fridgeOrder')) && JSON.stringify(await page.$$eval('#hh .hh-in-fridge option', ns => ns.map(n => n.value))) === JSON.stringify(['', 'Address', 'Call', 'Nearby help', 'Shut-offs & safety', 'Guest Wi-Fi', 'Around the house']));
+    await page.selectOption('#hh .hh-in-fridge', 'Around the house'); await page.fill('#hh .hh-in-fridgeOrder', '3');
     await page.click('#hh .hh-tog-star'); await page.click('#hh .hh-tog-fav'); await page.click('#hh .hh-tog-private'); await page.click('#hh .hh-save'); await page.waitForTimeout(100);
     const up = (await page.evaluate(() => window.__calls)).filter(q => q.action === 'update_household_row').pop() || {};
-    check('Save sends the line and both switches', up.rowNum === 7 && up.label === 'Policy number' && up.star === 'true' && up.fav === 'true' && up.private === 'false' && up.section === 'Insurance' && up.subsection === 'Auto', JSON.stringify(up));
+    check('Save sends the line and both switches', up.rowNum === 7 && up.label === 'Policy number' && up.star === 'true' && up.fav === 'true' && up.private === 'false' && up.fridge === 'Around the house' && up.fridgeOrder === '3' && up.section === 'Insurance' && up.subsection === 'Auto', JSON.stringify(up));
     check('…and closes the sheet', !(await page.$('#hh .hh-sheet')));
     await page.click('#hh .hh-miss-add[aria-label="Add Gas shut-off"]'); await page.waitForTimeout(60);
     check('a suggestion opens a new line, filled in', (await page.$eval('#hh .hh-in-label', n => n.value)) === 'Gas shut-off' && (await page.$eval('#hh .hh-in-section', n => n.value)) === 'Shut-offs');

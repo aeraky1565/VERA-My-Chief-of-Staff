@@ -6422,7 +6422,9 @@ function HomesView(props){var h=React.createElement,C=EYC;
   var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _f=React.useState(null),form=_f[0],setForm=_f[1];
   var _tr=React.useState(null),tf=_tr[0],setTf=_tr[1];var _p=React.useState(null),pick=_p[0],setPick=_p[1];
   var _sh=React.useState(null),sheet=_sh[0],setSheet=_sh[1];var _mv=React.useState(''),moveDate=_mv[0],setMoveDate=_mv[1];
-  var loadSheet=function(id){setSheet({loading:true,home:id});apiGet(props.apiUrl,props.apiToken,{action:'home_sheet',home:id}).then(function(r){setSheet(Object.assign({home:id},r||{},{rows:((r&&r.rows&&r.rows.length?r.rows:(r&&r.template))||[]).map(function(x){return Object.assign({},x);}),dirty:false}));}).catch(function(e){setSheet({home:id,ok:false,error:e.message});});};
+  var loadSheet=function(id){setSheet({loading:true,home:id});apiGet(props.apiUrl,props.apiToken,{action:'home_sheet',home:id}).then(function(r){setSheet(Object.assign({home:id},r||{},{rows:((r&&r.rows&&r.rows.length?r.rows:(r&&r.template))||[]).map(function(x){return Object.assign({},x);}),dirty:false}));
+    // The main residence's sheet IS the Household cheat sheet: print from the very same lines, so both give one document.
+    if(r&&r.main)apiGet(props.apiUrl,props.apiToken,{action:'get_household_info'}).then(function(x){setSheet(function(p){return p&&p.home===id?Object.assign({},p,{hh:x||{sections:[]}}):p;});}).catch(function(){});}).catch(function(e){setSheet({home:id,ok:false,error:e.message});});};
   var load=function(){return apiGet(props.apiUrl,props.apiToken,{action:'homes'}).then(function(r){setD(r||{ok:false});}).catch(function(e){setD({ok:false,error:e.message});});};
   React.useEffect(function(){if(props.apiUrl&&props.apiToken)load();},[props.apiUrl,props.apiToken]);
   var flash=function(t){setMsg(t);setTimeout(function(){setMsg('');},5000);};
@@ -6494,11 +6496,13 @@ function HomesView(props){var h=React.createElement,C=EYC;
     if(tab==='sheet'){var S=sheet&&sheet.home===hm.id?sheet:null;
       var setRows=function(rows){setSheet(Object.assign({},S,{rows:rows,dirty:true}));};
       var secNames=S&&S.rows?S.rows.reduce(function(a,r){if(a.indexOf(r.section)===-1)a.push(r.section);return a;},[]):[];
-      var canPrint=typeof hhFridgeHtml_==='function'&&S&&S.rows&&S.rows.length;
+      var canPrint=typeof hhFridgeHtml_==='function'&&S&&S.rows&&S.rows.length&&(!S.main||!!S.hh);
+      var printData=S&&S.main&&S.hh?S.hh:null;
       var shape=S&&S.rows?{sections:secNames.map(function(sn){return {section:sn,subsections:[{subsection:'',rows:S.rows.filter(function(r){return r.section===sn&&String(r.value||'').trim();}).map(function(r,i){return Object.assign({rowNum:sn+i},r);})}]};})}:{sections:[]};
       body=[head,!S||S.loading?h('span',{key:'l',style:{fontSize:13,color:C.mute}},'Reading the cheat sheet…'):S.ok===false?h('span',{key:'e',style:{fontSize:13,color:C.bad}},S.error):
-        card('hm-sheet',[title('📋 '+hm.name+' cheat sheet',canPrint?h('span',{style:{display:'flex',gap:6,flexWrap:'wrap'}},h('button',{type:'button',className:'hm-sheet-fridge',onClick:function(){hhOpenPrint_(hhFridgeHtml_(hhFridgeModel_(shape,hhTrashLine_({homes:[Object.assign({},hm,{kind:'main'})]}),hm.nickname,hm.nbCheat),hmToday2_()),flash);},style:Object.assign(btn(false),{minHeight:36})},'🧲 Fridge sheet'),
-            h('button',{type:'button',className:'hm-sheet-full',onClick:function(){if(window.confirm('The full copy shows every number, private ones included. Print it?'))hhOpenPrint_(hhFullHtml_(shape,hmToday2_()),flash);},style:Object.assign(btn(false),{minHeight:36})},'📄 Full')):null),
+        card('hm-sheet',[title('📋 '+hm.name+' cheat sheet',canPrint?h('span',{style:{display:'flex',gap:6,flexWrap:'wrap'}},h('button',{type:'button',className:'hm-sheet-fridge',onClick:function(){var fm=printData?hhFridgeModel_(printData,hm.nbCheat,hm.nickname):hhFridgeModel_(hhBoxBySection_(shape),hm.nbCheat,hm.nickname);
+              if(hhOpenPrint_(hhFridgeHtml_(fm,hmToday2_()),flash)&&printData&&typeof HH_FRIDGE_SIG_==='string'){try{localStorage.setItem(HH_FRIDGE_SIG_,hhFridgeSig_(fm));}catch(e){}}},style:Object.assign(btn(false),{minHeight:36})},'🧲 Fridge sheet'),
+            h('button',{type:'button',className:'hm-sheet-full',onClick:function(){if(window.confirm('The full copy shows every number, private ones included. Print it?'))hhOpenPrint_(hhFullHtml_(printData||shape,hmToday2_()),flash);},style:Object.assign(btn(false),{minHeight:36})},'📄 Full')):null),
           S.main?h('span',{key:'m',className:'hm-sheet-main',style:{fontSize:13,color:C.soft}},'This is the home part of your Household cheat sheet: edit it there, it’s the same lines. When another home becomes the main residence, the Household cheat sheet shows that home’s lines instead, and these stay with '+hm.name+'.')
             :h('span',{key:'t',className:'hm-sheet-note',style:{fontSize:13,color:C.soft}},S.started?'Its own sheet: a line left empty prints as blank space.':'Started from the '+(HM_KIND_[hm.kind]||HM_KIND_.second)[0].toLowerCase()+' template: fill in what you know and Save. Empty lines print as blank space.'),
           secNames.map(function(sn){return h('div',{key:sn,className:'hm-sheet-sec',style:{display:'flex',flexDirection:'column',gap:4,borderTop:'1px solid '+C.line,paddingTop:8}},h('b',{style:{fontSize:14}},sn),

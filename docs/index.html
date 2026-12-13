@@ -1586,6 +1586,10 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
     .hh-block-line { font: inherit; font-size: 12.5px; color: #aab6d6; background: none; border: 0; padding: 2px 0; text-align: left; cursor: pointer; min-height: 26px; }
     .hh-block-line:hover { color: #e8eaf6; text-decoration: underline; }
     .hh-suggest { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; background: none; border: 0; padding: 0; }
+    .hh-frchip { display: block; width: fit-content; margin-top: 3px; font-size: 10.5px; font-weight: 600; color: #d4b35a; background: rgba(212,179,90,.12); border-radius: 6px; padding: 1px 6px; }
+    .hh-fr { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+    .hh-fr .hh-fld { flex: 1 1 200px; }
+    .hh-fr .hh-fr-order { flex: 0 0 110px; }
     .hh-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid #1c2a48; padding-top: 12px; }
     /* Home Front › Warranties & Service */
     .hs { display: flex; flex-direction: column; gap: 10px; }
@@ -16306,7 +16310,7 @@ function NeighborhoodsView(props){var h=React.createElement,C=EYC;
   var list=d.neighborhoods||[],ng=list.filter(function(x){return x.id===cur;})[0];
   var nm=function(x){return x.nickname?x.nickname+' · '+x.name:x.name;};
   var save=function(x,details,extra,done){post(Object.assign({action:'ng_save',id:x.id,name:x.name,nickname:x.nickname,area:x.area,hoaName:x.hoaName,hoaContact:x.hoaContact,hoaWebsite:x.hoaWebsite,scanPages:x.scanPages,notes:x.notes,
-    details:details.map(function(r){return {section:r.section,label:r.label,value:r.value,cheat:!!r.cheat,private:!!r.private,date:r.date||'',starts:r.starts||'',link:r.link||''};})},extra||{}),done);};
+    details:details.map(function(r){return {section:r.section,label:r.label,value:r.value,cheat:!!r.cheat,private:!!r.private,date:r.date||'',starts:r.starts||'',link:r.link||'',fridge:r.fridge||'',fridgeOrder:r.fridge?(r.fridgeOrder||''):''};})},extra||{}),done);};
   // ---- the list ----
   if(!ng&&cur!=='new'){
     return h('div',{className:'ng-tab',style:{display:'flex',flexDirection:'column',gap:14,color:C.txt}},msg?h('div',{role:'status',className:'ng-msg',style:{fontSize:13,color:C.ok}},msg):null,
@@ -16331,7 +16335,7 @@ function NeighborhoodsView(props){var h=React.createElement,C=EYC;
     return card('ng-sec ng-sec-'+sec.replace(/ /g,''),[title(NG_SEC_ICON_[sec]+' '+sec,sec==='Numbers'||sec==='Parking'?h('span',{style:{fontSize:12,color:C.mute}},'📋 = on the fridge sheet'):null),
       mine.map(function(p){var r=p[0],i=p[1];
         if(!editing){var b=[r.section==='Alerts'?(/^(off|no)$/i.test(r.value)?'off':'on'+(r.link?' · '+r.link:'')):r.private?'••••'+String(r.value).slice(-4):r.value,r.section==='Passes'&&r.date?'due '+r.date+(r.starts?' · come '+r.starts:''):'',r.person?[r.person.phone,r.person.email].filter(Boolean).join(' · '):''].filter(Boolean).join(' · ');
-          return line(i,(r.cheat?'📋 ':'')+r.label,b,r.section!=='Alerts'&&r.link&&/^https?:/.test(r.link)?h('a',{href:r.link,target:'_blank',rel:'noopener',className:'ng-doc',style:Object.assign(btn(false),{minHeight:36,display:'inline-flex',alignItems:'center',textDecoration:'none'})},'Open ↗'):null);}
+          return line(i,(r.fridge?'📋 ':'')+r.label,b,r.section!=='Alerts'&&r.link&&/^https?:/.test(r.link)?h('a',{href:r.link,target:'_blank',rel:'noopener',className:'ng-doc',style:Object.assign(btn(false),{minHeight:36,display:'inline-flex',alignItems:'center',textDecoration:'none'})},'Open ↗'):null);}
         var set=function(k,v){var rs=rows.slice();rs[i]=Object.assign({},r);rs[i][k]=v;setRows(rs);};
         return h('div',{key:i,className:'ng-edit-line',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))',gap:6,padding:'6px 0',borderTop:'1px solid '+C.line}},
           inp('Label',r.label,function(v){set('label',v);}),sec==='Neighbors'?h('label',{style:{display:'flex',flexDirection:'column',gap:3,fontSize:12,color:C.mute}},'Person',h('select',{'aria-label':'Person',value:r.link||'',onChange:function(ev){set('link',ev.target.value);},style:{minHeight:40,borderRadius:8,border:'1px solid '+C.br,background:C.deep,color:C.txt}},h('option',{value:''},'Pick from People…'),(d.book||[]).map(function(pp){return h('option',{key:pp.id,value:pp.id},pp.name);})))
@@ -16339,7 +16343,9 @@ function NeighborhoodsView(props){var h=React.createElement,C=EYC;
           sec==='Passes'?inp('Due each year (MM-DD)',r.date,function(v){set('date',v);},{placeholder:'05-30'}):null,sec==='Passes'?inp('Come each year (MM-DD)',r.starts,function(v){set('starts',v);},{placeholder:'02-01'}):null,
           sec==='Documents'?inp('Link',r.link,function(v){set('link',v);},{placeholder:'https://'}):null,
           sec==='Alerts'&&!/weather/i.test(r.label)?inp(/hauler/i.test(r.label)?'Its alerts page':'Who sends them',r.link,function(v){set('link',v);},{placeholder:/hauler/i.test(r.label)?'https://':'alerts@county.gov'}):null,
-          h('div',{style:{display:'flex',gap:6,alignItems:'flex-end',flexWrap:'wrap'}},sec==='Numbers'||sec==='Parking'||sec==='Rules'?h('button',{type:'button',className:'ng-cheat','aria-pressed':r.cheat?'true':'false',onClick:function(){set('cheat',!r.cheat);},style:Object.assign(btn(false),{minHeight:40,borderColor:r.cheat?C.gold:C.br})},'📋'):null,
+          h('div',{style:{display:'flex',gap:6,alignItems:'flex-end',flexWrap:'wrap'}},sec!=='Alerts'?h('label',{style:{display:'flex',flexDirection:'column',gap:3,fontSize:12,color:C.mute}},'📋 Fridge sheet',h('select',{className:'ng-fridge','aria-label':'Fridge sheet box for '+(r.label||'this line'),value:r.fridge||'',onChange:function(ev){set('fridge',ev.target.value);},
+              style:{minHeight:40,borderRadius:8,border:'1px solid '+(r.fridge?C.gold:C.br),background:C.deep,color:C.txt,padding:'0 6px',fontSize:13}},[h('option',{key:'',value:''},'Not on it')].concat(HH_FRIDGE_BOXES_.map(function(b){return h('option',{key:b,value:b},b);})))):null,
+            sec!=='Alerts'&&r.fridge?inp('Order',r.fridgeOrder,function(v){set('fridgeOrder',v.replace(/[^0-9]/g,''));},{className:'ng-fridge-order',inputMode:'numeric',style:{width:70,minHeight:40,borderRadius:8,border:'1px solid '+C.br,background:C.deep,color:C.txt,padding:'0 8px',fontSize:14,boxSizing:'border-box'}}):null,
             h('button',{type:'button','aria-label':'Remove '+r.label,onClick:function(){setRows(rows.filter(function(_,j){return j!==i;}));},style:Object.assign(btn(false),{minHeight:40})},'×')));}),
       editing&&sec==='Alerts'?h('div',{key:'ak',style:{display:'flex',gap:6,flexWrap:'wrap'}},Object.keys(NG_ALERT_HINT_).filter(function(k){return !mine.some(function(p){return p[0].label===k;});}).map(function(k){return h('button',{key:k,type:'button',className:'ng-alert-add',onClick:function(){setRows(rows.concat([{section:'Alerts',label:k,value:'on',cheat:false,private:false,date:'',starts:'',link:''}]));},style:Object.assign(btn(false),{minHeight:36})},'＋ '+k);})):null,
       !editing&&sec==='Alerts'?h('span',{key:'an',style:{fontSize:12,color:C.mute}},x.here?'Where you live: in the morning email; urgent ones go to #vera-act-now.':'Elsewhere: the morning email only for what you’d act on and anything urgent; urgent ones also go to #vera-act-now.'):null,
@@ -16576,13 +16582,13 @@ function hhSlug_(s){return 'hh-sec-'+String(s||'').toLowerCase().replace(/[^a-z0
 function HouseholdLine({r,revealed,onReveal,onCopy,copied,onOpen,onFav,today,withSub}){var h=React.createElement;var priv=hhIsPrivate_(r),show=!priv||revealed;var when=show?hhDateIn_(r.value,today):'';
   return h('div',{className:'hh-line','data-row':r.rowNum},
     h('button',{type:'button',className:'hh-line-main',onClick:function(){onOpen(r);},'aria-label':'Edit '+r.label},
-      h('span',{className:'hh-k'},r.label+(withSub&&r.subsection?' · '+r.subsection:'')),
+      h('span',{className:'hh-k'},r.label+(withSub&&r.subsection?' · '+r.subsection:''),r.fridge&&h('span',{className:'hh-frchip',title:'On the fridge sheet'},'🧲 '+r.fridge+(r.fridgeOrder?' · '+r.fridgeOrder:''))),
       h('span',{className:'hh-v'+(priv&&!show?' hh-masked':'')},show?r.value:hfGuideMask_(r.value),when&&h('span',{className:'hh-when'},when),r.notes&&h('small',null,r.notes))),
     h('span',{className:'hh-acts'},priv&&h('button',{type:'button',className:'hh-reveal',onClick:function(){onReveal(r);},'aria-label':show?'Hide':'Show',title:show?'Hide':'Show'},show?'🙈':'👁'),
       h('button',{type:'button',className:'hh-copy',onClick:function(){onCopy(r);},'aria-label':'Copy '+r.label,title:'Copy'},copied?'✓':'⧉'),
       onFav&&h('button',{type:'button',className:'hh-fav'+(r.fav?' on':''),'aria-pressed':r.fav?'true':'false',onClick:function(){onFav(r);},'aria-label':(r.fav?'Unstar ':'Star ')+r.label,title:r.fav?'Starred':'Star'},r.fav?'★':'☆')));}
 function HouseholdEdit({initial,sections,busy,onSave,onDelete,onClose}){var h=React.createElement;
-  var _f=React.useState(Object.assign({section:'',subsection:'',label:'',value:'',notes:'',star:false,fav:false},initial,{private:hhIsPrivate_(initial)})),f=_f[0],setF=_f[1];
+  var _f=React.useState(Object.assign({section:'',subsection:'',label:'',value:'',notes:'',star:false,fav:false,fridge:'',fridgeOrder:''},initial,{private:hhIsPrivate_(initial)})),f=_f[0],setF=_f[1];
   var set=function(k,v){setF(function(p){var n=Object.assign({},p);n[k]=v;return n;});};var ok=f.section.trim()&&f.label.trim()&&String(f.value).trim();
   var fld=function(k,label,ph,list){return h('label',{className:'hh-fld'},h('span',null,label),h('input',{className:'hh-in hh-in-'+k,value:f[k]||'',placeholder:ph||'',list:list,onChange:function(e){set(k,e.target.value);}}));};
   var tog=function(k,label){return h('label',{className:'hh-tog'},h('input',{type:'checkbox',className:'hh-tog-'+k,checked:!!f[k],onChange:function(e){set(k,e.target.checked);}}),label);};
@@ -16590,7 +16596,10 @@ function HouseholdEdit({initial,sections,busy,onSave,onDelete,onClose}){var h=Re
     h('div',{className:'hh-sheet-h'},h('b',null,initial.rowNum?'Edit: '+initial.label:'Add a line'),initial.updated&&h('span',{className:'hh-dim'},'Updated '+String(initial.updated).slice(0,10))),
     h('datalist',{id:'hh-secs'},(sections||[]).map(function(s){return h('option',{key:s,value:s});})),
     fld('section','Section','e.g. Internet','hh-secs'),fld('subsection','Subsection (optional)','e.g. Health – Ahmed'),fld('label','Label','e.g. Password'),fld('value','Value',''),fld('notes','Note (optional)',''),
-    tog('star','🚨 In an emergency: on the red card and the fridge sheet'),tog('fav','⭐ Starred: one of the lines you reach for most'),tog('private','Private: hidden until tapped, and masked in a sitter guide unless you include private lines'),
+    h('div',{className:'hh-fr'},h('label',{className:'hh-fld'},h('span',null,'🧲 Fridge sheet box'),h('select',{className:'hh-in hh-in-fridge',value:f.fridge||'',onChange:function(e){set('fridge',e.target.value);}},
+        [h('option',{key:'',value:''},'Not on the fridge sheet')].concat(HH_FRIDGE_BOXES_.map(function(b){return h('option',{key:b,value:b},b);})))),
+      f.fridge?h('label',{className:'hh-fld hh-fr-order'},h('span',null,'Order in the box'),h('input',{className:'hh-in hh-in-fridgeOrder',inputMode:'numeric',value:f.fridgeOrder||'',placeholder:'1',onChange:function(e){set('fridgeOrder',e.target.value.replace(/[^0-9]/g,''));}})):null),
+    tog('star','🚨 In an emergency: on the red card'),tog('fav','⭐ Starred: one of the lines you reach for most'),tog('private','Private: hidden until tapped, and masked in a sitter guide unless you include private lines'),
     h('div',{className:'hh-sheet-a'},h('button',{type:'button',className:'btn btn-primary hh-save',disabled:busy||!ok,onClick:function(){onSave(f);}},busy?'Saving…':'Save'),
       h('button',{type:'button',className:'btn hh-cancel',onClick:onClose},'Cancel'),initial.rowNum&&h('button',{type:'button',className:'btn hh-del',disabled:busy,onClick:function(){onDelete(initial);}},'Delete line'))));}
 // ---- Cheat sheet print views (#271 part 2) ----
@@ -16598,11 +16607,6 @@ function HouseholdEdit({initial,sections,busy,onSave,onDelete,onClose}){var h=Re
 // the kitchen (no private values, no member/account/policy numbers, no health details: five fixed boxes, the
 // guest Wi-Fi as a big QR) and the 📄 full copy (every section and line, every number shown, after "I
 // understand"). Empty lines print nothing, not even the label, and keep their slot, so the layout never moves.
-var HH_FRIDGE_={
-  call:[['Emergency contact',/^(emergency contact|name)$/i,/emergenc/i,'big'],['Landlord',/landlord/i],['After hours',/after.?hours/i],['Roadside',/roadside|^aaa$|tow service/i]],
-  near:[['Nearest ER',/nearest er|emergency room|^er$|hospital/i],['Urgent care',/urgent care/i],['Poison Control',/poison/i,null,'big'],['Police, non-emergency',/police/i]],
-  shut:[['Water',/water.*(shut|valve)|shut.?off.*water/i],['Electrical panel',/breaker|electrical panel|fuse/i],['Gas',/gas.*(shut|valve)|shut.?off.*gas/i],['Fire extinguisher',/extinguisher/i],['First-aid kit',/first.?aid/i]],
-  house:[['Trash & recycling',/trash|recycl|garbage/i],['Spare key',/spare key/i],['Detectors',/smoke|co detector|carbon monoxide/i],['Towed car?',/tow(ed|ing)/i]]};
 var HH_BLOCKS_={kids:{name:'👶 Kids',section:'Kids',lines:['Name & birthday','Pediatrician','After-hours line','Allergies & medications','School or daycare pickup','Bedtime']},
   pets:{name:'🐾 Pets',section:'Pets',lines:['Vet','Emergency vet','Food','Medications','Microchip number']},
   sitter:{name:'🧑‍🍼 Sitter notes',section:'Sitter notes',lines:['Who to call first','House rules','Where things are','Alarm code','Door code','What’s okay']}};
@@ -16610,15 +16614,22 @@ var HH_FRIDGE_SIG_='vera_hh_fridge_sig';
 // Pure: every line of the cheat sheet, flat, with its section and subsection.
 function hhRows_(data){var out=[];((data&&data.sections)||[]).forEach(function(s){(s.subsections||[]).forEach(function(ss){(ss.rows||[]).forEach(function(r){out.push(Object.assign({section:s.section,subsection:ss.subsection||''},r));});});});return out;}
 // Pure: the first non-private line whose label (or, failing that, section) matches. Health lines never print on the fridge.
-function hhFind_(rows,re,secRe){var ok=function(r){return !hhIsPrivate_(r)&&!/medical|health|allerg|medication|doctor|insurance/i.test(r.section+' '+r.subsection);};
-  return rows.filter(function(r){return ok(r)&&re.test(r.label);})[0]||(secRe?rows.filter(function(r){return ok(r)&&secRe.test(r.section);})[0]:null)||null;}
-// Pure: what the fridge sheet shows → {address, nick, boxes:{call,near,shut,house}: [[label,value,size]], wifi:{ssid,pw,hidden}|null}. trashLine: from Homes, when set.
-function hhFridgeModel_(data,trashLine,nick,extra){var rows=hhRows_(data).concat(extra||[]),box={};
-  Object.keys(HH_FRIDGE_).forEach(function(k){box[k]=HH_FRIDGE_[k].map(function(d){var r=hhFind_(rows,d[1],d[2]||null),v=r?String(r.value):'';
-    if(!v&&d[0]==='Poison Control')v='1-800-222-1222';if(d[0]==='Trash & recycling'&&trashLine)v=trashLine;return [d[0],v,d[3]||''];});});
-  var addr=rows.filter(function(r){return /^(home )?address$/i.test(r.label)&&!hhIsPrivate_(r);})[0];
-  var gs=rows.filter(function(r){return /^(?!.*password).*guest.*(network|wi-?fi|ssid)/i.test(r.label);})[0],gp=rows.filter(function(r){return /guest.*password/i.test(r.label);})[0];
-  return {address:addr?String(addr.value):'',nick:nick||'',boxes:box,wifi:gs?{ssid:String(gs.value),pw:gp?String(gp.value):'',hidden:false}:null};}
+// The fridge sheet's boxes, in page order: the same list as HouseholdInfo.js. A line prints only when its Section
+// (HouseholdInfo J, Neighborhood Details K) names one of these; Section-Order places it. Nothing is matched by keyword.
+var HH_FRIDGE_BOXES_=['Address','Call','Nearby help','Shut-offs & safety','Guest Wi-Fi','Around the house'];
+var HH_FRIDGE_KEYS_={'Call':'call','Nearby help':'near','Shut-offs & safety':'shut','Around the house':'house'};
+// Pure: what the fridge sheet shows → {address, nick, boxes:{call,near,shut,house}: [[label,value]], wifi:{ssid,pw,hidden}|null}.
+// From the Household lines and the main residence's neighborhood lines (nb), each with its box (fridge) and place (fridgeOrder).
+// In a box: by Section-Order (blank last), then Household before the neighborhood, then sheet order. A private line never
+// prints, except in Guest Wi-Fi, which is there to print the guest password: its first line is the network, the second the password.
+function hhFridgeModel_(data,nb,nick){var rows=hhRows_(data).map(function(r,i){return Object.assign({},r,{src:0,at:i});}).concat((nb||[]).map(function(r,i){return Object.assign({},r,{src:1,at:i});}));
+  var inBox=function(b){return rows.filter(function(r){return r.fridge===b&&(b==='Guest Wi-Fi'||!hhIsPrivate_(r));}).sort(function(x,y){return ((x.fridgeOrder||1e6)-(y.fridgeOrder||1e6))||(x.src-y.src)||(x.at-y.at);});};
+  var box={};Object.keys(HH_FRIDGE_KEYS_).forEach(function(b){box[HH_FRIDGE_KEYS_[b]]=inBox(b).map(function(r){return [String(r.label||''),String(r.value==null?'':r.value).trim()];});});
+  var addr=inBox('Address')[0],wf=inBox('Guest Wi-Fi');
+  return {address:addr?String(addr.value||''):'',nick:nick||'',boxes:box,wifi:wf[0]&&String(wf[0].value||'').trim()?{ssid:String(wf[0].value).trim(),pw:wf[1]?String(wf[1].value||'').trim():'',hidden:false}:null};}
+// Pure: another home's own cheat sheet (Home Details has no box column) → its lines boxed by their section's name, else Around the house.
+function hhBoxBySection_(shape){var box=function(sec){var t=String(sec||'').toLowerCase();return HH_FRIDGE_BOXES_.filter(function(b){return b.toLowerCase()===t;})[0]||'Around the house';};
+  return {sections:((shape&&shape.sections)||[]).map(function(s){return Object.assign({},s,{subsections:(s.subsections||[]).map(function(ss){return Object.assign({},ss,{rows:(ss.rows||[]).map(function(r,i){return Object.assign({},r,{fridge:box(s.section),fridgeOrder:i+1});})});})});})};}
 // Pure: the standard Wi-Fi join code, with \ ; , : " escaped.
 function hhWifiCode_(w){var e=function(x){return String(x||'').replace(/([\\;,:"])/g,'\\$1');};return 'WIFI:T:'+(w.pw?'WPA':'nopass')+';S:'+e(w.ssid)+';P:'+e(w.pw)+';H:'+(w.hidden?'true':'false')+';;';}
 // Pure: a QR code as an SVG string (qrcode-generator, already in the page).
@@ -16628,21 +16639,31 @@ function hhEsc_(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</
 // Pure: a model's signature, to tell when the printed fridge sheet is out of date.
 function hhFridgeSig_(m){return JSON.stringify([m.address,m.boxes,m.wifi]);}
 var HH_PRINT_CSS_='@page{size:letter;margin:0}*{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font-family:Inter,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
-  '.pg{width:8.5in;height:11in;overflow:hidden;padding:.4in .5in;display:flex;flex-direction:column;gap:.18in}header{display:flex;justify-content:space-between;align-items:flex-start;gap:.2in;border-bottom:3px solid #111;padding-bottom:.12in}'+
+  '.pg{width:8.5in;height:11in;overflow:hidden;padding:.35in .45in;display:flex;flex-direction:column;gap:.14in}header{display:flex;justify-content:space-between;align-items:flex-start;gap:.2in;border-bottom:3px solid #111;padding-bottom:.12in}'+
   'h1{margin:0;font-size:26pt}.addr{font-size:15pt;font-weight:700;margin-top:4px}.addr small{display:block;font-size:9pt;font-weight:400;color:#555}.call911{background:#b91c1c;color:#fff;border-radius:10px;padding:.08in .2in;text-align:center}.call911 b{display:block;font-size:30pt;line-height:1}.call911 span{font-size:9pt}'+
-  '.grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:3.0in 2.9in 2.05in;gap:.16in}.box{border:1.5px solid #bbb;border-radius:10px;padding:.12in .16in;overflow:hidden;display:flex;flex-direction:column;gap:2px}.box.red{border-color:#b91c1c;background:#fff5f5}.box.wide{grid-column:1/-1}'+
-  'h2{margin:0 0 4px;font-size:10pt;letter-spacing:.12em;text-transform:uppercase;color:#b91c1c}.box:not(.red) h2{color:#444}.ln{display:grid;grid-template-columns:1.35in 1fr;gap:8px;padding:4px 0;border-top:1px solid #e5e5e5;font-size:11pt}.ln:first-of-type{border-top:0}.ln b{font-size:12pt}.ln.big b{font-size:15pt}.ln.gap{visibility:hidden}'+
-  '.wifi{display:flex;gap:.16in;align-items:center;flex:1}.qr{width:1.85in;height:1.85in}.qr svg{width:100%;height:100%}.wsmall{font-size:9pt;color:#444}footer{display:flex;justify-content:space-between;gap:.2in;font-size:8pt;color:#666;border-top:1px solid #ddd;padding-top:6px;margin-top:auto}'+
-  '.priv{display:inline-block;background:#b91c1c;color:#fff;font-weight:700;font-size:9pt;border-radius:4px;padding:2px 8px}.cols{columns:2;column-gap:.25in}.sec{break-inside:avoid;margin-bottom:.14in}.sec h2{color:#111;border-bottom:1.5px solid #111;padding-bottom:2px}.sub{font-size:8.5pt;text-transform:uppercase;letter-spacing:.08em;color:#666;margin-top:4px}.sec .ln{grid-template-columns:1.25in 1fr;font-size:9.5pt}.sec .ln b{font-size:9.5pt}';
+  '.grid{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:auto;gap:.14in}.box{border:1.5px solid #bbb;border-radius:10px;padding:.12in .16in;overflow:hidden;display:flex;flex-direction:column;gap:2px}.box.red{border-color:#b91c1c;background:#fff5f5}.box.wide{grid-column:1/-1}'+
+  'h2{margin:0 0 4px;font-size:10pt;letter-spacing:.12em;text-transform:uppercase;color:#b91c1c}.box:not(.red) h2{color:#444}:root{--k:1}.ln{display:grid;grid-template-columns:1.1in 1fr;gap:8px;align-items:baseline;padding:calc(5px*var(--k)) 0;border-top:1px solid #e5e5e5;font-size:calc(10pt*var(--k));line-height:1.25}.ln:first-of-type{border-top:0}.ln>span{color:#444}.ln b{display:block;font-size:calc(12pt*var(--k));font-weight:700}.ln small{display:block;font-size:calc(9.5pt*var(--k));color:#444}.ln .ph{display:block;font-style:normal;font-size:calc(12pt*var(--k));font-weight:700;font-variant-numeric:tabular-nums}.ln .br{display:block;height:calc(4px*var(--k))}.two{columns:2;column-gap:.3in}.two .ln{break-inside:avoid;grid-template-columns:1.1in 1fr}.two .ln:first-of-type{border-top:0}.ln.gap{visibility:hidden}'+
+  '.wifi{display:flex;gap:.16in;align-items:center;flex:1}.qr{width:1.6in;height:1.6in}.qr svg{width:100%;height:100%}.wsmall{font-size:9pt;color:#444}footer{display:flex;justify-content:space-between;gap:.2in;font-size:8pt;color:#666;border-top:1px solid #ddd;padding-top:6px;margin-top:auto}'+
+  '.nofit{font:600 13pt Inter,Arial,sans-serif;color:#fff;background:#b91c1c;padding:10px 14px}@media print{.nofit{display:none}}.priv{display:inline-block;background:#b91c1c;color:#fff;font-weight:700;font-size:9pt;border-radius:4px;padding:2px 8px}.cols{columns:2;column-gap:.25in}.sec{break-inside:avoid;margin-bottom:.14in}.sec h2{color:#111;border-bottom:1.5px solid #111;padding-bottom:2px}.sub{font-size:8.5pt;text-transform:uppercase;letter-spacing:.08em;color:#666;margin-top:4px}.sec .ln{grid-template-columns:1.25in 1fr;font-size:9.5pt}.sec .ln b{font-size:9.5pt}';
+// Pure: one fridge-sheet value in the one format every entry uses: the name in bold, any address or detail
+// small under it, and the phone number on its own line ("Inova Fairfax Hospital · 3300 Gallows Rd · 703-776-3116").
+function hhFridgeVal_(v){var t=String(v==null?'':v).trim(),ph=hhPhone_(t),rest=ph?t.replace(ph.show,' '):t;
+  var parts=rest.split(/\s+[·—–|]\s+|\s+-\s+(?=\S)/).map(function(x){return x.replace(/^[\s·—–,-]+|[\s·—–,-]+$/g,'');}).filter(Boolean);
+  if(!ph&&parts.length===1)parts=[t];
+  return (parts.length?'<b>'+hhEsc_(parts[0])+'</b>':'')+(parts.length>1?'<small>'+hhEsc_(parts.slice(1).join(' · '))+'</small>':'')+(ph?'<em class="ph">'+hhEsc_(ph.show)+'</em>':'');}
+// Pure: a value of several lines (one per line in the sheet): each line in the one format.
+function hhFridgeLines_(v){return String(v==null?'':v).split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean).map(hhFridgeVal_).join('<span class="br"></span>');}
 // Pure: the fridge sheet's whole page.
-function hhFridgeHtml_(m,printed){var ln=function(l){return '<div class="ln'+(l[1]?'':' gap')+(l[2]?' '+l[2]:'')+'"><span>'+hhEsc_(l[0])+'</span><b>'+hhEsc_(l[1]||'–')+'</b></div>';};
-  var box=function(cls,t,lines){return '<div class="box '+cls+'"><h2>'+t+'</h2>'+lines.map(ln).join('')+'</div>';};
+function hhFridgeHtml_(m,printed){var ln=function(l){return '<div class="ln'+(l[1]?'':' gap')+'"><span>'+hhEsc_(l[0])+'</span><div>'+hhFridgeLines_(l[1]||'–')+'</div></div>';};
+  var box=function(cls,t,lines){var body=lines.map(ln).join('');return '<div class="box '+cls+'"><h2>'+t+'</h2>'+(/wide/.test(cls)?'<div class="two">'+body+'</div>':body)+'</div>';};
   var wifi=m.wifi&&m.wifi.ssid?'<div class="box"><h2>Guest Wi-Fi</h2><div class="wifi"><div class="qr">'+hhQrSvg_(hhWifiCode_(m.wifi))+'</div><div><b style="font-size:15pt">Scan to join</b><br><span style="font-size:10pt">Point your phone camera at the code.</span></div></div><div class="wsmall">Network <b>'+hhEsc_(m.wifi.ssid)+'</b>'+(m.wifi.pw?' · Password <b>'+hhEsc_(m.wifi.pw)+'</b>':'')+'</div></div>'
     :'<div class="box"><h2>Guest Wi-Fi</h2></div>';
   return '<!doctype html><html><head><meta charset="utf-8"><title>Fridge sheet</title><style>'+HH_PRINT_CSS_+'</style></head><body><div class="pg">'+
     '<header><div><h1>'+(m.nick?'Welcome to '+hhEsc_(m.nick):'🏡 Our home')+'</h1><div class="addr">'+hhEsc_(m.address||'')+'<small>Read this out to 911 or a delivery driver.</small></div></div><div class="call911"><b>911</b><span>in an emergency, call first</span></div></header>'+
     '<div class="grid">'+box('red','Call',m.boxes.call)+box('red','Nearby help',m.boxes.near)+box('','Shut-offs &amp; safety',m.boxes.shut)+wifi+box('wide','Around the house',m.boxes.house)+'</div>'+
-    '<footer><span>Printed '+hhEsc_(printed)+' from VERA · no account, member or policy numbers, no health details</span><span>When something here changes, VERA reminds you to reprint.</span></footer></div></body></html>';}
+    '<footer><span>Printed '+hhEsc_(printed)+' from VERA · no account, member or policy numbers, no health details</span><span>When something here changes, VERA reminds you to reprint.</span></footer></div>'+
+    // One sheet, always: step the type down (to 75%, 9 pt for the names) until the page holds everything.
+    '<scr'+'ipt>(function(){var pg=document.querySelector(".pg"),k=1;while(pg.scrollHeight>pg.clientHeight+1&&k>0.76){k-=0.04;document.documentElement.style.setProperty("--k",k.toFixed(2));}if(pg.scrollHeight>pg.clientHeight+1){var n=document.createElement("div");n.className="nofit";n.textContent="This doesn’t fit on one page, so the bottom would be cut off. Clear the box of a few lines in the cheat sheet (🧲 Fridge sheet box) and print again.";document.body.insertBefore(n,pg);}})();<\/script></body></html>';}
 // Pure: the full copy: every section and line, every number shown, and the home Wi-Fi as a QR when it's there.
 function hhFullHtml_(data,printed){var rows=hhRows_(data),ns=rows.filter(function(r){return /^(wi-?fi|network|ssid)( name)?$|wi-?fi network/i.test(r.label)&&!/guest/i.test(r.label);})[0],pw=rows.filter(function(r){return /wi-?fi.*password|^password$/i.test(r.label)&&!/guest/i.test(r.label);})[0];
   var secs=((data&&data.sections)||[]).map(function(s){return '<div class="sec"><h2>'+hhEsc_(s.section)+'</h2>'+(s.subsections||[]).map(function(ss){return (ss.subsection?'<div class="sub">'+hhEsc_(ss.subsection)+'</div>':'')+(ss.rows||[]).filter(function(r){return String(r.value||'').trim();}).map(function(r){return '<div class="ln"><span>'+hhEsc_(r.label)+'</span><b>'+hhEsc_(r.value)+'</b></div>';}).join('');}).join('')+'</div>';}).join('');
@@ -16654,9 +16675,6 @@ function hhFullHtml_(data,printed){var rows=hhRows_(data),ns=rows.filter(functio
 function hhOpenPrint_(html,onError){var w=window.open('','_blank');if(!w){onError('Your browser blocked the new window. Allow pop-ups for this page and try again.');return false;}
   w.document.open();w.document.write(html);w.document.close();setTimeout(function(){try{w.focus();w.print();}catch(e){}},300);return true;}
 // Pure: the main residence's trash line from Homes ("Trash Mon & Thu · Recycling Wed · bins out 8 PM the night before"), or ''.
-function hhTrashLine_(homes){var hm=((homes&&homes.homes)||[]).filter(function(x){return x.kind==='main';})[0];if(!hm||!hm.trash)return '';
-  var D=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],p=(hm.trash.streams||[]).filter(function(s){return s.days&&s.days.length;}).map(function(s){return s.stream+' '+s.days.map(function(d){return D[d];}).join(' & ');});
-  return p.length?p.join(' · ')+(hm.trash.binsOut?' · bins out '+hm.trash.binsOut+' the night before':''):'';}
 // Pure: the people named in subsections ("Health – Pat") → ['Pat', 'Sam'] (two or more, else none to filter by).
 function hhPeople_(data){var seen=[];((data&&data.sections)||[]).forEach(function(s){(s.subsections||[]).forEach(function(ss){var m=String(ss.subsection||'').match(/[–—-]\s*([A-Z][\w’']+)\s*$/);if(m&&seen.indexOf(m[1])===-1)seen.push(m[1]);});});return seen.length>=2?seen:[];}
 // Pure: the sections with only the shared lines and one person's (no filter → everything).
@@ -16775,7 +16793,9 @@ function HomesView(props){var h=React.createElement,C=EYC;
   var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _f=React.useState(null),form=_f[0],setForm=_f[1];
   var _tr=React.useState(null),tf=_tr[0],setTf=_tr[1];var _p=React.useState(null),pick=_p[0],setPick=_p[1];
   var _sh=React.useState(null),sheet=_sh[0],setSheet=_sh[1];var _mv=React.useState(''),moveDate=_mv[0],setMoveDate=_mv[1];
-  var loadSheet=function(id){setSheet({loading:true,home:id});apiGet(props.apiUrl,props.apiToken,{action:'home_sheet',home:id}).then(function(r){setSheet(Object.assign({home:id},r||{},{rows:((r&&r.rows&&r.rows.length?r.rows:(r&&r.template))||[]).map(function(x){return Object.assign({},x);}),dirty:false}));}).catch(function(e){setSheet({home:id,ok:false,error:e.message});});};
+  var loadSheet=function(id){setSheet({loading:true,home:id});apiGet(props.apiUrl,props.apiToken,{action:'home_sheet',home:id}).then(function(r){setSheet(Object.assign({home:id},r||{},{rows:((r&&r.rows&&r.rows.length?r.rows:(r&&r.template))||[]).map(function(x){return Object.assign({},x);}),dirty:false}));
+    // The main residence's sheet IS the Household cheat sheet: print from the very same lines, so both give one document.
+    if(r&&r.main)apiGet(props.apiUrl,props.apiToken,{action:'get_household_info'}).then(function(x){setSheet(function(p){return p&&p.home===id?Object.assign({},p,{hh:x||{sections:[]}}):p;});}).catch(function(){});}).catch(function(e){setSheet({home:id,ok:false,error:e.message});});};
   var load=function(){return apiGet(props.apiUrl,props.apiToken,{action:'homes'}).then(function(r){setD(r||{ok:false});}).catch(function(e){setD({ok:false,error:e.message});});};
   React.useEffect(function(){if(props.apiUrl&&props.apiToken)load();},[props.apiUrl,props.apiToken]);
   var flash=function(t){setMsg(t);setTimeout(function(){setMsg('');},5000);};
@@ -16847,11 +16867,13 @@ function HomesView(props){var h=React.createElement,C=EYC;
     if(tab==='sheet'){var S=sheet&&sheet.home===hm.id?sheet:null;
       var setRows=function(rows){setSheet(Object.assign({},S,{rows:rows,dirty:true}));};
       var secNames=S&&S.rows?S.rows.reduce(function(a,r){if(a.indexOf(r.section)===-1)a.push(r.section);return a;},[]):[];
-      var canPrint=typeof hhFridgeHtml_==='function'&&S&&S.rows&&S.rows.length;
+      var canPrint=typeof hhFridgeHtml_==='function'&&S&&S.rows&&S.rows.length&&(!S.main||!!S.hh);
+      var printData=S&&S.main&&S.hh?S.hh:null;
       var shape=S&&S.rows?{sections:secNames.map(function(sn){return {section:sn,subsections:[{subsection:'',rows:S.rows.filter(function(r){return r.section===sn&&String(r.value||'').trim();}).map(function(r,i){return Object.assign({rowNum:sn+i},r);})}]};})}:{sections:[]};
       body=[head,!S||S.loading?h('span',{key:'l',style:{fontSize:13,color:C.mute}},'Reading the cheat sheet…'):S.ok===false?h('span',{key:'e',style:{fontSize:13,color:C.bad}},S.error):
-        card('hm-sheet',[title('📋 '+hm.name+' cheat sheet',canPrint?h('span',{style:{display:'flex',gap:6,flexWrap:'wrap'}},h('button',{type:'button',className:'hm-sheet-fridge',onClick:function(){hhOpenPrint_(hhFridgeHtml_(hhFridgeModel_(shape,hhTrashLine_({homes:[Object.assign({},hm,{kind:'main'})]}),hm.nickname,hm.nbCheat),hmToday2_()),flash);},style:Object.assign(btn(false),{minHeight:36})},'🧲 Fridge sheet'),
-            h('button',{type:'button',className:'hm-sheet-full',onClick:function(){if(window.confirm('The full copy shows every number, private ones included. Print it?'))hhOpenPrint_(hhFullHtml_(shape,hmToday2_()),flash);},style:Object.assign(btn(false),{minHeight:36})},'📄 Full')):null),
+        card('hm-sheet',[title('📋 '+hm.name+' cheat sheet',canPrint?h('span',{style:{display:'flex',gap:6,flexWrap:'wrap'}},h('button',{type:'button',className:'hm-sheet-fridge',onClick:function(){var fm=printData?hhFridgeModel_(printData,hm.nbCheat,hm.nickname):hhFridgeModel_(hhBoxBySection_(shape),hm.nbCheat,hm.nickname);
+              if(hhOpenPrint_(hhFridgeHtml_(fm,hmToday2_()),flash)&&printData&&typeof HH_FRIDGE_SIG_==='string'){try{localStorage.setItem(HH_FRIDGE_SIG_,hhFridgeSig_(fm));}catch(e){}}},style:Object.assign(btn(false),{minHeight:36})},'🧲 Fridge sheet'),
+            h('button',{type:'button',className:'hm-sheet-full',onClick:function(){if(window.confirm('The full copy shows every number, private ones included. Print it?'))hhOpenPrint_(hhFullHtml_(printData||shape,hmToday2_()),flash);},style:Object.assign(btn(false),{minHeight:36})},'📄 Full')):null),
           S.main?h('span',{key:'m',className:'hm-sheet-main',style:{fontSize:13,color:C.soft}},'This is the home part of your Household cheat sheet: edit it there, it’s the same lines. When another home becomes the main residence, the Household cheat sheet shows that home’s lines instead, and these stay with '+hm.name+'.')
             :h('span',{key:'t',className:'hm-sheet-note',style:{fontSize:13,color:C.soft}},S.started?'Its own sheet: a line left empty prints as blank space.':'Started from the '+(HM_KIND_[hm.kind]||HM_KIND_.second)[0].toLowerCase()+' template: fill in what you know and Save. Empty lines print as blank space.'),
           secNames.map(function(sn){return h('div',{key:sn,className:'hm-sheet-sec',style:{display:'flex',flexDirection:'column',gap:4,borderTop:'1px solid '+C.line,paddingTop:8}},h('b',{style:{fontSize:14}},sn),
@@ -16921,13 +16943,13 @@ function HouseholdView({apiUrl,apiToken,onPick,onOpenTab}){var h=React.createEle
   var today=hhToday_();
   React.useEffect(function(){if(apiUrl&&apiToken)apiGet(apiUrl,apiToken,{action:'homes'}).then(function(r){setHomes(r||null);}).catch(function(){});},[apiUrl,apiToken]);
   var mainHome=((homes&&homes.homes)||[]).filter(function(x){return x.kind==='main';})[0];
-  var fridge=data?hhFridgeModel_(data,hhTrashLine_(homes),mainHome&&mainHome.nickname,mainHome&&mainHome.nbCheat):null;
+  var fridge=data?hhFridgeModel_(data,mainHome&&mainHome.nbCheat,mainHome&&mainHome.nickname):null;
   var printFridge=function(){if(!fridge)return;if(hhOpenPrint_(hhFridgeHtml_(fridge,today),setMsg)){var sg=hhFridgeSig_(fridge);setPrintedSig(sg);try{localStorage.setItem(HH_FRIDGE_SIG_,sg);}catch(e){}}};
   var printFull=function(){if(hhOpenPrint_(hhFullHtml_(data,today),setMsg))setPrintAsk(null);};
   var load=function(){if(!apiUrl||!apiToken)return;setLoading(true);apiGet(apiUrl,apiToken,{action:'get_household_info'}).then(function(r){setData(r||{sections:[]});}).catch(function(e){setData({sections:[],error:e.message});}).finally(function(){setLoading(false);});};
   React.useEffect(function(){load();apiGet(apiUrl,apiToken,{action:'get_contracts'}).then(function(r){setContracts((r&&r.contracts)||[]);}).catch(function(){});},[apiUrl,apiToken]);
   var copy=function(r){var t=String(r.value);var done=function(){setCopied(r.rowNum);setTimeout(function(){setCopied(null);},1400);};try{navigator.clipboard.writeText(t).then(done,function(){setMsg('Couldn’t copy here.');});}catch(e){setMsg('Couldn’t copy here.');}};
-  var fields=function(f){return {section:String(f.section||'').trim(),subsection:String(f.subsection||'').trim(),label:String(f.label||'').trim(),value:String(f.value).trim(),notes:String(f.notes||'').trim(),private:String(!!f.private),star:String(!!f.star),fav:String(!!f.fav)};};
+  var fields=function(f){return {section:String(f.section||'').trim(),subsection:String(f.subsection||'').trim(),label:String(f.label||'').trim(),value:String(f.value).trim(),notes:String(f.notes||'').trim(),private:String(!!f.private),star:String(!!f.star),fav:String(!!f.fav),fridge:f.fridge||'',fridgeOrder:f.fridge&&f.fridgeOrder?String(f.fridgeOrder):''};};
   var save=function(f){setBusy(true);setMsg('');
     apiGet(apiUrl,apiToken,Object.assign({action:edit&&edit.rowNum?'update_household_row':'add_household_row'},edit&&edit.rowNum?{rowNum:edit.rowNum}:{},fields(f))).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'Not saved');setEdit(null);setMsg('✓ Saved');load();}).catch(function(e){setMsg('Not saved: '+e.message);}).finally(function(){setBusy(false);});};
   // ☆ on a line: flips Starred only; everything else on the line is sent as it is.

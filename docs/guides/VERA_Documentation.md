@@ -191,7 +191,7 @@ The screen (as in the cheat sheet mockup) has search and the Both · person swit
 
 ### Printing the cheat sheet
 
-- **🧲 Fridge sheet:** one page for the fridge: who to call, nearby help, shut-offs, the guest Wi-Fi as a QR code to scan, and around the house (trash days come from your home in Homes). Private numbers and health details never go on it. A line you haven't filled in leaves its space blank, so the page always looks the same. When something on it changes, the cheat sheet tells you it's out of date, with **Reprint**.
+- **🧲 Fridge sheet:** one page for the fridge, made only from the lines you put on it. In the sheet, **Section** (HouseholdInfo column J, Neighborhood Details column K) picks the box a line prints in: Address, Call, Nearby help, Shut-offs & safety, Guest Wi-Fi or Around the house. **Section-Order** (K / L) sets its place in the box. Leave Section blank to keep a line off. You can also set both when you edit a line in the cheat sheet (🧲 Fridge sheet box), or on a line in your neighborhood's profile. Guest Wi-Fi takes two lines: the network first, then the password, and prints them as a QR code to scan. Private numbers never print (except the guest Wi-Fi password). Every entry looks the same: the name in bold, the address small under it, the phone number on its own line. The page always fits on one sheet; if you've put too much on it, VERA tells you before you print. Printing from your home in Homes gives the same page.
 - **📄 Full copy:** everything, with every number shown. Tick "I understand" first, and keep it somewhere safe.
 - VERA suggests lines most homes need (nearest ER, Poison Control, fire extinguisher…), and blocks for kids, pets and sitter notes when they apply.
 
@@ -227,7 +227,7 @@ VERA reads WILLA's **Rentals** and **Our Homes** tabs and never changes them. Pu
 **Home Front › House › Neighborhood** has a profile for each community you have a home in, with where you live first: the HOA (who manages it, meetings, dues), parking and passes, rules, numbers to know, the HOA's documents, amenities, neighbors from People, and a small Around here (school zone, library and polling place for where you live).
 
 - The first time, **Make the profile** brings in the details VERA saved from your HOA's website.
-- Lines marked 📋 (police non-emergency, towing…) print on your fridge sheet.
+- A line with a fridge box (📋; pick it when you edit the line) prints on your fridge sheet, in that box.
 - Passes with a deadline get Tasks: when the new ones come (asking your landlord, by name, if you rent), and two weeks before they must be up.
 - **Alerts:** switch on severe weather (official National Weather Service warnings, never the daily forecast), the county's alert emails, the power company's outage emails and the trash hauler's service page, per neighborhood. Urgent ones go to #vera-act-now. **What's new** at the top of Neighborhood gathers them with the HOA news.
 - Each neighborhood has its own **HOA & flyers**: snap a flyer at the beach house and it stays with that neighborhood. VERA scans each HOA's website (and any extra pages you list) every Monday. Where you live you hear about everything; elsewhere only what you'd act on, like a new rule to pass to your tenant.

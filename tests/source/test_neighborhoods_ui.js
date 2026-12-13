@@ -1,6 +1,6 @@
 // Home Front › Neighborhood (NeighborhoodsView, #273 part 1) in the full dashboard at phone and desktop width,
 // on invented data: Home Front's Neighborhood opens it; Bring in from Config; the list (where you live first);
-// a profile's Overview (homes in it), HOA & flyers (today's screen where you live), Rules & parking (📋 lines,
+// a profile's Overview (homes in it), HOA & flyers (today's screen where you live), Rules & parking (📋 lines: the ones with a fridge-sheet box,
 // passes with their dates), Documents (links), Around here; editing lines and saving; adding one; no sideways
 // scroll. All invented.
 const { chromium } = require('playwright');
@@ -20,13 +20,13 @@ const FULL = { ok: true, today: '2026-12-10', canImport: false, book: [{ id: 'P2
   homes: [{ id: 'H1', name: 'Our townhouse', kind: 'main', neighborhood: 'N1' }, { id: 'H2', name: 'Beach house', kind: 'second', neighborhood: 'N2' }],
   neighborhoods: [
     { id: 'N1', name: 'Oakwood Commons', nickname: '', area: 'Fairview, VA', hoaName: 'Oakwood HOA', hoaContact: 'Acme Management', hoaWebsite: 'https://www.example.org/', scanPages: '', here: true,
-      homes: [{ id: 'H1', name: 'Our townhouse', kind: 'main' }], details: [D('N1', 'HOA', 'Dues', '$300 a quarter'), D('N1', 'Parking', 'Your spaces', '1 spot + 2 permit', { cheat: true }),
-        D('N1', 'Passes', 'Resident hangtags', '3 from your landlord', { date: '05-30', starts: '02-01' }), D('N1', 'Rules', 'Pets', 'Leashed'), D('N1', 'Numbers', 'Police (non-emergency)', '555-0131', { cheat: true }),
+      homes: [{ id: 'H1', name: 'Our townhouse', kind: 'main' }], details: [D('N1', 'HOA', 'Dues', '$300 a quarter'), D('N1', 'Parking', 'Your spaces', '1 spot + 2 permit', { fridge: 'Around the house', fridgeOrder: 1 }),
+        D('N1', 'Passes', 'Resident hangtags', '3 from your landlord', { date: '05-30', starts: '02-01' }), D('N1', 'Rules', 'Pets', 'Leashed'), D('N1', 'Numbers', 'Police (non-emergency)', '555-0131', { fridge: 'Nearby help', fridgeOrder: 2 }),
         D('N1', 'Documents', 'Parking regulations', 'amended 2022', { link: 'https://www.example.org/a.pdf' }), D('N1', 'Around here', 'Polling place', 'Central High'),
         D('N1', 'Alerts', 'Severe weather', 'on'), D('N1', 'Alerts', 'County alerts', 'on', { link: 'alerts@county.example' })],
       news: [{ date: '2026-12-10', flag: '🌀 Winter Storm Warning', reason: 'until Fri 6 PM', urgency: 'High' }, { date: '2026-12-08', flag: '[HOA] Board meeting', reason: 'Jan 12', urgency: 'Medium' }] },
     { id: 'N2', name: 'Dune Way', nickname: 'The Dunes', area: 'Seaside, NC', hoaName: '', hoaContact: '', hoaWebsite: '', scanPages: '', here: false, homes: [{ id: 'H2', name: 'Beach house', kind: 'second' }],
-      details: [D('N2', 'Rules', 'Deck lights', 'Off after 11 PM', { cheat: true })], news: [{ date: '2026-12-09', flag: '🗑️ Trash service: no pickup Friday', reason: '', urgency: 'Medium' }] }] };
+      details: [D('N2', 'Rules', 'Deck lights', 'Off after 11 PM', { fridge: 'Around the house' })], news: [{ date: '2026-12-09', flag: '🗑️ Trash service: no pickup Friday', reason: '', urgency: 'Medium' }] }] };
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -39,7 +39,9 @@ const FULL = { ok: true, today: '2026-12-10', canImport: false, book: [{ id: 'P2
     const mount = async data => { await page.evaluate(({ data }) => {
       window.__posts = []; window.__data = data;
       window.__gets = [];
-      const FLY = [{ _row: 2, ID: 'f1', Title: 'Coat drive', Type: 'Event', Date: '2026-12-12', Neighborhood: '' }, { _row: 3, ID: 'f2', Title: 'Beach cleanup', Type: 'Event', Date: '2026-12-13', Neighborhood: 'N2' }, { _row: 4, ID: 'f3', Title: 'Board meeting', Type: 'Event', Date: '2026-12-14', Neighborhood: 'N1' }];
+      // Dated from today, so they stay upcoming whenever the test runs.
+      const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+      const FLY = [{ _row: 2, ID: 'f1', Title: 'Coat drive', Type: 'Event', Date: day(2), Neighborhood: '' }, { _row: 3, ID: 'f2', Title: 'Beach cleanup', Type: 'Event', Date: day(3), Neighborhood: 'N2' }, { _row: 4, ID: 'f3', Title: 'Board meeting', Type: 'Event', Date: day(4), Neighborhood: 'N1' }];
       const SCANS = [{ 'Scanned At': '2026-12-07T09:00:00Z', 'Items Found': 3, 'New Flags': 1, Neighborhood: 'N1' }, { 'Scanned At': '2026-12-07T09:01:00Z', 'Items Found': 5, 'New Flags': 2, Neighborhood: 'N2' }];
       window.apiGet = (u, t, p) => { window.__gets.push(p); return Promise.resolve(JSON.parse(JSON.stringify(p.action === 'neighborhoods' ? window.__data : p.action === 'get_flyers' ? { ok: true, flyers: FLY } : p.action === 'get_hoa_scans' ? { ok: true, scans: SCANS } : p.action === 'get_hoa_config' ? { ok: true, url: 'https://hoa.example/' } : p.action === 'run_hoa_scan' ? { ok: true, itemsFound: 4, flagsWritten: 1 } : { ok: true }))); };
       window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(b.action === 'ng_import' ? { ok: true, id: 'N1', details: 19, removed: 22, placed: 'Our townhouse' } : { ok: true, id: b.id || 'N9' }); };
@@ -92,10 +94,16 @@ const FULL = { ok: true, today: '2026-12-10', canImport: false, book: [{ id: 'P2
     await click('.ng-add-Rules'); await wait(60);
     const ins = await page.$$('#ngprobe .ng-sec-Rules .ng-edit-line');
     await (await ins[ins.length - 1].$('input[aria-label="Label"]')).fill('Quiet hours'); await (await ins[ins.length - 1].$('input[aria-label="Value"]')).fill('10 PM – 7 AM');
-    await (await ins[ins.length - 1].$('.ng-cheat')).evaluate(n => n.click()); await wait(60);
+    const nl = ins[ins.length - 1];
+    check(L + ': a new line isn’t on the fridge sheet until you pick a box; then its order shows', (await (await nl.$('.ng-fridge')).evaluate(n => n.value)) === '' && !(await nl.$('.ng-fridge-order')));
+    await (await nl.$('.ng-fridge')).selectOption('Around the house'); await wait(60);
+    const ord = await nl.$('.ng-fridge-order');
+    check(L + ': …picking a box asks for its order', !!ord);
+    if (ord) { await ord.fill('4'); await wait(40); }
     await click('.ng-save'); await wait(150);
     const sv = await last();
-    check(L + ': editing: a new rule with 📋, saved with every line', sv.action === 'ng_save' && sv.id === 'N1' && sv.details.length === 10 && JSON.stringify(sv.details.find(x => x.label === 'Quiet hours')) === JSON.stringify({ section: 'Rules', label: 'Quiet hours', value: '10 PM – 7 AM', cheat: true, private: false, date: '', starts: '', link: '' }) && sv.details.find(x => x.section === 'Passes').date === '05-30', JSON.stringify(sv.details.slice(-2)));
+    check(L + ': editing: a new rule in a fridge box at its place, saved with every line (and the others keep theirs)', sv.action === 'ng_save' && sv.id === 'N1' && sv.details.length === 10 && JSON.stringify(sv.details.find(x => x.label === 'Quiet hours')) === JSON.stringify({ section: 'Rules', label: 'Quiet hours', value: '10 PM – 7 AM', cheat: false, private: false, date: '', starts: '', link: '', fridge: 'Around the house', fridgeOrder: '4' })
+      && sv.details.find(x => x.label === 'Police (non-emergency)').fridge === 'Nearby help' && sv.details.find(x => x.label === 'Police (non-emergency)').fridgeOrder === 2 && sv.details.find(x => x.label === 'Pets').fridge === '' && sv.details.find(x => x.section === 'Passes').date === '05-30', JSON.stringify(sv.details.slice(-2)));
     await click('.ng-back'); await wait(80); await page.$$eval('#ngprobe .ng-open', ns => ns[1].click()); await wait(120);
     check(L + ': another neighborhood: its own HOA & flyers (snap one there too) and its own rules', JSON.stringify(await page.$$eval('#ngprobe [role="tab"]', ns => ns.map(n => n.innerText))) === '["Overview","HOA & flyers","Rules & parking"]');
     await click('.ng-tab-hoa'); await wait(250);

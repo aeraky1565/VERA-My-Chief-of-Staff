@@ -42,8 +42,10 @@ const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
     await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof HomesView === 'function', null, { timeout: 15000 }).catch(() => {});
     const mount = async (data) => { await page.evaluate(({ data }) => {
-      window.__posts = []; window.__data = data;
-      window.apiGet = (u, t, p) => Promise.resolve(JSON.parse(JSON.stringify(p.action === 'homes' ? window.__data : p.action === 'home_sheet' ? (p.home === 'H1' ? { ok: true, main: true, rows: [{ section: 'Home Base', label: 'Address', value: '12 Elm Ct' }] }
+      window.__posts = []; window.__data = data; window.__printed = [];
+      window.__hh = { ok: true, sections: [{ section: 'Home Base', subsections: [{ subsection: '', rows: [{ rowNum: 2, label: 'Address', value: '12 Elm Ct', fridge: 'Address', fridgeOrder: 1 }, { rowNum: 3, label: 'Landlord', value: 'Pat Lee · 555-0101', fridge: 'Call', fridgeOrder: 1 }, { rowNum: 4, label: 'Spare key', value: 'Neighbor' }] }] }] };
+      window.open = () => ({ document: { _h: '', open() {}, write(x) { this._h += x; }, close() { window.__printed.push(this._h); } }, focus() {}, print() {} });
+      window.apiGet = (u, t, p) => Promise.resolve(JSON.parse(JSON.stringify(p.action === 'homes' ? window.__data : p.action === 'get_household_info' ? window.__hh : p.action === 'home_sheet' ? (p.home === 'H1' ? { ok: true, main: true, rows: [{ section: 'Home Base', label: 'Address', value: '12 Elm Ct' }] }
         : { ok: true, main: false, started: false, rows: [], template: [{ section: 'Check-in & check-out', label: 'Check-out', value: '' }, { section: 'House rules', label: 'Quiet hours', value: '' }, { section: 'Nearby Help', label: 'Poison Control', value: '1-800-222-1222' }] }) : { ok: false })));
       window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(b.action === 'home_setup' ? { ok: true, id: 'H1', linked: 3, made: 0 } : b.action === 'home_trash_link' ? { ok: true, linked: 2 } : b.action === 'home_trash_save' ? { ok: true, made: 1, ended: 0 } : { ok: true, id: 'H9' }); };
       document.querySelectorAll('#hmprobe').forEach(n => n.remove());
@@ -108,6 +110,10 @@ const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
     await click('.hm-make-main'); await wait(150);
     check(L + ': Make this the main residence (after asking) sends the home', JSON.stringify(await last()) === '{"action":"home_make_main","id":"H2"}' && /Beach house is now the main residence/.test(await txt('.hm-msg')));
     await click('.hm-back'); await wait(80); await page.$$eval('#hmprobe .hm-open', ns => ns[0].click()); await wait(100); await click('.hm-tab-sheet'); await wait(150);
+    await click('.hm-sheet-fridge'); await wait(150);
+    const fromHomes = await page.evaluate(() => window.__printed.slice(-1)[0] || '');
+    const fromHousehold = await page.evaluate(() => { const hm = window.__data.homes.find(h => h.kind === 'main'); return hhFridgeHtml_(hhFridgeModel_(window.__hh, hm.nbCheat, hm.nickname), hmToday2_()); });
+    check(L + ': the main residence’s 🧲 Fridge sheet is the very page Household prints (same lines, same boxes)', !!fromHomes && fromHomes === fromHousehold && /Pat Lee/.test(fromHomes) && !/Neighbor/.test(fromHomes), fromHomes.length + ' vs ' + fromHousehold.length);
     check(L + ': the main residence’s sheet is the Household cheat sheet’s home part, shown not edited here', /This is the home part of your Household cheat sheet/.test(await txt('.hm-sheet')) && /Address 12 Elm Ct/.test(await txt('.hm-sheet')) && !(await page.$('#hmprobe .hm-sheet-save')));
     await click('.hm-back'); await wait(80); await click('.hm-add'); await wait(80);
     await page.fill('#hmprobe .hm-form input[aria-label="Name"]', 'Oak Street'); await click('.hm-kp-rental'); await click('.hm-vic'); await click('.hm-save'); await wait(150);

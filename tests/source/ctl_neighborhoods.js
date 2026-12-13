@@ -5,7 +5,7 @@ const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_neighborhoods_out');
 
-const FILES = ['NeighborhoodAlerts.js', 'FlagsTasks.js', 'Neighborhoods.js', 'NeighborhoodWatcher.js', 'Neighborhood.js', 'Homes.js', 'Code.js', 'TripIdeas.js', 'WebApp.js', 'NightlyRunner.js', 'docs/app.js', 'docs/index.html', 'docs/react.min.js', 'docs/react-dom.min.js'];
+const FILES = ['HouseholdInfo.js', 'NeighborhoodAlerts.js', 'FlagsTasks.js', 'Neighborhoods.js', 'NeighborhoodWatcher.js', 'Neighborhood.js', 'Homes.js', 'Code.js', 'TripIdeas.js', 'WebApp.js', 'NightlyRunner.js', 'docs/app.js', 'docs/index.html', 'docs/react.min.js', 'docs/react-dom.min.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 
@@ -21,7 +21,6 @@ const UI = 'test_neighborhoods_ui.js';
 const CONTROLS = [
   ['"May 30" isn’t read', srv(NG, "if (m && mons.indexOf(m[1]) !== -1) return", "if (false) return")],
   ['the hangtags have no deadline', srv(NG, "add('Passes', 'Resident hangtags', c('nb_parking_passes'), { date: dl ? ngMonthDay_(dl) : '', starts: st });", "add('Passes', 'Resident hangtags', c('nb_parking_passes'), { date: '', starts: st });")],
-  ['police and towing aren’t on the fridge sheet', srv(NG, "add('Numbers', 'Police (non-emergency)', c('nb_police_nonemergency'), { cheat: true });", "add('Numbers', 'Police (non-emergency)', c('nb_police_nonemergency'));")],
   ['documents lose their links', srv(NG, "add('Documents', m[1].trim(), m[2] ? m[2].trim() : 'HOA copy', { link: m[3] });", "add('Documents', m[1].trim(), m[2] ? m[2].trim() : 'HOA copy');")],
   ['the Config lines stay', srv(NG, "if (/^nb_[a-z0-9_]+$/.test(k) || /^NEIGHBORHOOD: /.test(k)) { sh.deleteRow(i + 2); n++; }", "")],
   ['other Config lines go too', srv(NG, "if (/^nb_[a-z0-9_]+$/.test(k) || /^NEIGHBORHOOD: /.test(k))", "if (k)")],
@@ -30,7 +29,6 @@ const CONTROLS = [
   ['the polling place shows everywhere', srv(NG, "return here || !(d.section === 'Around here' && NG_MAIN_ONLY_.test(d.label));", "return true;")],
   ['where you live isn’t first', srv(NG, "}).sort(function(a, b) { return (b.here ? 1 : 0) - (a.here ? 1 : 0); });", "});")],
   ['any section is kept', srv(NG, "return d && NG_SECTIONS_.indexOf(ngText_(d.section)) !== -1 && ngText_(d.label);", "return d && ngText_(d.label);")],
-  ['a private 📋 line prints', srv(NG, "return d.cheat && ngText_(d.value) && !d.private;", "return d.cheat && ngText_(d.value);")],
   ['the landlord isn’t named', srv(NG, "text: who ? 'Ask ' + who + ' for the new ' + what : 'Get the new ' + what", "text: 'Get the new ' + what")],
   ['the put-up Task comes any time', srv(NG, "if (ngAddDays_(deadline, -14) <= today) out.push(", "if (true) out.push(")],
   ['a pass Task is made every night', srv(NG, "if (rows.some(function(r) { return ngText_(r[6]).indexOf(t.tag) !== -1; })) return;", "")],
@@ -64,11 +62,16 @@ const CONTROLS = [
   ['the nightly alerts are gone', srv('NightlyRunner.js', "    S('naCheckAlerts_', 1, function() { naCheckAlerts_(); }),\n", ""), 'test_neighborhood_alerts.js'],
   ['no What’s new on the list', ui("return all.length?card('ng-news',", "return false?card('ng-news',"), UI],
   ['editing Alerts offers ones already set', ui("Object.keys(NG_ALERT_HINT_).filter(function(k){return !mine.some(function(p){return p[0].label===k;});})", "Object.keys(NG_ALERT_HINT_)"), UI],
+  ['police and towing aren’t suggested for the fridge sheet', srv(NG, "c('nb_police_nonemergency'), { fridge: 'Nearby help', fridgeOrder: 1 });", "c('nb_police_nonemergency'));")],
+  ['a private line with a box prints', srv(NG, "return (details || []).filter(function(d) { return d.fridge && !d.private; })", "return (details || []).filter(function(d) { return d.fridge; })")],
+  ['the old Cheat Sheet flag decides again', srv(NG, "return (details || []).filter(function(d) { return d.fridge && !d.private; })", "return (details || []).filter(function(d) { return d.cheat && !d.private; })")],
+  ['a profile save wipes the fridge columns', srv(NG, "typeof hhBox_ === 'function' ? hhBox_(d.fridge) : ngText_(d.fridge), Number(d.fridgeOrder) > 0", "'', 0 > 1")],
+  ['📋 isn’t marked', ui("return line(i,(r.fridge?'📋 ':'')+r.label,", "return line(i,r.label,"), UI],
+  ['the box dropdown does nothing', ui("onChange:function(ev){set('fridge',ev.target.value);}", "onChange:function(){}"), UI],
+  ['the profile doesn’t send the box', ui("fridge:r.fridge||'',fridgeOrder:r.fridge?(r.fridgeOrder||''):''", "fridge:'',fridgeOrder:''"), UI],
   // the dashboard
   ['Neighborhood still opens the old screen', ui("React.createElement(NeighborhoodsView,{apiUrl:apiUrl,apiToken:apiToken})", "React.createElement(NeighborhoodWatchView,{apiUrl:apiUrl,apiToken:apiToken})"), UI],
   ['empty tabs show', ui("(t[2]&&rows.some(function(r){return t[2].indexOf(r.section)!==-1;}))", "!!t[2]"), UI],
-  ['📋 isn’t marked', ui("return line(i,(r.cheat?'📋 ':'')+r.label,", "return line(i,r.label,"), UI],
-  ['the 📋 switch does nothing', ui("onClick:function(){set('cheat',!r.cheat);}", "onClick:function(){}"), UI],
   ['Make the profile goes nowhere', ui("post({action:'ng_import'}", "post({action:'ng_none'}"), UI],
 ];
 

@@ -26,7 +26,9 @@
 var NG_TAB_ = 'Neighborhoods';
 var NG_HEADERS_ = ['ID', 'Name', 'Nickname', 'Area', 'HOA Name', 'HOA Contact', 'HOA Website', 'Scan Pages', 'Notes', 'Updated'];
 var NG_DETAILS_TAB_ = 'Neighborhood Details';
-var NG_DETAILS_HEADERS_ = ['Neighborhood', 'Section', 'Label', 'Value', 'Cheat Sheet', 'Private', 'Date', 'Starts', 'Link', 'Order'];
+var NG_DETAILS_HEADERS_ = ['Neighborhood', 'Section', 'Label', 'Value', 'Cheat Sheet', 'Private', 'Date', 'Starts', 'Link', 'Order', 'Section', 'Section-Order'];
+// K–L: the fridge-sheet box a line prints in and its place there (as on HouseholdInfo; hhBox_ checks the box).
+// They replace Cheat Sheet (E), which nothing reads any more.
 var NG_SECTIONS_ = ['HOA', 'Parking', 'Passes', 'Rules', 'Numbers', 'Documents', 'Amenities', 'Neighbors', 'Around here', 'Alerts'];
 var NG_PASS_TAG_ = 'VERA nb pass:';
 var NG_MAIN_ONLY_ = /school|library|polling/i;   // Around here lines shown only where you live
@@ -77,10 +79,10 @@ function ngRuleLabel_(r) {
 /** Pure: "05-30" → "May 30". */
 function ngMonthDayText_(md) { var m = String(md || '').match(/^(\d{2})-(\d{2})$/); return m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[1] - 1] + ' ' + (+m[2]) : md; }
 
-/** Pure: the 📋 lines of a neighborhood (for its homes' fridge sheet), as cheat sheet rows. */
+/** Pure: a neighborhood's lines for the fridge sheet: the ones with a box (Section, column K), never private. */
 function ngCheatRows_(details) {
-  return (details || []).filter(function(d) { return d.cheat && ngText_(d.value) && !d.private; })
-    .map(function(d) { return { section: 'Nearby Help', label: d.label, value: d.value }; });
+  return (details || []).filter(function(d) { return d.fridge && !d.private; })
+    .map(function(d) { return { section: d.section, label: d.label, value: d.value, fridge: d.fridge, fridgeOrder: d.fridgeOrder || 0, from: 'neighborhood' }; });
 }
 
 /** Pure: the nb_… Config lines saved from the HOA website → { ng: {...}, details: [...] } for the first profile. */
@@ -93,7 +95,7 @@ function ngFromConfig_(cfg) {
   var hoaName = full.replace(/,\s*[^,]+,\s*[A-Z]{2}\s*$/, '').trim();
   var d = [], add = function(section, label, value, extra) { if (ngText_(value)) d.push(Object.assign({ section: section, label: label, value: ngText_(value), cheat: false, private: false, date: '', starts: '', link: '' }, extra || {})); };
   add('HOA', 'Meetings', c('nb_meetings_2026')); add('HOA', 'Dues', c('nb_dues'));
-  add('Parking', 'Your spaces', c('nb_parking_spaces'), { cheat: true }); add('Parking', 'Rules', c('nb_parking_rules')); add('Parking', 'Towing', c('nb_towing'));
+  add('Parking', 'Your spaces', c('nb_parking_spaces'), { fridge: 'Around the house', fridgeOrder: 1 }); add('Parking', 'Rules', c('nb_parking_rules')); add('Parking', 'Towing', c('nb_towing'));
   if (c('nb_parking_passes')) {
     var dl = (c('nb_parking_passes').match(/by\s+([A-Z][a-z]+\s+\d{1,2})/) || [])[1], st = /february/i.test(c('nb_parking_passes')) ? '02-01' : '';
     add('Passes', 'Resident hangtags', c('nb_parking_passes'), { date: dl ? ngMonthDay_(dl) : '', starts: st });
@@ -101,7 +103,7 @@ function ngFromConfig_(cfg) {
   c('nb_house_rules').split(/\s+·\s+/).forEach(function(r) { add('Rules', ngRuleLabel_(r), r.charAt(0).toUpperCase() + r.slice(1)); });
   add('Rules', 'Trash & recycling', [c('nb_trash_schedule'), c('nb_trash_rules')].filter(Boolean).join(' · '));
   add('Rules', 'Bulk pickup', c('nb_bulk_pickup')); add('Rules', 'Christmas trees', c('nb_christmas_trees'));
-  add('Numbers', 'Police (non-emergency)', c('nb_police_nonemergency'), { cheat: true }); add('Numbers', 'Towed car?', c('nb_towing'), { cheat: true });
+  add('Numbers', 'Police (non-emergency)', c('nb_police_nonemergency'), { fridge: 'Nearby help', fridgeOrder: 1 }); add('Numbers', 'Towed car?', c('nb_towing'), { fridge: 'Around the house', fridgeOrder: 2 });
   add('Numbers', 'Animal Control', c('nb_animal_control')); add('Numbers', 'Poison Control', '1-800-222-1222');
   c('nb_documents').split(/\s*\|\s*/).forEach(function(x) {
     var m = x.match(/^(.+?)(?:\s*\(([^)]*)\))?:\s*(https?:\/\/\S+)$/); if (!m) return;
@@ -127,14 +129,16 @@ function ngList_() {
 }
 function ngDetails_(ngId) {
   return ngRows_(NG_DETAILS_TAB_, NG_DETAILS_HEADERS_).filter(function(r) { return ngText_(r[0]) && (!ngId || ngText_(r[0]) === ngId); }).map(function(r) {
-    return { ng: ngText_(r[0]), section: ngText_(r[1]), label: ngText_(r[2]), value: ngText_(r[3]), cheat: ngYes_(r[4]), private: ngYes_(r[5]), date: ngText_(r[6]), starts: ngText_(r[7]), link: ngText_(r[8]), order: Number(r[9]) || 0 };
+    return { ng: ngText_(r[0]), section: ngText_(r[1]), label: ngText_(r[2]), value: ngText_(r[3]), cheat: ngYes_(r[4]), private: ngYes_(r[5]), date: ngText_(r[6]), starts: ngText_(r[7]), link: ngText_(r[8]), order: Number(r[9]) || 0,
+      fridge: typeof hhBox_ === 'function' ? hhBox_(r[10]) : ngText_(r[10]), fridgeOrder: Number(r[11]) > 0 ? Number(r[11]) : 0 };
   }).sort(function(a, b) { return a.order - b.order; });
 }
 function ngDetailsWrite_(ngId, rows) {
   var sh = ngSheet_(NG_DETAILS_TAB_, NG_DETAILS_HEADERS_, true);
   for (var i = sh.getLastRow(); i >= 2; i--) if (ngText_(sh.getRange(i, 1).getValue()) === ngId) sh.deleteRow(i);
   var out = (rows || []).map(function(d, k) { return [ngId, ngText_(d.section), ngText_(d.label).slice(0, 80), String(d.value == null ? '' : d.value).slice(0, 600), d.cheat ? 'Yes' : 'No', d.private ? 'Yes' : 'No',
-    ngText_(d.date).slice(0, 20), ngText_(d.starts).slice(0, 10), ngText_(d.link).slice(0, 400), k + 1]; });
+    ngText_(d.date).slice(0, 20), ngText_(d.starts).slice(0, 10), ngText_(d.link).slice(0, 400), k + 1,
+    typeof hhBox_ === 'function' ? hhBox_(d.fridge) : ngText_(d.fridge), Number(d.fridgeOrder) > 0 && (typeof hhBox_ !== 'function' || hhBox_(d.fridge)) ? Number(d.fridgeOrder) : '']; });
   if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, NG_DETAILS_HEADERS_.length).setNumberFormat('@').setValues(out);
   return out.length;
 }
