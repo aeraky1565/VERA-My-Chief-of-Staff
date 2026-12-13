@@ -30,6 +30,7 @@ const CONTROLS = [
   ['the next trash Task ignores the home’s rules', srv(W, "if (homeTrash) { try { nextDateStr = hmTrashAdjust_(notes, nextDateStr);", "if (false) { try { nextDateStr = hmTrashAdjust_(notes, nextDateStr);")],
   ['linking makes new Tasks too', srv(HM, "if (have || found.indexOf(x.night) !== -1) return;", "if (have) return;")],
   ['a dropped stream’s Task stays', srv(HM, "if (!nights.some(function(x) { return x.tag === tag; })) { sheet.deleteRow(i + 2); ended++; }", "")],
+  ['a trash save wipes the columns you added', srv(HM, "extra[hmText_(old[1])] = old.slice(n);", "")],
   ['a second home gets Tasks', srv(HM, "var sync = h.kind === 'main' ? hmTrashSync_(home) : { made: 0, ended: 0 };", "var sync = hmTrashSync_(home);")],
   ['two main residences', srv(HM, "if (kind === 'main' && others.some(function(h) { return h.kind === 'main'; })) return", "if (false) return")],
   ['the old main isn’t kept as a past home', srv(HM, "if (x.kind === 'main') sh.getRange(at, 4, 1, 1).setValues([['past']])", "if (false) sh.getRange(at, 4, 1, 1).setValues([['past']])")],

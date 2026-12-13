@@ -119,6 +119,13 @@ r = run('webHomeTrashSave_(B)', { B: { home: H1, streams: [{ stream: 'Trash', da
 check('a matching Task you made is offered to Link, not made again', r.made === 0 && run('webGetHomes_()').homes[0].found.map(f => f.id).join() === 'T7', J(r));
 STORE.Tasks.splice(STORE.Tasks.findIndex(t => t[0] === 'T7'), 1);
 check('saving again makes nothing twice', run('webHomeTrashSave_(B).made', { B: { home: H1, streams: [{ stream: 'Trash', days: [1, 4] }, { stream: 'Recycling', days: [3] }], rule: 'skip', holidays: H } }) === 0);
+STORE['Home Trash'][0].push('Category', 'Instructions');
+STORE['Home Trash'].forEach(r => { if (r[0] === H1 && r[1] !== '*') { r[7] = 'Bin ' + r[1]; r[8] = 'Lid closed (' + r[1] + ')'; } else if (r[0] === H1) { r[7] = ''; r[8] = 'Bins by the curb'; } });
+run('webHomeTrashSave_(B)', { B: { home: H1, streams: [{ stream: 'Trash', days: [1, 4] }, { stream: 'Recycling', days: [3] }, { stream: 'Yard waste', days: [5] }], rule: 'skip', holidays: H } });
+const tr = s => STORE['Home Trash'].find(r => r[0] === H1 && r[1] === s) || [];
+check('a trash save keeps the columns you added (Category, Instructions) on each stream; a new stream gets blanks', tr('Trash')[7] === 'Bin Trash' && tr('Trash')[8] === 'Lid closed (Trash)' && tr('Recycling')[8] === 'Lid closed (Recycling)'
+  && tr('*')[8] === 'Bins by the curb' && tr('Yard waste')[7] === '' && tr('Yard waste')[8] === '', J(STORE['Home Trash']));
+run('webHomeTrashSave_(B)', { B: { home: H1, streams: [{ stream: 'Trash', days: [1, 4] }, { stream: 'Recycling', days: [3] }], rule: 'skip', holidays: H } });
 check('only known streams, weekdays 0–6 and known holidays are kept', (x => J(x.trash.streams) === J([{ stream: 'Trash', days: [1, 4] }, { stream: 'Recycling', days: [3] }]) && J(x.trash.holidays) === J(H))(run('webGetHomes_()').homes[0]));
 check('the next Task’s date reads the home’s rules (a linked Task, the night before Labor Day)', run('hmTrashAdjust_(N, "2027-09-05")', { N: 'VERA home trash:' + H1 + '|Sun (from Household › Homes › Trash)' }) === '2027-09-12' && run('hmTrashAdjust_("Water", "2027-09-05")') === '2027-09-05');
 

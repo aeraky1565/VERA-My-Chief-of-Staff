@@ -400,10 +400,18 @@ function webHomeTrashSave_(body) {
   if (/^[=+@]/.test(binsOut)) return { ok: false, error: 'That time can’t start with =, + or @.' };
   tiLocked_(function() {
     var sh = hmSheet_(HM_TRASH_TAB_, HM_TRASH_HEADERS_, true);
-    for (var i = sh.getLastRow(); i >= 2; i--) if (hmText_(sh.getRange(i, 1).getValue()) === home) sh.deleteRow(i);
-    var rows = [[home, '*', '', binsOut, rule, hols.join(', '), String(b.skipAway) === 'true' || b.skipAway === true ? 'Yes' : 'No']];
-    streams.forEach(function(s) { if (s.days.length) rows.push([home, s.stream, s.days.map(function(d) { return HM_DAYS_[d]; }).join(', '), '', '', '', '']); });
-    sh.getRange(sh.getLastRow() + 1, 1, rows.length, HM_TRASH_HEADERS_.length).setNumberFormat('@').setValues(rows);
+    // Columns you added after Skip While Away (e.g. Category, Instructions) are kept, per stream.
+    var n = HM_TRASH_HEADERS_.length, width = Math.max(n, sh.getLastColumn()), extra = {};
+    for (var i = sh.getLastRow(); i >= 2; i--) {
+      var old = sh.getRange(i, 1, 1, width).getValues()[0];
+      if (hmText_(old[0]) !== home) continue;
+      extra[hmText_(old[1])] = old.slice(n);
+      sh.deleteRow(i);
+    }
+    var pad = function(row, key) { var x = extra[key] || []; for (var j = n; j < width; j++) row.push(x[j - n] == null ? '' : x[j - n]); return row; };
+    var rows = [pad([home, '*', '', binsOut, rule, hols.join(', '), String(b.skipAway) === 'true' || b.skipAway === true ? 'Yes' : 'No'], '*')];
+    streams.forEach(function(s) { if (s.days.length) rows.push(pad([home, s.stream, s.days.map(function(d) { return HM_DAYS_[d]; }).join(', '), '', '', '', ''], s.stream)); });
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, width).setNumberFormat('@').setValues(rows);
   });
   var sync = h.kind === 'main' ? hmTrashSync_(home) : { made: 0, ended: 0 };
   return { ok: true, made: sync.made, ended: sync.ended };
