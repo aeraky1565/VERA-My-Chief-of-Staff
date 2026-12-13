@@ -6577,12 +6577,21 @@ function HouseholdHomesLite({ apiUrl, apiToken }) {
     </div>
   );
 }
+// Same as docs/app.js (#276): the card for a subsection.
+// Pure: a subsection as a card (insurance, utilities, medical…): the company or first line, the plan, the
+// member/policy/account number (masked unless shown). With no company line, the first line leads.
+function hhInsCard_(ss){var rows=ss.rows||[],pick=function(re){return rows.filter(function(r){return re.test(r.label);})[0];};
+  var co=pick(/provider|company|carrier|insurer|electric co|\bco$/i),plan=pick(/^plan( name)?$/i),id=pick(/member|policy|account|id\b|number/i);
+  if(!co){var lead=rows.filter(function(r){return r!==id&&String(r.value||'').trim();})[0];
+    if(lead){var more=rows.filter(function(r){return r!==lead&&r!==id;}).length;return {title:String(ss.subsection||'Details'),company:String(lead.value),plan:String(lead.label).replace(/:\s*$/,'')+(more?' · +'+more+' more':''),id:id||null};}}
+  return {title:String(ss.subsection||'Insurance'),company:co?String(co.value):'',plan:plan?String(plan.value):'',id:id||null};}
 function HouseholdLiteTab({ apiUrl, apiToken }) {
   const [data,         setData]         = React.useState(null);
   const [loading,      setLoading]      = React.useState(false);
   const [busy,         setBusy]         = React.useState(false);
   const [revealed,     setRevealed]     = React.useState({});
-  const [openSections, setOpenSections] = React.useState({});
+  const [openSections, setOpenSections] = React.useState({});   // sections start folded (#276)
+  const [openCards,    setOpenCards]    = React.useState({});   // so do the cards inside them
   const [modal,        setModal]        = React.useState(null); // null | row object (with isAdd flag)
   const [inlineEdit,   setInlineEdit]   = React.useState(null); // null | { rowNum, value }
   const inlineRef = React.useRef(null);
@@ -6593,16 +6602,6 @@ function HouseholdLiteTab({ apiUrl, apiToken }) {
     try {
       const res = await apiGet(apiUrl, apiToken, { action: 'get_household_info' });
       setData(res);
-      if (res.sections) {
-        const open = {};
-        res.sections.forEach(s => { open[s.section] = true; });
-        setOpenSections(prev => {
-          // Preserve any manually-closed sections
-          const merged = {};
-          res.sections.forEach(s => { merged[s.section] = prev[s.section] !== false; });
-          return merged;
-        });
-      }
     } catch (err) { /* silent */ }
     setLoading(false);
   }
@@ -6713,7 +6712,7 @@ function HouseholdLiteTab({ apiUrl, apiToken }) {
 
       <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
         {data.sections.map((section, si) => {
-          const isOpen = openSections[section.section] !== false;
+          const isOpen = openSections[section.section] === true;
           return (
             <div key={section.section}
                  style={{ borderRadius:10, overflow:'hidden', background:'#0d1b3e', border:'1px solid #1e3060' }}>
@@ -6732,16 +6731,9 @@ function HouseholdLiteTab({ apiUrl, apiToken }) {
 
               {isOpen && (
                 <div style={{ padding:'0 20px 16px' }}>
-                  {section.subsections.map((subsection, ssi) => (
-                    <div key={subsection.subsection || '_'}
-                         style={{ marginBottom: ssi < section.subsections.length - 1 ? 20 : 0 }}>
-                      {subsection.subsection && (
-                        <div style={{ fontSize:11, fontWeight:700, color:'#c9a84c',
-                                      letterSpacing:'1.5px', textTransform:'uppercase',
-                                      marginBottom:10, paddingTop: ssi === 0 ? 4 : 12 }}>
-                          {subsection.subsection}
-                        </div>
-                      )}
+{section.subsections.filter(ss => !String(ss.subsection || '').trim()).map(subsection => {
+                    const ssi = section.subsections.indexOf(subsection);
+                    return (<div key="_" style={{ marginBottom: 12 }}>
                       <table style={{ width:'100%', borderCollapse:'collapse' }}>
                         <tbody>
                           {subsection.rows.map((row, ri) => {
@@ -6796,8 +6788,83 @@ function HouseholdLiteTab({ apiUrl, apiToken }) {
                           })}
                         </tbody>
                       </table>
-                    </div>
-                  ))}
+                    </div>);
+                  })}
+                  <div className="hh-ins-lite" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap:8, padding:'4px 0' }}>
+                  {section.subsections.filter(ss => String(ss.subsection || '').trim()).map(subsection => {
+                    const ssi = section.subsections.indexOf(subsection);
+                    const ckey = section.section + '|' + subsection.subsection, cOpen = !!openCards[ckey], c = hhInsCard_(subsection);
+                    const idKey = c.id ? si + '_' + ssi + '_' + subsection.rows.indexOf(c.id) : '';
+                    const idShow = c.id && (!isSensitive(c.id.label) || revealed[idKey]);
+                    return (
+                      <div key={ckey} className={'hh-icard-wrap' + (cOpen ? ' open' : '')} style={cOpen ? { gridColumn:'1 / -1' } : null}>
+                        <button type="button" className="hh-icard" aria-expanded={cOpen ? 'true' : 'false'} onClick={() => setOpenCards(prev => ({ ...prev, [ckey]: !cOpen }))}
+                          style={{ width:'100%', font:'inherit', color:'#dde1f0', textAlign:'left', cursor:'pointer', borderRadius:12, padding:'9px 10px', background:'linear-gradient(135deg, #16285a, #0f1d42)', border:'1px solid #2a3f7a', display:'flex', flexDirection:'column', gap:3, minWidth:0 }}>
+                          <span style={{ fontSize:10.5, letterSpacing:'.08em', textTransform:'uppercase', color:'#9fb3e6' }}>{c.title}</span>
+                          <b style={{ fontSize:13.5, overflowWrap:'anywhere' }}>{c.company || c.plan || 'Tap for details'}</b>
+                          {c.plan && c.company ? <span style={{ fontSize:12, color:'#aab6d6' }}>{c.plan}</span> : null}
+                          <span style={{ fontFamily:'ui-monospace, Menlo, monospace', fontSize:11.5, color:'#aab6d6' }}>{c.id ? c.id.label + ' ' + (idShow ? c.id.value : maskValue(c.id.value)) : 'tap for details'}</span>
+                        </button>
+                        {cOpen && (<div className="hh-icard-rows" style={{ padding:'4px 2px 0' }}>
+                          <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                        <tbody>
+                          {subsection.rows.map((row, ri) => {
+                            const revKey     = `${si}_${ssi}_${ri}`;
+                            const sensitive  = isSensitive(row.label);
+                            const isRevealed = revealed[revKey];
+                            const isInline   = inlineEdit && inlineEdit.rowNum === row.rowNum;
+                            const displayVal = sensitive && !isRevealed ? maskValue(row.value) : row.value;
+                            return (
+                              <tr key={ri}
+                                  style={{ borderBottom:'1px solid rgba(30,48,96,0.5)' }}
+                                  className="household-row">
+                                <td style={{ padding:'8px 16px 8px 0', fontSize:12, fontWeight:600,
+                                             color:'#8a9abf', whiteSpace:'nowrap', verticalAlign:'middle', width:'28%' }}>
+                                  {row.label}
+                                </td>
+                                <td style={{ padding:'6px 0', fontSize:13, color:'#dde1f0', verticalAlign:'middle' }}>
+                                  {isInline ? (
+                                    <input
+                                      ref={inlineRef}
+                                      defaultValue={row.value}
+                                      onKeyDown={e => {
+                                        if (e.key === 'Enter') handleInlineSave(row, e.target.value);
+                                        if (e.key === 'Escape') setInlineEdit(null);
+                                      }}
+                                      onBlur={e => handleInlineSave(row, e.target.value)}
+                                      style={{ width:'100%', background:'#0a1628', border:'1px solid #1565c0',
+                                               borderRadius:5, padding:'4px 8px', color:'#dde1f0',
+                                               fontSize:13, boxSizing:'border-box' }}
+                                    />
+                                  ) : (
+                                    <span
+                                      onClick={() => !sensitive && setInlineEdit({ rowNum: row.rowNum, value: row.value })}
+                                      style={{ cursor: sensitive ? 'default' : 'text' }}>
+                                      {displayVal}
+                                    </span>
+                                  )}
+                                  {sensitive && !isInline && (
+                                    <button onClick={() => setRevealed(prev => ({ ...prev, [revKey]: !isRevealed }))}
+                                            style={{ marginLeft:8, fontSize:10, color:'#4a5a7a',
+                                                     background:'none', border:'none', cursor:'pointer', padding:'0 4px' }}>
+                                      {isRevealed ? 'hide' : 'show'}
+                                    </button>
+                                  )}
+                                </td>
+                                <td style={{ padding:'6px 0 6px 8px', verticalAlign:'middle', whiteSpace:'nowrap' }}>
+                                  <button title="Edit" onClick={() => setModal(row)} style={iconBtn} disabled={busy}>✏️</button>
+                                  <button title="Delete" onClick={() => handleDelete(row)} style={iconBtn} disabled={busy}>🗑️</button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                        </div>)}
+                      </div>
+                    );
+                  })}
+                  </div>
                   <button
                     onClick={() => setModal({ section: section.section, subsection: '', label: '', value: '', notes: '' })}
                     disabled={busy}

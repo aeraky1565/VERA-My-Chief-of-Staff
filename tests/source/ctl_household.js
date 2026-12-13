@@ -10,6 +10,9 @@ const swapIn = (files, from, to) => b => { const out = {}; files.forEach(f => { 
   if (!Object.keys(out).length) throw new Error('anchor moved: ' + from.slice(0, 70)); return out; };
 const S = ['HouseholdInfo.js'], FULL = ['docs/app.js', 'docs/index.html'], ALL = FULL.concat(['docs/dashboard-lite.html']);
 const CONTROLS = [
+  ['#276 lite sections start open again', swapIn(['docs/dashboard-lite.html'], "const isOpen = openSections[section.section] === true;", "const isOpen = openSections[section.section] !== false;"), 'test_household_lite_ui.js'],
+  ['#276 lite cards start open', swapIn(['docs/dashboard-lite.html'], "cOpen = !!openCards[ckey]", "cOpen = !openCards[ckey]"), 'test_household_lite_ui.js'],
+  ['#276 lite shows the number unmasked', swapIn(['docs/dashboard-lite.html'], "(idShow ? c.id.value : maskValue(c.id.value))", "c.id.value"), 'test_household_lite_ui.js'],
   ['#276 sections start open again', swapIn(FULL, "closed=!q&&!openSec[s.section],", "closed=!q&&!!openSec[s.section],")],
   ['#276 a chip doesn’t open its section', swapIn(FULL, "setQ('');setOpenSec(function(p){var x=Object.assign({},p);x[name]=true;return x;});", "setQ('');")],
   ['#276 a search leaves sections folded', swapIn(FULL, "closed=!q&&!openSec[s.section],", "closed=!openSec[s.section],")],
