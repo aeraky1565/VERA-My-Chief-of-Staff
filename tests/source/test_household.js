@@ -136,6 +136,17 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
       ReactDOM.createRoot(document.getElementById('hh')).render(React.createElement(HouseholdView, { apiUrl: 'https://vera.test/exec', apiToken: 't', onPick: s => window.__nav.push('sub:' + s), onOpenTab: (t, s) => window.__nav.push(t + ':' + s) }));
     }, { data: Object.assign({ ok: true, sheetUrl: 'https://example.test/sheet' }, DATA), con: CON });
     await page.waitForTimeout(400);
+    check('#276 every section starts collapsed', (await page.$$eval('#hh .hh-fold', ns => ns.length > 3 && ns.every(n => n.getAttribute('aria-expanded') === 'false'))) && !(await page.$('#hh .hh-sec .hh-line')) && !(await page.$('#hh .hh-sec .hh-icard')));
+    await page.fill('#hh .hh-search', 'Brightline'); await page.waitForTimeout(80);
+    check('#276 a search shows its matches open', !!(await page.$('#hh-sec-utilities .hh-line[data-row="20"]')));
+    await page.fill('#hh .hh-search', ''); await page.waitForTimeout(80);
+    check('#276 …and clearing it folds them again', !(await page.$('#hh .hh-sec .hh-line')));
+    await page.click('#hh .hh-toc .hh-tile:has-text("Shut")'); await page.waitForTimeout(120);
+    check('#276 a section chip opens its section', (await page.$eval('#hh-sec-shut-offs .hh-fold', n => n.getAttribute('aria-expanded'))) === 'true' && !!(await page.$('#hh-sec-shut-offs .hh-line[data-row="9"]')));
+    await page.click('#hh-sec-shut-offs .hh-fold'); await page.waitForTimeout(60);
+    check('#276 tapping a header folds and opens it', !(await page.$('#hh-sec-shut-offs .hh-line')));
+    for (const b of await page.$$('#hh .hh-fold[aria-expanded="false"]')) await b.click();
+    await page.waitForTimeout(100);
     const txt = await page.$eval('#hh', n => n.innerText);
     check('the emergency card: a tile per Emergency line, its number to tap', /🚨 In an emergency/.test(txt) && (await page.$$('#hh .hh-em .hh-etile')).length === 2 && (await page.$eval('#hh .hh-em .hh-tel', n => n.getAttribute('href'))) === 'tel:5550131');
     check('Starred: its own card, empty until a line is starred', /⭐ Starred/.test(txt) && !!(await page.$('#hh .hh-favs-empty')));

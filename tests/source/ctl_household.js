@@ -10,6 +10,9 @@ const swapIn = (files, from, to) => b => { const out = {}; files.forEach(f => { 
   if (!Object.keys(out).length) throw new Error('anchor moved: ' + from.slice(0, 70)); return out; };
 const S = ['HouseholdInfo.js'], FULL = ['docs/app.js', 'docs/index.html'], ALL = FULL.concat(['docs/dashboard-lite.html']);
 const CONTROLS = [
+  ['#276 sections start open again', swapIn(FULL, "closed=!q&&!openSec[s.section],", "closed=!q&&!!openSec[s.section],")],
+  ['#276 a chip doesn’t open its section', swapIn(FULL, "setQ('');setOpenSec(function(p){var x=Object.assign({},p);x[name]=true;return x;});", "setQ('');")],
+  ['#276 a search leaves sections folded', swapIn(FULL, "closed=!q&&!openSec[s.section],", "closed=!openSec[s.section],")],
   ['#276 only insurance shows as cards', swapIn(FULL, "ins=hhCarded_(s)&&!q,", "ins=/insur/i.test(s.section)&&!q,")],
   ['#276 cards start open', swapIn(FULL, "open=!!insOpen[key],", "open=!insOpen[key],")],
   ['#276 a card with no company line has no lead', swapIn(FULL, "if(!co){var lead=", "if(false){var lead=")],

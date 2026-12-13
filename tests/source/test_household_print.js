@@ -113,6 +113,9 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.$$eval('#hh .hh-who-b', ns => ns.find(n => n.innerText === 'Sam').click()); await page.waitForTimeout(100);
     check(L + ': Sam’s lines only (and the shared ones)', !/Penicillin/.test(await page.$eval('#hh .hh-secs', n => n.innerText)) && /Home base/.test(await page.$eval('#hh .hh-secs', n => n.innerText)));
     await page.$$eval('#hh .hh-who-b', ns => ns.find(n => n.innerText === 'Both').click()); await page.waitForTimeout(80);
+    check(L + ': sections start folded (#276)', (await page.$eval('#hh-sec-shut-offs .hh-fold', n => n.getAttribute('aria-expanded'))) === 'false');
+    for (const b of await page.$$('#hh .hh-fold[aria-expanded="false"]')) await b.click();
+    await page.waitForTimeout(80);
     await page.click('#hh-sec-shut-offs .hh-fold'); await page.waitForTimeout(80);
     check(L + ': a section folds', !/Utility closet/.test(await page.$eval('#hh-sec-shut-offs', n => n.innerText)) && (await page.$eval('#hh-sec-shut-offs .hh-fold', n => n.getAttribute('aria-expanded'))) === 'false');
     await page.click('#hh-sec-shut-offs .hh-fold'); await page.waitForTimeout(80);

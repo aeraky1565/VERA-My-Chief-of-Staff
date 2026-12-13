@@ -120,7 +120,7 @@ check('as a page: printable, and every value escaped', /<!doctype html>/.test(ht
       } else check(L + ': five groups', s.groups.map(g => g.replace(/^\S+\s/, '')).join() === 'House,Chores,Kitchen,Hosting,Savings', JSON.stringify(s.groups));
       check(L + ': it opens on Household, in House', /House/.test(s.on) && /Household/.test(s.active)
         && s.tabs.join('|') === '🏡 Household|🛡️ Warranties & Service|🚗 Vehicles|🏘 Neighborhood|🚪 Leaving home', JSON.stringify(s.tabs));
-      check(L + ': …showing the household cheat sheet', /Example ISP/.test(s.text), s.text.slice(0, 300));
+      check(L + ': …showing the household cheat sheet (its sections folded)', (/^lite/.test(L) ? /Example ISP/.test(s.text) : /Utilities/.test(s.text) && /1 line/.test(s.text) && !/Example ISP/.test(s.text)), s.text.slice(0, 300));
       const cuText = await page.$eval('#hfnprobe .hf-coming', n => n.innerText).catch(() => '');
       check(L + ': Coming up sits above the cheat sheet, overdue marked', /COMING UP ACROSS HOME FRONT/.test(cuText) && /Replace HVAC filter · Overdue since 2026-10-02[\s\S]*OVERDUE/.test(cuText) && /Tacos · Dinner tonight/.test(cuText), cuText);
       await page.evaluate(() => Array.from(document.querySelectorAll('#hfnprobe .hf-coming-item')).find(b => /Tacos/.test(b.innerText)).click()); await wait(200);
