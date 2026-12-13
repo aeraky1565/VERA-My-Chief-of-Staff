@@ -241,6 +241,7 @@ function hmLease_(homeId, contracts) {
 /** GET homes → { ok, today, homes: [... + people, contracts, lease, trash, nights, linked, found], book, contracts, suggest } */
 function webGetHomes_() {
   var homes = hmHomes_(), links = hmPeopleLinks_(), contracts = hmContracts_(), trash = hmTrash_(), rows = hmTaskRows_(), book = hmPeopleBook_(), today = hmToday_();
+  var chores = []; try { chores = typeof huReadChores_ === 'function' ? huReadChores_(getSpreadsheet().getSheetByName(TABS.CHORES)) : []; } catch (e) {}
   var out = homes.map(function(h) {
     var t = trash[h.id] || { streams: [], binsOut: '', rule: 'none', holidays: [], skipAway: false }, nights = hmTrashNights_(h.id, t.streams);
     var linked = rows.filter(function(r) { return hmText_(r[6]).indexOf(HM_TRASH_TAG_ + h.id + '|') !== -1 && hmText_(r[4]) === 'Open'; })
@@ -250,7 +251,10 @@ function webGetHomes_() {
       contracts: contracts.filter(function(c) { return c.home === h.id; }), lease: hmLease_(h.id, contracts),
       trash: t, nights: nights, linked: linked, found: h.kind === 'main' ? hmTrashFound_(h.id, nights, rows) : [],
       // The neighborhood's 📋 lines (police non-emergency, towing…) for this home's fridge sheet (#273).
-      nbCheat: h.neighborhood && typeof ngCheatRows_ === 'function' ? ngCheatRows_(ngDetails_(h.neighborhood)) : []
+      nbCheat: h.neighborhood && typeof ngCheatRows_ === 'function' ? ngCheatRows_(ngDetails_(h.neighborhood)) : [],
+      // #274: the home's upkeep jobs (in Chores, each with its Task), and for the main residence the one-time tidy on offer.
+      upkeep: typeof huForHome_ === 'function' ? huForHome_(h.id, chores, rows, today) : [],
+      upkeepTidy: h.kind === 'main' && typeof huTidyPlan_ === 'function' ? huTidyPlan_(h, chores, rows).map(function(p) { return { kind: p.kind, text: p.text, detail: p.detail }; }) : []
     });
   });
   var res = { ok: true, today: today, homes: out, contracts: contracts.map(function(c) { return { id: c.id, name: c.name, category: c.category, counterparty: c.counterparty, end: c.end, home: c.home }; }),

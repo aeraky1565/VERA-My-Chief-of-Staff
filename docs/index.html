@@ -16793,11 +16793,19 @@ var HM_DAYS_=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 var HM_RULE_={skip:['Skipped','no pickup that day, no makeup day: that night has no Task'],shift:['A day later','pickup on or after a holiday moves a day later that week'],none:['No change','holidays change nothing']};
 function hmToday2_(){var t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
 function hmDay_(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return s||'';return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+(+m[3])+', '+m[1];}
+// #274: a home's upkeep jobs (HomeUpkeep.js): the paces, and months as words.
+var HM_PACES_=[['Weekly','every week'],['Biweekly','every 2 weeks'],['Monthly','every month'],['Bimonthly','every 2 months'],['Quarterly','every 3 months'],['Semiannually','every 6 months'],['Annually','every year'],['Seasonal','every year, by a date']];
+var HM_MON3_=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function hmPace_(c){var x=HM_PACES_.filter(function(p){return p[0]===c;})[0];return x?x[1]:'every year';}
+function hmMonthsText_(spec){var m=String(spec||'').match(/^(\d{1,2})-(\d{1,2})$/);return m?(m[1]===m[2]?HM_MON3_[+m[1]-1]:HM_MON3_[+m[1]-1]+'–'+HM_MON3_[+m[2]-1]):String(spec||'');}
+// Pure: the line under a job: its pace (and its other pace, its months), when it was last done.
+function hmUpkeepLine_(u){return [hmPace_(u.cadence)+(u.busyCadence?', '+hmPace_(u.busyCadence)+' '+hmMonthsText_(u.busyMonths):'')+(u.months?' · only '+hmMonthsText_(u.months):''),u.last?'last done '+hmDay_(u.last):'not done yet'].join(' · ');}
 function HomesView(props){var h=React.createElement,C=EYC;
   var _d=React.useState(null),d=_d[0],setD=_d[1];var _c=React.useState(''),cur=_c[0],setCur=_c[1];var _t=React.useState('over'),tab=_t[0],setTab=_t[1];
   var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _f=React.useState(null),form=_f[0],setForm=_f[1];
   var _tr=React.useState(null),tf=_tr[0],setTf=_tr[1];var _p=React.useState(null),pick=_p[0],setPick=_p[1];
   var _sh=React.useState(null),sheet=_sh[0],setSheet=_sh[1];var _mv=React.useState(''),moveDate=_mv[0],setMoveDate=_mv[1];
+  var _uf=React.useState(null),uf=_uf[0],setUf=_uf[1];var _ut=React.useState(false),tidyOff=_ut[0],setTidyOff=_ut[1];
   var loadSheet=function(id){setSheet({loading:true,home:id});apiGet(props.apiUrl,props.apiToken,{action:'home_sheet',home:id}).then(function(r){setSheet(Object.assign({home:id},r||{},{rows:((r&&r.rows&&r.rows.length?r.rows:(r&&r.template))||[]).map(function(x){return Object.assign({},x);}),dirty:false}));
     // The main residence's sheet IS the Household cheat sheet: print from the very same lines, so both give one document.
     if(r&&r.main)apiGet(props.apiUrl,props.apiToken,{action:'get_household_info'}).then(function(x){setSheet(function(p){return p&&p.home===id?Object.assign({},p,{hh:x||{sections:[]}}):p;});}).catch(function(){});}).catch(function(e){setSheet({home:id,ok:false,error:e.message});});};
@@ -16854,9 +16862,9 @@ function HomesView(props){var h=React.createElement,C=EYC;
   else if(hm){
     // #272: WILLA's money, full dashboard and owner only (WillaHomeMoney isn't in the lite dashboard).
     var WM=owner&&typeof WillaHomeMoney==='function'?WillaHomeMoney:null,owned=/\b(own|owned|bought|mortgage)/i.test(hm.how||'')&&!/rent/i.test(hm.how||'');
-    var tabs=[['over','Overview'],['sheet','📋 Cheat sheet'],['trash','🗑️ Trash'],['contracts','Contracts'],['people','People']].concat(WM&&hm.kind==='rental'?[['money','💰 Money']]:[]).concat(WM&&hm.kind==='main'&&owned?[['upkeep','🔧 Upkeep']]:[]).concat(owner?[['set','Settings']]:[]);
+    var tabs=[['over','Overview'],['sheet','📋 Cheat sheet'],['trash','🗑️ Trash']].concat(hm.kind!=='past'?[['upkeep','🔧 Upkeep']]:[]).concat([['contracts','Contracts'],['people','People']]).concat(WM&&hm.kind==='rental'?[['money','💰 Money']]:[]).concat(owner?[['set','Settings']]:[]);
     var head=card('hm-head'+(hm.kind==='main'?' hm-main':''),[title((hm.kind==='main'?'🏡 ':'🏠 ')+nm(hm),kindPill(hm.kind)),h('span',{key:'a',style:{fontSize:13,color:C.soft}},[hm.how,hm.address].filter(Boolean).join(' · ')),
-      h('div',{key:'t',role:'tablist','aria-label':'Profile',style:{display:'flex',gap:6,flexWrap:'wrap'}},tabs.map(function(t){return h('button',{key:t[0],type:'button',role:'tab','aria-selected':tab===t[0]?'true':'false',className:'hm-tab-'+t[0],onClick:function(){setTab(t[0]);setForm(null);setTf(null);setPick(null);if(t[0]==='sheet')loadSheet(hm.id);},
+      h('div',{key:'t',role:'tablist','aria-label':'Profile',style:{display:'flex',gap:6,flexWrap:'wrap'}},tabs.map(function(t){return h('button',{key:t[0],type:'button',role:'tab','aria-selected':tab===t[0]?'true':'false',className:'hm-tab-'+t[0],onClick:function(){setTab(t[0]);setForm(null);setTf(null);setPick(null);setUf(null);if(t[0]==='sheet')loadSheet(hm.id);},
         style:{flex:'1 1 auto',minHeight:40,borderRadius:10,border:'1px solid '+(tab===t[0]?'#5c7cc4':C.br),background:tab===t[0]?'#1d2d57':'transparent',color:tab===t[0]?C.txt:C.soft,fontWeight:tab===t[0]?700:500,fontSize:14,cursor:'pointer',padding:'0 10px'}},t[1]);}))]);
     var main=homes.filter(function(x){return x.kind==='main';})[0];
     if(tab==='over')body=[head,card('hm-over',[h('dl',{key:'kv',style:{display:'grid',gridTemplateColumns:'auto 1fr',gap:'6px 14px',margin:0,fontSize:14}},
@@ -16867,7 +16875,49 @@ function HomesView(props){var h=React.createElement,C=EYC;
       owner&&hm.kind!=='main'&&hm.kind!=='past'?card('hm-move',[title('📦 Moving here?'),h('span',{key:'i',style:{fontSize:13,color:C.soft}},'VERA makes a “Move to '+hm.name+'” project in Home Front › Projects: last year’s move merged with VERA’s steps, each dated from the move date'+(hm.kind==='buying'?' (lease-hunting steps left out)':'')+'.'),
         h('div',{key:'f',style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'flex-end'}},input('Move date',moveDate,function(v){setMoveDate(v);},{type:'date'}),
           h('button',{type:'button',className:'hm-move-go',disabled:busy||!moveDate,onClick:function(){post({action:'home_move_project',home:hm.id,date:moveDate},function(r){flash('Made “'+r.name+'”: '+r.steps+' steps in Home Front › Projects.');});},style:btn(true)},'Plan the move'))]):null];
-    if((tab==='money'||tab==='upkeep')&&WM)body=[head,h(WM,{key:'wm',apiUrl:props.apiUrl,apiToken:props.apiToken,home:hm,mode:tab})];
+    if(tab==='money'&&WM)body=[head,h(WM,{key:'wm',apiUrl:props.apiUrl,apiToken:props.apiToken,home:hm,mode:tab})];
+    // #274: the home's upkeep jobs, in Chores, each with one Task; the one-time tidy; an owned main residence's spending from WILLA.
+    if(tab==='upkeep'){var U=hm.upkeep||[],renting=/rent/i.test(hm.how||'')&&!/\bown/i.test(hm.how||''),ll=(hm.people||[]).filter(function(p){return /landlord/i.test(p.role||'');})[0];
+      var selStyle={minHeight:42,borderRadius:8,border:'1px solid '+C.br,background:C.deep,color:C.txt,padding:'0 8px',fontSize:14,boxSizing:'border-box'};
+      var sel=function(label,value,opts,on,cls){return h('label',{key:label,style:{display:'flex',flexDirection:'column',gap:3,fontSize:12,color:C.mute,minWidth:0}},label,
+        h('select',{className:cls,'aria-label':label,value:value,onChange:function(ev){on(ev.target.value);},style:selStyle},opts.map(function(o){return h('option',{key:o[0],value:o[0]},o[1]);})));};
+      var months=function(label,spec,on,cls,none){var m=String(spec||'').match(/^(\d{1,2})-(\d{1,2})$/),a=m?m[1]:'',b=m?m[2]:'';var opts=HM_MON3_.map(function(x,i){return [String(i+1),x];});
+        return h('div',{key:label,style:{display:'flex',gap:6,alignItems:'flex-end',flexWrap:'wrap'}},sel(label,a,[['',none]].concat(opts),function(v){on(v?v+'-'+(b||v):'');},cls+'-from'),a?sel('to',b||a,opts,function(v){on(a+'-'+v);},cls+'-to'):null);};
+      var upForm=function(f){var set=function(k,v){var o={};o[k]=v;setUf(Object.assign({},f,o));};
+        return h('div',{key:'uf',className:'hm-up-form',style:{display:'flex',flexDirection:'column',gap:8,padding:12,borderRadius:10,background:C.deep,border:'1px solid '+C.br}},
+          h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:8}},input('Job',f.chore,function(v){set('chore',v);},{className:'hm-up-name',placeholder:'Change the air filter'}),
+            sel('How often',f.cadence,HM_PACES_,function(v){set('cadence',v);},'hm-up-cad'),input('Last done',f.lastDone,function(v){set('lastDone',v);},{type:'date',className:'hm-up-last',max:d.today})),
+          h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'flex-end'}},sel('A different pace in some months',f.busyCadence||'',[['','No']].concat(HM_PACES_),function(v){setUf(Object.assign({},f,{busyCadence:v,busyMonths:v?(f.busyMonths||'4-10'):''}));},'hm-up-busy'),
+            f.busyCadence?months('In',f.busyMonths,function(v){set('busyMonths',v);},'hm-up-busym','—'):null),
+          months('Runs only in',f.months,function(v){set('months',v);},'hm-up-months','All year'),
+          h('div',null,chip(!!f.landlord,'hm-up-landlord','📞 The landlord’s job: remind me to ask',function(){set('landlord',!f.landlord);})),
+          h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',onClick:function(){setUf(null);},style:btn(false)},'Cancel'),
+            f.id?h('button',{type:'button',className:'hm-up-delete',disabled:busy,onClick:function(){if(window.confirm('Remove “'+f.chore+'”? Its open Task goes too.'))post({action:'home_upkeep_delete',id:f.id},function(){setUf(null);flash('Removed.');});},style:btn(false)},'Remove'):null,
+            h('button',{type:'button',className:'hm-up-save',disabled:busy||!String(f.chore||'').trim(),onClick:function(){post({action:'home_upkeep_save',home:hm.id,id:f.id||'',chore:f.chore,cadence:f.cadence,busyCadence:f.busyCadence||'',busyMonths:f.busyCadence?f.busyMonths||'':'',months:f.months||'',landlord:!!f.landlord,lastDone:f.lastDone||''},function(r){setUf(null);flash('Saved'+(r.made?': its Task is in your list':'')+'.');});},style:btn(true)},'Save')));};
+      var rowsEl=U.map(function(u){var col=u.status==='overdue'?C.bad:u.status==='soon'?C.warn:C.mute,when=u.status==='overdue'?'overdue':u.days===0?'today':u.days===1?'tomorrow':'in '+u.days+' d',open=uf&&uf.id===u.id;
+        return h('div',{key:u.id,className:'hm-up-row hm-up-'+u.status,style:{display:'flex',flexDirection:'column',gap:8,padding:'10px 0',borderTop:'1px solid '+C.line}},
+          h('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
+            h('span',{style:{flex:'1 1 200px',minWidth:0,display:'flex',flexDirection:'column',gap:2}},h('b',{className:'hm-up-name-t',style:{fontSize:14}},(u.landlord?'📞 ':'')+u.chore),
+              h('span',{className:'hm-up-line',style:{fontSize:13,color:C.soft}},hmUpkeepLine_(u)),
+              u.landlord?h('span',{className:'hm-up-ll',style:{fontSize:12,color:C.mute}},'The landlord’s job: VERA reminds you to ask'+(ll?' '+ll.name+(ll.phone?' · '+ll.phone:''):'')+'.'):null,
+              h('span',{className:'hm-up-task',style:{fontSize:12,color:C.mute}},'🔁 Task “'+(u.landlord?'Ask the landlord: ':'')+u.chore+'” · due '+hmDay_(u.next))),
+            pill(when,col,'hm-up-when'),
+            h('button',{type:'button',className:'hm-up-done',disabled:busy,'aria-label':'Mark '+u.chore+' done',onClick:function(){post({action:'home_upkeep_done',id:u.id},function(){flash('Logged today: '+u.chore+'. Its Task is ticked and the next one set.');});},style:Object.assign(btn(false),{minHeight:40})},'✓ Done'),
+            owner?h('button',{type:'button',className:'hm-up-edit','aria-expanded':open?'true':'false',onClick:function(){setUf(open?null:Object.assign({},u,{lastDone:u.last}));},style:Object.assign(btn(false),{minHeight:40})},open?'Close':'Edit'):null),
+          open?upForm(uf):null);});
+      var tidy=hm.upkeepTidy||[];
+      body=[head,card('hm-upkeep',[title('🔧 Upkeep',pill(U.length+' job'+(U.length===1?'':'s'),C.ok,'hm-up-count')),
+          h('span',{key:'i',style:{fontSize:13,color:C.soft}},'The jobs that keep '+hm.name+' running. Each is counted from the day you last did it, with one Task in your list: tick it there or here, and the next is dated from that day. They show in Home Front › Chores too.'),
+          U.length?h('div',{key:'l'},rowsEl):h('span',{key:'n',className:'hm-up-empty',style:{fontSize:13,color:C.mute}},'No jobs yet. Start with the '+(renting?'renting':'owning')+' list, or add your own.'),
+          uf&&!uf.id?upForm(uf):null,
+          owner?h('div',{key:'b',style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',className:'hm-up-add',onClick:function(){setUf({id:'',chore:'',cadence:'Quarterly',busyCadence:'',busyMonths:'',months:'',landlord:false,lastDone:''});},style:btn(false)},'＋ Add a job'),
+            h('button',{type:'button',className:'hm-up-starter',disabled:busy,onClick:function(){post({action:'home_upkeep_starter',home:hm.id},function(r){flash(r.added?'Added '+r.added+' job'+(r.added===1?'':'s')+'.':'The '+(renting?'renting':'owning')+' list is already in.');});},style:btn(false)},'＋ Add the '+(renting?'renting':'owning')+' list')):null]),
+        owner&&tidy.length&&!tidyOff?card('hm-up-tidy',[title('🧹 Tidy your upkeep (one time)',pill(tidy.length+' change'+(tidy.length===1?'':'s'),C.warn)),
+          h('span',{key:'i',style:{fontSize:13,color:C.soft}},'Found while setting this up. Nothing changes until you tap Do it; done Tasks keep their history.'),
+          tidy.map(function(p,i){return line('t'+i,p.text,p.detail);}),
+          h('div',{key:'b',style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',className:'hm-up-tidy-go',disabled:busy,onClick:function(){post({action:'home_upkeep_tidy',home:hm.id},function(r){flash('Tidied: '+r.changes+' change'+(r.changes===1?'':'s')+'.');});},style:btn(true)},'Do it'),
+            h('button',{type:'button',className:'hm-up-tidy-no',onClick:function(){setTidyOff(true);},style:btn(false)},'Not now'))]):null,
+        WM&&hm.kind==='main'&&owned?h(WM,{key:'wm',apiUrl:props.apiUrl,apiToken:props.apiToken,home:hm,mode:'upkeep'}):null];}
     if(tab==='set'&&owner)body=[head,homeForm(form&&form.id===hm.id?form:Object.assign({},hm),false)];
     if(tab==='sheet'){var S=sheet&&sheet.home===hm.id?sheet:null;
       var setRows=function(rows){setSheet(Object.assign({},S,{rows:rows,dirty:true}));};
@@ -17081,7 +17131,7 @@ function HfNav(props){var h=React.createElement;var groups=hfGroupsFor_(props.ta
 var HF_UPKEEP_CADENCES=[['Quarterly','Every 3 months'],['Semiannually','Every 6 months'],['Annually','Yearly'],['Seasonal','Seasonal']];
 function hfIsUpkeepCadence_(c){return HF_UPKEEP_CADENCES.some(function(x){return x[0]===c;});}
 // The chores the routine checklist shows: everything that isn't upkeep.
-function hfRoutineChores_(chores){return (chores||[]).filter(function(c){return !hfIsUpkeepCadence_(c.Cadence);});}
+function hfRoutineChores_(chores){return (chores||[]).filter(function(c){return !hfIsUpkeepCadence_(c.Cadence)&&!String(c.Home||'').trim();});}
 // Pure: chores with these changed ones put in place (by ID) or added.
 function hfMergeChores_(prev,changed){var out=(prev||[]).slice();(changed||[]).forEach(function(c){var i=out.map(function(x){return x.ID;}).indexOf(c.ID);if(i===-1)out.push(c);else out[i]=c;});return out;}
 // Today as yyyy-mm-dd in this browser's time, not UTC (an evening in the US is tomorrow in UTC).
@@ -17089,12 +17139,12 @@ function hfLocalToday_(){var d=new Date();return d.getFullYear()+'-'+String(d.ge
 var HF_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function hfDay_(ymd,today){if(!ymd)return '';var p=ymd.split('-');var s=HF_MON[Number(p[1])-1]+' '+Number(p[2]);return today&&p[0]===String(today).slice(0,4)?s:s+', '+p[0];}
 // Pure: the line under an upkeep chore, and its tone (overdue | soon | ok | unset).
-function hfUpkeepLine_(c,today){var u=c.upkeep||{},word=(HF_UPKEEP_CADENCES.filter(function(x){return x[0]===c.Cadence;})[0]||['',''])[1];
+function hfUpkeepLine_(c,today){var u=c.upkeep||{},home=String(c.Home||'').trim(),word=home?'🏠 '+(c.homeName||'a home')+' · '+({Weekly:'Every week',Biweekly:'Every 2 weeks',Monthly:'Every month',Bimonthly:'Every 2 months'}[u.pace]||(HF_UPKEEP_CADENCES.filter(function(x){return x[0]===u.pace;})[0]||['',''])[1]):(HF_UPKEEP_CADENCES.filter(function(x){return x[0]===String(c.Cadence).trim();})[0]||['',''])[1];
   var when=u.status==='overdue'?'overdue since '+hfDay_(u.next,today):u.status==='soon'?(u.days===0?'due today':'due '+hfDay_(u.next,today)):u.status==='ok'?'next '+hfDay_(u.next,today):'not done yet';
   return {text:[word,when,u.last?'last '+hfDay_(u.last,today):''].filter(Boolean).join(' · '),tone:u.status||'unset'};}
 // Overdue first, then due soon, then not set, then the rest by date.
 function hfUpkeepOrder_(chores){var rank={overdue:0,soon:1,unset:2,ok:3};
-  return (chores||[]).filter(function(c){return hfIsUpkeepCadence_(c.Cadence);}).slice().sort(function(a,b){var ua=a.upkeep||{},ub=b.upkeep||{};
+  return (chores||[]).filter(function(c){return hfIsUpkeepCadence_(c.Cadence)||!!String(c.Home||'').trim();}).slice().sort(function(a,b){var ua=a.upkeep||{},ub=b.upkeep||{};
     var r=(rank[ua.status]==null?2:rank[ua.status])-(rank[ub.status]==null?2:rank[ub.status]);if(r)return r;return String(ua.next||'').localeCompare(String(ub.next||''))||String(a.Chore).localeCompare(String(b.Chore));});}
 var HF_TONE={overdue:'#ffb0b0',soon:'#f6d27a',ok:'#8a9abf',unset:'#8a9abf'};
 function HfUpkeep(props){var h=React.createElement;var today=props.today||hfLocalToday_();
@@ -17120,7 +17170,7 @@ function HfUpkeep(props){var h=React.createElement;var today=props.today||hfLoca
               h('span',{style:{fontSize:14,fontWeight:600,color:'#dde1f0'}},c.Chore),
               h('span',{className:'hf-upkeep-line',style:{fontSize:12,color:HF_TONE[line.tone]}},line.text)),
             h('button',{type:'button',className:'hf-upkeep-done',disabled:!!busy,onClick:function(){call('done'+c.ID,{action:'chore_upkeep_done',id:c.ID},function(r){merge([r.chore]);});},style:btn(false)},busy==='done'+c.ID?'Saving…':'✓ Done'),
-            h('button',{type:'button',className:'hf-upkeep-edit','aria-expanded':!!editing,onClick:function(){setEdit(editing?null:{id:c.ID,cadence:c.Cadence,dueBy:c['Due By']||'',lastDone:c['Last Done']||(c.upkeep&&c.upkeep.last)||''});},style:Object.assign(btn(false),{border:'1px solid #2a3a5c',color:'#cfd8ef'})},editing?'Close':'Edit')),
+            String(c.Home||'').trim()?h('span',{className:'hf-upkeep-home',style:{fontSize:12,color:'#8a9abf'}},'Edit in Household › Homes'):h('button',{type:'button',className:'hf-upkeep-edit','aria-expanded':!!editing,onClick:function(){setEdit(editing?null:{id:c.ID,cadence:c.Cadence,dueBy:c['Due By']||'',lastDone:c['Last Done']||(c.upkeep&&c.upkeep.last)||''});},style:Object.assign(btn(false),{border:'1px solid #2a3a5c',color:'#cfd8ef'})},editing?'Close':'Edit')),
           editing&&h('div',{className:'hf-upkeep-form',style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'flex-end'}},
             h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:12,color:'#8a9abf'}},'How often',cadenceSelect(edit.cadence,function(v){setEdit(Object.assign({},edit,{cadence:v}));})),
             h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:12,color:'#8a9abf'}},'Due by (optional)',h('input',{type:'date',value:edit.dueBy,onChange:function(e){setEdit(Object.assign({},edit,{dueBy:e.target.value}));},style:inp})),

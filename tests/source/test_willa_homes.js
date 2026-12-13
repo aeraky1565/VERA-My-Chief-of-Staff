@@ -126,8 +126,8 @@ check('flag prefix known, with what clears it', /prefix: 'WILLAHOME\|',\s+clears
 check('act-now WILLA source reads the leases', /return whLeasePicks_\(hmHomes_\(\), hmContracts_\(\), today, posted,/.test(NOT));
 check('Net worth equity lines for the owner only', /var ownerView = typeof peopleOwnerOnly_ !== 'function' \|\| !peopleOwnerOnly_\(\);\s*try \{ if \(ownerView && typeof whEquity_/.test(NW));
 check('Net worth gains Rental and Home equity', /data\.homes = whEquity_\(sheetId\)/.test(NW) && /'Rental equity'/.test(APP) && /'Home equity'/.test(APP));
-check('dashboard: Money › Rentals, a rental’s 💰 Money, an owned main residence’s 🔧 Upkeep', /\{id:'rentals',label:'🏘️ Rentals'/.test(APP) && /sub==='rentals'&&React\.createElement\(RentalsTab/.test(APP)
-  && /WM&&hm\.kind==='rental'\?\[\['money','💰 Money'\]\]/.test(APP) && /WM&&hm\.kind==='main'&&owned\?\[\['upkeep','🔧 Upkeep'\]\]/.test(APP));
+check('dashboard: Money › Rentals, a rental’s 💰 Money, an owned main residence’s spending inside 🔧 Upkeep (#274)', /\{id:'rentals',label:'🏘️ Rentals'/.test(APP) && /sub==='rentals'&&React\.createElement\(RentalsTab/.test(APP)
+  && /WM&&hm\.kind==='rental'\?\[\['money','💰 Money'\]\]/.test(APP) && /WM&&hm\.kind==='main'&&owned\?h\(WM,\{key:'wm',apiUrl:props\.apiUrl,apiToken:props\.apiToken,home:hm,mode:'upkeep'\}\)/.test(APP));
 check('lite: same shared HomesView, but no WILLA money (WillaHomeMoney isn’t there)', /typeof WillaHomeMoney==='function'/.test(LITE) && !/function WillaHomeMoney/.test(LITE));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

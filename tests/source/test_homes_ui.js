@@ -24,7 +24,12 @@ const TRASH = { streams: [{ stream: 'Trash', days: [1, 4] }, { stream: 'Recyclin
 const MAIN = { id: 'H1', name: 'Elm Court', nickname: 'The Mews', kind: 'main', how: 'Renting', address: '12 Elm Ct, Springfield, VA', since: '2026-04-01', until: '', victoria: true, weather: false,
   people: [{ personId: 'P1', name: 'Pat Lee', role: 'Landlord', phone: '555-0101', email: '' }], contracts: [{ id: 'C1', name: 'Apartment lease', counterparty: 'Pat Lee', start: '2026-04-01', end: '2027-03-31', notice: '90', home: 'H1' }],
   lease: { id: 'C1', name: 'Apartment lease', end: '2027-03-31' }, trash: TRASH,
-  linked: [{ id: 'T1', task: 'Take Out Trash', due: '2026-12-13', recurring: 'Every Sunday' }], found: [{ id: 'T2', task: 'Take Out Recycling', night: 2, tag: 'x' }, { id: 'T3', task: 'Take Out Trash', night: 3, tag: 'y' }] };
+  linked: [{ id: 'T1', task: 'Take Out Trash', due: '2026-12-13', recurring: 'Every Sunday' }], found: [{ id: 'T2', task: 'Take Out Recycling', night: 2, tag: 'x' }, { id: 'T3', task: 'Take Out Trash', night: 3, tag: 'y' }],
+  upkeep: [{ id: 'U1', chore: 'Water plants', cadence: 'Weekly', busyCadence: '', busyMonths: '', months: '', landlord: false, dueBy: '', last: '2026-12-08', next: '2026-12-15', days: 2, status: 'soon', pace: 'Weekly', task: { id: 'T9', due: '2026-12-15' } },
+    { id: 'U2', chore: 'Empty the dehumidifier', cadence: 'Biweekly', busyCadence: 'Weekly', busyMonths: '4-10', months: '', landlord: false, dueBy: '', last: '2026-12-03', next: '2026-12-17', days: 4, status: 'soon', pace: 'Biweekly', task: null },
+    { id: 'U3', chore: 'Furnace check', cadence: 'Seasonal', busyCadence: '', busyMonths: '', months: '', landlord: true, dueBy: '2027-10-01', last: '', next: '2027-10-01', days: 292, status: 'ok', pace: 'Seasonal', task: null },
+    { id: 'U4', chore: 'Clean the dryer vent', cadence: 'Quarterly', busyCadence: '', busyMonths: '', months: '', landlord: false, dueBy: '', last: '2026-09-01', next: '2026-12-01', days: -12, status: 'overdue', pace: 'Quarterly', task: null }],
+  upkeepTidy: [{ kind: 'adopt', text: 'Adopt “Water Plants” from Tasks', detail: 'Becomes one of Elm Court’s jobs, every week.' }] };
 const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
   homes: [{ id: 'H2', name: 'Beach house', nickname: 'The Salty Dune', kind: 'second', how: 'Own', address: '9 Dune Way, Nags Head, NC', victoria: false, weather: true, people: [], contracts: [], lease: null,
       trash: { streams: [{ stream: 'Trash', days: [2] }], rule: 'none', holidays: [] }, linked: [], found: [] },
@@ -95,6 +100,31 @@ const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
     check(L + ': People: the linked landlord; the picker offers only people not linked yet', /Pat Lee · Landlord 555-0101/.test(await txt('.hm-people')) && JSON.stringify(await page.$$eval('#hmprobe select[aria-label="Person"] option', ns => ns.map(n => n.innerText))) === '["Pick from People…","Kim Diaz"]');
     await page.selectOption('#hmprobe select[aria-label="Person"]', 'P2'); await page.$$eval('#hmprobe .hm-role', ns => ns.find(n => n.innerText === 'Caretaker').click()); await click('.hm-person-save'); await wait(120);
     check(L + ': Link sends the person and role', JSON.stringify(await last()) === '{"action":"home_person","home":"H1","personId":"P2","role":"Caretaker"}');
+    // #274: the home's upkeep jobs
+    await click('.hm-tab-upkeep'); await wait(120);
+    const up = await txt('.hm-upkeep');
+    check(L + ': 🔧 Upkeep: each job, its pace, last done, its Task; the other pace in words', /4 jobs/.test(up) && /Water plants every week · last done Dec 8, 2026/.test(up) && /🔁 Task “Water plants” · due Dec 15, 2026/.test(up)
+      && /Empty the dehumidifier every 2 weeks, every week Apr–Oct · last done Dec 3, 2026/.test(up) && /Clean the dryer vent/.test(up), up);
+    check(L + ': …the landlord’s job, with the landlord from People; overdue in its own colour', /📞 Furnace check/.test(up) && /The landlord’s job: VERA reminds you to ask Pat Lee · 555-0101/.test(up) && /🔁 Task “Ask the landlord: Furnace check”/.test(up)
+      && (await page.$eval('#hmprobe .hm-up-overdue .hm-up-when', n => n.innerText)) === 'overdue' && (await page.$eval('#hmprobe .hm-up-soon .hm-up-when', n => n.innerText)) === 'in 2 d');
+    check(L + ': the one-time tidy is offered, nothing done until Do it', /Tidy your upkeep \(one time\)/.test(await txt('.hm-up-tidy')) && /Adopt “Water Plants” from Tasks/.test(await txt('.hm-up-tidy')));
+    await click('.hm-up-tidy-go'); await wait(150);
+    check(L + ': Do it sends the home', JSON.stringify(await last()) === '{"action":"home_upkeep_tidy","home":"H1"}');
+    await page.$$eval('#hmprobe .hm-up-done', ns => ns[0].click()); await wait(150);
+    check(L + ': ✓ Done sends the job', JSON.stringify(await last()) === '{"action":"home_upkeep_done","id":"U1"}' && /Logged today: Water plants/.test(await txt('.hm-msg')));
+    await page.$$eval('#hmprobe .hm-up-edit', ns => ns[0].click()); await wait(80);
+    await page.selectOption('#hmprobe .hm-up-busy', 'Weekly'); await wait(40);
+    check(L + ': a different pace starts in Apr–Oct', (await page.$eval('#hmprobe .hm-up-busym-from', n => n.value)) === '4' && (await page.$eval('#hmprobe .hm-up-busym-to', n => n.value)) === '10');
+    await click('.hm-up-save'); await wait(150);
+    const ue = await last();
+    check(L + ': Edit → Save sends the job with its other pace', ue.action === 'home_upkeep_save' && ue.id === 'U1' && ue.home === 'H1' && ue.cadence === 'Weekly' && ue.busyCadence === 'Weekly' && ue.busyMonths === '4-10' && ue.lastDone === '2026-12-08', JSON.stringify(ue));
+    await click('.hm-up-add'); await wait(80);
+    await page.fill('#hmprobe .hm-up-name', 'Descale the kettle'); await page.selectOption('#hmprobe .hm-up-cad', 'Monthly');
+    await page.selectOption('#hmprobe .hm-up-months-from', '11'); await wait(30); await page.selectOption('#hmprobe .hm-up-months-to', '3'); await click('.hm-up-landlord'); await click('.hm-up-save'); await wait(150);
+    const ua = await last();
+    check(L + ': ＋ Add a job: only in Nov–Mar, the landlord’s job', ua.action === 'home_upkeep_save' && ua.id === '' && ua.chore === 'Descale the kettle' && ua.cadence === 'Monthly' && ua.months === '11-3' && ua.landlord === true && ua.busyCadence === '', JSON.stringify(ua));
+    check(L + ': a rented home offers the renting list', /Add the renting list/.test(await txt('.hm-up-starter')) && (await click('.hm-up-starter'), await wait(150), JSON.stringify(await last()) === '{"action":"home_upkeep_starter","home":"H1"}'));
+    check(L + ': no sideways scroll (upkeep)', await noScroll());
     await click('.hm-back'); await wait(100); await page.$$eval('#hmprobe .hm-open', ns => ns[1].click()); await wait(120);
     check(L + ': a second home’s trash is kept for reference', (await click('.hm-tab-trash'), await wait(100), /kept for reference/.test(await txt('.hm-trash'))) && (await page.$('#hmprobe .hm-linked')) === null);
     await click('.hm-tab-sheet'); await wait(150);
@@ -120,7 +150,18 @@ const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
     check(L + ': Add a home: name, kind, Victoria sees it', (o => o.action === 'home_save' && o.name === 'Oak Street' && o.kind === 'rental' && o.victoria === 'true')(await last()), JSON.stringify(await last()));
     await mount(Object.assign({}, FULL, { viewer: 'victoria', homes: [MAIN], book: [], contracts: [] }));
     await page.$$eval('#hmprobe .hm-open', ns => ns[0].click()); await wait(120);
+    check(L + ': Victoria: the upkeep jobs and ✓ Done, but no editing, adding or tidy', (await click('.hm-tab-upkeep'), await wait(100), !!(await page.$('#hmprobe .hm-up-done'))) && !(await page.$('#hmprobe .hm-up-edit')) && !(await page.$('#hmprobe .hm-up-add')) && !(await page.$('#hmprobe .hm-up-tidy')));
     check(L + ': Victoria: no Add, no Settings, no linking; she still sees the schedule', (await page.$('#hmprobe .hm-tab-set')) === null && (await click('.hm-tab-trash'), await wait(80), (await page.$('#hmprobe .hm-trash-save')) === null && (await page.$('#hmprobe .hm-found')) === null) && /Trash Mon & Thu/.test(await txt('.hm-trash')));
+    // #274: in Home Front › Chores, a home's job sits with the upkeep, with its home and pace, edited on the home's tab
+    const hfc = await page.evaluate(() => { document.querySelectorAll('#hmprobe').forEach(n => n.remove()); const host = document.createElement('div'); host.id = 'hmprobe'; document.body.prepend(host);
+      const chores = [{ ID: 'c1', Chore: 'Vacuum', Cadence: 'Weekly' }, { ID: 'c2', Chore: 'Water plants', Cadence: 'Weekly', Home: 'H1', homeName: 'The Mews', upkeep: { pace: 'Weekly', status: 'soon', next: '2026-12-15', last: '2026-12-08', days: 2 } },
+        { ID: 'c3', Chore: 'Clean the gutters', Cadence: 'Seasonal', upkeep: { status: 'ok', next: '2027-11-30', last: '', days: 300 } }];
+      ReactDOM.createRoot(host).render(React.createElement(HfUpkeep, { apiUrl: 'https://vera.test/exec', apiToken: 't', chores: chores, today: '2026-12-13' }));
+      return { routine: hfRoutineChores_(chores).map(c => c.ID) }; });
+    await wait(150);
+    const hfu = await txt('.hf-upkeep-list');
+    check(L + ': Chores: a home’s job is upkeep (not a weekly checkbox), with its home and pace; edited in Household › Homes', JSON.stringify(hfc.routine) === '["c1"]' && /Water plants/.test(hfu) && /🏠 The Mews · Every week · due Dec 15/.test(hfu) && /Edit in Household › Homes/.test(hfu)
+      && (await page.$$eval('#hmprobe .hf-upkeep-edit', ns => ns.length)) === 1, hfu);
     // the guide: which home
     await page.evaluate(({ data }) => { document.querySelectorAll('#hmprobe').forEach(n => n.remove()); window.__data = data;
       window.apiGet = (u, t, p) => { window.__gets = (window.__gets || []).concat([p]); return Promise.resolve(JSON.parse(JSON.stringify(p.action === 'homes' ? data : p.action === 'home_sheet' ? { ok: true, rows: [{ section: 'House rules', label: 'Quiet hours', value: '10 PM' }] } : { ok: true, sections: [{ section: 'Internet', subsections: [{ subsection: '', rows: [{ label: 'Wi-Fi', value: 'Elm' }] }] }] }))); };

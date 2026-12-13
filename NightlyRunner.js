@@ -113,6 +113,7 @@ function nightlySteps_() {
 
     // ---- 3 · Flag writers ----------------------------------------------------------------
     S('hfSyncUpkeepReminders_', 3, function() { hfSyncUpkeepReminders_(); }),
+    S('huNightly_', 3, function() { huNightly_(); }),
     S('mpSyncNudges_', 3, function() { mpSyncNudges_(); }),
     S('projSyncOverdueFlags_', 3, function() { projSyncOverdueFlags_(); }),
     S('haSyncFlags_', 3, function() { haSyncFlags_(); }),

@@ -4764,8 +4764,10 @@ function resetChoresByCadence_() {
   if (cadIdx === -1 || checkedIdx === -1) return;
 
   var byIdx = hdrs.indexOf('Checked By');   // Chores.js: cleared with the tick
+  var homeIdx = hdrs.indexOf('Home');       // HomeUpkeep.js (#274): a home's job is never reset
   var resetCount = 0;
   for (var i = 1; i < rows.length; i++) {
+    if (homeIdx !== -1 && String(rows[i][homeIdx] || '').trim()) continue;
     var cadence = String(rows[i][cadIdx] || '');
     if (toReset.indexOf(cadence) !== -1 && rows[i][checkedIdx]) {
       sheet.getRange(i + 1, checkedIdx + 1).setValue(false);

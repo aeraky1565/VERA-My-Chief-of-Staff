@@ -39,7 +39,7 @@ var HF_UPKEEP_STARTER_ = [
   ['AC service before summer', 'Seasonal', '05-15'],
 ];
 
-function hfIsUpkeep_(cadence) { return Object.prototype.hasOwnProperty.call(HF_UPKEEP_MONTHS_, String(cadence || '')); }
+function hfIsUpkeep_(cadence) { return Object.prototype.hasOwnProperty.call(HF_UPKEEP_MONTHS_, String(cadence || '').trim()); }
 
 /** Pure: 'yyyy-MM-dd' from a Date, an ISO string or a date string; '' otherwise. */
 function hfYmd_(v) {
@@ -64,8 +64,10 @@ function hfDaysBetween_(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') 
  * → {months, last, next, status: overdue | soon | ok | unset, days (next − today)}
  */
 function hfUpkeepState_(row, today) {
+  // A chore with a Home is that home's upkeep, at any pace (HomeUpkeep.js, #274).
+  if (row && String(row.Home || '').trim() && typeof huState_ === 'function') return huState_(row, today);
   if (!row || !hfIsUpkeep_(row.Cadence)) return null;
-  var months = HF_UPKEEP_MONTHS_[row.Cadence];
+  var months = HF_UPKEEP_MONTHS_[String(row.Cadence).trim()];
   var checked = row.Checked === true || String(row.Checked).toUpperCase() === 'TRUE';
   var last = hfYmd_(row['Last Done']) || (checked ? hfYmd_(row['Checked At']) : '');
   var dueBy = hfYmd_(row['Due By']);
@@ -97,6 +99,7 @@ function hfNextMonthDay_(md, today) {
 function hfUpkeepWanted_(chores, today) {
   var out = {};
   (chores || []).forEach(function(c) {
+    if (String(c.Home || '').trim()) return;   // a home's job has its own Task instead (HomeUpkeep.js)
     var s = hfUpkeepState_(c, today);
     if (!s || s.status === 'unset' || s.days > HF_UPKEEP_REMIND_DAYS_) return;
     var name = String(c.Chore || '').trim(), id = String(c.ID || '').trim();
@@ -117,12 +120,13 @@ function hfToday_() { return Utilities.formatDate(new Date(), Session.getScriptT
 /** Every chore as an object by header, upkeep ones with their state. */
 function hfReadChores_(sheet, today) {
   if (!sheet || sheet.getLastRow() < 2) return [];
-  var rows = sheet.getRange(1, 1, sheet.getLastRow(), CHORES_HEADERS.length).getValues();
-  var out = [];
+  var rows = sheet.getRange(1, 1, sheet.getLastRow(), Math.max(CHORES_HEADERS.length, sheet.getLastColumn ? sheet.getLastColumn() : 0)).getValues();
+  var out = [], hd = rows[0];
   rows.slice(1).forEach(function(r, i) {
     if (!String(r[0] || '').trim()) return;
     var o = { _row: i + 2 };
     CHORES_HEADERS.forEach(function(h, j) { o[h] = r[j] instanceof Date ? hfYmd_(r[j]) : r[j]; });
+    hd.forEach(function(h, j) { h = String(h || '').trim(); if (h && !(h in o)) o[h] = r[j] instanceof Date ? hfYmd_(r[j]) : r[j]; });   // Owner, Home… (added by name)
     var s = hfUpkeepState_(o, today);
     if (s) o.upkeep = s;
     out.push(o);
@@ -136,13 +140,24 @@ function hfChoreOut_(o) { var c = Object.assign({}, o); delete c._row; return c;
 function webUpkeepDone_(e) {
   var id = String((e.parameter && e.parameter.id) || '').trim();
   if (!id) return { ok: false, error: 'id required' };
+  var r = hfUpkeepDoneIn_(id);
+  if (!r || !r.home) return r;
+  // A home's job (#274): its Task is ticked and the next one made; the chore comes back as Chores shows it.
+  var d = webHomeUpkeepDone_({ id: id });
+  if (!d.ok) return d;
+  var today = hfToday_(), c = hfReadChores_(hfChoresSheet_(), today).filter(function(x) { return String(x.ID).trim() === id; })[0];
+  if (c) c.upkeep = hfUpkeepState_(c, today);
+  return { ok: true, chore: c ? hfChoreOut_(c) : null };
+}
+function hfUpkeepDoneIn_(id) {
   return tiLocked_(function() {
     var sheet = hfChoresSheet_(), today = hfToday_();
     var c = hfReadChores_(sheet, today).filter(function(x) { return String(x.ID).trim() === id; })[0];
     if (!c) return { ok: false, error: 'not found' };
+    if (String(c.Home || '').trim() && typeof webHomeUpkeepDone_ === 'function') return { home: true };   // a home's job: below, outside this lock
     if (!hfIsUpkeep_(c.Cadence)) return { ok: false, error: 'Only quarterly, seasonal and yearly chores are logged by date.' };
     var col = function(h) { return CHORES_HEADERS.indexOf(h) + 1; };
-    var dueBy = hfNextDueBy_(hfYmd_(c['Due By']), HF_UPKEEP_MONTHS_[c.Cadence], today);
+    var dueBy = hfNextDueBy_(hfYmd_(c['Due By']), HF_UPKEEP_MONTHS_[String(c.Cadence).trim()], today);
     sheet.getRange(c._row, col('Checked')).setValue(true);
     sheet.getRange(c._row, col('Checked At')).setValue(new Date().toISOString());
     sheet.getRange(c._row, col('Last Done')).setValue(today);

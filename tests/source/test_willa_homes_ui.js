@@ -45,7 +45,7 @@ const WILLA = { ok: true, configured: true, today: '2026-11-20', year: 2026, has
     await mount('HomesView', WILLA);
     check(L + ': WILLA isn’t read until a money tab opens', !(await page.evaluate(() => window.__gets.indexOf('willa_homes') !== -1)));
     await openHome('Oak Street');
-    check(L + ': a rental has 💰 Money and no 🔧 Upkeep', await has('.hm-tab-money') && !(await has('.hm-tab-upkeep')));
+    check(L + ': a rental has 💰 Money; its 🔧 Upkeep has jobs, no WILLA spending (#274)', await has('.hm-tab-money') && (await page.$eval('#whprobe .hm-tab-upkeep', n => n.click()), await wait(150), !(await has('.wh-upkeep-spend'))));
     await page.$eval('#whprobe .hm-tab-money', n => n.click()); await wait(300);
     if (process.env.DBG) console.log(await page.$eval('#whprobe', n => n.innerText.slice(0, 600)), errs);
     const y = await txt('.wh-year');
@@ -66,13 +66,13 @@ const WILLA = { ok: true, configured: true, today: '2026-11-20', year: 2026, has
     check(L + ': its mortgage, a text "fixed until" shown as typed', /Coastal Example CU/.test(await txt('.wh-home-loan')) && /30-yr fixed/.test(await txt('.wh-home-loan')));
     await mount('HomesView', WILLA);
     await openHome('Elm Court');
-    check(L + ': a home you rent shows no money tabs at all', !(await has('.hm-tab-upkeep')) && !(await has('.hm-tab-money')));
+    check(L + ': a home you rent shows no money tab, and no WILLA spending under 🔧 Upkeep', !(await has('.hm-tab-money')) && (await page.$eval('#whprobe .hm-tab-upkeep', n => n.click()), await wait(150), !(await has('.wh-upkeep-spend'))));
     const rentedMain = JSON.parse(JSON.stringify(HOMES)); rentedMain.homes[0].how = 'Renting';
     await page.evaluate(h => { window.__h = h; }, rentedMain);
     await page.evaluate(() => { const g = window.apiGet; window.apiGet = (u, t, p) => p.action === 'homes' ? Promise.resolve(JSON.parse(JSON.stringify(window.__h))) : g(u, t, p); document.querySelectorAll('#whprobe').forEach(n => n.remove());
       const host = document.createElement('div'); host.id = 'whprobe'; document.body.prepend(host); ReactDOM.createRoot(host).render(React.createElement(HomesView, { apiUrl: 'https://vera.test/exec', apiToken: 't' })); }); await wait(350);
     await openHome('Maple Ridge');
-    check(L + ': a rented main residence: no Upkeep spending', !(await has('.hm-tab-upkeep')) && !(await has('.hm-tab-money')));
+    check(L + ': a rented main residence: no Upkeep spending', !(await has('.hm-tab-money')) && (await page.$eval('#whprobe .hm-tab-upkeep', n => n.click()), await wait(150), !(await has('.wh-upkeep-spend'))));
 
     await mount('RentalsTab', WILLA);
     const rt = await txt('.wh-rentals');

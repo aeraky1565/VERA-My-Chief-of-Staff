@@ -866,6 +866,11 @@ function doPost(e) {
       case 'home_setup':                 return jsonOut_(peopleOwnerOnly_() || webHomeSetup_(body));
       case 'home_sheet_save':            return jsonOut_(peopleOwnerOnly_() || webHomeSheetSave_(body));
       case 'home_move_project':          return jsonOut_(peopleOwnerOnly_() || webHomeMoveProject_(body));
+      case 'home_upkeep_save':           return jsonOut_(peopleOwnerOnly_() || webHomeUpkeepSave_(body));    // HomeUpkeep.js (#274)
+      case 'home_upkeep_delete':         return jsonOut_(peopleOwnerOnly_() || webHomeUpkeepDelete_(body));
+      case 'home_upkeep_starter':        return jsonOut_(peopleOwnerOnly_() || webHomeUpkeepStarter_(body));
+      case 'home_upkeep_tidy':           return jsonOut_(peopleOwnerOnly_() || webHomeUpkeepTidy_(body));
+      case 'home_upkeep_done':           return jsonOut_(webHomeUpkeepDone_(body));
       case 'ng_save':                    return jsonOut_(peopleOwnerOnly_() || webNgSave_(body));             // Neighborhoods.js (#273)
       case 'ng_home':                    return jsonOut_(peopleOwnerOnly_() || webNgHome_(body));
       case 'ng_delete':                  return jsonOut_(peopleOwnerOnly_() || webNgDelete_(body));
@@ -1570,6 +1575,8 @@ function webCompleteTask_(id) {
   // Ticking a contacts change makes the next one, due a lens life from today (Eyes.js #270).
   if (typeof eySyncTasks_ === 'function' && notes.indexOf('VERA eyes:change|') !== -1) { try { eySyncTasks_(); } catch (eyErr) { Logger.log('complete_task eyes: ' + eyErr.message); } }
   var homeTrash = typeof hmTrashAdjust_ === 'function' && notes.indexOf('VERA home trash:') !== -1;
+  // A home's upkeep Task logs its job, and the next Task is dated from today (HomeUpkeep.js #274).
+  if (typeof huSyncTasks_ === 'function' && notes.indexOf('VERA home upkeep:') !== -1) { try { huSyncTasks_(); } catch (huErr) { Logger.log('complete_task upkeep: ' + huErr.message); } }
 
   const isRecurring = recurringVal !== '' &&
     recurringVal.toLowerCase() !== 'no' &&
@@ -9330,7 +9337,8 @@ function webImportCalendarBirthdays_(e) {
 function webGetChores_() {
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ss.getSheetByName(TABS.CHORES);
-  var chores = [], today = hfToday_();
+  var chores = [], today = hfToday_(), homeNames = {};
+  try { hmHomes_().forEach(function(h) { homeNames[h.id] = h.nickname || h.name; }); } catch (hmErr) {}
   if (sheet && sheet.getLastRow() >= 2) {
     var rows = sheet.getDataRange().getValues();
     var hdrs = rows[0];
@@ -9338,8 +9346,9 @@ function webGetChores_() {
       if (!r[0]) return;
       var obj = {};
       hdrs.forEach(function(h, i) { obj[h] = (h === 'Last Done' || h === 'Due By') ? hfYmd_(r[i]) : r[i]; });
-      var up = hfUpkeepState_(obj, today);   // quarterly, seasonal, yearly: tracked by date (HomeFront.js)
+      var up = hfUpkeepState_(obj, today);   // quarterly, seasonal, yearly, or a home's job: tracked by date (HomeFront.js)
       if (up) obj.upkeep = up;
+      if (String(obj.Home || '').trim()) obj.homeName = homeNames[String(obj.Home).trim()] || 'a home';   // HomeUpkeep.js (#274)
       chores.push(obj);
     });
   }

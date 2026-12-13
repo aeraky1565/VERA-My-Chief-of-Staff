@@ -46,7 +46,7 @@ const CONTROLS = [
   ['the lease act-now source is gone', srv('Notify.js', "return whLeasePicks_(hmHomes_(), hmContracts_(), today, posted,", "return [] || whLeasePicks_(hmHomes_(), hmContracts_(), today, posted,")],
   // the dashboard
   ['Money shows on every home', ui("WM&&hm.kind==='rental'?[['money','💰 Money']]:[]", "WM?[['money','💰 Money']]:[]"), UI],
-  ['Upkeep shows on a rented main residence', ui("WM&&hm.kind==='main'&&owned?[['upkeep','🔧 Upkeep']]:[]", "WM&&hm.kind==='main'?[['upkeep','🔧 Upkeep']]:[]"), UI],
+  ['Upkeep shows on a rented main residence', ui("WM&&hm.kind==='main'&&owned?h(WM,", "WM&&hm.kind==='main'?h(WM,"), UI],
   ['WILLA read on every open', ui("var load=function(){return apiGet(props.apiUrl,props.apiToken,{action:'homes'})", "var load=function(){apiGet(props.apiUrl,props.apiToken,{action:'willa_homes'});return apiGet(props.apiUrl,props.apiToken,{action:'homes'})"), UI],
   ['the 90% warning isn’t shown', ui("className:'wh-reno'+(r.warn?' wh-reno-warn':'')", "className:'wh-reno'"), UI],
   ['Log an expense goes nowhere', ui("h('a',{className:'wh-log',href:d.links.rentals", "h('a',{className:'wh-log',href:'#'"), UI],

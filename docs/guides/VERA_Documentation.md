@@ -206,6 +206,12 @@ The screen (as in the cheat sheet mockup) has search and the Both · person swit
 - When your lease ends and nothing's been updated, VERA adds a Task asking whether you renewed, went month to month, or are moving.
 - **📋 Each home has its own cheat sheet.** Your main residence's is the home part of the Household cheat sheet. Another home's starts from a template (a beach house gets check-in, house rules and a caretaker; a rental gets the management office and how to report a repair) and has its own fridge sheet. The sitter & guest guide can be made from any home's sheet.
 - **Moving:** on the new home, **Plan the move** makes a "Move to …" project with every step dated from the move day. When you **Make this the main residence**, the Household cheat sheet switches to the new home's lines, and the old home keeps its own.
+- **🔧 Upkeep:** the jobs that keep a home running: changing the air filter, testing the smoke alarms, watering the plants, emptying the dehumidifier. Each job is counted from the day you last did it, so doing it late moves the next one. VERA keeps one Task for each job in your to-do list: tick it there, or tap **✓ Done** on the tab, and the next Task is dated from that day.
+  - **How often:** every week up to once a year. A job can have **a different pace in some months** (every 2 weeks, but every week April to October), or **run only in some months** (November to March).
+  - **The landlord's job:** for a home you rent, jobs like the furnace check become a yearly "Ask the landlord" Task, with the landlord's name and number from People.
+  - **Starter list:** **＋ Add the renting list** (filters, smoke alarms, dryer vent, fridge coils, bathroom fans, a walk-through before the lease ends) or **＋ Add the owning list** (also gutters, sump pump, outdoor taps, furnace and AC service). It skips jobs you already have.
+  - **Tidy your upkeep (one time):** your main residence's tab offers to adopt upkeep Tasks you made yourself, merge jobs listed twice, and, when you rent, drop the building's jobs. Nothing changes until you tap **Do it**, and ticked Tasks keep their history.
+  - Upkeep jobs also show in **Home Front › Chores**, with their home. Edit them on the home's tab. Cleaning chores (vacuuming, laundry) stay as weekly checkboxes.
 
 ### Warranties & Service (`HomeSteward.js`, `HomestewardView`)
 
@@ -218,7 +224,7 @@ Home Front › House › Warranties & Service reads the `Home Items` tab (`homes
 ### Rentals and your own homes (from WILLA)
 VERA reads WILLA's **Rentals** and **Our Homes** tabs and never changes them. Put the VERA home ID in their Property / Home column so each row lands on the right home.
 - A rental's profile has a **💰 Money** tab: rent (assumed paid on time, so there's nothing to log), running costs, cash flow, equity, a month-by-month chart, renovations, recent expenses and the mortgage, with links to open WILLA and log an expense there.
-- If you own your main residence, its profile has **🔧 Upkeep** with what upkeep has cost since you moved in. A home you rent shows no money.
+- If you own your main residence, its **🔧 Upkeep** tab also shows what upkeep has cost since you moved in. A home you rent shows no money.
 - **Finances › Rentals** adds them up; **Net worth** shows rental and home equity.
 - VERA tells you when a renovation passes 90% of its budget, when a mortgage rate is about to reset, and (in #vera-act-now) two weeks before a tenant lease's notice date. Each January it adds a Schedule E line per rental to Tax Documents.
 
