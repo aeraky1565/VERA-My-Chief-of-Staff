@@ -144,7 +144,9 @@ check('as a page: printable, and every value escaped', /<!doctype html>/.test(ht
           { ID: 'ch_9', Chore: 'Dishes', Cadence: 'Daily', Checked: false },
           { ID: 'ch_1', Chore: 'Replace HVAC filter', Cadence: 'Quarterly', 'Last Done': '2026-07-02', upkeep: { status: 'overdue', next: '2026-10-02', last: '2026-07-02', days: -24, months: 3 } },
           { ID: 'ch_2', Chore: 'Clean the gutters', Cadence: 'Seasonal', 'Due By': '2026-11-30', upkeep: { status: 'ok', next: '2026-11-30', last: '', days: 35, months: 12 } },
-          { ID: 'ch_3', Chore: 'Test smoke alarms', Cadence: 'Semiannually', upkeep: { status: 'unset', next: '', last: '', days: null, months: 6 } }];
+          { ID: 'ch_3', Chore: 'Test smoke alarms', Cadence: 'Semiannually', upkeep: { status: 'unset', next: '', last: '', days: null, months: 6 } },
+          // #274: a home's job is upkeep at any pace (even daily), never a routine checkbox
+          { ID: 'ch_8', Chore: 'Water the ferns', Cadence: 'Daily', Home: 'H1', homeName: 'Elm Court', upkeep: { pace: 'Daily', status: 'ok', next: '2027-01-05', last: '2026-12-29', days: 71 } }];
         window.__calls = [];
         window.apiGet = (u, t, p) => { window.__calls.push(Object.assign({}, p));
           if (p.action === 'get_chores') return Promise.resolve({ ok: true, chores: CH });
@@ -169,7 +171,7 @@ check('as a page: printable, and every value escaped', /<!doctype html>/.test(ht
         return { text: u ? u.innerText : '', rows: u ? Array.from(u.querySelectorAll('.hf-upkeep-row')).map(r => r.innerText.replace(/\s+/g, ' ')) : [],
           routine: u ? all.slice(0, all.indexOf(u.innerText.slice(0, 10))) : all }; });
       let u = await up();
-      check(L + ': upkeep sits under the routine chores, which no longer list it', u.rows.length === 3 && /Dishes/.test(u.routine) && !/HVAC|gutters|smoke/i.test(u.routine), JSON.stringify(u.rows));
+      check(L + ': upkeep sits under the routine chores, which no longer list it', u.rows.length === 4 && /Dishes/.test(u.routine) && !/HVAC|gutters|smoke|ferns/i.test(u.routine) && /^Water the ferns 🏠 Elm Court · Every day/.test(u.rows[3]), JSON.stringify(u.rows));
       check(L + ': overdue first, then not set, then the rest; each says how often, when, and last done', /^Replace HVAC filter Every 3 months · overdue since Oct 2(, 2026)? · last Jul 2/.test(u.rows[0]) && /^Test smoke alarms Every 6 months · not done yet/.test(u.rows[1]) && /^Clean the gutters Seasonal · next Nov 30/.test(u.rows[2]), JSON.stringify(u.rows));
       check(L + ': the "done today" count is routine chores only', (/0\/1[\s\S]{0,20}Today[\s\S]{0,20}1 left/.test(u.routine) || /0\/1 chores done today/.test(u.routine)), u.routine.slice(0, 300));
       check(L + ': the routine list offers only routine cadences', await page.evaluate(() => !/Quarterly|Annually|Seasonal/.test(document.getElementById('hfnprobe').innerText.split('UPKEEP')[0])));
@@ -188,7 +190,7 @@ check('as a page: printable, and every value escaped', /<!doctype html>/.test(ht
         && u.rows.some(r => /^Test smoke alarms Every 6 months · next Apr 1, 2027 · last Oct 1/.test(r)) && !(await page.$('#hfnprobe .hf-upkeep-form')), JSON.stringify(sc) + JSON.stringify(u.rows));
       await page.evaluate(() => document.querySelector('#hfnprobe .hf-upkeep-starter').click()); await wait(200);
       u = await up();
-      check(L + ': + Add common upkeep adds the starter list', u.rows.some(r => /^Check the sump pump Seasonal/.test(r)) && u.rows.length === 4);
+      check(L + ': + Add common upkeep adds the starter list', u.rows.some(r => /^Check the sump pump Seasonal/.test(r)) && u.rows.length === 5);
       check(L + ': no sideways scroll with upkeep', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
       if (process.env.SHOT_DIR) { const el = await page.$('#hfnprobe .hf-upkeep'); if (el) try { await el.screenshot({ path: process.env.SHOT_DIR + '/hfupkeep-' + L.replace(/\s+/g, '-') + '.png' }); } catch (e) {} }
 

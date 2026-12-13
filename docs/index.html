@@ -17139,7 +17139,7 @@ function hfLocalToday_(){var d=new Date();return d.getFullYear()+'-'+String(d.ge
 var HF_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function hfDay_(ymd,today){if(!ymd)return '';var p=ymd.split('-');var s=HF_MON[Number(p[1])-1]+' '+Number(p[2]);return today&&p[0]===String(today).slice(0,4)?s:s+', '+p[0];}
 // Pure: the line under an upkeep chore, and its tone (overdue | soon | ok | unset).
-function hfUpkeepLine_(c,today){var u=c.upkeep||{},home=String(c.Home||'').trim(),word=home?'🏠 '+(c.homeName||'a home')+' · '+({Weekly:'Every week',Biweekly:'Every 2 weeks',Monthly:'Every month',Bimonthly:'Every 2 months'}[u.pace]||(HF_UPKEEP_CADENCES.filter(function(x){return x[0]===u.pace;})[0]||['',''])[1]):(HF_UPKEEP_CADENCES.filter(function(x){return x[0]===String(c.Cadence).trim();})[0]||['',''])[1];
+function hfUpkeepLine_(c,today){var u=c.upkeep||{},home=String(c.Home||'').trim(),word=home?'🏠 '+(c.homeName||'a home')+' · '+({Daily:'Every day',Weekly:'Every week',Biweekly:'Every 2 weeks',Monthly:'Every month',Bimonthly:'Every 2 months'}[u.pace]||(HF_UPKEEP_CADENCES.filter(function(x){return x[0]===u.pace;})[0]||['',''])[1]):(HF_UPKEEP_CADENCES.filter(function(x){return x[0]===String(c.Cadence).trim();})[0]||['',''])[1];
   var when=u.status==='overdue'?'overdue since '+hfDay_(u.next,today):u.status==='soon'?(u.days===0?'due today':'due '+hfDay_(u.next,today)):u.status==='ok'?'next '+hfDay_(u.next,today):'not done yet';
   return {text:[word,when,u.last?'last '+hfDay_(u.last,today):''].filter(Boolean).join(' · '),tone:u.status||'unset'};}
 // Overdue first, then due soon, then not set, then the rest by date.
