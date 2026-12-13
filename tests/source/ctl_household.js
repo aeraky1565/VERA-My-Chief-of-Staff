@@ -10,6 +10,9 @@ const swapIn = (files, from, to) => b => { const out = {}; files.forEach(f => { 
   if (!Object.keys(out).length) throw new Error('anchor moved: ' + from.slice(0, 70)); return out; };
 const S = ['HouseholdInfo.js'], FULL = ['docs/app.js', 'docs/index.html'], ALL = FULL.concat(['docs/dashboard-lite.html']);
 const CONTROLS = [
+  ['#276 only insurance shows as cards', swapIn(FULL, "ins=hhCarded_(s)&&!q,", "ins=/insur/i.test(s.section)&&!q,")],
+  ['#276 cards start open', swapIn(FULL, "open=!!insOpen[key],", "open=!insOpen[key],")],
+  ['#276 a card with no company line has no lead', swapIn(FULL, "if(!co){var lead=", "if(false){var lead=")],
   ['"No" reads as not set', swapIn(S, "  if (s === 'no' || s === 'false' || s === 'n') return false;\n", '')],
   ['a save without the switches clears them', swapIn(S, "  if (p === undefined || p === null || p === '') return prev;", "  if (p === undefined || p === null || p === '') return '';")],
   ['a gone line is written over', swapIn(S, "  if (rowNum > sheet.getLastRow()) return { ok: false, error: 'That line is gone; reload' };\n", '')],
@@ -26,7 +29,7 @@ const CONTROLS = [
   ['no emergency card', swapIn(FULL, "emer.length?h('div',{className:'hh-egrid'},emer.map(tile))", "false?h('div',{className:'hh-egrid'},emer.map(tile))")],
   ['the emergency card shows the starred lines', swapIn(FULL, "emer=hhStarred_({sections:hhForPerson_(secs,who,people)}),", "emer=hhFavs_({sections:hhForPerson_(secs,who,people)}),")],
   ['☆ changes the whole line', swapIn(FULL, "var f=fields(Object.assign({},r,{private:hhIsPrivate_(r),fav:!r.fav}));", "var f={fav:String(!r.fav)};")],
-  ['insurance as a long list again', swapIn(FULL, "ins=/insur/i.test(s.section)&&!q,", "ins=false,")],
+  ['insurance as a long list again', swapIn(FULL, "ins=hhCarded_(s)&&!q,", "ins=false,")],
   ['missing lines only at the bottom', swapIn(FULL, "adds=q?[]:inline(s.section);", "adds=[];")],
   ['copy copies the label', swapIn(FULL, "var copy=function(r){var t=String(r.value);", "var copy=function(r){var t=String(r.label);")],
   ['Save drops the 🚨', swapIn(FULL, "private:String(!!f.private),star:String(!!f.star),fav:String(!!f.fav),fridge:", "private:String(!!f.private),star:'false',fav:String(!!f.fav),fridge:")],

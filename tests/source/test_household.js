@@ -103,7 +103,9 @@ const DATA = { sections: [
   { section: 'Emergency contacts', lastUpdated: '2025-01-02', subsections: [{ subsection: '', rows: [{ rowNum: 4, label: 'Call first', value: 'Rania · 555-0131', star: true, private: false }] }] },
   { section: 'Internet', lastUpdated: '2026-10-02', subsections: [{ subsection: '', rows: [{ rowNum: 2, label: 'Network', value: 'MapleHouse-5G' }, { rowNum: 3, label: 'Password', value: 'grey-otter-1984', private: true }] }] },
   { section: 'Insurance', lastUpdated: '2024-03-01', subsections: [{ subsection: 'Auto', rows: [{ rowNum: 6, label: 'Provider', value: 'Harbor Mutual' }, { rowNum: 7, label: 'Policy number', value: 'POL-2208' }] }] },
-  { section: 'Shut-offs', lastUpdated: '2026-06-14', subsections: [{ subsection: '', rows: [{ rowNum: 9, label: 'Water', value: 'Basement, left of the heater', notes: 'red handle', star: true, fridge: 'Shut-offs & safety', fridgeOrder: 1 }] }] }] };
+  { section: 'Shut-offs', lastUpdated: '2026-06-14', subsections: [{ subsection: '', rows: [{ rowNum: 9, label: 'Water', value: 'Basement, left of the heater', notes: 'red handle', star: true, fridge: 'Shut-offs & safety', fridgeOrder: 1 }] }] },
+  { section: 'Utilities', lastUpdated: '2026-10-02', subsections: [{ subsection: 'Electric', rows: [{ rowNum: 20, label: 'Electric Co', value: 'Brightline Power' }, { rowNum: 21, label: 'Account Number', value: '40017755', private: true }] }] },
+  { section: 'Medical', lastUpdated: '2026-10-02', subsections: [{ subsection: '', rows: [{ rowNum: 24, label: 'Clinic hours', value: 'Mon–Fri 8–5' }] }, { subsection: 'Sam', rows: [{ rowNum: 22, label: 'Primary Care', value: 'Dr. Lin · 555-0177' }, { rowNum: 23, label: 'Pharmacy', value: 'Corner Drug' }] }] }] };
 check('the emergency card is every ⭐ line, in sheet order', J(U.hhStarred_(DATA).map(r => r.rowNum)) === J([4, 9]));
 check('search finds labels, values, notes and section names', J(U.hhFilter_(DATA, 'maple').map(s => s.section)) === J(['Internet']) && U.hhFilter_(DATA, 'red handle').length === 1 && U.hhFilter_(DATA, 'insurance')[0].subsections[0].rows.length === 2);
 check('…but never a private value', U.hhFilter_(DATA, 'otter').length === 0);
@@ -148,6 +150,12 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.click('#hh-sec-insurance .hh-checked'); await page.waitForTimeout(80);
     check('…which marks it, through its route', (await page.evaluate(() => window.__calls)).some(q => q.action === 'household_section_checked' && q.section === 'Insurance'));
     check('insurance as cards: the company, the number masked', /Harbor Mutual/.test(await page.$eval('#hh-sec-insurance .hh-icard', n => n.innerText)) && /••••2208/.test(await page.$eval('#hh-sec-insurance .hh-icard', n => n.innerText)));
+    const uc = await page.$eval('#hh-sec-utilities .hh-icard', n => n.innerText).catch(() => ''), mc = await page.$eval('#hh-sec-medical .hh-icard', n => n.innerText).catch(() => '');
+    check('#276 utilities and medical as cards like insurance: the company or first line, the number masked', /ELECTRIC|Electric/.test(uc) && /Brightline Power/.test(uc) && /••••7755/.test(uc) && /Dr\. Lin/.test(mc) && /Primary Care · \+1 more/.test(mc), uc + ' | ' + mc);
+    check('#276 every card starts collapsed; a line with no subsection stays a line', (await page.$$eval('#hh .hh-icard', ns => ns.every(n => n.getAttribute('aria-expanded') === 'false'))) && !(await page.$('#hh .hh-icard-rows')) && !!(await page.$('#hh-sec-medical .hh-line[data-row="24"]')) && !(await page.$('#hh-sec-medical .hh-line[data-row="23"]')));
+    await page.click('#hh-sec-medical .hh-icard'); await page.waitForTimeout(60);
+    check('#276 …tapping one opens its lines', !!(await page.$('#hh-sec-medical .hh-line[data-row="23"]')));
+    await page.click('#hh-sec-medical .hh-icard'); await page.waitForTimeout(40);
     const chip = await page.$eval('#hh-sec-insurance .hh-contract', n => n.innerText).catch(() => '');
     check('the Contracts link on the insurance it matches', chip === 'Renews in 23 d · in Contracts', chip);
     await page.click('#hh-sec-insurance .hh-contract'); await page.waitForTimeout(40);

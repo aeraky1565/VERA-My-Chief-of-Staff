@@ -13925,10 +13925,15 @@ function hhShort_(name){return String(name||'').replace(/ Location$/,'').replace
 function hhCount_(s){var n=0;(s.subsections||[]).forEach(function(ss){n+=(ss.rows||[]).length;});return n;}
 // Pure: whether a suggested line belongs in this section (same first word, any case: "Shut-offs" ↔ "Shut-offs & Safety").
 function hhSameSection_(a,b){var w=function(x){return String(x||'').toLowerCase().split(/[\s&]+/)[0];};return !!w(a)&&w(a)===w(b);}
-// Pure: an insurance subsection as a card: the company, the plan, the member/policy number (masked unless shown).
+// Pure: a subsection as a card (insurance, utilities, medical…): the company or first line, the plan, the
+// member/policy/account number (masked unless shown). With no company line, the first line leads.
 function hhInsCard_(ss){var rows=ss.rows||[],pick=function(re){return rows.filter(function(r){return re.test(r.label);})[0];};
-  var co=pick(/provider|company|carrier|insurer/i),plan=pick(/^plan( name)?$/i),id=pick(/member|policy|id\b|number/i);
+  var co=pick(/provider|company|carrier|insurer|electric co|\bco$/i),plan=pick(/^plan( name)?$/i),id=pick(/member|policy|account|id\b|number/i);
+  if(!co){var lead=rows.filter(function(r){return r!==id&&String(r.value||'').trim();})[0];
+    if(lead){var more=rows.filter(function(r){return r!==lead&&r!==id;}).length;return {title:String(ss.subsection||'Details'),company:String(lead.value),plan:String(lead.label).replace(/:\s*$/,'')+(more?' · +'+more+' more':''),id:id||null};}}
   return {title:String(ss.subsection||'Insurance'),company:co?String(co.value):'',plan:plan?String(plan.value):'',id:id||null};}
+// Pure: a section shows as cards when any of its lines has a subsection.
+function hhCarded_(s){return (s.subsections||[]).some(function(ss){return !!String(ss.subsection||'').trim();});}
 function hhToday_(){var t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
 function hhSlug_(s){return 'hh-sec-'+String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-');}
 function HouseholdLine({r,revealed,onReveal,onCopy,copied,onOpen,onFav,today,withSub}){var h=React.createElement;var priv=hhIsPrivate_(r),show=!priv||revealed;var when=show?hhDateIn_(r.value,today):'';
@@ -14321,12 +14326,14 @@ function HouseholdView({apiUrl,apiToken,onPick,onOpenTab}){var h=React.createEle
     return h('div',{key:r.rowNum,className:'hh-etile','data-row':r.rowNum},h('span',{className:'hh-etile-k'},(r.subsection?r.subsection+' · ':'')+r.label),
       h('button',{type:'button',className:'hh-etile-v'+(show?'':' hh-masked'),onClick:function(){if(priv)reveal(r);else setEdit(r);},'aria-label':priv&&!show?'Show '+r.label:'Edit '+r.label},show?String(r.value).replace(ph?ph.show:'\u0000','').replace(/\s*[·—-]\s*$/,'').trim()||r.value:hfGuideMask_(r.value)),
       ph&&h('a',{className:'hh-tel',href:ph.tel},'📞 '+ph.show),r.notes&&h('small',null,r.notes));};
-  var insCards=function(s){return h('div',{className:'hh-ins'},(s.subsections||[]).map(function(ss){var c=hhInsCard_(ss),key=s.section+'|'+(ss.subsection||''),open=!!insOpen[key],id=c.id,priv=id&&hhIsPrivate_(id),show=id&&(!priv||rev[id.rowNum]);
+  var insCards=function(s){var loose=(s.subsections||[]).filter(function(ss){return !String(ss.subsection||'').trim();}),subs=(s.subsections||[]).filter(function(ss){return !!String(ss.subsection||'').trim();});
+    return h(React.Fragment,null,loose.map(function(ss){return h('div',{key:'_',className:'hh-sub'},(ss.rows||[]).map(function(r){return line(r,s,ss);}));}),
+    h('div',{className:'hh-ins'},subs.map(function(ss){var c=hhInsCard_(ss),key=s.section+'|'+(ss.subsection||''),open=!!insOpen[key],id=c.id,priv=id&&hhIsPrivate_(id),show=id&&(!priv||rev[id.rowNum]);
     return h('div',{key:key,className:'hh-icard-wrap'+(open?' open':'')},
       h('button',{type:'button',className:'hh-icard','aria-expanded':open?'true':'false',onClick:function(){setInsOpen(function(p){var n=Object.assign({},p);n[key]=!p[key];return n;});}},
         h('span',{className:'hh-icard-k'},c.title),h('b',null,c.company||c.plan||'Tap for details'),c.plan&&c.company?h('span',{className:'hh-icard-p'},c.plan):null,
         id?h('span',{className:'hh-icard-id'},id.label+' '+(show?id.value:hfGuideMask_(id.value))):h('span',{className:'hh-icard-id'},'tap for details')),
-      open&&h('div',{className:'hh-icard-rows'},(ss.rows||[]).map(function(r){return line(r,s,ss);})));}));};
+      open&&h('div',{className:'hh-icard-rows'},(ss.rows||[]).map(function(r){return line(r,s,ss);})));})));};
   var miss=function(g){return h('div',{key:g.label,className:'hh-miss'},h('span',{className:'hh-k'},g.label),h('span',{className:'hh-dim'},'Not filled in · prints as blank space'),
     h('button',{type:'button',className:'hh-miss-add','aria-label':'Add '+g.label,onClick:function(){setEdit({section:g.section,subsection:'',label:g.label,value:g.value||'',notes:'',private:!!g.private});}},'＋ Add'));};
   var blocks=Object.keys(HH_BLOCKS_).filter(function(k){return !secs.some(function(s){return hhSameSection_(s.section,HH_BLOCKS_[k].section);});});
@@ -14351,7 +14358,7 @@ function HouseholdView({apiUrl,apiToken,onPick,onOpenTab}){var h=React.createEle
         h('section',{className:'hh-favs','aria-label':'Starred'},h('h2',null,'⭐ Starred',h('span',{className:'hh-dim'},' · the lines you reach for most')),
           favs.length?favs.map(function(r){return line(r,null,null,true);}):h('span',{className:'hh-dim hh-favs-empty'},'Tap ☆ on any line to keep it here.'))),
       h('div',{className:'hh-secs'},q&&!shown.length&&h('div',{className:'hh-empty'},'Nothing matches “'+q+'”.'),
-        shown.map(function(s){var st=hhStale_(s.lastUpdated,today),n=hhCount_(s),closed=!!fold[s.section],ins=/insur/i.test(s.section)&&!q,adds=q?[]:inline(s.section);
+        shown.map(function(s){var st=hhStale_(s.lastUpdated,today),n=hhCount_(s),closed=!!fold[s.section],ins=hhCarded_(s)&&!q,adds=q?[]:inline(s.section);
           return h('section',{key:s.section,id:hhSlug_(s.section),className:'hh-sec'+(closed?' closed':'')},
             h('div',{className:'hh-sec-h'},h('button',{type:'button',className:'hh-fold','aria-expanded':closed?'false':'true',onClick:function(){setFold(function(p){var x=Object.assign({},p);x[s.section]=!p[s.section];return x;});}},
                 h('b',null,hhIcon_(s.section)+' '+s.section),h('span',{className:'hh-meta'},n+' line'+(n===1?'':'s')+' '+(closed?'▸':'▾'))),
