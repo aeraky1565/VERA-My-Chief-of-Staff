@@ -9837,7 +9837,8 @@ function ArTravelDay(props){var h=React.createElement;var trip=props.trip||{},C=
   if(!ar)return null;
   var day=props.day,L=ar.legs,parking=arParking_(ar)||!!ar.res;
   var isOut=!!(L&&day===L.outDate),isBack=!!(L&&day===L.backDate),edge=day===trip.startDate||day===trip.endDate||isOut||isBack;
-  if(!ar.spot&&!(parking&&(isOut||isBack))&&!edge)return null;
+  // Only for a trip where you leave the car at the airport (Drive & park, or a reservation), or once a spot is saved: not a road trip.
+  if(!ar.spot&&!(parking&&(isOut||isBack||edge)))return null;
   var v=view||(isBack?'back':'out');var backFirst=v==='back'&&parking;
   var post=function(body){setBusy(body.action);setMsg('');return apiPost(props.apiUrl,props.apiToken,Object.assign({},base,body)).then(function(x){setBusy('');if(!x||!x.ok){setMsg((x&&x.error)||'That didn’t save.');return;}setText(null);setN(n+1);})
     .catch(function(e){setBusy('');setMsg(e.message||'That didn’t save.');});};

@@ -122,6 +122,12 @@ const AR = (o) => Object.assign({ ok: true, key: 'TR-9', applies: true, spot: nu
     await mount('ArTravelDay', { trip: TRIP, day: iso(7) }, AR({ choice: { mode: 'uber' } }));
     await wait(400);
     check(L + ': a day in the middle of the trip, with Uber chosen: no panel', !(await page.$('#arprobe .ar-travelday')));
+    await mount('ArTravelDay', { trip: TRIP, day: OUT }, AR({ choice: { mode: 'uber' } }));
+    await wait(400);
+    check(L + ': the day you leave, taking an Uber: no “where you parked” box', !(await page.$('#arprobe .ar-spot')));
+    await mount('ArTravelDay', { trip: { tripKey: 'x|Road Trip', label: 'Road Trip', startDate: OUT, endDate: BACK }, day: OUT }, { ok: true, applies: false, key: 'x', spot: null });
+    await wait(400);
+    check(L + ': a road trip (no flight from home): no “where you parked” box, the day you leave or the day you’re back', !(await page.$('#arprobe .ar-travelday')));
     await mount('ArTravelDay', { trip: Object.assign({}, TRIP, { tripId: 'TR-10' }), day: BACK }, { ok: true, applies: false, key: 'TR-10', spot: { text: 'Hertz lot, row 12', at: OUT, photo: false } });
     await wait(400);
     check(L + ': a rental (no airport card): where you parked still shows', /Hertz lot, row 12/.test(await txt('.ar-travelday')) && !/Your parking/i.test(await txt('.ar-travelday')));

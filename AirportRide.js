@@ -24,7 +24,8 @@
 //   FLAGS (AR|). Reserve parking, 7 days before, when you chose Drive & park (or haven't chosen and
 //   parking wins); clears when the confirmation arrives or you choose otherwise. A flight that moved.
 //
-//   WHERE YOU PARKED. A photo and "Level 3, row F" on any trip (a rental car too): kept until you
+//   WHERE YOU PARKED. A photo and "Level 3, row F" when you leave the car at the airport (not a road
+//   trip, not an Uber); once saved, it's kept until you
 //   tap Got the car, shown first in the travel-day box on the day you're back.
 //
 // Two layers: pure (arCodes_ … arCompute_, arFlags_) and the routes, Gmail and nightly.

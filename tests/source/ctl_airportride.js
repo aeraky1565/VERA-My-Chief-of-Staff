@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_airportride');
-const FILES = ['AirportRide.js', 'WebApp.js', 'NightlyRunner.js', 'Settings.js', 'FlagsTasks.js', 'Chat.js'];
+const FILES = ['AirportRide.js', 'WebApp.js', 'NightlyRunner.js', 'Settings.js', 'FlagsTasks.js', 'Chat.js', 'docs/app.js', 'docs/index.html', 'docs/dashboard-lite.html', 'docs/react.min.js', 'docs/react-dom.min.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 const swap = (src, from, to) => {
@@ -22,7 +22,11 @@ const CONTROLS = [
   ["reserve flag stays after the confirmation", "AirportRide.js", "if (parking && !t.res && today >= by)", "if (parking && today >= by)"],
   ["no XL for two", "AirportRide.js", "o.fare.each * (xl ? AR_XL_ : 1)", "o.fare.each"],
   ["nightly step dropped", "NightlyRunner.js", "    S('checkAirportRide_', 3, function() { checkAirportRide_(); }),", ""],
-].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
+].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]).concat([
+  // The "where you parked" box: only when you leave the car at the airport, or a spot is saved (not a road trip).
+  ["the parking box on every trip's first and last day again", b => { const from = "  if(!ar.spot&&!(parking&&(isOut||isBack||edge)))return null;", to = "  if(!ar.spot&&!(parking&&(isOut||isBack))&&!edge)return null;";
+    return { 'docs/app.js': swap(b['docs/app.js'], from, to), 'docs/index.html': swap(b['docs/index.html'], from, to), 'docs/dashboard-lite.html': swap(b['docs/dashboard-lite.html'], from, to) }; }, 'test_airportride_ui.js'],
+]);
 
 let allBit = true;
 CONTROLS.forEach(function(c) {

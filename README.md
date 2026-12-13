@@ -4625,7 +4625,7 @@ A card in the trip summary (`AirportRide.js`, `TsAirportRide`) for a trip whose 
 - **Travel-day box** (`ArTravelDay`):
   - On the day you leave, the reservation comes first.
   - On the day you're back, **Where you parked** (a photo and "Level 3, row F") comes first and is highlighted.
-  - Where you parked works on any trip, a rental car too. The photo goes to Drive (`VERA Parking spots`), and **Got the car** clears it.
+  - Where you parked shows only on a trip where you leave the car at the airport (Drive & park chosen or winning, or a parking reservation), on the day you leave and the day you're back; not on a road trip or when you take an Uber. A spot already saved stays until you clear it. The photo goes to Drive (`VERA Parking spots`), and **Got the car** clears it.
 - **State.** Bundle `AIRPORTRIDE`:
   - `AR_RIDES`;
   - `AR_SEEN`;
