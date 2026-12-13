@@ -340,6 +340,30 @@ function webLhOneOff_(body) {
   });
 }
 
+/**
+ * Pure: the Away mode a leaving list turns on when its leave time comes, or null. Only when
+ * the owner is among those leaving (someone else's time away doesn't make you away); until
+ * the day you're back (the leave day + the nights away).
+ */
+function lhAwayFor_(run, owner) {
+  if (!run || !run.leaveAt || !(run.leaving || []).some(function(n) { return lhSame_(n, owner); })) return null;
+  var day = run.leaveAt.slice(0, 10), back = lhAddMin_(day + 'T00:00', (Number(run.nights) || 0) * 1440).slice(0, 10);
+  return { until: back || day, trip: run.kind === 'trip' ? run.tripKey : 'Heading out' };
+}
+
+/** Turns Away mode on for a leaving list whose time has come (Away.js), unless it's already on. Never throws. */
+function lhAwayOn_(run) {
+  try {
+    if (typeof awaySet_ !== 'function' || typeof awayStatus_ !== 'function') return false;
+    var a = lhAwayFor_(run, lhHousehold_()[0]), now = awayStatus_();
+    if (!a || now.off) return false;
+    if (now.on && (!now.until || now.until >= a.until)) return false;   // already away at least that long
+    awaySet_(true, a.until, a.trip);
+    Logger.log('Leaving home: Away mode on until ' + a.until);
+    return true;
+  } catch (e) { Logger.log('lhAwayOn_ (non-fatal): ' + e.message); return false; }
+}
+
 /** POST lh_run_set {run | tripKey+dates, leaveAt?, home?, leaving?, nights?}. A new leave time sends again. */
 function webLhRunSet_(body) {
   body = body || {};
@@ -356,7 +380,9 @@ function webLhRunSet_(body) {
     if (Array.isArray(body.leaving)) run.leaving = body.leaving.map(function(x) { return lhStr_(x, 40); }).filter(String);
     if (body.nights !== undefined && run.kind === 'away') run.nights = Math.max(0, Math.min(365, Number(body.nights) || 0));
     if (!run.leaving.length) return { ok: false, error: 'Pick who’s leaving.' };
-    return lhView_(lhSaveRun_(run), template);
+    var saved = lhSaveRun_(run);
+    if (saved.leaveAt && saved.leaveAt <= lhNow_()) lhAwayOn_(saved);   // you've already left
+    return lhView_(saved, template);
   });
 }
 
@@ -370,7 +396,9 @@ function webLhAway_(body) {
   return lhLocked_(function() {
     var template = lhTemplate_(true);
     var run = { id: '', kind: 'away', tripKey: '', home: lhStr_(body.home, 60) || lhHomes_(template)[0], leaveAt: at, nights: Math.max(0, Math.min(365, Number(body.nights) || 0)), leaving: leaving, ticks: {}, oneOffs: [], sent: '' };
-    return lhView_(lhSaveRun_(run), template);
+    var saved = lhSaveRun_(run);
+    if (saved.leaveAt <= lhNow_()) lhAwayOn_(saved);   // you've already left
+    return lhView_(saved, template);
   });
 }
 
@@ -409,6 +437,7 @@ function lhMorningCheck_() {
   if (!due.length) return 0;
   template = template || lhTemplate_(true);
   due.forEach(function(run) {
+    lhAwayOn_(run);   // heading out: Away mode starts now, until you're back
     lhLocked_(function() {
       var list = lhList_(template, run, lhHousehold_());
       if (list.left > 0) {

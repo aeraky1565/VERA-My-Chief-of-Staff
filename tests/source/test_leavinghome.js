@@ -55,9 +55,10 @@ function ctx(o) {
     teTravellersForKey_: () => o.travellers || [],
     readTripRegistry_: () => ({ rows: o.trips || [] }),
     sendNudge_: (k, s, t, n) => sent.push({ k, s, t, n }),
+    awayStatus_: () => o.away || { on: false }, awaySet_: (on, until, trip) => { c.__away.push({ on, until, trip }); return { on }; },
   };
   vm.createContext(c); vm.runInContext(SRC, c);
-  c.__sheets = sheets; c.__sent = sent;
+  c.__sheets = sheets; c.__sent = sent; c.__away = [];
   return c;
 }
 
@@ -199,6 +200,45 @@ console.log('\nthe morning message: sending');
   check('a Heading out list gets its message too', c4.__sent.length === 1 && /3 things left/.test(c4.__sent[0].t), J(c4.__sent));
   const c5 = ctx({ now: '2027-07-10T07:45', template: tpl, trips: [] });
   check('no trip today or tomorrow and no away list: it reads nothing more', c5.lhMorningCheck_() === 0);
+}
+
+console.log('\nheading out turns Away mode on');
+{
+  const tpl = T.slice(0, 7);
+  const trips = [{ startDate: '2027-07-10', endDate: '2027-07-18', label: 'Lisbon', status: 'active' }];
+  const it = [['I1', '2027-07-10|Lisbon', 'flight', 'TP 204', '2027-07-10', '09:40', '', '', '', '']];
+  const c0 = ctx({ now: '2027-07-10T07:30', template: tpl, trips, itinerary: it, travellers: ['Ahmed', 'Victoria'] });
+  c0.lhMorningCheck_();
+  check('before the leave time: Away mode isn’t touched', c0.__away.length === 0);
+  const c1 = ctx({ now: '2027-07-10T07:45', template: tpl, trips, itinerary: it, travellers: ['Ahmed', 'Victoria'] });
+  c1.lhMorningCheck_();
+  check('at the trip’s leave time: Away mode on until you’re back, for the trip', J(c1.__away) === J([{ on: true, until: '2027-07-18', trip: '2027-07-10|Lisbon' }]), J(c1.__away));
+  const allDone = {}; ['LH-1', 'LH-2', 'LH-3', 'LH-5', 'LH-6', 'LH-7'].forEach(k => { allDone[k] = { by: 'Ahmed', at: 'x' }; });
+  const c2 = ctx({ now: '2027-07-10T07:45', template: tpl, trips, itinerary: it,
+    runs: [['TRIP-1', 'trip', '2027-07-10|Lisbon', 'Our home', '2027-07-10T07:40', 8, 'Ahmed, Victoria', J(allDone), '[]', '', '']] });
+  c2.lhMorningCheck_();
+  check('…even with everything ticked (no message, still away)', c2.__sent.length === 0 && c2.__away.length === 1);
+  const c3 = ctx({ now: '2027-07-16T18:10', template: tpl, runs: [['AWAY-1', 'away', '', 'Our home', '2027-07-16T18:00', 2, 'Ahmed', '{}', '[]', '', '']] });
+  c3.lhMorningCheck_();
+  check('a Heading out list: away for its nights', J(c3.__away) === J([{ on: true, until: '2027-07-18', trip: 'Heading out' }]), J(c3.__away));
+  const c4 = ctx({ now: '2027-07-16T18:10', template: tpl, runs: [['AWAY-1', 'away', '', 'Our home', '2027-07-16T18:00', 2, 'Victoria', '{}', '[]', '', '']] });
+  c4.lhMorningCheck_();
+  check('only someone else leaving: you’re not away', c4.__away.length === 0 && c4.__sent.length === 1);
+  const c5 = ctx({ now: '2027-07-16T18:10', template: tpl, away: { on: true, until: '2027-07-20' }, runs: [['AWAY-1', 'away', '', 'Our home', '2027-07-16T18:00', 2, 'Ahmed', '{}', '[]', '', '']] });
+  c5.lhMorningCheck_();
+  check('already away for longer: left as it is', c5.__away.length === 0);
+  const c6 = ctx({ now: '2027-07-16T18:10', template: tpl, away: { on: false, off: true }, runs: [['AWAY-1', 'away', '', 'Our home', '2027-07-16T18:00', 2, 'Ahmed', '{}', '[]', '', '']] });
+  c6.lhMorningCheck_();
+  check('Away mode switched off in Feature Flags: never turned on', c6.__away.length === 0);
+  const c7 = ctx({ now: '2027-07-10T11:00', template: tpl, trips, itinerary: it, travellers: ['Ahmed'] });
+  c7.webLhRunSet_({ tripKey: '2027-07-10|Lisbon', startDate: '2027-07-10', endDate: '2027-07-18', leaveAt: '2027-07-10T10:30', leaving: ['Ahmed'] });
+  check('setting a leave time that has already passed: away now (you’ve left)', J(c7.__away) === J([{ on: true, until: '2027-07-18', trip: '2027-07-10|Lisbon' }]), J(c7.__away));
+  const c8 = ctx({ now: '2027-07-09T20:00', template: tpl, trips, itinerary: it, travellers: ['Ahmed'] });
+  c8.webLhRunSet_({ tripKey: '2027-07-10|Lisbon', startDate: '2027-07-10', endDate: '2027-07-18', leaveAt: '2027-07-10T07:30', leaving: ['Ahmed'] });
+  check('…a leave time still ahead: not yet', c8.__away.length === 0);
+  const c9 = ctx({ now: '2027-07-16T19:00', template: tpl });
+  c9.webLhAway_({ leaveAt: '2027-07-16T18:30', nights: 3, leaving: ['Ahmed', 'Victoria'] });
+  check('a Heading out list made after leaving: away now', J(c9.__away) === J([{ on: true, until: '2027-07-19', trip: 'Heading out' }]), J(c9.__away));
 }
 
 console.log('\nthe night-before email');

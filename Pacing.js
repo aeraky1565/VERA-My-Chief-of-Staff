@@ -53,14 +53,30 @@ function checkVacationMode_() {
       });
   }
 
+  // The trips' real dates (the Trips registry, from the calendar). A trip planned on the
+  // calendar writes few or no Itinerary rows, and those rows can carry an old key, so the
+  // Itinerary alone made a 5-day trip look one day long, or missed it (Away mode, #246).
+  var reg = { rows: [], byId: {}, byAlias: {} };
+  try { reg = readTripRegistry_() || reg; } catch (regErr) { Logger.log('checkVacationMode_: no trip registry — ' + regErr.message); }
+  var regKey = function(id) { var t = id && reg.byId[id]; return t && t.startDate && t.label ? t.startDate + '|' + t.label : ''; };
+  var isoDay = function(iso) { var p = String(iso || '').split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); d.setHours(0, 0, 0, 0); return d; };
+
   // Build date-range map from Itinerary: tripKey → { min, max }
   var rangeMap = {};
+  (reg.rows || []).forEach(function(t) {
+    if (!t.startDate || /^(cancelled|merged)/i.test(t.status || '')) return;
+    var k = regKey(t.tripId);
+    if (k) rangeMap[k] = { min: isoDay(t.startDate), max: isoDay(t.endDate || t.startDate) };
+  });
   var itinSheet = ss.getSheetByName(TABS.ITINERARY);
   if (itinSheet && itinSheet.getLastRow() >= 2) {
     itinSheet.getRange(2, 1, itinSheet.getLastRow() - 1, ITINERARY_HEADERS.length)
       .getValues()
       .forEach(function(r) {
         var tk = String(r[1] || '').trim(); // index 1 = Trip Key
+        // A row of a known trip counts toward that trip, under its current key.
+        var rid = (typeof tripIdCellOf_ === 'function' ? tripIdCellOf_(r[ITINERARY_HEADERS.length - 1]) : '') || (reg.byAlias || {})[tk] || '';
+        if (regKey(rid)) tk = regKey(rid);
         var dt = r[4];                       // index 4 = Date
         if (!tk || !dt) return;
         var d = new Date(dt);
@@ -72,7 +88,7 @@ function checkVacationMode_() {
       });
   }
 
-  // Find the first active trip that includes Ahmed
+  // The active trip that includes Ahmed; of several, the one that ends last.
   var activeTrip = null;
   var keys = Object.keys(rangeMap);
   for (var i = 0; i < keys.length; i++) {
@@ -87,11 +103,12 @@ function checkVacationMode_() {
                         (traveler.indexOf('victoria') !== -1 || traveler === 'victoria');
     if (victoriaOnly) continue;
 
+    if (activeTrip && range.max <= activeTrip.max) continue;
     activeTrip = {
       key:    tk,
+      max:    range.max,
       endStr: Utilities.formatDate(range.max, tz, 'yyyy-MM-dd'),
     };
-    break;
   }
 
   if (activeTrip) {
