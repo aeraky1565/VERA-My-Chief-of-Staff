@@ -25,6 +25,11 @@ const CONTROLS = [
   ['a stop that can’t be found breaks the route', A("          if(!pos[k])return;\n          if(prev!==-1", "          if(!pos[k]){prev=-1;return;}\n          if(prev!==-1")],
   ['markers aren’t numbered', A("label:{text:String(s.n),", "label:{text:'',")],
   ['no day legend', A("legend.length>1&&React.createElement", "false&&React.createElement")],
+  // Google refusing the key
+  ['Google’s refusal isn’t caught', A("    window.gm_authFailure=function(){", "    window.gm_authFailure_off=function(){")],
+  ['the map view ignores the refusal', A("    window.addEventListener('vera-maps-auth',on);", "")],
+  ['the refusal note doesn’t name this site', A("site=window.location.origin+'/*'", "site='your dashboard'")],
+  ['no stops listed when refused', A("plan.stops.length>0&&React.createElement(\"div\",{className:\"tm-auth-stops\"", "false&&React.createElement(\"div\",{className:\"tm-auth-stops\"")],
 ];
 
 const HAS_BROWSER = (() => {

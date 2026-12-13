@@ -135,6 +135,40 @@ ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(
     check(W + ': no sideways scroll', over <= 0, String(over));
     await ctx.close();
   }
+  // Google refuses the key: its "Oops" page is replaced by what to check, and the stops as links.
+  const FAKE_GOOGLE = `window.google = { maps: { SymbolPath: { CIRCLE: 0, FORWARD_CLOSED_ARROW: 1 }, Map: function() { this.fitBounds = function() {}; }, LatLngBounds: function() { this.extend = function() {}; },
+    Geocoder: function() { this.geocode = function(q, cb) { setTimeout(function() { cb([], 'REQUEST_DENIED'); }, 5); }; }, Marker: function() {}, Polyline: function() {} } };
+    setTimeout(function() { if (window.gm_authFailure) window.gm_authFailure(); }, 30);`;
+  const AUTH = (local) => '<!doctype html><html><head><meta charset="utf-8"><script src="/react.js"></script><script src="/react-dom.js"></script></head><body><div id="root"></div><script>'
+    + `localStorage.clear(); ${local ? "localStorage.setItem('vera_maps_key','AIzaTypedHERE');" : ''}
+var VERA_TOKEN_KEY='vera_token'; var ITIN_TYPE_ICON={};
+function stored(key,fallback=''){return localStorage.getItem(key)||fallback;}
+function apiGet(){ return Promise.resolve({ ok: true, key: 'AIzaBrowserTEST' }); }
+let _mapsScriptPromise=null;
+${loader}
+let _mapsBrowserKey='';
+${helpers}
+${block}
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(TripMapView, { items: [
+  { type: 'hotel', title: 'Cabin stay', date: '2027-06-12', location: 'Lake Road 4, Duluth, MN' }, { type: 'activity', title: 'Harbor walk', date: '2027-06-13', location: 'Canal Park, Duluth' } ] }));`
+    + '</script></body></html>';
+  for (const local of [false, true]) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+    const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.route('**/*', r => { const u = r.request().url(), f = Object.keys(vendor).find(n => u.endsWith('/' + n));
+      if (f) return r.fulfill({ status: 200, contentType: 'text/javascript', body: vendor[f] });
+      if (/maps\.googleapis\.com/.test(u)) return r.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_GOOGLE });
+      return r.fulfill({ status: 200, contentType: 'text/html', body: AUTH(local) }); });
+    await page.goto('http://maps.test/'); await page.waitForTimeout(600);
+    const t = await page.evaluate(() => document.body.innerText);
+    const links = await page.$$eval('.tm-auth-stops a', ns => ns.map(n => n.href));
+    const L = local ? 'a key typed on this device' : 'VERA’s shared key';
+    check(L + ': Google refuses it → what to check, with this site’s address, not Google’s “Oops” page', /Google refused the map key/.test(t) && /http:\/\/maps\.test\/\*/.test(t) && /Maps JavaScript API/.test(t) && /Billing/.test(t) && !errs.length, t.slice(0, 300) + errs.join('|'));
+    check(L + ': …the stops are still listed, in order, as Google Maps links', links.length === 2 && /query=Lake%20Road%204/.test(links[0]) && /1\. Cabin stay/.test(t) && /2\. Harbor walk/.test(t), JSON.stringify(links));
+    check(L + ': …it says which key is in use' + (local ? ', and offers VERA’s shared key instead' : ''), local ? (/typed into Settings on this device/.test(t) && !!(await page.$('.tm-auth-forget'))) : (/GOOGLE_MAPS_BROWSER_KEY/.test(t) && !(await page.$('.tm-auth-forget'))));
+    await ctx.close();
+  }
+
   await browser.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

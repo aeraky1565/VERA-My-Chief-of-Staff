@@ -3295,6 +3295,9 @@ function loadGoogleMapsScript(apiKey){
   if(window.google&&window.google.maps)return Promise.resolve();
   if(_mapsScriptPromise)return _mapsScriptPromise;
   _mapsScriptPromise=new Promise(function(resolve,reject){
+    // Google calls this when it refuses the key (wrong key, this website not allowed, the API or
+    // billing off). It then paints its own "Oops" page over the map, so the map view is told.
+    window.gm_authFailure=function(){window.__veraMapsAuthFailed=true;try{window.dispatchEvent(new Event('vera-maps-auth'));}catch(e){}};
     const script=document.createElement('script');
     script.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(apiKey)+'&libraries=marker';
     script.async=true;
@@ -3333,6 +3336,13 @@ function TripMapView({items}){
   const[status,setStatus]=React.useState('loading');// loading | ready | no_key | no_locations | error
   const[apiKey,setApiKey]=React.useState(stored('vera_maps_key')||_mapsBrowserKey);
   const[keyChecked,setKeyChecked]=React.useState(!!(stored('vera_maps_key')||_mapsBrowserKey));
+  // Google refused the key: say what to check, and list the stops instead of Google's "Oops" page.
+  React.useEffect(function(){
+    var on=function(){setStatus('auth');};
+    if(window.__veraMapsAuthFailed)on();
+    window.addEventListener('vera-maps-auth',on);
+    return function(){window.removeEventListener('vera-maps-auth',on);};
+  },[]);
 
   React.useEffect(function(){
     if(keyChecked)return;
@@ -3401,6 +3411,24 @@ function TripMapView({items}){
   }
   if(status==='no_locations'){
     return/*#__PURE__*/React.createElement("div",{style:{textAlign:'center',padding:'40px 20px',color:'#5c7080',fontSize:13}},"No itinerary items have a location set yet.");
+  }
+  if(status==='auth'){
+    var own=!!stored('vera_maps_key'),site=window.location.origin+'/*',plan=tmStops_(items);
+    return React.createElement("div",{className:"tm-auth",style:{padding:'16px 14px',borderRadius:8,border:'1px solid #6b5a2a',background:'#1a160b',color:'#e8dcb8',fontSize:13,lineHeight:1.5,display:'flex',flexDirection:'column',gap:8}},
+      React.createElement("b",{style:{color:'#f6d27a'}},"Google refused the map key"),
+      React.createElement("span",null,"The key in use is "+(own?"the one typed into Settings on this device.":"VERA’s shared key (Script Property GOOGLE_MAPS_BROWSER_KEY).")+" In Google Cloud Console › APIs & Services › Credentials, check that key:"),
+      React.createElement("ul",{style:{margin:0,paddingLeft:18}},
+        React.createElement("li",null,"Website restrictions include ",React.createElement("code",{className:"tm-auth-site",style:{color:'#fff'}},site)),
+        React.createElement("li",null,"API restrictions allow the Maps JavaScript API (and Geocoding), and both are enabled"),
+        React.createElement("li",null,"Billing is on for its project")),
+      own&&React.createElement("button",{type:'button',className:'tm-auth-forget',onClick:function(){try{localStorage.removeItem('vera_maps_key');}catch(e){}window.location.reload();},
+        style:{alignSelf:'flex-start',minHeight:36,padding:'0 12px',borderRadius:8,border:'1px solid #6b5a2a',background:'transparent',color:'#f6d27a',fontWeight:600,cursor:'pointer'}},"Use VERA’s shared key instead"),
+      plan.stops.length>0&&React.createElement("div",{className:"tm-auth-stops",style:{marginTop:4,display:'flex',flexDirection:'column',gap:4}},
+        React.createElement("span",{style:{fontSize:12,color:'#9aa8c8'}},"The stops, in order:"),
+        plan.stops.map(function(st){return React.createElement("a",{key:st.n,href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(st.item.location),target:'_blank',rel:'noopener noreferrer',
+          style:{color:'#cfe0ff',textDecoration:'none',display:'flex',gap:8,alignItems:'baseline'}},
+          React.createElement("i",{style:{width:10,height:10,borderRadius:'50%',background:st.color,display:'inline-block',flex:'none'}}),
+          st.n+'. '+(st.item.title||'')+' · '+tmDayLabel_(st.item.date)+' · '+st.item.location+' ↗');})));
   }
   if(status==='error'){
     return/*#__PURE__*/React.createElement("div",{style:{textAlign:'center',padding:'40px 20px',color:'#5c7080',fontSize:13}},"Couldn't load Google Maps — check that your API key is valid and the Maps JavaScript API is enabled.");
