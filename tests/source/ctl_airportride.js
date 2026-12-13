@@ -28,9 +28,11 @@ const CONTROLS = [
     return { 'docs/app.js': swap(b['docs/app.js'], from, to), 'docs/index.html': swap(b['docs/index.html'], from, to), 'docs/dashboard-lite.html': swap(b['docs/dashboard-lite.html'], from, to) }; }, 'test_airportride_ui.js'],
 ]);
 
+const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
 let allBit = true;
 CONTROLS.forEach(function(c) {
   const name = c[0], test = c[2];
+  if (/_ui\.js$/.test(test) && !HAS_BROWSER) { console.log('\n=== CONTROL: ' + name + '  (skipped: no browser here)'); return; }
   fs.rmSync(OUT, { recursive: true, force: true });
   let patch;
   try { patch = c[1](BASE); }
