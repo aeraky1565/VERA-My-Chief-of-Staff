@@ -18,6 +18,9 @@
 // the time set for heading out (on a trip it starts as 2 hours before the first
 // flight, and can be changed), sent only if something is left.
 //
+// Away mode: at that leave time VERA turns Away mode on until the day you're back (Away.js),
+// when you're one of those leaving; a leave time that passed unseen is caught later, once.
+//
 // Sheets: "Leaving Home" (the templates) and "Leaving Home Runs" (one row per
 // trip or time away, written the first time something is ticked, added or set).
 //
