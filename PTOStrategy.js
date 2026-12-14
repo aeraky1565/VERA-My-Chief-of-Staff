@@ -879,11 +879,19 @@ function ptsUseItLine_(r) {
 }
 
 /** The morning email's section (Nov–Dec): the plan's open picks and this year's leftovers. → {html, text} or null */
-function ptsEmailSection_() {
+function ptsEmailSection_(opts) {
   var today = ptsToday_(), m = today.slice(5, 7);
   if (m !== '11' && m !== '12') return null;
   if (typeof isNotifEnabled_ === 'function' && !isNotifEnabled_('pto_strategy')) return null;
   var st = ptsSettingsRead_(), y = Number(today.slice(0, 4)), lines = [];
+  // The morning email (#279): only days that run out within 14 days; ideas are in the weekend memo.
+  if (opts && opts.morning) {
+    if (today < y + '-12-17') return null;
+    try { ptsUseItCard_(today, st).people.forEach(function(r) { if (r.total) lines.push(ptsUseItLine_(r)); }); } catch (e) {}
+    if (!lines.length) return null;
+    return { html: '<div style="margin:0 0 20px;padding:12px 16px;border:1px solid #e3e6ef;border-radius:8px;font-size:14px;color:#333;">🌴 ' + lines.join(' · ') + '</div>',
+             text: 'Time off: ' + lines.map(function(l) { return l.replace(/<[^>]+>/g, ''); }).join(' · ') };
+  }
   try {
     var inputs = ptsInputs_(y + 1, today, st);
     if (ptsPlanDue_(today, st.trigger, inputs.people)) ptsPlan_(inputs).picks.filter(function(c) { return c.status === 'suggested'; }).slice(0, 4).forEach(function(c) {

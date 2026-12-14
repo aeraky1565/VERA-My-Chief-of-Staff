@@ -303,7 +303,17 @@ function runWeekendPlanner_(opts) {
   // ---- Assemble full calendar description ------------------------------------
   // description keeps the full plain-text content — it's the record on the
   // calendar event and the email's plain-text fallback part.
-  var description = assembleWeekendMemoText_(memo, weatherData, carryNote, curatedLocalEvents, radarDates);
+  // The trip box and the time off section (#279 part 3).
+  var memoExtras = { trip: null, timeOff: [] };
+  try {
+    if (wpTrip && typeof meTripToday_ === 'function') {
+      var wpIso = function(v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(v || '').slice(0, 10); };
+      var wpRows = itinRowsForPlan.filter(function(r) { return tripRowIs_(r[1], r[ITINERARY_HEADERS.length - 1], wpTrip.startDate + '|' + wpTrip.label); });
+      memoExtras.trip = wkTripBox_(meTripToday_([wpTrip], wpIso(wpSat) >= wpTrip.startDate ? wpIso(wpSat) : wpTrip.startDate, ''), wpPurpose, wpRows, wpIso(wpSat), wpIso(wpSun), wpIso);
+    }
+  } catch (tbErr) { Logger.log('runWeekendPlanner_: trip box (non-fatal) — ' + tbErr.message); }
+  try { memoExtras.timeOff = wkTimeOff_(); } catch (toErr) { Logger.log('runWeekendPlanner_: time off (non-fatal) — ' + toErr.message); }
+  var description = assembleWeekendMemoText_(memo, weatherData, carryNote, curatedLocalEvents, radarDates, memoExtras);
 
   var saturday = (windows.length > 0 && windows[0].weekendStart)
     ? parseDateStr_(windows[0].weekendStart)
@@ -314,7 +324,7 @@ function runWeekendPlanner_(opts) {
     var testSubject = 'TEST \u00B7 ' + memoSubject;
     sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, testSubject, description,
                    { name: 'VERA', htmlBody: buildWeekendMemoHtml_(memo, weatherData, carryNote, curatedLocalEvents, radarDates,
-                                                                   weekendCapacity, saturday, '') }, 'test_weekend_memo');
+                                                                   weekendCapacity, saturday, '', memoExtras) }, 'test_weekend_memo');
     veraLog_('runWeekendPlanner', 'Planning', 'Test', 'Test memo emailed to you (' + memo.length + ' chars), nothing else written', Date.now() - _wpStart);
     opts.result = { ok: true, subject: testSubject, windows: windows.length };
     return;
@@ -345,7 +355,7 @@ function runWeekendPlanner_(opts) {
   // 2. Polished HTML email — the primary read surface. description is the
   // plain-text fallback for clients that don't render HTML.
   var htmlBody = buildWeekendMemoHtml_(memo, weatherData, carryNote, curatedLocalEvents, radarDates,
-                                        weekendCapacity, saturday, calendarLink);
+                                        weekendCapacity, saturday, calendarLink, memoExtras);
   // A long read, by email only (#250): no Slack "check your email" ping, and Where = Off stops it.
   if (typeof notifGate_ !== 'function' || notifGate_('weekend_memo', 'Weekend memo')) {
     sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, memoSubject, description,
@@ -1350,7 +1360,10 @@ function writePlannerHistory_(planText, activities) {
 // Shared by classifyWeekend_ (detects a house-guest weekend from event
 // titles) and getHouseGuestStayDetail_ (computes which week of a multi-week
 // stay this weekend falls in, from the matched event's real dates).
-var GUEST_KEYWORDS_ = ['guest', 'guests', 'family', 'visit', 'visiting', 'stay', 'in-law',
+/** Your own lodging on a trip: never read as house guests. */
+var WKND_OWN_STAY_ = /^(stay at|staying at|airbnb|vrbo|hotel|check[- ]?in|check[- ]?out)\b/i;
+// 'stay' is gone (#279): "Stay at Westmont duplex" is your own trip's lodging, not guests at home.
+var GUEST_KEYWORDS_ = ['guest', 'guests', 'family', 'visit', 'visiting', 'in-law',
                         'parents', 'sister', 'brother', 'cousin', 'eraky', 'hosting'];
 
 /**
@@ -1455,6 +1468,7 @@ function classifyWeekend_(weekendCal, travelCtx, locationPlan) {
   var calEvents = weekendCal || [];
   calEvents.forEach(function(ev) {
     var lower = ev.toLowerCase();
+    if (WKND_OWN_STAY_.test(lower.replace(/^(saturday|sunday)\s*·\s*/, ''))) return;   // your own lodging
     GUEST_KEYWORDS_.forEach(function(kw) {
       if (lower.indexOf(kw) !== -1) result.hasHouseGuests = true;
     });
@@ -1555,6 +1569,7 @@ function getHouseGuestStayDetail_() {
         cal.getEvents(sat, mon).forEach(function(ev) {
           if (match || !ev.isAllDayEvent()) return;
           var lower = (ev.getTitle() || '').toLowerCase();
+          if (WKND_OWN_STAY_.test(lower)) return;   // your own lodging, not guests
           var isGuestEvent = GUEST_KEYWORDS_.some(function(kw) { return lower.indexOf(kw) !== -1; });
           if (!isGuestEvent) return;
           var start = ev.getAllDayStartDate();
@@ -2078,15 +2093,81 @@ function getCarryForwardNote_() {
       });
     });
 
-    if (missed.length === 0) return null;
-
-    var names = missed.join(' and ');
-    var verb  = missed.length === 1 ? 'was' : 'were';
-    return names + ' ' + verb + ' suggested last week — no record on the calendar. Worth revisiting if timing works.';
+    return wkCarryLine_(missed);
   } catch (e) {
     Logger.log('getCarryForwardNote_ error: ' + e.message);
     return null;
   }
+}
+
+/** Chores and errands the AI sometimes lists as "activities": never a missed outing. */
+var WKND_NOT_OUTING_ = /\b(trash|recycl\w*|water(ing)? (the )?plants?|plant watering|laundry|chores?|clean\w*|grocer\w*|packing|pack for|takeout|take-out|dinner in|coffee|errands?|tasks?|discovery)\b/i;
+
+/**
+ * Pure: last week in one line — only an outing that didn't happen, the first one.
+ * missed: suggested last week, not on the calendar. → '' when none is an outing.
+ */
+function wkCarryLine_(missed) {
+  var outing = (missed || []).filter(function(a) { return a && !WKND_NOT_OUTING_.test(String(a)); })[0];
+  return outing ? 'Last week’s ' + String(outing).trim() + ' didn’t happen. Worth another look if it still appeals.' : null;
+}
+
+/**
+ * Pure: the box that frames a weekend on a trip. day: meTripToday_ for Saturday; purpose:
+ * tripDetails_; rows: the trip's Itinerary rows; iso: value → 'yyyy-MM-dd'.
+ * → {title, lines:[], quote} or null.
+ */
+function wkTripBox_(day, purpose, rows, satIso, sunIso, iso) {
+  if (!day) return null;
+  var d1 = day.day, d2 = sunIso <= day.end ? day.day + 1 : day.day;
+  var title = '✈️ ' + day.city + ', ' + (d2 > d1 ? 'days ' + d1 + '–' + d2 : 'day ' + d1) + ' of ' + day.of;
+  var lines = [], p = purpose || {};
+  if (/working/i.test(p.context || '')) lines.push('Working trip: weekdays are work, so the weekend is your free time');
+  else if (/business/i.test(p.context || '')) lines.push('Business trip: work comes first');
+  var stay = /^(hotel|arranged_stay|stay|airbnb|rental|lodging)$/i, move = /^(flight|train|bus|car|car_rental|transfer|ferry|drive|road_trip|parking)$/i;
+  var plans = (rows || []).filter(function(r) { var t = String(r[2] || '').trim(); return t && !stay.test(t) && !move.test(t); });
+  var weekend = plans.filter(function(r) { var x = iso(r[4]); return x === satIso || x === sunIso; });
+  if (!weekend.length) lines.push('Nothing planned yet for either day');
+  var next = plans.filter(function(r) { return iso(r[4]) > sunIso; }).sort(function(a, b) { return iso(a[4]) < iso(b[4]) ? -1 : 1; })[0];
+  if (next) {
+    var nd = iso(next[4]), dt = new Date(+nd.slice(0, 4), +nd.slice(5, 7) - 1, +nd.slice(8, 10));
+    lines.push('Next fixed thing: ' + String(next[3] || '').trim() + ', ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()] + ' ' +
+      ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][dt.getMonth()] + ' ' + dt.getDate());
+  }
+  var notes = String(p.notes || '').trim();
+  return { title: title, lines: lines, quote: notes ? (notes.length > 160 ? notes.slice(0, 157) + '…' : notes) : '' };
+}
+
+/**
+ * The memo's time off: each person's days left to use by Dec 31 (Nov–Dec), then up to two
+ * long-weekend ideas from the PTO plan. Weekly here, instead of every morning (#279).
+ * → [{who, text}] (who: a name for the person chip, or '').
+ */
+function wkTimeOff_() {
+  var out = [];
+  if (typeof ptsToday_ !== 'function') return out;
+  var today = ptsToday_(), m = today.slice(5, 7), st = ptsSettingsRead_();
+  if (m === '11' || m === '12') {
+    try { ptsUseItCard_(today, st).people.forEach(function(r) { if (r.total) out.push({ who: r.name, text: r.total + ' vacation day' + (r.total === 1 ? '' : 's') + ' to use by Dec 31' }); }); } catch (e) {}
+  }
+  try {
+    var y = Number(today.slice(0, 4)), inputs = ptsInputs_(m === '11' || m === '12' ? y + 1 : y, today, st);
+    ptsPlan_(inputs).picks.filter(function(c) { return c.status === 'suggested'; }).slice(0, 2).forEach(function(c) {
+      out.push({ who: '', text: String(ptsEmailLine_(c)).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&') });
+    });
+  } catch (e) {}
+  return out;
+}
+
+/** Pure: a person chip — "A · Ahmed" as a small filled pill. */
+function wkChip_(name) {
+  var n = String(name || '').trim();
+  if (!n) return '';
+  var v = /^v/i.test(n);
+  return '<span style="display:inline-block;background:' + (v ? '#f3e8f7' : '#e6eefb') + ';color:' + (v ? '#6b2d82' : '#1f3f7a') +
+    ';font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px 1px 2px;margin-right:6px;white-space:nowrap;">' +
+    '<span style="display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:50%;background:' + (v ? '#6b2d82' : '#1f3f7a') +
+    ';color:#fff;font-size:10px;margin-right:4px;">' + escapeHtmlWknd_(n.charAt(0).toUpperCase()) + '</span>' + escapeHtmlWknd_(n) + '</span>';
 }
 
 /**
@@ -2248,12 +2329,19 @@ function formatRadarBlock_(upcomingDates) {
  * @param {Array}       radarDates   — from getRadarDatesForWeekendMemo_()
  * @returns {string}
  */
-function assembleWeekendMemoText_(memo, weatherData, carryNote, localEvents, radarDates) {
+function assembleWeekendMemoText_(memo, weatherData, carryNote, localEvents, radarDates, extras) {
   var parts   = [];
   var divider = '────────────────────────────────';
+  extras = extras || {};
 
   var weatherBlock = formatWeatherBlock_(weatherData);
   if (weatherBlock) parts.push(weatherBlock);
+
+  if (extras.trip) {
+    parts.push(extras.trip.title);
+    extras.trip.lines.forEach(function(l) { parts.push('  • ' + l); });
+    if (extras.trip.quote) parts.push('  From your trip notes: “' + extras.trip.quote + '”');
+  }
 
   var carryBlock = formatCarryBlock_(carryNote);
   if (carryBlock) parts.push(carryBlock);
@@ -2273,8 +2361,15 @@ function assembleWeekendMemoText_(memo, weatherData, carryNote, localEvents, rad
   if (radarBlock) {
     parts.push('');
     parts.push(divider);
-    parts.push('ON YOUR RADAR');
+    parts.push('ON YOUR RADAR · NEXT 3 WEEKS');
     parts.push(radarBlock);
+  }
+
+  if ((extras.timeOff || []).length) {
+    parts.push('');
+    parts.push(divider);
+    parts.push('TIME OFF');
+    extras.timeOff.forEach(function(x) { parts.push((x.who ? x.who + ' · ' : '') + x.text); });
   }
 
   parts.push('');
@@ -2392,6 +2487,29 @@ function htmlWeatherBlock_(weatherData) {
     '</tr></table>' + caveatHtml + '</td></tr>';
 }
 
+/** The box that frames a weekend on a trip (wkTripBox_). @returns {string} '' or a full <tr> row */
+function htmlTripBox_(box) {
+  if (!box) return '';
+  var c = WKND_EMAIL_COLORS_;
+  return '<tr><td style="padding:16px 24px 0;"><div style="background:#EEF2F8;border-left:3px solid ' + c.accent + ';border-radius:0 3px 3px 0;padding:12px 14px;">' +
+    '<div style="font-size:14px;font-weight:700;color:' + c.accent + ';">' + escapeHtmlWknd_(box.title) + '</div>' +
+    (box.lines.length ? '<ul style="margin:6px 0 0;padding-left:18px;font-size:13px;color:' + c.ink + ';line-height:1.6;">' +
+      box.lines.map(function(l) { return '<li>' + escapeHtmlWknd_(l) + '</li>'; }).join('') + '</ul>' : '') +
+    (box.quote ? '<div style="font-size:12px;color:' + c.inkSoft + ';margin-top:6px;font-style:italic;">From your trip notes: “' + escapeHtmlWknd_(box.quote) + '”</div>' : '') +
+    '</div></td></tr>';
+}
+
+/** Time off, with a person chip each (wkTimeOff_). @returns {string} '' or a full <tr> row */
+function htmlTimeOffBlock_(items) {
+  if (!items || !items.length) return '';
+  var c = WKND_EMAIL_COLORS_;
+  return '<tr><td style="padding:22px 24px 0;">' + htmlSectionLabel_('Time off') +
+    items.map(function(x) {
+      var t = escapeHtmlWknd_(x.text).replace(/(by Dec 31)/, '<span style="background:#fff3d6;color:#8a5a00;font-weight:700;border-radius:3px;padding:0 3px;">$1</span>');
+      return '<div style="font-size:14px;color:' + c.ink + ';line-height:1.5;padding:6px 0;border-bottom:1px solid ' + c.rule + ';">' + wkChip_(x.who) + t + '</div>';
+    }).join('') + '</td></tr>';
+}
+
 /** @param {string|null} carryNote @returns {string} '' or a full <tr> row */
 function htmlCarryBlock_(carryNote) {
   if (!carryNote) return '';
@@ -2437,17 +2555,23 @@ function htmlRadarBlock_(dates) {
   var c = WKND_EMAIL_COLORS_;
   var rows = dates.map(function(d, i) {
     var last = i === dates.length - 1;
-    var personSuffix = (d.person && d.person.toLowerCase() !== d.label.toLowerCase())
-      ? ' <span style="color:' + c.inkSoft + ';">(' + escapeHtmlWknd_(d.person) + ')</span>' : '';
-    var daysText = d.daysAway === 1 ? '1 day out' : d.daysAway + ' days out';
+    // The person leads, in bold: "Thelma’s birthday", not "Birthday (Thelma)" (#279).
+    var named = d.person && d.person.toLowerCase() !== d.label.toLowerCase();
+    var what = named && /^(birthday|anniversary)$/i.test(d.label)
+      ? '<strong>' + escapeHtmlWknd_(d.person) + '</strong>’s ' + escapeHtmlWknd_(d.label.toLowerCase())
+      : escapeHtmlWknd_(d.label) + (named ? ' · <strong>' + escapeHtmlWknd_(d.person) + '</strong>' : '');
+    var daysText = d.daysAway === 0 ? 'today' : d.daysAway === 1 ? '1 day out' : d.daysAway + ' days out';
+    var wd = d.date instanceof Date ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.date.getDay()] : '';
     return '<tr>' +
-      '<td width="50" valign="top" style="padding:9px 0;border-bottom:' + (last ? 'none' : '1px solid ' + c.rule) + ';font-size:12px;font-weight:700;color:' + c.accent + ';">' + escapeHtmlWknd_(d.dateLabel) + '</td>' +
+      '<td width="64" valign="top" style="padding:9px 10px 9px 0;border-bottom:' + (last ? 'none' : '1px solid ' + c.rule) + ';white-space:nowrap;">' +
+        (wd ? '<div style="font-size:10px;letter-spacing:0.06em;text-transform:uppercase;color:' + c.inkSoft + ';">' + wd + '</div>' : '') +
+        '<div style="font-size:14px;font-weight:700;color:' + c.accent + ';">' + escapeHtmlWknd_(d.dateLabel) + '</div></td>' +
       '<td valign="top" style="padding:9px 0;border-bottom:' + (last ? 'none' : '1px solid ' + c.rule) + ';">' +
-        '<div style="font-size:14px;color:' + c.ink + ';font-weight:500;">' + escapeHtmlWknd_(d.label) + personSuffix + '</div>' +
+        '<div style="font-size:14px;color:' + c.ink + ';font-weight:500;">' + what + '</div>' +
         '<div style="font-size:12px;color:' + c.inkSoft + ';margin-top:2px;">' + daysText + '</div>' +
       '</td></tr>';
   }).join('');
-  return '<tr><td style="padding:22px 24px 0;">' + htmlSectionLabel_('On Your Radar') +
+  return '<tr><td style="padding:22px 24px 0;">' + htmlSectionLabel_('On Your Radar · next 3 weeks') +
     '<table width="100%" cellpadding="0" cellspacing="0">' + rows + '</table></td></tr>';
 }
 
@@ -2468,8 +2592,9 @@ function htmlRadarBlock_(dates) {
  * @param {string|null} calendarLink    htmlLink from createWeekendMemoEvent_(), or null
  * @returns {string} full HTML document
  */
-function buildWeekendMemoHtml_(memo, weatherData, carryNote, localEvents, radarDates, weekendCapacity, saturdayDate, calendarLink) {
+function buildWeekendMemoHtml_(memo, weatherData, carryNote, localEvents, radarDates, weekendCapacity, saturdayDate, calendarLink, extras) {
   var c  = WKND_EMAIL_COLORS_;
+  extras = extras || {};
   var tz = Session.getScriptTimeZone();
   var sundayDate = new Date(saturdayDate.getTime() + 86400000);
   var dateRange  = Utilities.formatDate(saturdayDate, tz, 'MMM d') + '&ndash;' + Utilities.formatDate(sundayDate, tz, 'd');
@@ -2496,6 +2621,7 @@ function buildWeekendMemoHtml_(memo, weatherData, carryNote, localEvents, radarD
   );
 
   rows.push(htmlWeatherBlock_(weatherData));
+  rows.push(htmlTripBox_(extras.trip));
   rows.push(htmlCarryBlock_(carryNote));
   rows.push(htmlMemoBlock_(memo));
 
@@ -2504,6 +2630,9 @@ function buildWeekendMemoHtml_(memo, weatherData, carryNote, localEvents, radarD
 
   var radarBlock = htmlRadarBlock_(radarDates);
   if (radarBlock) { rows.push(htmlDivider_()); rows.push(radarBlock); }
+
+  var offBlock = htmlTimeOffBlock_(extras.timeOff);
+  if (offBlock) { rows.push(htmlDivider_()); rows.push(offBlock); }
 
   // Calendar link
   if (calendarLink) {

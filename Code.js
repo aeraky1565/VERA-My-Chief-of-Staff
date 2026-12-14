@@ -4046,7 +4046,7 @@ function morningNudge() {
     // "While you were away" (#244): once, the first morning after Away mode ends.
     // Time off (#248): next year's plan and this year's leftovers, in Nov and Dec.
     var ptoPlanSection = null;
-    nightlyStep_(ctx, 'ptsEmailSection_', function() { if (typeof ptsEmailSection_ === 'function') ptoPlanSection = ptsEmailSection_(); });
+    nightlyStep_(ctx, 'ptsEmailSection_', function() { if (typeof ptsEmailSection_ === 'function') ptoPlanSection = ptsEmailSection_({ morning: true }); });
     var welcomeBack = null;
     nightlyStep_(ctx, 'awayBackSection_', function() {
       if (typeof awayBackSection_ === 'function') welcomeBack = awayBackSection_(openTasks);

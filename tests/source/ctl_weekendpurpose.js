@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_wkp');
-const FILES = ['WeekendPlanner.js'];
+const FILES = ['WeekendPlanner.js', 'PTOStrategy.js', 'Co' + 'de.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 const swap = (src, from, to) => {
@@ -26,6 +26,16 @@ const CONTROLS = [
   ["a birthday any time goes in the subject", W, "    if (d !== 0 && d !== 1) return;", ""],
   ["the old fixed subject", W, "    sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, memoSubject, description,", "    sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, 'VERA: Weekend Memo', description,"],
   ["the radar shows past dates", W, ".filter(function(r) { return r.daysAway >= 0; })", ""],
+  // Part 3
+  ["no trip box", W, "  rows.push(htmlTripBox_(extras.trip));\n", ""],
+  ["the box forgets an empty weekend", W, "  if (!weekend.length) lines.push('Nothing planned yet for either day');", ""],
+  ["the trip notes aren't quoted", W, "return { title: title, lines: lines, quote: notes ?", "return { title: title, lines: lines, quote: false ?"],
+  ["radar: the person isn't first", W, "? '<strong>' + escapeHtmlWknd_(d.person) + '</strong>’s ' + escapeHtmlWknd_(d.label.toLowerCase())", "? escapeHtmlWknd_(d.label)"],
+  ["no person chips", W, "'<div style=\"font-size:14px;color:' + c.ink + ';line-height:1.5;padding:6px 0;border-bottom:1px solid ' + c.rule + ';\">' + wkChip_(x.who) + t", "'<div style=\"font-size:14px;color:' + c.ink + ';line-height:1.5;padding:6px 0;border-bottom:1px solid ' + c.rule + ';\">' + t"],
+  ["time off isn't in the email", W, "  if (offBlock) { rows.push(htmlDivider_()); rows.push(offBlock); }", ""],
+  ["the morning email still lists ideas every day", "PTOStrategy.js", "  if (opts && opts.morning) {", "  if (false) {"],
+  ["chores count as missed outings", W, "return a && !WKND_NOT_OUTING_.test(String(a));", "return !!a;"],
+  ["your own stay reads as guests again", W, "    if (WKND_OWN_STAY_.test(lower.replace(/^(saturday|sunday)\\s*·\\s*/, ''))) return;   // your own lodging\n", ""],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
 
 let allBit = true;

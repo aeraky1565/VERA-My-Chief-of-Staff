@@ -104,7 +104,9 @@ function ctxFor(opts) {
                              WP.indexOf(';', WP.indexOf('var GUEST_KEYWORDS_')) + 1);
   const COLORS_SRC = WP.slice(WP.indexOf('var WKND_EMAIL_COLORS_'),
                               WP.indexOf('};', WP.indexOf('var WKND_EMAIL_COLORS_')) + 2);
+  const OWN_STAY_SRC = (WP.match(/^var WKND_OWN_STAY_[^\n]*$/m) || [''])[0];
   vm.runInContext([
+    OWN_STAY_SRC,
     GUEST_SRC,
     COLORS_SRC,
     extractFn(WEB, 'inferTripDestination_'),
