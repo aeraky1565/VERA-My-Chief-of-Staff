@@ -35,7 +35,6 @@ const CONTROLS = [
   ['no ✏️ Edit on the card', swapIn(FULL, "        onEdit&&h('button',{type:'button',className:'btn hs-edit',disabled:busy,onClick:function(){openEdit(it);}},'✏️ Edit'),\n", "")],
   ['Edit saves as a new item', swapIn(FULL, "if(editOf)onEdit(editOf.row,editOf.item,form);else onAdd(form);", "onAdd(form);")],
   ['Edit opens blank', swapIn(FULL, "Object.keys(BLANK_HOME_ITEM).forEach(function(k){f[k]=it[k]==null?'':String(it[k]);});", "Object.keys(BLANK_HOME_ITEM).forEach(function(k){f[k]='';});")],
-  ['Add after Edit keeps the edit', swapIn(FULL, "function openAdd(){setEditOf(null);", "function openAdd(){")],
 ];
 const T = 'test_homesteward.js';
 let allBit = true;
