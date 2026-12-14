@@ -41,6 +41,57 @@ function hsRow_(p) {
   return { sheet: sheet, rowNum: rowNum, item: actual };
 }
 
+/**
+ * GET update_home_item?row&item&newItem&category&purchaseDate&warrantyExpiry&lastService&nextService
+ *   &intervalMonths&notes&receipt&manual[&owner&model&serial&supportUntil&supportSource&planName&planUntil]
+ * Edits one item on Warranties & Service in place: the row is checked against the name you opened
+ * (hsRow_), so a list that moved under you is refused, not overwritten. Fields left out keep their
+ * value; a blank clears it. The tech cells are written only for a Tech item. Rows from a bought
+ * Planned Purchase are ordinary rows, so they edit the same way.
+ */
+function webUpdateHomeItem_(e) {
+  var p = (e && e.parameter) || {}, r;
+  try { r = hsRow_(p); } catch (err) { return { ok: false, error: err.message }; }
+  var cur = r.sheet.getRange(r.rowNum, 1, 1, HOME_ITEM_HEADERS.length).getValues()[0];
+  var val = function(k, i) { return p[k] === undefined ? cur[i] : String(p[k]).trim(); };
+  var dates = ['purchaseDate', 'warrantyExpiry', 'lastService', 'nextService'];
+  for (var d = 0; d < dates.length; d++) {
+    var v = p[dates[d]];
+    if (v !== undefined && String(v).trim() && !/^\d{4}-\d{2}-\d{2}$/.test(String(v).trim())) return { ok: false, error: dates[d] + ' must be a date (yyyy-MM-dd)' };
+  }
+  var name = p.newItem === undefined ? r.item : String(p.newItem).trim();
+  if (!name) return { ok: false, error: 'The name can’t be blank' };
+  var interval = p.intervalMonths === undefined ? cur[6] : (String(p.intervalMonths).trim() === '' ? '' : Number(p.intervalMonths));
+  if (interval !== '' && !(interval >= 0)) return { ok: false, error: 'The service interval must be a number of months' };
+  var row;
+  try {
+    row = [hsText_(name), hsText_(val('category', 1)), val('purchaseDate', 2), val('warrantyExpiry', 3),
+      val('lastService', 4), val('nextService', 5), interval, hsText_(val('notes', 7))];
+  } catch (err) { return { ok: false, error: err.message }; }
+  if (p.receipt !== undefined || p.manual !== undefined) {
+    if (!hsLinkOk_(p.receipt) || !hsLinkOk_(p.manual)) return { ok: false, error: 'A link has to start with http:// or https://' };
+  }
+  var tech = null;
+  if (typeof tgIsTech_ === 'function' && tgIsTech_(row[1]) && tgAny_(p)) {
+    try { tech = tgClean_(p); } catch (err) { return { ok: false, error: err.message }; }
+  }
+  r.sheet.getRange(r.rowNum, 1, 1, HOME_ITEM_HEADERS.length).setValues([row]);
+  if (p.receipt !== undefined || p.manual !== undefined) {
+    hsEnsureLinkCols_(r.sheet);
+    var lc = r.sheet.getRange(r.rowNum, HS_RECEIPT_COL_, 1, 2).getValues()[0];
+    r.sheet.getRange(r.rowNum, HS_RECEIPT_COL_, 1, 2).setValues([[p.receipt === undefined ? lc[0] : String(p.receipt).trim(), p.manual === undefined ? lc[1] : String(p.manual).trim()]]);
+  }
+  if (tech) tgWrite_(r.sheet, r.rowNum, tech);
+  return { ok: true, item: name, row: r.rowNum, action: 'updated' };
+}
+
+/** Pure: a text cell, trimmed; refused if it would start a formula (= + @, or a - that isn't a number). */
+function hsText_(v) {
+  var s = String(v == null ? '' : v).trim();
+  if (/^[=+@]/.test(s) || (/^-/.test(s) && !/^-?\d/.test(s))) throw new Error('A value can’t start with ' + s.charAt(0));
+  return s;
+}
+
 /** GET home_item_links?row&item&receipt&manual — sets either link; blank clears it. */
 function webHomeItemLinks_(e) {
   var p = e.parameter || {}, r = hsRow_(p);

@@ -79,6 +79,29 @@ console.log('\noverdue: a flag and a Task, and Snooze');
   check('the nightly step runs after the warranty one', NR__.indexOf("S('checkWarrantiesExpiring_', ") !== -1 && NR__.indexOf("S('checkHomeServiceOverdue_', ") > NR__.indexOf("S('checkWarrantiesExpiring_', "));
 }
 
+console.log('\nediting an item (update_home_item)');
+{
+  const TG = read('TechGear.js');
+  const mk = () => { const home = fakeSheet([HOME_HEAD.concat(['Receipt', 'Manual']), ['Stand mixer', 'Kitchen', '2026-12-10', '', '', '', '', 'From Planned Purchases · Costco', 'https://drive.example/r1', ''], ['Laptop', 'Tech', '2026-01-05', '2027-01-05', '', '', '', '', '', '']], 10);
+    const c = ctx(home, fakeSheet([TASK_HEADERS])); vm.runInContext(TG, c); return { c, home }; };
+  let { c, home } = mk();
+  const r = c.webUpdateHomeItem_({ parameter: { row: '2', item: 'Stand mixer', newItem: 'KitchenAid stand mixer', category: 'Kitchen', purchaseDate: '2026-12-10', warrantyExpiry: '2027-12-10', lastService: '', nextService: '', intervalMonths: '', notes: 'Model KSM150, from Costco', receipt: 'https://drive.example/r1', manual: 'https://maker.example/m.pdf' } });
+  check('a bought purchase’s row can be edited: name, warranty, notes, links', r.ok && r.action === 'updated' && J(home.grid[1]) === J(['KitchenAid stand mixer', 'Kitchen', '2026-12-10', '2027-12-10', '', '', '', 'Model KSM150, from Costco', 'https://drive.example/r1', 'https://maker.example/m.pdf']), J(home.grid[1]));
+  check('…only that row changes', J(home.grid[2].slice(0, 4)) === J(['Laptop', 'Tech', '2026-01-05', '2027-01-05']));
+  c.webUpdateHomeItem_({ parameter: { row: '2', item: 'KitchenAid stand mixer', notes: 'Kept in the pantry' } });
+  check('a field not sent keeps its value', home.grid[1][3] === '2027-12-10' && home.grid[1][7] === 'Kept in the pantry' && home.grid[1][9] === 'https://maker.example/m.pdf', J(home.grid[1]));
+  check('a stale list is refused, not overwritten', c.webUpdateHomeItem_({ parameter: { row: '2', item: 'Stand mixer', notes: 'x' } }).ok === false && home.grid[1][7] === 'Kept in the pantry');
+  check('a bad date is refused', c.webUpdateHomeItem_({ parameter: { row: '2', item: 'KitchenAid stand mixer', warrantyExpiry: 'next year' } }).ok === false && home.grid[1][3] === '2027-12-10');
+  check('a blank name is refused', c.webUpdateHomeItem_({ parameter: { row: '2', item: 'KitchenAid stand mixer', newItem: '  ' } }).ok === false);
+  check('a value that would start a formula is refused', c.webUpdateHomeItem_({ parameter: { row: '2', item: 'KitchenAid stand mixer', notes: '=IMPORTXML("x")' } }).ok === false && home.grid[1][7] === 'Kept in the pantry');
+  check('only http(s) links', c.webUpdateHomeItem_({ parameter: { row: '2', item: 'KitchenAid stand mixer', manual: 'javascript:alert(1)' } }).ok === false);
+  const t = c.webUpdateHomeItem_({ parameter: { row: '3', item: 'Laptop', category: 'Tech', model: 'ThinkPad X1', owner: 'You', planName: 'Accidental damage', planUntil: '2028-01-05' } });
+  check('a Tech item’s details are saved too', t.ok && home.grid[2][11] === 'ThinkPad X1' && home.grid[2][10] === 'You' && home.grid[2][16] === '2028-01-05', J(home.grid[2]));
+  const n = c.webUpdateHomeItem_({ parameter: { row: '2', item: 'KitchenAid stand mixer', model: 'KSM150' } });
+  check('…but not on an item that isn’t Tech', n.ok && !home.grid[1].slice(10).some(Boolean), J(home.grid[1]));
+  check('the route', /case 'update_home_item':\s*return jsonOut_\(webUpdateHomeItem_\(e\)\);/.test(WEB));
+}
+
 console.log('\nthe order and the counters');
 const U = { String, Number, Math, JSON, Date, RegExp, isNaN, Object, Array };
 vm.createContext(U);
@@ -107,7 +130,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
       window.__ev = []; window.confirm = () => true;
       document.body.innerHTML = '<div id="hs" style="padding:0 16px"></div>';
       ReactDOM.createRoot(document.getElementById('hs')).render(React.createElement(HomestewardView, { items, loading: false, busy: false,
-        onRecordService: row => window.__ev.push(['done', row]), onAdd: f => window.__ev.push(['add', f]), onDelete: (r, i) => window.__ev.push(['del', r, i]),
+        onRecordService: row => window.__ev.push(['done', row]), onAdd: f => window.__ev.push(['add', f]), onEdit: (r, i, f) => window.__ev.push(['edit', r, i, f]), onDelete: (r, i) => window.__ev.push(['del', r, i]),
         onSnooze: (r, i) => window.__ev.push(['snooze', r, i]), onLinks: (r, i, a, b) => window.__ev.push(['links', r, i, a, b]) }));
     }, { items: ITEMS });
     await page.waitForTimeout(300);
@@ -134,6 +157,15 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.click('#hs .hi-save'); await page.waitForTimeout(60);
     const add = (await page.evaluate(() => window.__ev)).filter(e => e[0] === 'add').pop();
     check('a new item can bring its receipt link', add && add[1].item === 'Car seat' && add[1].receipt === 'https://drive.example/seat', J(add));
+    await page.click('#hs .hs-card[data-item="Dishwasher"] .hs-edit'); await page.waitForTimeout(60);
+    const form = await page.evaluate(() => ({ title: document.querySelector('#hs .hs-sheet b').textContent, item: document.querySelector('#hs .hi-item').value, war: document.querySelector('#hs .hi-warrantyExpiry').value, rec: document.querySelector('#hs .hi-receipt').value, save: document.querySelector('#hs .hi-save').textContent }));
+    check('✏️ Edit opens the form filled from the card', form.title === 'Edit Dishwasher' && form.item === 'Dishwasher' && form.war === '2026-12-27' && form.rec === 'https://drive.example/r' && form.save === 'Save', J(form));
+    await page.fill('#hs .hi-warrantyExpiry', '2027-06-30'); await page.fill('#hs .hi-notes', 'Bosch 300'); await page.click('#hs .hi-save'); await page.waitForTimeout(60);
+    const ed = (await page.evaluate(() => window.__ev)).pop();
+    check('…Save sends that row and name, with the changes', ed[0] === 'edit' && ed[1] === 3 && ed[2] === 'Dishwasher' && ed[3].warrantyExpiry === '2027-06-30' && ed[3].notes === 'Bosch 300' && ed[3].item === 'Dishwasher', J(ed));
+    await page.click('#hs .add-item-btn'); await page.waitForTimeout(60);
+    check('…and ＋ Add item opens a blank Add form afterwards', (await page.$eval('#hs .hs-sheet b', n => n.textContent)) === 'Add an item' && (await page.$eval('#hs .hi-item', n => n.value)) === '');
+    await page.keyboard.press('Escape'); await page.click('#hs .hs-sheet-wrap', { position: { x: 5, y: 5 } }).catch(() => {});
     check('no sideways scroll, no page errors', !(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) && !errs.length, errs.join(' | '));
     await page.close();
   }

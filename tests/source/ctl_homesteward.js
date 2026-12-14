@@ -26,6 +26,16 @@ const CONTROLS = [
   ['Snooze offered on everything', swapIn(FULL, "u.rank<=1&&onSnooze&&h('button',{type:'button',className:'btn hs-snooze'", "onSnooze&&h('button',{type:'button',className:'btn hs-snooze'")],
   ['Later isn’t folded', swapIn(FULL, "    later&&rest.map(card)));}", "    rest.map(card)));}")],
   ['the links form takes anything', swapIn(FULL, "disabled:busy||(links.receipt&&!hsIsLink_(links.receipt))||(links.manual&&!hsIsLink_(links.manual)),", "disabled:busy,")],
+  ['edit ignores the name check', swapIn(S, "  try { r = hsRow_(p); } catch (err) { return { ok: false, error: err.message }; }\n  var cur", "  r = { sheet: getSpreadsheet().getSheetByName(TABS.HOME_ITEMS), rowNum: parseInt(p.row, 10), item: String(p.item || '') };\n  var cur")],
+  ['edit clears fields not sent', swapIn(S, "var val = function(k, i) { return p[k] === undefined ? cur[i] : String(p[k]).trim(); };", "var val = function(k, i) { return String(p[k] || '').trim(); };")],
+  ['edit takes any date', swapIn(S, "if (v !== undefined && String(v).trim() && !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(v).trim())) return", "if (false) return")],
+  ['edit takes a formula', swapIn(S, "  if (/^[=+@]/.test(s) || (/^-/.test(s) && !/^-?\\d/.test(s))) throw new Error('A value can’t start with ' + s.charAt(0));\n", "")],
+  ['edit writes tech on any item', swapIn(S, "if (typeof tgIsTech_ === 'function' && tgIsTech_(row[1]) && tgAny_(p)) {", "if (tgAny_(p)) {")],
+  ['edit drops the tech details', swapIn(S, "  if (tech) tgWrite_(r.sheet, r.rowNum, tech);\n", "")],
+  ['no ✏️ Edit on the card', swapIn(FULL, "        onEdit&&h('button',{type:'button',className:'btn hs-edit',disabled:busy,onClick:function(){openEdit(it);}},'✏️ Edit'),\n", "")],
+  ['Edit saves as a new item', swapIn(FULL, "if(editOf)onEdit(editOf.row,editOf.item,form);else onAdd(form);", "onAdd(form);")],
+  ['Edit opens blank', swapIn(FULL, "Object.keys(BLANK_HOME_ITEM).forEach(function(k){f[k]=it[k]==null?'':String(it[k]);});", "Object.keys(BLANK_HOME_ITEM).forEach(function(k){f[k]='';});")],
+  ['Add after Edit keeps the edit', swapIn(FULL, "function openAdd(){setEditOf(null);", "function openAdd(){")],
 ];
 const T = 'test_homesteward.js';
 let allBit = true;

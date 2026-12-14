@@ -234,6 +234,7 @@ function doGet(e) {
       case 'homesteward':           return jsonOut_(webGetHomesteward_());
       case 'homesteward_service':   return jsonOut_(webRecordService_(e));
       case 'home_item_links':       return jsonOut_(webHomeItemLinks_(e));     // HomeSteward.js
+      case 'update_home_item':      return jsonOut_(webUpdateHomeItem_(e));    // HomeSteward.js: edit an item in place
       case 'home_item_snooze':      return jsonOut_(webHomeItemSnooze_(e));    // HomeSteward.js
       case 'tech_item_save':        return jsonOut_(webTechItemSave_(e));      // TechGear.js
       case 'tech_support_lookup':   return jsonOut_(webTechSupportLookup_(e)); // TechGear.js
