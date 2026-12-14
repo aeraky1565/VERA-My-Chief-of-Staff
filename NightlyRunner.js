@@ -167,6 +167,7 @@ function nightlySteps_() {
     S('carCheckAgentHealth_', 3, function() { carCheckAgentHealth_(); }),
     S('checkAgentHealth_', 3, function() { checkAgentHealth_(); }),
     S('checkVehicleRenewals_', 3, function() { checkVehicleRenewals_(); }),
+    S('checkClashes_', 3, function() { checkClashes_(); }),   // Clashes.js (#269): dates that need you during a trip
     S('carCareerFlags_', 3, function() { carCareerFlags_(); }),
 
     // ---- 4 · Analysis --------------------------------------------------------------------

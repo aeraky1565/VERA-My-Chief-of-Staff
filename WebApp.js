@@ -1182,6 +1182,11 @@ function webGetFlags_(e) {
     }
   } catch (ftErr) { Logger.log('webGetFlags_: tasks (non-fatal) — ' + ftErr.message); }
 
+  // A clash carries both sides, the You line and the Task to make (Clashes.js, #269).
+  try {
+    if (typeof clFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('CLASH-') === 0 && !f.resolved) { var ci = clFlagInfo_(f.key); if (ci) f.clash = ci; } });
+  } catch (clErr) { Logger.log('webGetFlags_: clashes (non-fatal) — ' + clErr.message); }
+
   // A trip details flag carries its questions, answered on the card (TripDetails.js, #280).
   try {
     if (typeof tdFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('TRIPINFO|') === 0 && !f.resolved) { var ti = tdFlagInfo_(f.key); if (ti) f.tripInfo = ti; } });

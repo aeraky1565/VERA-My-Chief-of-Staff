@@ -30,6 +30,7 @@ var AUTO_FLAG_KINDS_ = [
   { prefix: 'UPKEEP|',           clears: 'Clears once the chore is logged as done.' },
   { prefix: 'MYTRIP|',           clears: 'Clears once the trip is sorted in Travel › Trips.' },
   { prefix: 'TRIPINFO|',         clears: 'Clears once you answer or mark it Not needed.' },
+  { prefix: 'CLASH-',            clears: 'Clears once one side moves, or it’s done.' },
   { prefix: 'ONHAND|',           clears: 'Clears as you tick each food used; Resolve means they’re all used.' },
   { prefix: 'MEALPREP|',         clears: 'Clears once the prep is done.' },
   { prefix: 'PPURCH|',           clears: 'Clears once the purchase is made or dropped.' },

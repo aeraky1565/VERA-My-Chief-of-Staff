@@ -20,6 +20,7 @@
 // previewed without sending anything.
 
 var ME_FLAG_AREAS_ = [
+  ['Clash', /^clashes$/i],
   ['Finances', /financ|budget|bill|tax|card|perk|coupon|contract|net worth|subscri|hsa|fsa|bank|purchase|money/i],
   ['Vehicles', /vehicle/i], ['Home', /chore|warrant|meal|pantry|hoa|home|kitchen|neighbo|guest/i],
   ['Travel', /travel|trip|aria|flight|pto/i], ['Health', /health|fitness|gym|family planning|prescri|medic|appoint/i],
