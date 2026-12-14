@@ -99,6 +99,7 @@ function runPlanner(opts, o) {
   };
 
   vm.createContext(ctx);
+  vm.runInContext(['weekendTripFor_', 'wkSubject_', 'wkQuestionId_'].map(n => extractFn(WP, n)).join('\n'), ctx);
   vm.runInContext(extractFn(WP, 'runWeekendPlanner_') + '\n' + extractFn(WP, 'testWeekendMemo'), ctx);
   ctx.__opts = opts;
   vm.runInContext(opts === undefined ? 'runWeekendPlanner_()' : 'runWeekendPlanner_(__opts)', ctx);

@@ -46,7 +46,7 @@ function tdQuestions_(meta, st) {
 
 /** Pure: the trips to check — the one you're on, and any starting within 30 days. Family-calendar trips aren't yours. */
 function tdTripsToCheck_(trips, todayIso) {
-  var in30 = tdAddDays_(todayIso, 30);
+  var in30 = tdtAddDays_(todayIso, 30);
   return (trips || []).filter(function(t) {
     if (!t || t.isExtendedFamily || !t.startDate || !t.endDate) return false;
     return (t.startDate <= todayIso && t.endDate >= todayIso) || (t.startDate > todayIso && t.startDate <= in30);
@@ -54,7 +54,7 @@ function tdTripsToCheck_(trips, todayIso) {
 }
 
 /** Pure: 'yyyy-MM-dd' + n days. */
-function tdAddDays_(iso, n) {
+function tdtAddDays_(iso, n) {
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
   if (!m) return '';
   var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n));

@@ -189,7 +189,21 @@ function runWeekendPlanner_(opts) {
   var localEventCandidates = eventCity ? searchLocalEvents_(eventCity, today) : [];
   Logger.log('runWeekendPlanner_: event search city = ' + (eventCity || '(none — away, destination unknown)'));
   var carryNote            = getCarryForwardNote_();
-  var radarDates           = getRadarDatesForWeekendMemo_(14);
+  // On your radar: the next 3 weeks, nothing already past (#279).
+  var radarDates           = getRadarDatesForWeekendMemo_(21).filter(function(r) { return r.daysAway >= 0; });
+
+  // The weekend's trip, from its own details (#280): what it's for and how full it is.
+  var wpTrip = null, wpPurpose = null;
+  try {
+    var wpTz = Session.getScriptTimeZone();
+    wpTrip = weekendTripFor_(travelCtx.allTrips, Utilities.formatDate(wpSat, wpTz, 'yyyy-MM-dd')) ||
+             weekendTripFor_(travelCtx.allTrips, Utilities.formatDate(wpSun, wpTz, 'yyyy-MM-dd'));
+    if (wpTrip && !wpTrip.isExtendedFamily && typeof tripDetails_ === 'function') {
+      wpPurpose = tripDetails_(wpTrip.startDate + '|' + wpTrip.label);
+      wpPurpose.label = wpTrip.label;
+      if (!wpPurpose.context && !wpPurpose.notes && wpPurpose.pace === 'open') wpPurpose = null;   // nothing known: the trip details flag asks
+    }
+  } catch (tpErr) { Logger.log('runWeekendPlanner_: trip details (non-fatal) — ' + tpErr.message); }
 
   Logger.log('runWeekendPlanner_: weatherData=' +
              (weatherData
@@ -237,6 +251,7 @@ function runWeekendPlanner_(opts) {
     locationPlan:     locationPlan,
     localEvents:      localEventCandidates,
     carryNote:        carryNote,
+    tripPurpose:      wpPurpose,
     weekendWishes:    (function() { try { return lfWeekendWishLines_(); } catch (e) { return []; } })(),   // Life.js
   });
 
@@ -273,6 +288,18 @@ function runWeekendPlanner_(opts) {
   // with a lasting consequence is not a dry run.
   if (!dryRun) writePlannerHistory_(memo, activities);
 
+  // What the memo needed to know about the trip and its notes don't say: asked on the trip's flag (#280).
+  if (!dryRun && wpTrip && (claudeResult.tripQuestions || []).length && typeof tdAskTrip_ === 'function') {
+    try { tdAskTrip_(wpTrip.startDate + '|' + wpTrip.label, claudeResult.tripQuestions.map(function(q) { return { id: wkQuestionId_(q), q: q }; })); }
+    catch (tqErr) { Logger.log('runWeekendPlanner_: trip questions (non-fatal) — ' + tqErr.message); }
+  }
+
+  // The subject says the weekend's shape (#279).
+  var wpCity = String((locationPlan.sat && locationPlan.sat.away && locationPlan.sat.city) || (locationPlan.sun && locationPlan.sun.away && locationPlan.sun.city) || '').split(',')[0].trim();
+  if (wpTrip && typeof meTripToday_ === 'function') { var wpMt = meTripToday_([wpTrip], wpTrip.startDate, ''); if (wpMt && wpMt.city) wpCity = wpMt.city; }
+  var wpSatDays = Math.round((new Date(wpSat.getFullYear(), wpSat.getMonth(), wpSat.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
+  var memoSubject = wkSubject_(weekendCapacity, wpCity, wpPurpose, radarDates, wpSatDays);
+
   // ---- Assemble full calendar description ------------------------------------
   // description keeps the full plain-text content — it's the record on the
   // calendar event and the email's plain-text fallback part.
@@ -284,7 +311,7 @@ function runWeekendPlanner_(opts) {
 
   // ---- Test: the email only, to you, marked TEST ------------------------------
   if (isTest) {
-    var testSubject = 'TEST \u00B7 VERA: Weekend Memo';
+    var testSubject = 'TEST \u00B7 ' + memoSubject;
     sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, testSubject, description,
                    { name: 'VERA', htmlBody: buildWeekendMemoHtml_(memo, weatherData, carryNote, curatedLocalEvents, radarDates,
                                                                    weekendCapacity, saturday, '') }, 'test_weekend_memo');
@@ -321,7 +348,7 @@ function runWeekendPlanner_(opts) {
                                         weekendCapacity, saturday, calendarLink);
   // A long read, by email only (#250): no Slack "check your email" ping, and Where = Off stops it.
   if (typeof notifGate_ !== 'function' || notifGate_('weekend_memo', 'Weekend memo')) {
-    sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, 'VERA: Weekend Memo', description,
+    sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, memoSubject, description,
                     { name: 'VERA', htmlBody: htmlBody }, 'weekend_memo');
     Logger.log('runWeekendPlanner_: HTML email sent (' + htmlBody.length + ' chars)');
   }
@@ -799,6 +826,9 @@ function buildWeekendPlannerPrompt_(ctx) {
         );
       }
 
+      // The trip's own purpose (TripDetails.js, #280) comes before any interest-based idea.
+      if (ctx.tripPurpose) lines.push.apply(lines, [''].concat(wkTripPurposeLines_(ctx.tripPurpose)));
+
       lines.push(
         '',
         'VOICE: warm, direct, specific. Trusted advisor who knows Ahmed well — not a corporate brief, not a travel blog. Short sentences. No padding.',
@@ -824,7 +854,8 @@ function buildWeekendPlannerPrompt_(ctx) {
         '{',
         '  "memo": "Full memo text — the paragraphs, with a \'Weekend Memo — ' + satStr + '\' header on the first line",',
         '  "activities": ["Exact name of each place or activity suggested — used for anti-repeat tracking"],',
-        '  "localEvents": [{ "day": "Sat, Sun, or Weekend", "title": "The actual event name — never a page title or site name", "detail": "One clean sentence you write yourself: venue, time, why it is worth knowing about — never a copied/truncated snippet" }]',
+        '  "localEvents": [{ "day": "Sat, Sun, or Weekend", "title": "The actual event name — never a page title or site name", "detail": "One clean sentence you write yourself: venue, time, why it is worth knowing about — never a copied/truncated snippet" }],',
+        '  "tripQuestions": ["Only when TRIP PURPOSE is given: at most 2 short questions about the trip that the memo needed answered and its notes do not say (who, when, what is already planned). [] when nothing is missing. Never guess the answer instead."]',
         '}'
       );
 
@@ -974,7 +1005,70 @@ function callClaudeWeekendPlanner_(prompt) {
   if (!result || typeof result !== 'object' || !result.memo) return null;
   if (!Array.isArray(result.activities)) result.activities = [];
   result.localEvents = sanitizeCuratedLocalEvents_(result.localEvents);
+  result.tripQuestions = wkTripQuestions_(result.tripQuestions);
   return result;
+}
+
+// ============================================================
+// THE TRIP'S PURPOSE (#279 part 2, with #280)
+// ============================================================
+
+/**
+ * Pure: the prompt lines for the weekend's trip, from its own details (tripDetails_):
+ * {context, notes, pace, label}. The purpose leads; his interests fill in, at most one, optional.
+ */
+function wkTripPurposeLines_(p) {
+  p = p || {};
+  var out = ['TRIP PURPOSE — from the trip\'s own details. Plan around this FIRST:'];
+  if (p.label) out.push('- Trip: ' + p.label);
+  if (p.context) out.push('- Kind: ' + p.context + (/working/i.test(p.context) ? ' (he works on weekdays; the weekend is the free time)' : /business/i.test(p.context) ? ' (work comes first; evenings near where he stays)' : ''));
+  if (p.notes) out.push('- Notes: "' + String(p.notes).slice(0, 600) + '"');
+  out.push('- Pace: ' + (p.pace === 'full' ? 'the itinerary is already full; add nothing that competes with it.'
+    : p.pace === 'some' ? 'a few things are planned; fit around them.'
+    : 'nothing is booked, so the days are open for what the trip is for.'));
+  out.push(
+    'Lead with what serves that purpose. When the notes are about family (visiting, helping, a new baby), the ' +
+      'weekend is family time: suggest help-shaped, family-first things (taking a meal off their hands, quiet time, ' +
+      'a short outing that fits around them) before any outing for its own sake.',
+    'Add at most ONE suggestion from his own interests, clearly marked optional, and say why it fits THIS trip ' +
+      '(short, close by, no fixed time). If the purpose leaves no room, suggest nothing extra.',
+    'Do not over-plan a trip that is meant for family or for work.');
+  return out;
+}
+
+/** Pure: the AI's questions about the trip, cleaned — at most 2, one line each, ≤ 140 characters. */
+function wkTripQuestions_(raw) {
+  return (Array.isArray(raw) ? raw : []).map(function(q) { return String(q == null ? '' : q).replace(/\s+/g, ' ').trim().slice(0, 140); })
+    .filter(function(q) { return q.length >= 8 && /\?$/.test(q); }).slice(0, 2);
+}
+
+/** Pure: a stable id for a question, so the same one isn't asked twice. */
+function wkQuestionId_(q) { return 'memo-' + String(q || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40); }
+
+/**
+ * Pure: the subject says the weekend's shape. cap: classifyWeekend_; city: where you'll be;
+ * purpose: the trip's details; radar: getRadarDatesForWeekendMemo_ items; satDaysAway: days to
+ * Saturday. → "📅 Family weekend in Chicago · Thelma’s birthday Sunday"
+ */
+function wkSubject_(cap, city, purpose, radar, satDaysAway) {
+  var type = (cap && cap.type) || 'open';
+  var family = purpose && (/family|visiting/i.test(purpose.context || '') || /family|baby|visit/i.test(purpose.notes || ''));
+  var shape = (type === 'away' || type === 'traveling')
+    ? (family ? 'Family weekend' : 'Weekend') + (city ? ' in ' + city : ' away')
+    : type === 'pre_major_trip' ? 'A short weekend before ' + String(cap.preTripLabel || 'your trip').replace(/^(vacation|trip)\s*[:\-]\s*/i, '')
+    : type === 'house_guests' ? 'A weekend with guests'
+    : type === 'busy' ? 'A full weekend'
+    : type === 'light' ? 'Your weekend'
+    : 'An open weekend';
+  var bits = [];
+  (radar || []).forEach(function(r) {
+    if (satDaysAway == null || !/birthday|anniversary/i.test(r.label || '')) return;
+    var d = r.daysAway - satDaysAway;
+    if (d !== 0 && d !== 1) return;
+    var who = r.person ? r.person + '’s ' + (/anniversary/i.test(r.label) ? 'anniversary' : 'birthday') : r.label;
+    bits.push(who + (d === 0 ? ' Saturday' : ' Sunday'));
+  });
+  return '📅 ' + shape + (bits.length ? ' · ' + bits.slice(0, 2).join(' · ') : '');
 }
 
 /**
