@@ -159,7 +159,7 @@ console.log('\na flag kept as an idea');
   const g = c.webFlagToIdea_({ id: 'F2' });
   const gr = c._sheets.Ideas._all[c._sheets.Ideas._all.length - 1];
   check('an area Ideas doesn’t have becomes General; no reason, just where it came from', g.created && gr[3] === 'General' && gr[5] === '(from flag F2, ' + TODAY + ')', J(gr));
-  check('flag F12 isn’t mistaken for F1', c.ftIdeaCategory_ && (function() { const d = ctx([flagRow({ id: 'F12', flag: 'Another' })], [], [['IDEA-1', '', 'x', 'General', '', '(from flag F1, 2027-03-01)', 'New']]); return d.webFlagToIdea_({ id: 'F12' }).created === true; })());
+  check('flag F1 isn’t mistaken for an idea kept from F12', (function() { const d = ctx([flagRow({ id: 'F1', flag: 'Another' })], [], [['IDEA-1', '', 'x', 'General', '', '(from flag F12, 2027-03-01)', 'New']]); return d.webFlagToIdea_({ id: 'F1' }).created === true; })());
   check('an unknown flag is refused', c.webFlagToIdea_({ id: 'F9' }).ok === false);
   check('the areas', c.ftIdeaCategory_('Finance') === 'Finance' && c.ftIdeaCategory_('Health') === 'Health' && c.ftIdeaCategory_('Career') === 'Career' && c.ftIdeaCategory_('Travel') === 'Travel' && c.ftIdeaCategory_('Home Front') === 'Home' && c.ftIdeaCategory_('') === 'General');
   const a = c.webAddIdea_({ parameter: { idea: ' Plant tomatoes ', category: 'Home', tags: 'garden', notes: 'by May' } });

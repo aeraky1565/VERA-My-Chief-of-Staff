@@ -40,7 +40,7 @@ const CONTROLS = [
   ['every group starts open', ui("Object.prototype.hasOwnProperty.call(open,g.id)?!!open[g.id]:g.high;", "Object.prototype.hasOwnProperty.call(open,g.id)?!!open[g.id]:true;"), UI],
   ['snoozed flags stay in their area', ui("var g=!f.resolved&&f.snoozedUntil&&f.snoozedUntil>today?FLAG_SNOOZED_:a;", "var g=a;"), UI],
   ['the urgency filter does nothing', ui("if(urgency&&urgency!=='all'&&f.urgency!==urgency)return;", ""), UI],
-  ['Tomorrow snoozes two days', ui("var out=[{label:'Tomorrow',until:ftAdd_(today,1)}", "var out=[{label:'Tomorrow',until:ftAdd_(today,2)}"), UI],
+  ['Tomorrow snoozes two days', ui("var out=[{id:'tomorrow',label:'Tomorrow',until:ftAdd_(today,1)}", "var out=[{id:'tomorrow',label:'Tomorrow',until:ftAdd_(today,2)}"), UI],
   ['Go to it doesn’t unfold the vehicle', ui("if(t.vehicleId){const m=vhFoldRead_();m[t.vehicleId]=true;vhFoldWrite_(m);}", ""), UI],
   ['the check-off is written at once (no Undo)', ui("timer:setTimeout(()=>commitComplete(id),5000)", "timer:setTimeout(()=>commitComplete(id),0)"), UI],
   ['Undo doesn’t stop the write', ui("function undoComplete(){const p=pendingRef.current;if(!p)return;clearTimeout(p.timer);", "function undoComplete(){const p=pendingRef.current;if(!p)return;"), UI],
