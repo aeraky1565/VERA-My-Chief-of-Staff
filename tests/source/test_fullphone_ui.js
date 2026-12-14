@@ -65,7 +65,7 @@ const visible = (page, sel) => page.$eval(sel, n => { const s = getComputedStyle
     const groups = await page.$$eval('.full-all-g .fh-sect', ns => ns.map(n => n.textContent));
     check('All: every tab in its group', J(groups) === J(['Today', 'Money', 'Home', 'People & health', 'Life & career', 'System']), J(groups));
     const apps = await page.$$eval('.full-app', ns => ns.map(n => n.dataset.tab));
-    check('…all fifteen tabs', apps.length === 15 && ['home', 'chat', 'flags', 'tasks', 'finances', 'pto', 'shopping', 'home_front', 'projects', 'travel', 'people', 'health', 'life', 'career', 'system'].every(t => apps.includes(t)), J(apps));
+    check('…all sixteen tabs, Ahead included (#269)', apps.length === 16 && ['home', 'chat', 'flags', 'tasks', 'ahead', 'finances', 'pto', 'shopping', 'home_front', 'projects', 'travel', 'people', 'health', 'life', 'career', 'system'].every(t => apps.includes(t)), J(apps));
     if (process.env.FP_SHOT) await page.screenshot({ path: process.env.FP_SHOT + 'all.png' });
     await page.click('.full-app[data-tab="pto"]'); await wait(300);
     check('…and a tap opens it (PTO)', !(await page.$('.full-all')) && (await page.evaluate(() => document.body.innerText)).length > 0 && !(await page.$('.full-bar-btn.on')));
@@ -82,7 +82,7 @@ const visible = (page, sel) => page.$eval(sel, n => { const s = getComputedStyle
     check('no Money button when Finances is hidden', !btns.includes('finances') && btns.length === 6, J(btns));
     await page.click('.full-bar-btn[data-bar="all"]'); await wait(300);
     const apps = await page.$$eval('.full-app', ns => ns.map(n => n.dataset.tab));
-    check('…nor Finances or Career in All', !apps.includes('finances') && !apps.includes('career') && apps.length === 13, J(apps));
+    check('…nor Finances or Career in All', !apps.includes('finances') && !apps.includes('career') && apps.length === 14, J(apps));
     await ctx.close();
   }
 

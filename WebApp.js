@@ -124,6 +124,10 @@ function doGet(e) {
       case 'flag_raise_held': return jsonOut_(webFlagRaiseHeld_(e.parameter.i));
       case 'onhand_used':     return jsonOut_(webOnHandSet_({ parameter: { id: id, status: 'used' } }));   // a Used it on a Use soon flag
       case 'trip_details_save': return jsonOut_(webTripDetailsSave_(e.parameter));   // TripDetails.js (#280): answered on the flag
+      case 'ahead':             return jsonOut_(webAhead_());                         // Ahead.js (#269): the week and the decisions
+      case 'ahead_decide':      return jsonOut_(peopleOwnerOnly_() || webAheadDecide_(e.parameter));
+      case 'ahead_good_call':   return jsonOut_(peopleOwnerOnly_() || webAheadGoodCall_(e.parameter));
+      case 'ahead_block':       return jsonOut_(peopleOwnerOnly_() || webAheadBlock_(e.parameter));
       case 'complete_task':         return jsonOut_(webCompleteTask_(id));
       case 'add_task':              return jsonOut_(webAddTask_(e));
       case 'update_task':           return jsonOut_(webUpdateTask_(e));
