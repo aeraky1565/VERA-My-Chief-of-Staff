@@ -40,7 +40,12 @@ const CONTROLS = [
   ['a locked row can be changed', b => ({ [W]: swap(b[W], "  if (entry.locked) return { ok: false, error: 'locked' };\n  setConfigRow_('notif_' + key + '_while_away', value);", "  setConfigRow_('notif_' + key + '_while_away', value);") })],
   ['the banner shows the trip key', b => ({ [A]: swap(b[A], 'trip: awayTripLabel_(a.trip), started', 'trip: a.trip, started') })],
   ['a past date is accepted', b => ({ [W]: swap(b[W], "  if (on && until && until < awayToday_()) return { ok: false, error: 'that date has already passed' };\n", "") })],
-  ['Home without the Away banner', b => ({ [APP]: swap(b[APP], ",React.createElement(AwayBanner,{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate,variant:'tile'})", "") })],
+  ['Home without the Away banner', b => ({ [APP]: swap(b[APP], ",React.createElement(AwayBanner,{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate,variant:'tile',slot:'tile'})", "") })],
+  ['no Away card at the top of Home', b => ({ [APP]: swap(b[APP], "React.createElement(AwayBanner,{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate,slot:'top'}),", "") })],
+  ['the card shows in both places', b => ({ [APP]: swap(b[APP], "if(slot==='top'&&!st.on)return null;if(slot==='tile'&&st.on)return null;", "") })],
+  ['turning on doesn’t tell the other card', b => ({ [APP]: swap(b[APP], "try{window.dispatchEvent(new CustomEvent('vera-away-changed',{detail:d}));}catch(e){}", "") })],
+  ['the card is blue again', b => ({ [APP]: swap(b[APP], "background:'#2a2208',border:'1px solid #b8912a'", "background:'#0d2040',border:'1px solid #2a4080'") })],
+  ['Away waits for the nightly run', b => ({ [C]: swap(b[C], "    try { checkVacationMode_(); } catch (vmErr) { Logger.log('checkVacationMode_ (morning, non-fatal): ' + vmErr.message); }\n", "") })],
   ['the While away setting never saves', b => ({ [APP]: swap(b[APP], "save(n.key,'_wa',{action:'set_notif_while_away',key:n.key,value:v}", "save(n.key,'_wa',{action:'noop',key:n.key,value:v}") })],
 ];
 let allBit = true;

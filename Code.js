@@ -3739,6 +3739,12 @@ function morningNudge() {
     }
   }
 
+  // A trip that starts today turns Away mode on this morning, not at tonight's nightly run
+  // (Pacing.js). Before the edition is chosen, so the first away morning gets the away email.
+  if (!T && typeof checkVacationMode_ === 'function') {
+    try { checkVacationMode_(); } catch (vmErr) { Logger.log('checkVacationMode_ (morning, non-fatal): ' + vmErr.message); }
+  }
+
   // Written before any work, so a killed run leaves a trace. Paired with the
   // MORNING_STEP breadcrumb, this is what lets the watchdog say "started but did not
   // finish — died during X" instead of "has not run".

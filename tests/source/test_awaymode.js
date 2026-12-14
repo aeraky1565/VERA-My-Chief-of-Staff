@@ -240,13 +240,18 @@ console.log('\nThe senders');
   check('trip days count as busy, not light', /capacity_inferred_mode: 'busy'/.test(fnSrc(CODE, 'inferCapacityMode_')) && !/capacity_inferred_mode: 'light'/.test(fnSrc(CODE, 'inferCapacityMode_')));
   check('the other senders hold too', /awayHolds_\('gym_checkin'\)/.test(REM) && /awayHolds_\('health_performance_insight'\)/.test(read('Wellness.js'))
         && /awayHolds_\('monthly_review'\)/.test(read('MonthlyReview.js')) && /awayHolds_\('weekly_trend_review'\)/.test(read('Memory.js')) && /awayHolds_\('email_admin'\)/.test(read('EmailAdmin.js')));
+  check('a trip that starts today turns Away on in the morning, before the edition is chosen', /if \(!T && typeof checkVacationMode_ === 'function'\) \{\s*try \{ checkVacationMode_\(\); \} catch \(vmErr\)/.test(mn) && mn.indexOf('checkVacationMode_();') < mn.indexOf("T.edition === 'away'"));
   check('isInVacationMode_ is Away mode now', /return awayStatus_\(\)\.on;/.test(fnSrc(read('Pacing.js'), 'isInVacationMode_')));
 }
 
 console.log('\nThe dashboard');
 {
   const home = fnSrc(APP, 'HomeTab');
-  check('Home shows the Away banner (as a tile beside Log a grocery run while off)', /React\.createElement\(AwayBanner,\{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate,variant:'tile'\}\)/.test(home) && /if\(!st\.on&&variant==='tile'\)return/.test(APP));
+  check('Home shows the Away banner (as a tile beside Log a grocery run while off)', /React\.createElement\(AwayBanner,\{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate,variant:'tile',slot:'tile'\}\)/.test(home) && /if\(!st\.on&&variant==='tile'\)return/.test(APP));
+  check('…and, while on, as the first thing on Home, under the top bar', /React\.createElement\("div",\{className:"fh-home"\},React\.createElement\(AwayBanner,\{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate,slot:'top'\}\),/.test(home));
+  check('…the top one shows only while on, the tile only while off', /if\(slot==='top'&&!st\.on\)return null;if\(slot==='tile'&&st\.on\)return null;/.test(APP));
+  check('…a change in one moves it to the other', /window\.dispatchEvent\(new CustomEvent\('vera-away-changed',\{detail:d\}\)\)/.test(APP) && /window\.addEventListener\('vera-away-changed',f\)/.test(APP));
+  check('…tinted yellow while on', /className:'away-on-card',style:\{[^}]*background:'#2a2208',border:'1px solid #b8912a'/.test(APP) && /fontSize:15,color:'#f5c542'\}\},st\.until\?'Away mode on until '/.test(APP));
   check('…and the old Vacation Mode banner is gone', !/Vacation Mode/.test(home) && !/showVacation/.test(home) && /showPacing&&/.test(home));
   const b = fnSrc(APP, 'AwayBanner');
   check('the banner reads away_status and the switch posts away_set', /action:'away_status'/.test(b) && /apiPost\(apiUrl,apiToken,\{action:'away_set',on:on/.test(b));
