@@ -221,6 +221,81 @@ function webFlagToIdea_(p) {
   });
 }
 
+// ---- A flag's Task: one item, one place (one notification per item) -----------------------------
+
+/** Pure: does the text name this title in quotes ('…', "…", ‘…’, “…”), ignoring case? */
+var FT_QUOTES_ = [["'", "'"], ['"', '"'], ['\u2018', '\u2019'], ['\u201C', '\u201D']];
+function ftNames_(text, title) {
+  var s = String(text || '').toLowerCase(), t = String(title || '').trim().toLowerCase();
+  if (t.length < 4) return false;
+  return FT_QUOTES_.some(function(q) { return s.indexOf(q[0] + t + q[1]) !== -1; });
+}
+
+/**
+ * Pure: the Task a flag is about, or null. tasks: [{id, title, due, done, completed, flagged}].
+ * Made from the flag (Flagged = its ID) wins; otherwise one Task whose title the flag names in
+ * quotes, ignoring case. A Task done more than 30 days before today doesn't count; a repeating Task
+ * links its open copy; a name that matches two different Tasks, or two open ones, links neither
+ * (better no link than the wrong one).
+ */
+function ftLinkTask_(flag, tasks, todayIso) {
+  if (!flag || !tasks || !tasks.length) return null;
+  var id = String(flag.id || '').trim(), pick = function(t) { return { id: t.id, title: t.title, due: t.due || '', done: !!t.done }; };
+  var cutoff = todayIso ? ftAddDays_(todayIso, -30) : '';
+  var live = tasks.filter(function(t) { return !t.done || !cutoff || !t.completed || t.completed >= cutoff; });
+  var made = live.filter(function(t) { return id && String(t.flagged || '').trim() === id; });
+  if (made.length) return pick(made.filter(function(t) { return !t.done; })[0] || made[0]);
+  var text = String(flag.flag || '') + ' ' + String(flag.reason || '');
+  var hits = live.filter(function(t) { return ftNames_(text, t.title); });
+  if (!hits.length) return null;
+  var open = hits.filter(function(t) { return !t.done; });
+  var titles = {}; hits.forEach(function(t) { titles[String(t.title).trim().toLowerCase()] = 1; });
+  if (Object.keys(titles).length > 1 || open.length > 1) return null;   // two different Tasks, or two open copies: ambiguous
+  return pick(open.length ? open[0] : hits[0]);   // a repeating Task's open copy, else the latest done one
+}
+
+/** The Tasks tab as [{id, title, due, done, completed, flagged}] for ftLinkTask_. */
+function ftTaskIndex_() {
+  var sheet = getSpreadsheet().getSheetByName(TABS.TASKS);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var fmt = function(v) { if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd'); var s = String(v || '').trim(); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : s; };
+  var fCol = ftFlaggedCol_(), cCol = ftCompletedCol_();
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, TASK_HEADERS.length).getValues().filter(function(r) { return String(r[0] || '').trim(); }).map(function(r) {
+    var st = String(r[4] || '').trim().toLowerCase();
+    return { id: String(r[0]).trim(), title: String(r[1] || '').trim(), due: fmt(r[3]), done: ['done', 'complete', 'completed', 'cancelled', 'canceled'].indexOf(st) !== -1,
+      completed: fmt(r[cCol - 1]), flagged: String(r[fCol - 1] || '').trim() };
+  });
+}
+
+/** Pure: is this open Task (from getOpenTasks) already covered by one of these flag rows (Flags tab rows)? */
+function ftCoveredByFlag_(task, flagRows) {
+  if (!task) return false;
+  var fid = String(task.flagId || '').trim();
+  return (flagRows || []).some(function(r) {
+    if (!r) return false;
+    if (fid && String(r[0] || '').trim() === fid) return true;
+    return ftNames_(String(r[3] || '') + ' ' + String(r[4] || ''), task.task);
+  });
+}
+
+/**
+ * After a Task is ticked: the open one-off flags that name it in quotes are resolved too, so a flag
+ * and its Task close together wherever you tick it. Automatic flags are left for their own check.
+ * → number resolved.
+ */
+function ftSettleNamedFlags_(title) {
+  var t = String(title || '').trim().toLowerCase();
+  if (!t) return 0;
+  var sheet = getSpreadsheet().getSheetByName(TABS.FLAGS);
+  if (!sheet || sheet.getLastRow() < 2) return 0;
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 10).getValues(), n = 0;
+  rows.forEach(function(r, i) {
+    if (String(r[8]).toLowerCase() === 'yes' || flagAutoOf_(r[9])) return;
+    if (ftNames_(String(r[3] || '') + ' ' + String(r[4] || ''), t)) { sheet.getRange(i + 2, 9).setValue('Yes'); n++; }
+  });
+  return n;
+}
+
 /** Pure: the Notes category for a flag's Source (one Notes has, else General). */
 var FT_NOTE_CATS_ = ['Travel', 'Finance', 'Health'];
 function ftNoteCategory_(source) {

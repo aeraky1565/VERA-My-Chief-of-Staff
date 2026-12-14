@@ -2769,8 +2769,12 @@ var FT_BTN_SOLID=Object.assign({},FT_BTN,{background:'#8ab4f8',color:'#0b1020',b
 var FLAG_STALE_DAYS_=200;
 function flagAgeDays_(date,today){var a=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(date||'')),b=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(today||''));if(!a||!b)return null;return Math.round((Date.UTC(+b[1],+b[2]-1,+b[3])-Date.UTC(+a[1],+a[2]-1,+a[3]))/864e5);}
 function FlagCard({flag,onAction,busy,onGoto,onMakeTask,onKeepIdea,notesOn,today}){var h=React.createElement;var uc=urgencyClass(flag.urgency);var isDone=flag.acknowledged||flag.resolved;
-  var day=today||ftIso_(new Date());var[menu,setMenu]=React.useState(false);var[pick,setPick]=React.useState('');var[muting,setMuting]=React.useState(false);var[keeping,setKeeping]=React.useState(false);
+  var day=today||ftIso_(new Date());var[menu,setMenu]=React.useState(false);var[pick,setPick]=React.useState('');var[muting,setMuting]=React.useState(false);var[keeping,setKeeping]=React.useState(false);var[more,setMore]=React.useState(false);
   var due=flagDueChip_(flag.due,day),go=onGoto?flagGoto_(flag):null;
+  // One item, one place: a flag about a Task handles that Task here (FlagsTasks.js links them); a gym check-in is answered here.
+  var task=flag.task||null,gym=/^GYM-/.test(String(flag.key||''))&&!flag.resolved;
+  var main=gym?'gym':task&&!task.done?'task':task&&task.done?'done':go?'go':onMakeTask?'totask':'';
+  var canKeep=onKeepIdea&&!flag.auto&&!task;
   function snooze(c){setMenu(false);onAction('snooze',flag.id,null,c.until,c.label);}
   return h("div",{className:'flag-card '+uc+(isDone?' done':''),'data-flag':flag.id},
     h("div",{className:"flag-meta"},h("span",{className:'urgency-badge '+uc},flag.urgency),h("span",{className:"source-badge"},flag.source),
@@ -2779,26 +2783,37 @@ function FlagCard({flag,onAction,busy,onGoto,onMakeTask,onKeepIdea,notesOn,today
       flag.snoozedUntil&&h("span",{className:"snoozed-label"},"💤 until ",flag.snoozedUntil),flag.acknowledged&&h("span",{className:"snoozed-label",style:{background:'#1e3878',color:'#c9d9ff'}},"✓ ack"),
       flag.resolved&&h("span",{className:"snoozed-label",style:{background:'#0f3020',color:'#69f0ae'}},"✓ resolved"),h("span",{className:"flag-date"},fmtDate(flag.date))),
     h("div",{className:"flag-title"},flag.flag),h("div",{className:"flag-reason"},flag.reason),
-    (function(){var age=flagAgeDays_(flag.date,day);if(isDone||flag.auto||!onKeepIdea||age==null||age<FLAG_STALE_DAYS_)return null;
+    (function(){var age=flagAgeDays_(flag.date,day);if(isDone||flag.auto||!onKeepIdea||task||age==null||age<FLAG_STALE_DAYS_)return null;
       return h("div",{className:"flag-stale",role:"note",style:{marginTop:8,display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',background:'#2a2208',border:'1px solid #b8912a',borderRadius:10,padding:'10px 12px',fontSize:12.5,color:'#e8dcb8'}},
         h("span",{style:{flex:'1 1 240px',minWidth:0}},h("strong",{style:{color:'#f5c542'}},"Raised "+age+" days ago and still open. "),"Keep it for later and clear it from Flags?"),
         h("button",{className:"btn-stale-idea",style:FT_BTN_SOLID,disabled:busy,onClick:function(){onKeepIdea(flag,'idea');}},"💡 Park an idea"),
         notesOn!==false&&h("button",{className:"btn-stale-note",style:FT_BTN_SOLID,disabled:busy,onClick:function(){onKeepIdea(flag,'note');}},"📝 Save as a note"));})(),
     flag.auto&&flag.clears&&!flag.resolved&&h("div",{className:"flag-clears",style:{fontSize:12,color:'#8a96b8',marginTop:4}},flag.clears+' Resolve it to keep it quiet until then.'),
+    !isDone&&task&&h("div",{className:"flag-task",style:{marginTop:8,display:'flex',gap:8,alignItems:'baseline',flexWrap:'wrap',fontSize:13,color:task.done?'#69f0ae':'#c9d3ee',background:'#0a1220',border:'1px solid #1e2a44',borderRadius:8,padding:'7px 10px'}},
+      task.done?h("span",null,"✓ The task is done: ",h("b",null,task.title)):h(React.Fragment,null,h("span",{style:{fontWeight:600}},"✅ Task"),h("span",{style:{flex:'1 1 200px',minWidth:0}},task.title),task.due&&h("span",{style:{color:'#8a96b8',whiteSpace:'nowrap'}},'due '+ftNice_(task.due)))),
     !isDone&&h("div",{className:"flag-actions",style:{flexWrap:'wrap'}},
-      h("button",{className:"btn btn-ack",disabled:busy,onClick:function(){onAction('acknowledge',flag.id);}},"✓ Acknowledge"),
-      h("button",{className:"btn btn-snooze",disabled:busy,'aria-expanded':menu,onClick:function(){setMenu(!menu);}},"💤 Snooze ▾"),
       h("button",{className:"btn btn-resolve",disabled:busy,onClick:function(){onAction('resolve',flag.id);}},"✅ Resolve"),
-      h("button",{className:"btn btn-mute",style:FT_BTN,disabled:busy,'aria-expanded':muting,onClick:function(){setMuting(!muting);}},"🔕 Don’t raise this again"),
-      go&&h("button",{className:"btn btn-goto",style:FT_BTN_SOLID,onClick:function(){onGoto(go);}},go.label+' →'),
-      onMakeTask&&h("button",{className:"btn btn-totask",style:FT_BTN,disabled:busy,onClick:function(){onMakeTask(flag);}},"＋ Task"),
-      onKeepIdea&&!flag.auto&&(notesOn===false
+      main!=='done'&&main!=='gym'&&h("button",{className:"btn btn-snooze",disabled:busy,'aria-expanded':menu,onClick:function(){setMenu(!menu);}},"💤 Snooze ▾"),
+      main==='gym'&&h("button",{className:"btn btn-gym-went",style:FT_BTN_SOLID,disabled:busy,onClick:function(){onAction('gym_attend',flag.key);}},"✓ Went"),
+      main==='gym'&&h("button",{className:"btn btn-gym-skip",style:FT_BTN,disabled:busy,onClick:function(){onAction('gym_skip',flag.key);}},"Skipped"),
+      main==='task'&&h("button",{className:"btn btn-task-done",style:FT_BTN_SOLID,disabled:busy,onClick:function(){onAction('complete_task',task.id);}},"✓ Mark task done"),
+      main==='go'&&h("button",{className:"btn btn-goto",style:FT_BTN_SOLID,onClick:function(){onGoto(go);}},go.label+' →'),
+      main==='totask'&&h("button",{className:"btn btn-totask",style:FT_BTN,disabled:busy,onClick:function(){onMakeTask(flag);}},"＋ Task"),
+      main!=='done'&&h("button",{className:"btn btn-more",style:FT_BTN,'aria-expanded':more,onClick:function(){setMore(!more);}},more?'Less ▴':'More ▾')),
+    !isDone&&more&&main!=='done'&&h("div",{className:"flag-more",style:{marginTop:8,display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',background:'#0a1220',border:'1px solid #1e2a44',borderRadius:10,padding:8}},
+      main==='gym'&&h("button",{className:"btn btn-snooze",disabled:busy,'aria-expanded':menu,onClick:function(){setMenu(!menu);}},"💤 Snooze ▾"),
+      main==='task'&&onGoto&&h("button",{className:"btn btn-task-open",style:FT_BTN,onClick:function(){onGoto({tab:'tasks',label:'Tasks'});}},"Open in Tasks →"),
+      h("button",{className:"btn btn-ack",disabled:busy,onClick:function(){onAction('acknowledge',flag.id);}},"✓ Acknowledge"),
+      main!=='go'&&go&&h("button",{className:"btn btn-goto",style:FT_BTN,onClick:function(){onGoto(go);}},go.label+' →'),
+      main!=='totask'&&!task&&onMakeTask&&h("button",{className:"btn btn-totask",style:FT_BTN,disabled:busy,onClick:function(){onMakeTask(flag);}},"＋ Task"),
+      canKeep&&(notesOn===false
         ?h("button",{className:"btn btn-toidea",style:FT_BTN,disabled:busy,title:"Park it in Ideas and resolve the flag",onClick:function(){onKeepIdea(flag,'idea');}},"💡 Park an idea")
         :h("button",{className:"btn btn-keep",style:FT_BTN,disabled:busy,'aria-expanded':keeping,title:"Park it as an idea or save it as a note, and resolve the flag",onClick:function(){setKeeping(!keeping);}},"📌 Keep as…")),
+      h("button",{className:"btn btn-mute",style:FT_BTN,disabled:busy,'aria-expanded':muting,onClick:function(){setMuting(!muting);}},"🔕 Don’t raise this again"),
       flagRenewalOf_(flag.key)&&h("button",{className:"btn btn-remind",disabled:busy,onClick:function(){flagRenewalIcs_(flag.key);}},"📅 Add a reminder to my calendar")),
     !isDone&&flag.items&&flag.items.length>0&&h("div",{className:"flag-foods",style:{display:'flex',flexWrap:'wrap',gap:6,marginTop:8}},flag.items.map(function(it){
       return h("button",{key:it.id,className:"flag-food-used",style:FT_BTN,disabled:busy,'data-item':it.id,onClick:function(){onAction('onhand_used',it.id);}},"✓ Used "+it.name);})),
-    !isDone&&keeping&&notesOn!==false&&h("div",{className:"flag-keep-choice",style:{marginTop:8,display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',background:'#0a1220',border:'1px dashed #2a4080',borderRadius:10,padding:8,fontSize:12.5,color:'#c9d3ee'}},
+    !isDone&&keeping&&canKeep&&notesOn!==false&&h("div",{className:"flag-keep-choice",style:{marginTop:8,display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',background:'#0a1220',border:'1px dashed #2a4080',borderRadius:10,padding:8,fontSize:12.5,color:'#c9d3ee'}},
       h("span",{style:{flex:'1 1 220px',minWidth:0}},"Keep it, and resolve the flag:"),
       h("button",{className:"btn-keep-idea",style:FT_BTN_SOLID,disabled:busy,onClick:function(){setKeeping(false);onKeepIdea(flag,'idea');}},"💡 Park an idea"),
       h("button",{className:"btn-keep-note",style:FT_BTN_SOLID,disabled:busy,onClick:function(){setKeeping(false);onKeepIdea(flag,'note');}},"📝 Save as a note"),
@@ -21541,7 +21556,7 @@ useEffect(()=>{if(apiUrl&&apiToken){loadGoogleTasks(apiUrl,apiToken);loadProject
 }},[apiUrl,apiToken]);// eslint-disable-line react-hooks/exhaustive-deps
 function showToast(msg,isError){setToast({msg,isError:!!isError});if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(null),3000);}async function handleAction(action,id,days,until,untilLabel){setBusy(true);setError(null);// Optimistic UI update — show result immediately so the user
 // sees the badge change before loadAll re-filters the list
-setFlags(prev=>prev.map(f=>{if(f.id!==id)return f;if(action==='acknowledge')return{...f,acknowledged:true};if(action==='resolve'||action==='flag_mute')return{...f,resolved:true};if(action==='snooze')return{...f,snoozedUntil:until||'soon'};return f;}));try{const params={id};if(days!=null)params.days=days;if(until)params.until=until;const res=await apiAction(apiUrl,apiToken,action,params);if(res&&res.ok===false)throw new Error(res.error||'refused');const labels={acknowledge:'✓ Flag acknowledged',resolve:res&&res.quietUntil?'✓ Resolved · VERA stays quiet about it until '+ftNice_(res.quietUntil):'✓ Flag resolved',flag_mute:'🔕 Muted · VERA won’t raise this topic again',onhand_used:'✓ Marked used',snooze:until?'💤 Snoozed until '+(untilLabel&&untilLabel!==ftNice_(until)?untilLabel.toLowerCase()+', '+ftNice_(until):ftNice_(until)):'💤 Flag snoozed for '+(days||2)+'d'};showToast(labels[action]||'✓ Done');// Short delay lets the user see the state change badge before
+setFlags(prev=>prev.map(f=>{if(f.id!==id)return f;if(action==='acknowledge')return{...f,acknowledged:true};if(action==='resolve'||action==='flag_mute')return{...f,resolved:true};if(action==='snooze')return{...f,snoozedUntil:until||'soon'};return f;}));try{const params={id};if(days!=null)params.days=days;if(until)params.until=until;const res=await apiAction(apiUrl,apiToken,action,params);if(res&&res.ok===false)throw new Error(res.error||'refused');const labels={acknowledge:'✓ Flag acknowledged',resolve:res&&res.quietUntil?'✓ Resolved · VERA stays quiet about it until '+ftNice_(res.quietUntil):'✓ Flag resolved',flag_mute:'🔕 Muted · VERA won’t raise this topic again',onhand_used:'✓ Marked used',complete_task:res&&res.flag==='resolved'?'✓ Task done · flag resolved':'✓ Task done',gym_attend:'💪 Logged: you went',gym_skip:'Logged: skipped',snooze:until?'💤 Snoozed until '+(untilLabel&&untilLabel!==ftNice_(until)?untilLabel.toLowerCase()+', '+ftNice_(until):ftNice_(until)):'💤 Flag snoozed for '+(days||2)+'d'};showToast(labels[action]||'✓ Done');// Short delay lets the user see the state change badge before
 // loadAll re-fetches and filters the flag out of the active view
 setTimeout(()=>{loadAll(apiUrl,apiToken,filterActive);setQuietTick(n=>n+1);},1500);}catch(err){setError('Action failed: '+err.message);// Revert optimistic update by re-fetching real state
 await loadAll(apiUrl,apiToken,filterActive);}setBusy(false);}// Checking a task off waits 5 seconds before it's written, so Undo has nothing to reverse.

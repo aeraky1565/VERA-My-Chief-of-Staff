@@ -1768,7 +1768,7 @@ function buildMorningIntelligence_(allEvents, openTasks, capMode, subTimings, ou
     // .filter allocates, so the .sort below sorts the copy — the injected array is
     // never reordered for the other consumer. Do not make this an in-place sort.
     var taskList = openTasks || getOpenTasks();
-    var overdueTasks = taskList.filter(function(t) { return t.isOverdue; })
+    var overdueTasks = taskList.filter(function(t) { return t.isOverdue && !(out && out.covers && out.covers(t)); })
       .sort(function(a, b) { return Math.abs(b.daysUntilDue || 0) - Math.abs(a.daysUntilDue || 0); })
       .slice(0, 3);
 
@@ -4062,6 +4062,8 @@ function morningNudge() {
     var intelligenceSection = '';
     var intelSubTimings     = [];
     var meOut               = { needs: [], week: [] };   // the same facts as the email's sections (MorningEmail.js)
+    // One notification per item: a Task a flag in this email already covers isn't listed again (FlagsTasks.js).
+    meOut.covers = function(t) { return typeof ftCoveredByFlag_ === 'function' && ftCoveredByFlag_(t, typeof surfaced !== 'undefined' ? surfaced : []); };
     nightlyStep_(ctx, 'buildMorningIntelligence_', function() {
       intelligenceSection = buildMorningIntelligence_(allEvents, openTasks, capMode, intelSubTimings, meOut);
     });
@@ -4125,7 +4127,7 @@ function morningNudge() {
     // ---- The email, in the agreed layout (MorningEmail.js) ------------------
     var meFlags = meFlagItems_(surfaced, todayStr);
     var meNeeds = meFlags.needs.concat(meOut.needs);
-    (openTasks || []).filter(function(t) { return !t.isOverdue && t.daysUntilDue === 0; }).slice(0, 3).forEach(function(t) {
+    (openTasks || []).filter(function(t) { return !t.isOverdue && t.daysUntilDue === 0 && !meOut.covers(t); }).slice(0, 3).forEach(function(t) {
       meNeeds.push({ chip: 'Due', text: t.task, area: 'Tasks' });
     });
     if (gOverdueCount || gDueTodayCount) meNeeds.push({ chip: gOverdueCount ? 'Overdue' : 'Due', text: (gOverdueCount ? gOverdueCount + ' overdue' : '') + (gOverdueCount && gDueTodayCount ? ', ' : '') + (gDueTodayCount ? gDueTodayCount + ' due today' : '') + ' in Google Tasks', area: 'Tasks' });

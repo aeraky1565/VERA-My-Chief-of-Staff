@@ -24,6 +24,9 @@ const FLAGS = [
   { id: 'F4', date: add(-2), source: 'System', flag: 'TESS is late', reason: 'No run logged', urgency: 'Low', key: 'AGENT_HEALTH|TESS', due: '', auto: true, clears: 'Clears on the agent’s next good run.' },
   { id: 'F6', date: add(-230), source: 'Finance', flag: 'Look into a rewards card for travel', reason: '', urgency: 'Low', key: '', due: '', auto: false, clears: '' },
   { id: 'F7', date: add(-240), source: 'Finance', flag: 'Old automatic check', reason: '', urgency: 'Low', key: 'card_fee_x', due: '', auto: true, clears: 'Clears itself.' },
+  { id: 'F8', date: add(-1), source: 'Finance', flag: 'Change AMEX Gold billing to shared checking — due soon', reason: "Task 'Change billing to shared checking for AMEX Gold' is due and you leave today.", urgency: 'Low', key: 'amex_billing', due: '', auto: false, clears: '', task: { id: 'TASK-7', title: 'Change billing to shared checking for AMEX Gold', due: add(3), done: false } },
+  { id: 'F9', date: add(-4), source: 'Finance', flag: 'Pay the plumber', reason: "Task 'Pay the plumber' is due", urgency: 'Low', key: 'plumber', due: '', auto: false, clears: '', task: { id: 'TASK-8', title: 'Pay the plumber', due: add(-1), done: true } },
+  { id: 'F10', date: add(-1), source: 'Gym Tracker', flag: 'Gym check-in: Walk', reason: 'Your scheduled workout has passed. Did you attend?', urgency: 'Low', key: 'GYM-' + add(-1) + '-walk', due: '', auto: false, clears: '' },
   { id: 'F5', date: add(-9), source: 'Finance', flag: 'Snoozed card fee', reason: '', urgency: 'High', key: 'card_fee', due: '', auto: false, clears: '', snoozedUntil: add(4) },
 ];
 const TASKS = [
@@ -50,7 +53,7 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
           : a === 'status' ? { ok: true, activeFlags: 4, features: {} } : a === 'vehicles' ? { ok: true, vehicles: [] }
           : a === 'flags_quiet' ? { ok: true, heldOn: '2027-03-09', held: [{ i: 0, flag: 'Confirm the Friendsgiving dish', why: 'Same topic as a flag you resolved 2027-03-06 · quiet until 2027-03-13: Friendsgiving Saturday' }], muted: [{ id: 'M1', key: 'aviation_gap', title: 'Aviation data gap', since: '2027-03-01', until: 'never', words: ['aviationstack'] }], quiet: [] }
           : a === 'flag_mute' ? { ok: true, id: p.id, action: 'muted' } : a === 'flag_raise_held' ? { ok: true, action: 'raised' } : a === 'flag_unmute' ? { ok: true, action: 'unmuted' }
-          : a === 'flag_to_task' ? { ok: true, id: 'TASK-3', created: true } : a === 'flag_to_idea' ? { ok: true, id: 'IDEA-20270310-01', created: true, resolved: true } : a === 'flag_to_note' ? { ok: true, id: 'N1', created: true, resolved: true } : a === 'complete_task' ? { ok: true, id: p.id, action: 'completed', flag: 'resolved' }
+          : a === 'flag_to_task' ? { ok: true, id: 'TASK-3', created: true } : a === 'flag_to_idea' ? { ok: true, id: 'IDEA-20270310-01', created: true, resolved: true } : a === 'flag_to_note' ? { ok: true, id: 'N1', created: true, resolved: true } : a === 'gym_attend' || a === 'gym_skip' ? { ok: true } : a === 'complete_task' ? { ok: true, id: p.id, action: 'completed', flag: 'resolved' }
           : { ok: true, rows: [], items: [], tasks: [], flags: [], summaries: [] };
         return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body), text: () => Promise.resolve(JSON.stringify(body)) });
       };
@@ -60,6 +63,8 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
     const tab = label => page.evaluate(l => { const b = Array.from(document.querySelectorAll('.tab-btn')).find(n => n.textContent.indexOf(l) !== -1); if (b) b.click(); return !!b; }, label);
     const calls = () => page.evaluate(() => window.__calls.filter(c => ['status', 'flags', 'tasks', 'summaries', 'get_google_tasks'].indexOf(c.action) === -1));
     const clearCalls = () => page.evaluate(() => { window.__calls = []; });
+    // A card shows Resolve, Snooze and one main action; the rest sit under More ▾.
+    const tap = async (card, cls) => { if (!(await page.$(card + ' ' + cls))) { await page.click(card + ' .btn-more'); await wait(60); } await page.click(card + ' ' + cls); };
     // The main tab row is wider than a desktop window already (before this change); the content below it must not be.
     const sideways = () => page.evaluate(() => Array.from(document.querySelectorAll('.main *')).some(n => n.getBoundingClientRect().right > window.innerWidth + 1));
 
@@ -101,7 +106,7 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
     await wait(1700);
     await clearCalls();
     // ＋ Task
-    await page.click('.flag-card[data-flag="F2"] .btn-totask'); await wait(200);
+    await tap('.flag-card[data-flag="F2"]', '.btn-totask'); await wait(200);
     c = await calls();
     check(L + ': ＋ Task makes a task from the flag', c.some(x => x.action === 'flag_to_task' && x.id === 'F2'), JSON.stringify(c));
     // 💡 Keep as idea: on flags that aren't automatic checks
@@ -120,31 +125,55 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
     c = await calls();
     check(L + ': …Park an idea posts flag_to_idea', c.some(x => x.action === 'flag_to_idea' && x.id === 'F6'), JSON.stringify(c));
     await wait(1700); await clearCalls();
+    for (const id of ['F1', 'F2']) { if (!(await page.$('.flag-card[data-flag="' + id + '"] .flag-more'))) { await page.click('.flag-card[data-flag="' + id + '"] .btn-more'); await wait(60); } }
     const keepOn = await page.evaluate(() => ['F1', 'F2'].map(id => !!document.querySelector('.flag-card[data-flag="' + id + '"] .btn-keep')));
     check(L + ': 📌 Keep as… on an open flag, not on an automatic check', JSON.stringify(keepOn) === JSON.stringify([false, true]), JSON.stringify(keepOn));
-    await page.click('.flag-card[data-flag="F2"] .btn-keep'); await wait(80);
+    await tap('.flag-card[data-flag="F2"]', '.btn-keep'); await wait(80);
     const choice = await page.$eval('.flag-card[data-flag="F2"] .flag-keep-choice', n => n.innerText).catch(() => '');
     check(L + ': …it offers Park an idea or Save as a note, and posts nothing yet', /Park an idea/.test(choice) && /Save as a note/.test(choice) && !(await calls()).length, choice);
     await page.click('.flag-card[data-flag="F2"] .btn-keep-no'); await wait(60);
     check(L + ': …Cancel closes it', !(await page.$('.flag-card[data-flag="F2"] .flag-keep-choice')));
-    await page.click('.flag-card[data-flag="F2"] .btn-keep'); await wait(80);
+    await tap('.flag-card[data-flag="F2"]', '.btn-keep'); await wait(80);
     await page.click('.flag-card[data-flag="F2"] .btn-keep-note'); await wait(250);
     c = await calls();
     check(L + ': …Save as a note posts flag_to_note', c.some(x => x.action === 'flag_to_note' && x.id === 'F2') && !c.some(x => x.action === 'flag_to_idea'), JSON.stringify(c));
     check(L + ': …and says so', /Saved as a note · flag resolved/.test(await page.evaluate(() => document.body.innerText)));
     await wait(1700); await clearCalls();
-    await page.click('.flag-card[data-flag="F2"] .btn-keep'); await wait(80);
+    await tap('.flag-card[data-flag="F2"]', '.btn-keep'); await wait(80);
     await page.click('.flag-card[data-flag="F2"] .btn-keep-idea'); await wait(250);
     c = await calls();
     check(L + ': …Park an idea posts flag_to_idea', c.some(x => x.action === 'flag_to_idea' && x.id === 'F2') && !c.some(x => x.action === 'flag_to_note'), JSON.stringify(c));
     check(L + ': …and says so', /Parked in Ideas · flag resolved/.test(await page.evaluate(() => document.body.innerText)));
+    // One item, one place: a flag about a Task handles the Task
+    await wait(1700); await clearCalls();
+    const amex = '.flag-card[data-flag="F8"]';
+    const amexMain = await page.$$eval(amex + ' .flag-actions > button', ns => ns.map(n => n.textContent));
+    check(L + ': a flag about a Task shows the Task and its due date', /Change billing to shared checking for AMEX Gold/.test(await page.$eval(amex + ' .flag-task', n => n.textContent).catch(() => '')) && /due /.test(await page.$eval(amex + ' .flag-task', n => n.textContent).catch(() => '')));
+    check(L + ': …with Mark task done, and no second ＋ Task or Keep as…', amexMain.some(t => /Mark task done/.test(t)) && !amexMain.some(t => /＋ Task|Keep as/.test(t)), JSON.stringify(amexMain));
+    await page.click(amex + ' .btn-more'); await wait(60);
+    check(L + ': …nor under More, where Open in Tasks is', !(await page.$(amex + ' .flag-more .btn-totask')) && !(await page.$(amex + ' .flag-more .btn-keep')) && !!(await page.$(amex + ' .flag-more .btn-task-open')) && !!(await page.$(amex + ' .flag-more .btn-ack')));
+    await page.click(amex + ' .btn-task-done'); await wait(250);
+    c = await calls();
+    check(L + ': …Mark task done ticks the Task', c.some(x => x.action === 'complete_task' && x.id === 'TASK-7'), JSON.stringify(c));
+    await wait(1700); await clearCalls();
+    const plumber = await page.$$eval('.flag-card[data-flag="F9"] .flag-actions > button', ns => ns.map(n => n.textContent));
+    check(L + ': a flag whose Task is done says so, with Resolve only', /The task is done/.test(await page.$eval('.flag-card[data-flag="F9"] .flag-task', n => n.textContent).catch(() => '')) && plumber.length === 1 && /Resolve/.test(plumber[0]), JSON.stringify(plumber));
+    check(L + ': at most 4 buttons on any card’s main row', (await page.$$eval('.flag-card .flag-actions', ns => Math.max(...ns.map(n => n.querySelectorAll(':scope > button').length)))) <= 4);
+    // A gym check-in is answered on the card
+    if (!(await page.$('.flag-card[data-flag="F10"]'))) { await page.click('.flag-group[data-group="health"] .flag-group-head'); await wait(100); }
+    const gym = '.flag-card[data-flag="F10"]';
+    check(L + ': a gym check-in has Went and Skipped', !!(await page.$(gym + ' .btn-gym-went')) && !!(await page.$(gym + ' .btn-gym-skip')));
+    await page.click(gym + ' .btn-gym-went'); await wait(250);
+    c = await calls();
+    check(L + ': …Went logs it for that session', c.some(x => x.action === 'gym_attend' && x.id === 'GYM-' + add(-1) + '-walk'), JSON.stringify(c));
+    await wait(1700); await clearCalls();
     // #258: Don't raise this again, with a confirm
     await clearCalls();
-    await page.click('.flag-card[data-flag="F2"] .btn-mute'); await wait(80);
+    await tap('.flag-card[data-flag="F2"]', '.btn-mute'); await wait(80);
     check(L + ': Don’t raise this again asks first', /Never raise this topic again\?/.test(await page.$eval('.flag-card[data-flag="F2"] .flag-mute-confirm', n => n.textContent).catch(() => '')) && !(await calls()).length);
     await page.click('.flag-card[data-flag="F2"] .btn-mute-no'); await wait(60);
     check(L + ': …Cancel closes it', !(await page.$('.flag-card[data-flag="F2"] .flag-mute-confirm')));
-    await page.click('.flag-card[data-flag="F2"] .btn-mute'); await wait(60);
+    await tap('.flag-card[data-flag="F2"]', '.btn-mute'); await wait(60);
     await page.click('.flag-card[data-flag="F2"] .btn-mute-yes'); await wait(200);
     c = await calls();
     check(L + ': Mute it mutes the flag', c.some(x => x.action === 'flag_mute' && x.id === 'F2'), JSON.stringify(c));

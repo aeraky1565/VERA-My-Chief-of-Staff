@@ -1172,6 +1172,15 @@ function webGetFlags_(e) {
     if (typeof rlSnoozes_ === 'function') { var snz = rlSnoozes_(); if (Object.keys(snz).length) flags.forEach(function(f) { var u = rlUsualSnoozeFor_(f.key, snz); if (u) f.usualSnooze = { choice: u.choice, label: u.label }; }); }
   } catch (snErr) { Logger.log('webGetFlags_: snooze habits (non-fatal) — ' + snErr.message); }
 
+  // Each flag's Task (FlagsTasks.js): made from it, or named by it in quotes. The card then handles
+  // the Task itself instead of offering a second one, and the Task isn't announced again elsewhere.
+  try {
+    if (typeof ftLinkTask_ === 'function' && flags.length) {
+      var tIdx = ftTaskIndex_(), tToday = ftToday_();
+      if (tIdx.length) flags.forEach(function(f) { var t = ftLinkTask_(f, tIdx, tToday); if (t) f.task = t; });
+    }
+  } catch (ftErr) { Logger.log('webGetFlags_: tasks (non-fatal) — ' + ftErr.message); }
+
   // A combined "Use soon" flag carries its foods, for a Used it button each (OnHand.js).
   try {
     if (typeof ohFlagItems_ === 'function' && flags.some(function(f) { return f.key.indexOf('ONHAND|OH-') === 0 && !f.resolved; })) {
@@ -1564,7 +1573,9 @@ function webCompleteTask_(id) {
   ftCompletedHeader_(found.sheet);
   found.sheet.getRange(found.rowNum, ftCompletedCol_()).setValue(ftToday_());
   const flagged = String(found.sheet.getRange(found.rowNum, ftFlaggedCol_()).getValue() || '').trim();
-  const flag = flagged ? ftSettleFlagFor_(flagged) : '';
+  let flag = flagged ? ftSettleFlagFor_(flagged) : '';
+  // A flag that names this Task in quotes is the same item: it closes with it (one item, one place).
+  try { if (!flag && typeof ftSettleNamedFlags_ === 'function' && ftSettleNamedFlags_(String(found.sheet.getRange(found.rowNum, 2).getValue() || ''))) flag = 'resolved'; } catch (nfErr) { Logger.log('complete_task named flags: ' + nfErr.message); }
 
   // ---- Auto-regenerate if recurring --------------------------------------
   // TASK_HEADERS: ID(1) | Task(2) | Added Date(3) | Due Date(4) | Status(5) | Recurring(6) | Notes(7) | Flagged(8)

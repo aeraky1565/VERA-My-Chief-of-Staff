@@ -144,6 +144,39 @@ console.log('\na task made from a flag');
   check('a recurring task’s next one is a whole row of the new width', done.recurring && next && next.length >= TASK_HEADERS.length && next[4] === 'Open' && next[8] === '', J(next));
 }
 
+console.log('\na flag and its Task: one item, one place');
+{
+  const tasks = [
+    { id: 'T1', title: 'Change billing to shared checking for AMEX Gold', due: '2027-03-17', done: false },
+    { id: 'T2', title: 'Pay rent', due: '2027-03-01', done: true, completed: '2027-03-01' },
+    { id: 'T3', title: 'Renew passport', due: '', done: true, completed: '2027-01-02' },
+    { id: 'T4', title: 'Call the bank', due: '2027-03-12', done: false, flagged: 'F9' },
+    { id: 'T5', title: 'Book dentist', done: false }, { id: 'T6', title: 'book dentist', done: false }];
+  const c = ctx([], []);
+  const L = (f) => c.ftLinkTask_(f, tasks, TODAY);
+  const amex = L({ id: 'F1', flag: 'Change AMEX Gold billing to shared checking — due Dec 17', reason: "Task 'Change billing to shared checking for AMEX Gold' is due Mar 17 and you leave today." });
+  check('a flag that names its Task in quotes is linked to it, with the due date', amex && amex.id === 'T1' && amex.due === '2027-03-17' && amex.done === false, J(amex));
+  check('…“curly” and ‘curly’ quotes too, ignoring case', (L({ id: 'F2', flag: 'x', reason: '“change billing to shared checking for amex gold” is due' }) || {}).id === 'T1' && (L({ id: 'F2', flag: '‘Pay rent’ is late' }) || {}).id === 'T2');
+  check('an apostrophe doesn’t swallow the quote', (L({ id: 'F3', flag: "Ahmed's reminder", reason: "Task 'Pay rent' is late" }) || {}).id === 'T2');
+  check('a Task made from the flag wins, even if another is named', (L({ id: 'F9', flag: "'Pay rent' and more" }) || {}).id === 'T4');
+  check('a Task done more than 30 days ago doesn’t count', L({ id: 'F4', flag: "'Renew passport' soon" }) === null);
+  check('a name two Tasks share links neither', L({ id: 'F5', flag: "'Book dentist' this week" }) === null);
+  check('a title merely mentioned, not quoted, isn’t a link', L({ id: 'F6', flag: 'Pay rent before you travel' }) === null);
+  check('a done Task is linked as done', (L({ id: 'F7', flag: "'Pay rent' was due" }) || {}).done === true);
+  const r = ctx([flagRow({ id: 'F1', flag: 'Change AMEX Gold billing', reason: "Task 'Change billing to shared checking for AMEX Gold' is due" }), flagRow({ id: 'F2', flag: 'Something else' })],
+                [taskRow({ id: 'TASK-1', task: 'Change billing to shared checking for AMEX Gold', due: '2027-03-17' })]).webGetFlags_({ parameter: {} });
+  const f1 = r.flags.find(f => f.id === 'F1'), f2 = r.flags.find(f => f.id === 'F2');
+  check('the Flags read carries each flag’s Task', f1.task && f1.task.id === 'TASK-1' && f1.task.due === '2027-03-17' && !f2.task, J(f1.task));
+  const d = ctx([flagRow({ id: 'F1', flag: 'Change AMEX Gold billing', reason: "Task 'Change billing to shared checking for AMEX Gold' is due" }), flagRow({ id: 'F2', flag: "'Change billing to shared checking for AMEX Gold' check", key: 'MEALPREP|x' })],
+                [taskRow({ id: 'TASK-1', task: 'Change billing to shared checking for AMEX Gold', due: '2027-03-17' })]);
+  const done = d.webCompleteTask_('TASK-1');
+  check('ticking the Task resolves the one-off flag that names it', done.flag === 'resolved' && d._sheets.Flags._all[1][8] === 'Yes', J(done));
+  check('…but not an automatic flag', d._sheets.Flags._all[2][8] !== 'Yes');
+  const rows = [['F1', '', 'Finance', 'Change AMEX Gold billing', "Task 'Change billing to shared checking for AMEX Gold' is due"], ['F9', '', 'General', 'Something', '']];
+  check('a Task a flag in the email covers isn’t listed again', c.ftCoveredByFlag_({ task: 'Change billing to shared checking for AMEX Gold' }, rows) && c.ftCoveredByFlag_({ task: 'Other', flagId: 'F9' }, rows) && !c.ftCoveredByFlag_({ task: 'Other' }, rows));
+  check('the morning email skips covered Tasks, overdue and due today', /taskList\.filter\(function\(t\) \{ return t\.isOverdue && !\(out && out\.covers && out\.covers\(t\)\); \}\)/.test(CODE) && /t\.daysUntilDue === 0 && !meOut\.covers\(t\)/.test(CODE) && /meOut\.covers = function\(t\) \{ return typeof ftCoveredByFlag_ === 'function' && ftCoveredByFlag_\(t, typeof surfaced !== 'undefined' \? surfaced : \[\]\); \};/.test(CODE));
+}
+
 console.log('\na flag kept as an idea');
 {
   const c = ctx([flagRow({ id: 'F1', source: 'Home', flag: 'Think about a smart garden', reason: 'Spring planting starts in March' }), flagRow({ id: 'F2', source: 'Calendar', flag: 'Learn to sail' })],
