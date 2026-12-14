@@ -174,7 +174,7 @@ console.log('\na flag and its Task: one item, one place');
   check('…but not an automatic flag', d._sheets.Flags._all[2][8] !== 'Yes');
   const rows = [['F1', '', 'Finance', 'Change AMEX Gold billing', "Task 'Change billing to shared checking for AMEX Gold' is due"], ['F9', '', 'General', 'Something', '']];
   check('a Task a flag in the email covers isn’t listed again', c.ftCoveredByFlag_({ task: 'Change billing to shared checking for AMEX Gold' }, rows) && c.ftCoveredByFlag_({ task: 'Other', flagId: 'F9' }, rows) && !c.ftCoveredByFlag_({ task: 'Other' }, rows));
-  check('the morning email skips covered Tasks, overdue and due today', /taskList\.filter\(function\(t\) \{ return t\.isOverdue && !\(out && out\.covers && out\.covers\(t\)\); \}\)/.test(CODE) && /t\.daysUntilDue === 0 && !meOut\.covers\(t\)/.test(CODE) && /meOut\.covers = function\(t\) \{ return typeof ftCoveredByFlag_ === 'function' && ftCoveredByFlag_\(t, typeof surfaced !== 'undefined' \? surfaced : \[\]\); \};/.test(CODE));
+  check('the morning email skips covered Tasks, overdue and due today', /taskList\.filter\(function\(t\) \{ return t\.isOverdue && !\(out && out\.covers && out\.covers\(t\)\); \}\)/.test(CODE) && /t\.daysUntilDue === 0 && !meOut\.covers\(t\)/.test(CODE) && /meOut\.covers = function\(t\) \{ return \(!!meTrip && meIsHomeChore_\(t\)\) \|\| \(typeof ftCoveredByFlag_ === 'function' && ftCoveredByFlag_\(t, typeof surfaced !== 'undefined' \? surfaced : \[\]\)\); \};/.test(CODE));
 }
 
 console.log('\na flag kept as an idea');

@@ -167,7 +167,7 @@ function awayOpenFlags_() {
     var d = r[1] instanceof Date ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[1] || '');
     var dv = due === -1 ? '' : r[due];
     var di = dv instanceof Date ? Utilities.formatDate(dv, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(dv || '');
-    return { date: d, source: String(r[2] || ''), flag: String(r[3] || ''), reason: String(r[4] || ''), urgency: String(r[5] || ''), key: String(r[9] || ''), due: di };
+    return { id: String(r[0] || '').trim(), date: d, source: String(r[2] || ''), flag: String(r[3] || ''), reason: String(r[4] || ''), urgency: String(r[5] || ''), key: String(r[9] || ''), due: di };
   });
 }
 
@@ -206,63 +206,136 @@ function awayDaysBetween_(a, b) {
 function awayTripLabel_(trip) { var s = String(trip || ''); var i = s.indexOf('|'); return i === -1 ? s : s.slice(i + 1); }
 
 /**
- * Pure: the away edition. d: { away, today, weatherHtml, today: 'yyyy-MM-dd', items: [{time, title, where}],
- * through: [{urgency, flag, reason, due}], flights: [{date, title, time}], held: {flags, reminders, nudges, total},
- * dashboardUrl } → { subject, html, text }
+ * Pure: the away edition (#246, redesigned in #279). d: { away, today: 'yyyy-MM-dd', trip (meTripToday_ or
+ * null), weatherHtml, items: [{time, title, where}], canWait: [{chip, text, area}], clashes: [{kind, text,
+ * days, when, area}], comingUp: [{date, time, title, where}], flights: [{date, title, time}], paused: [names],
+ * held: {flags, reminders, nudges, total}, dashboardUrl } → { subject, html, text }
+ *
+ *   ✈️ Away · Mon Dec 14 · Chicago day 2 of 21 · 3 can't wait
+ *   Day 2 of 21 in Chicago, back Saturday, Jan 2. Slack is quiet; only what can't wait is here.
+ *   CAN'T WAIT UNTIL YOU'RE BACK · ⚡ CLASHES & DECISIONS · TODAY IN CHICAGO · COMING UP ON THE TRIP
+ *   YOUR FLIGHTS · AT HOME WHILE YOU'RE AWAY
+ * A section with nothing in it isn't printed, except Today: "Nothing planned yet" says where to add plans.
  */
 function awayEditionHtml_(d) {
-  var a = d.away || {}, label = awayTripLabel_(a.trip), held = d.held || { flags: 0, reminders: 0, nudges: 0, total: 0 };
-  var n = a.started ? awayDaysBetween_(a.started, d.today) : null, N = (a.started && a.until) ? awayDaysBetween_(a.started, a.until) : null;
-  var dayLine = (n !== null && N !== null && n >= 0 && N >= n) ? 'Day ' + (n + 1) + ' of ' + (N + 1) + (label ? ' of the <strong>' + awayEsc_(label) + '</strong>' : '') + '.'
-              : (label ? 'On the <strong>' + awayEsc_(label) + '</strong>.' : 'You’re away.');
-  var quiet = !(d.through && d.through.length);
+  var a = d.away || {}, trip = d.trip || null, label = awayTripLabel_(a.trip), held = d.held || { flags: 0, reminders: 0, nudges: 0, total: 0 };
+  var city = trip ? trip.city : '';
+  var dayLine;
+  if (trip) dayLine = 'Day ' + trip.day + ' of ' + trip.of + ' in ' + awayEsc_(city) + ', back ' + awayEsc_(trip.back) + '.';
+  else {
+    var n = a.started ? awayDaysBetween_(a.started, d.today) : null, N = (a.started && a.until) ? awayDaysBetween_(a.started, a.until) : null;
+    dayLine = (n !== null && N !== null && n >= 0 && N >= n) ? 'Day ' + (n + 1) + ' of ' + (N + 1) + (label ? ' of the <strong>' + awayEsc_(label) + '</strong>' : '') + '.'
+            : (label ? 'On the <strong>' + awayEsc_(label) + '</strong>.' : 'You’re away.');
+  }
+  var canWait = d.canWait || [], clashes = d.clashes || [];
+  var count = canWait.length + clashes.length;
   var heldBits = [];
   if (held.flags) heldBits.push(held.flags + ' flag' + (held.flags === 1 ? '' : 's'));
   if (held.reminders) heldBits.push(held.reminders + ' reminder' + (held.reminders === 1 ? '' : 's'));
   if (held.nudges) heldBits.push(held.nudges + ' nudge' + (held.nudges === 1 ? '' : 's'));
-  var label12 = function(t) { return '<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:1.5px;color:#8a94a6;">' + t + '</p>'; };
+  var label12 = function(t) { return '<p style="margin:22px 0 8px;font-size:12px;font-weight:700;letter-spacing:1.5px;color:#8a94a6;">' + t + '</p>'; };
+  var cell = 'padding:7px 0;border-top:1px solid #f0f0f5;font-size:14px;color:#333333;line-height:1.45;vertical-align:top;';
+  var chipCss = { High: 'background:#fdecea;color:#c62828;', Due: 'background:#fff4e0;color:#b25e00;', 'Act today': 'background:#fdecea;color:#c62828;' };
+  var chip = function(c) { return '<span style="display:inline-block;min-width:52px;text-align:center;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap;' + (chipCss[c] || 'background:#eef1f7;color:#3d4a66;') + '">' + awayEsc_(c) + '</span>'; };
+  var row = function(lead, body, tail) {
+    return '<tr>' + (lead !== null ? '<td style="' + cell + 'width:1%;white-space:nowrap;padding-right:10px;color:#777777;">' + lead + '</td>' : '') +
+      '<td style="' + cell + '"' + (lead !== null ? '' : ' colspan="2"') + '>' + body + '</td>' +
+      '<td style="' + cell + 'padding-left:10px;font-size:12px;color:#8a93a6;text-align:right;white-space:nowrap;">' + awayEsc_(tail || '') + '</td></tr>';
+  };
+  var table = function(rows) { return '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">' + rows.join('') + '</table>'; };
+  var clashChip = function(x) { return typeof meClashChip_ === 'function' ? meClashChip_(x) : (x.kind === 'clash' ? 'Clash' : 'Decide'); };
   var sec = [];
   sec.push('<p style="margin:0 0 6px;font-size:17px;font-weight:600;color:#0d1b3e;">Good morning, Ahmed.</p>' +
-    '<p style="margin:0 0 18px;font-size:15px;color:#555555;">' + dayLine + (quiet ? ' Nothing needs you today.' : ' Everything that can wait, is waiting.') + '</p>');
-  sec.push('<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;"><tr><td style="padding:12px 14px;background:#f2f6ff;border-left:4px solid #0d1b3e;border-radius:6px;">' +
+    '<p style="margin:0 0 18px;font-size:15px;color:#555555;">' + dayLine + (count ? ' Slack is quiet; only what can’t wait until you’re back is here.' : ' Nothing needs you before you’re back.') + '</p>');
+  sec.push('<table width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:12px 14px;background:#f2f6ff;border-left:4px solid #0d1b3e;border-radius:6px;">' +
     '<span style="font-size:14px;font-weight:600;color:#0d1b3e;">✈️ Away mode on' + (a.until ? ' until ' + awayEsc_(awayNiceDate_(a.until)) : '') + '</span><br>' +
     '<span style="font-size:13px;color:#5a6680;line-height:1.6;">Slack is quiet and nothing escalates.' +
     (held.total ? ' <strong>' + held.total + ' item' + (held.total === 1 ? '' : 's') + ' held</strong> for when you’re back: ' + heldBits.join(', ') + '.' : '') + '</span>' +
     (d.dashboardUrl ? '<br><a href="' + awayEsc_(d.dashboardUrl) + '" style="font-size:12px;color:#0d1b3e;">End away mode early →</a>' : '') +
     '</td></tr></table>');
-  if (d.items && d.items.length) {
-    sec.push(label12('TODAY') + '<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;font-size:14px;color:#333333;">' +
-      d.items.map(function(it, i) {
-        var b = i ? 'border-top:1px solid #f0f0f5;' : '';
-        return '<tr><td style="padding:6px 0;width:78px;color:#777777;vertical-align:top;' + b + '">' + awayEsc_(it.time || '') + '</td><td style="padding:6px 0;' + b + '">' + awayEsc_(it.title) + (it.where ? ' · ' + awayEsc_(it.where) : '') + '</td></tr>';
-      }).join('') + '</table>');
-  }
-  if (!quiet) {
-    sec.push(label12('NEEDS YOU BEFORE YOU’RE BACK') + d.through.map(function(f) {
-      return '<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:10px;"><tr><td style="padding:12px 14px;background:#fff5f5;border-left:4px solid #e53935;border-radius:6px;">' +
-        '<span style="font-size:14px;font-weight:600;color:#9b1c1c;">High · ' + awayEsc_(f.flag) + (f.due ? ' · due ' + awayEsc_(awayNiceDate_(f.due)) : '') + '</span>' +
-        (f.reason ? '<br><span style="font-size:13px;color:#7a4b4b;">' + awayEsc_(f.reason) + '</span>' : '') + '</td></tr></table>';
-    }).join('') + '<div style="height:14px"></div>');
-  }
-  if (d.flights && d.flights.length) {
-    sec.push(label12('YOUR FLIGHTS') + '<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:26px;font-size:14px;color:#333333;">' +
-      d.flights.map(function(f) { return '<tr><td style="padding:6px 0;">' + awayEsc_(awayNiceDate_(f.date)) + (f.time ? ' ' + awayEsc_(f.time) : '') + ' · ' + awayEsc_(f.title) + '</td></tr>'; }).join('') + '</table>');
-  }
-  if (d.dashboardUrl) sec.push('<table cellpadding="0" cellspacing="0" style="margin-bottom:8px;"><tr><td style="background:#0d1b3e;border-radius:6px;padding:10px 18px;"><a href="' + awayEsc_(d.dashboardUrl) + '" style="color:#ffffff;font-size:14px;text-decoration:none;font-weight:600;">Open VERA Dashboard →</a></td></tr></table>');
+  if (canWait.length) sec.push(label12('CAN’T WAIT UNTIL YOU’RE BACK') + table(canWait.map(function(x) { return row(chip(x.chip), awayEsc_(x.text), x.area); })));
+  if (clashes.length) sec.push(label12('⚡ CLASHES &amp; DECISIONS') + table(clashes.map(function(x) {
+    return row(chip(clashChip(x)), awayEsc_(x.text) + (x.when ? ' · <strong>' + awayEsc_(x.when === 'today' ? 'today' : 'by ' + x.when) + '</strong>' : ''), x.area);
+  })));
+  sec.push(label12(city ? 'TODAY IN ' + awayEsc_(city.toUpperCase()) : 'TODAY') + ((d.items && d.items.length)
+    ? table(d.items.map(function(it) { return row(awayEsc_(it.time || ''), awayEsc_(it.title) + (it.where ? ' · ' + awayEsc_(it.where) : ''), ''); }))
+    : '<p style="margin:0;font-size:14px;color:#555555;">Nothing planned yet.' + (d.dashboardUrl ? ' <a href="' + awayEsc_(d.dashboardUrl) + '" style="color:#1a56db;">Add plans in Travel →</a>' : '') + '</p>'));
+  if (d.comingUp && d.comingUp.length) sec.push(label12('COMING UP ON THE TRIP') + table(d.comingUp.map(function(it) {
+    return row('<strong style="color:#0d1b3e;">' + awayEsc_(awayNiceDate_(it.date)) + '</strong>', awayEsc_(it.title) + (it.time ? ' · ' + awayEsc_(it.time) : '') + (it.where ? ' · ' + awayEsc_(it.where) : ''), '');
+  })));
+  if (d.flights && d.flights.length) sec.push(label12('YOUR FLIGHTS') + table(d.flights.map(function(f) { return row(null, awayEsc_(awayNiceDate_(f.date)) + (f.time ? ' ' + awayEsc_(f.time) : '') + ' · ' + awayEsc_(f.title), ''); })));
+  if (d.paused && d.paused.length) sec.push(label12('AT HOME WHILE YOU’RE AWAY') + table([row(null, awayEsc_(d.paused.join(', ')) + ' · paused until you’re back', 'Home')]));
+  if (d.dashboardUrl) sec.push('<table cellpadding="0" cellspacing="0" style="margin:24px 0 8px;"><tr><td style="background:#0d1b3e;border-radius:6px;padding:10px 18px;"><a href="' + awayEsc_(d.dashboardUrl) + '" style="color:#ffffff;font-size:14px;text-decoration:none;font-weight:600;">Open VERA Dashboard →</a></td></tr></table>');
   var html = '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f0f0f5;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;">' +
-    '<table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f0f5;padding:24px 0;"><tr><td align="center">' +
-    '<table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:10px;overflow:hidden;">' +
+    '<table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f0f5;padding:24px 0;"><tr><td align="center" style="padding:0 8px;">' +
+    '<table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:10px;overflow:hidden;">' +
     '<tr><td style="padding:22px 40px;background:#0d1b3e;text-align:center;"><span style="color:#ffffff;font-size:26px;font-weight:bold;letter-spacing:4px;">VERA</span><br><span style="color:#c9a84c;font-size:11px;letter-spacing:2px;">AWAY EDITION</span></td></tr>' +
     (d.weatherHtml || '') +
-    '<tr><td style="padding:30px 40px 8px;">' + sec.join('') + '</td></tr>' +
+    '<tr><td style="padding:28px 24px 8px;">' + sec.join('') + '</td></tr>' +
     '<tr><td style="padding:16px 40px;background:#f7f7fa;border-top:1px solid #eeeeee;"><p style="margin:0;font-size:12px;color:#aaaaaa;text-align:center;">' +
     (held.total ? 'The ' + held.total + ' held item' + (held.total === 1 ? '' : 's') + ' arrive' + (held.total === 1 ? 's' : '') + ' in “While you were away”, the morning after you’re home.' : 'Held items arrive in “While you were away”, the morning after you’re home.') +
     '</p></td></tr></table></td></tr></table></body></html>';
-  var text = ['VERA · Away edition', dayLine.replace(/<[^>]+>/g, ''), 'Away mode on' + (a.until ? ' until ' + awayNiceDate_(a.until) : '') + '. Slack is quiet and nothing escalates.' + (held.total ? ' ' + held.total + ' held.' : '')]
-    .concat((d.items || []).map(function(it) { return '- ' + (it.time ? it.time + ' ' : '') + it.title; }))
-    .concat(quiet ? [] : ['Needs you before you’re back:'].concat(d.through.map(function(f) { return '- ' + f.flag + (f.due ? ' (due ' + f.due + ')' : ''); })))
-    .join('\n');
-  return { subject: '✈️ VERA · Away edition' + (label ? ' — ' + label : '') + ' · ' + awayNiceDate_(d.today), html: html, text: text };
+  var plain = function(s) { return String(s).replace(/<[^>]+>/g, ''); };
+  var text = ['VERA · Away edition', plain(dayLine), 'Away mode on' + (a.until ? ' until ' + awayNiceDate_(a.until) : '') + '. Slack is quiet and nothing escalates.' + (held.total ? ' ' + held.total + ' held.' : '')];
+  if (canWait.length) text = text.concat(['', 'Can’t wait until you’re back:'], canWait.map(function(x) { return '- ' + x.chip + ' · ' + x.text + (x.area ? ' · ' + x.area : ''); }));
+  if (clashes.length) text = text.concat(['', 'Clashes & decisions:'], clashes.map(function(x) { return '- ' + clashChip(x) + ' · ' + x.text + (x.when ? ' · ' + (x.when === 'today' ? 'today' : 'by ' + x.when) : ''); }));
+  text = text.concat(['', city ? 'Today in ' + city + ':' : 'Today:'], (d.items && d.items.length) ? d.items.map(function(it) { return '- ' + (it.time ? it.time + ' ' : '') + it.title; }) : ['- Nothing planned yet.']);
+  if (d.comingUp && d.comingUp.length) text = text.concat(['', 'Coming up on the trip:'], d.comingUp.map(function(it) { return '- ' + awayNiceDate_(it.date) + ' · ' + it.title; }));
+  if (d.paused && d.paused.length) text = text.concat(['', 'At home: ' + d.paused.join(', ') + ' · paused until you’re back']);
+  var short = typeof meShortDate_ === 'function' ? meShortDate_(awayNiceDate_(d.today)) : awayNiceDate_(d.today);
+  return { subject: '✈️ Away · ' + short + (trip ? ' · ' + city + ' day ' + trip.day + ' of ' + trip.of : (label ? ' · ' + label : '')) +
+                    (count ? ' · ' + count + ' can’t wait' : ''), html: html, text: text.join('\n') };
+}
+
+/**
+ * Pure: what can't wait until you're back. flags: open flags as objects (awayOpenFlags_);
+ * tasks: getOpenTasks(); taskIndex: ftTaskIndex_(); bills: billsDueSoon_(); limit: the last day
+ * that counts ('yyyy-MM-dd': the day you're back, at most a week out).
+ * → { canWait: [{chip, text, area}], clashes: [{kind, text, days, when, area}], paused: [names] }
+ *
+ * A flag gets through when awayFlagGetsThrough_ says so, OR when its Task is due by `limit`:
+ * the AMEX flag had no date of its own, so on Dec 14 the email said "Nothing needs you" while its
+ * Task was due Thursday. Tasks due by `limit` come too, once (not a second time beside their flag),
+ * except home chores, which pause. All the bills due by `limit` are one line.
+ */
+function awayCanWait_(away, flags, tasks, taskIndex, bills, today, limit) {
+  var wd = function(iso) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(iso + 'T12:00:00').getDay()]; };
+  var area = function(src) { return typeof meArea_ === 'function' ? meArea_(src) : ''; };
+  var clashKey = typeof ME_CLASH_KEY_ !== 'undefined' ? ME_CLASH_KEY_ : /^(CLASH|DECIDE|DECISION)[-_:]/i;
+  var out = { canWait: [], clashes: [], paused: [] }, linked = {};
+  (flags || []).forEach(function(f) {
+    if (clashKey.test(f.key || '')) {
+      // A decision or clash counts if it's due before you're back, not just this week (the lease, Dec 31).
+      var due = awayIso_(f.due), back = (away && away.until) || limit;
+      if (due && due > back) return;
+      var days = due ? awayDaysBetween_(today, due) : null;
+      out.clashes.push({ kind: /^CLASH/i.test(f.key) ? 'clash' : 'decide', text: f.flag, area: area(f.source), days: days, when: !due ? '' : days <= 0 ? 'today' : wd(due) });
+      return;
+    }
+    var link = typeof ftLinkTask_ === 'function' ? ftLinkTask_({ id: f.id, flag: f.flag, reason: f.reason }, taskIndex || [], today) : null;
+    var tdue = link && !link.done ? awayIso_(link.due) : '';
+    var viaTask = !!tdue && tdue <= limit;
+    if (!viaTask && !awayFlagGetsThrough_(f, away)) return;
+    if (link) linked[String(link.title).trim().toLowerCase()] = 1;
+    var when = viaTask ? ' · Task due ' + (tdue <= today ? 'today' : wd(tdue)) : (awayIso_(f.due) ? ' · due ' + awayNiceDate_(awayIso_(f.due)) : '');
+    out.canWait.push({ chip: f.urgency === 'High' ? 'High' : 'Due', text: f.flag + when, area: area(f.source) });
+  });
+  (tasks || []).forEach(function(t) {
+    var due = awayIso_(t.dueDate);
+    if (!due || due < today || due > limit) return;
+    if (typeof meIsHomeChore_ === 'function' && meIsHomeChore_(t)) { if (out.paused.indexOf(t.task) === -1) out.paused.push(t.task); return; }
+    if (linked[String(t.task).trim().toLowerCase()]) return;
+    out.canWait.push({ chip: 'Due', text: t.task + ' · ' + (due === today ? 'due today' : 'due ' + wd(due)), area: 'Tasks' });
+  });
+  var bl = (bills || []).filter(function(b) { return b.days <= awayDaysBetween_(today, limit); });
+  if (bl.length) {
+    var now = bl.filter(function(b) { return b.days === 0; }).map(function(b) { return b.name; });
+    var later = bl.filter(function(b) { return b.days > 0; }).map(function(b) { return b.name + ' ' + wd(awayAddDays_(today, b.days)); });
+    var list = typeof meList_ === 'function' ? meList_ : function(xs) { return xs.join(', '); };
+    out.canWait.push({ chip: now.length ? 'Due' : 'Bills', area: 'Bills',
+      text: (now.length ? list(now) + ' bill payment' + (now.length === 1 ? '' : 's') + ' today' : '') + (now.length && later.length ? ' · ' : '') + later.join(' · ') });
+  }
+  return out;
 }
 
 /** The away edition's data, from the sheet and the trip. */
@@ -280,17 +353,32 @@ function awayEditionData_() {
       if (sh && sh.getLastRow() >= 2) rows = sh.getRange(2, 1, sh.getLastRow() - 1, ITINERARY_HEADERS.length).getValues();
     }
   } catch (e) { rows = []; }
+  // Where you are, counted from the trip's real first day: one day count for every email (#279).
+  var trip = null;
+  try { trip = meTripToday_(getUpcomingTravel_(readPTOConfig_()), today, typeof wxStayToday_ === 'function' ? wxStayToday_() : ''); } catch (e) { trip = null; }
+  var until = a.until || (trip && trip.end) || '';
+  var week = awayAddDays_(today, 7), limit = until && until < week ? until : week;
+  var stayType = typeof WX_STAY_TYPES_ !== 'undefined' ? WX_STAY_TYPES_ : /^(hotel|arranged_stay|stay|airbnb|rental|lodging)$/i;
   // Itinerary: ID, Trip Key, Type, Title, Date, Start Time, End Time, Location, …
-  var items = rows.filter(function(r) { return iso(r[4]) === today; })
+  var items = rows.filter(function(r) { return iso(r[4]) === today && !stayType.test(String(r[2] || '').trim()); })
     .map(function(r) { return { time: time(r[5]), title: String(r[3] || ''), where: String(r[7] || '') }; });
   var flights = rows.filter(function(r) { var d = iso(r[4]); return /flight/i.test(String(r[2] || '')) && d >= today && (!a.until || d <= a.until); })
     .map(function(r) { return { date: iso(r[4]), time: time(r[5]), title: String(r[3] || '') }; });
+  var comingUp = rows.filter(function(r) { var d = iso(r[4]); return d > today && d <= limit && !/flight/i.test(String(r[2] || '')) && !stayType.test(String(r[2] || '').trim()); })
+    .map(function(r) { return { date: iso(r[4]), time: time(r[5]), title: String(r[3] || ''), where: String(r[7] || '') }; })
+    .sort(function(x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+  var tasks = [], taskIndex = [], bills = [];
+  try { tasks = getOpenTasks(); } catch (e) { tasks = []; }
+  try { taskIndex = typeof ftTaskIndex_ === 'function' ? ftTaskIndex_() : []; } catch (e) { taskIndex = []; }
+  try { bills = typeof billsDueSoon_ === 'function' ? billsDueSoon_(7) : []; } catch (e) { bills = []; }
+  var cw = awayCanWait_(a, flags, tasks, taskIndex, bills, today, limit);
   var weatherHtml = '';
   try { weatherHtml = getWeatherTicker_([]) || ''; } catch (e) { weatherHtml = ''; }
   var url = '';
   try { url = veraSetting_('VERA_DASHBOARD_URL'); } catch (e) { url = ''; }
   return {
-    away: a, today: today, items: items, flights: flights, weatherHtml: weatherHtml, dashboardUrl: url,
+    away: a, today: today, trip: trip, items: items, flights: flights, comingUp: comingUp, weatherHtml: weatherHtml, dashboardUrl: url,
+    canWait: cw.canWait, clashes: cw.clashes, paused: cw.paused,
     through: flags.filter(function(f) { return awayFlagGetsThrough_(f, a); }),
     held: awayHeldSummary_(flags, awayHeldMap_(), a),
   };

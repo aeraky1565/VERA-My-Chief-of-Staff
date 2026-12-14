@@ -107,6 +107,7 @@ run('checkBillsDue_(new Date(), 8, {})');
 check('the nudge: tracker amounts, unpaid only, never income', sent.some(x => /Internet/.test(x) && /\$60\.00/.test(x)) && !sent.some(x => /Rent|paycheck/i.test(x)), J(sent));
 const morning = between(CODE, "  sub_('bills', function() {", "  // ---- Expiring coupons");
 Object.assign(S, { out: { needs: [], week: [] }, meDay: () => 'Thu', focusRows: [], tz: 'UTC', today: (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })(), dayOfMon: DAY, ss_: () => S.getSpreadsheet(), sub_: (n, fn) => fn(), escapeHtml_: x => String(x) });
+vm.runInContext(extractFn(CODE, 'billsDueSoon_'), S);
 block(morning);
 const mo = S.focusRows.join('\n');
 check('the morning email: due soon from the tracker', /Internet \(\$60\.00\)/.test(mo) && /DUE TODAY/.test(mo) && !/Rent/.test(mo), mo.replace(/<[^>]*>/g, ''));

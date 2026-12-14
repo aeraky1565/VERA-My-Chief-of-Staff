@@ -186,7 +186,7 @@ console.log('\nthe travel day email: one per trip per day, even renamed that mor
   // Without folding (travelTripKey_ sees no canonical mapping for this test)
   // the two keys reach the guard separately; the Trip ID must collapse them.
   c.canonicalTripKey_ = k => k;
-  vm.runInContext(['travelRowDate_', 'travelTripKey_', 'travelDayRanges_', 'checkAndSendTravelDayBriefings_']
+  vm.runInContext(['travelRowDate_', 'travelTripKey_', 'travelDayRanges_', 'travelDaySkipEmpty_', 'checkAndSendTravelDayBriefings_']
     .map(n => extractFn(TDB, n)).join('\n'), c);
   c.__o = { dateOverride: '2026-10-24' };
   vm.runInContext('checkAndSendTravelDayBriefings_(__o)', c);
@@ -207,7 +207,7 @@ console.log('\nthe travel day email: one per trip per day, even renamed that mor
     getUpcomingTravel_: () => [], fetchTripDayItems_: () => [['x']],
     sendTravelDayBriefing_: k => { sends.push(k); },
   });
-  vm.runInContext(['travelRowDate_', 'travelTripKey_', 'travelDayRanges_', 'checkAndSendTravelDayBriefings_']
+  vm.runInContext(['travelRowDate_', 'travelTripKey_', 'travelDayRanges_', 'travelDaySkipEmpty_', 'checkAndSendTravelDayBriefings_']
     .map(n => extractFn(TDB, n)).join('\n'), c2);
   c2.__o = { dateOverride: '2026-10-24' };
   vm.runInContext('checkAndSendTravelDayBriefings_(__o)', c2);

@@ -33,8 +33,8 @@ const CONTROLS = {
   // ---- the formatter -------------------------------------------------------
   'money goes back to string concatenation': b => ({
     'Code.js': swap(b['Code.js'],
-      "        var money  = fmtMoney_(r[1]);\n        var amtStr = money ? ' (' + money + ')' : '';",
-      "        var amtStr = r[1] !== '' ? ' ($' + Number(r[1]) + ')' : '';"),
+      "    if (daysUntil <= maxDays) out.push({ name: name, amount: fmtMoney_(r[1]), days: daysUntil });",
+      "    if (daysUntil <= maxDays) out.push({ name: name, amount: r[1] !== '' ? '$' + Number(r[1]) : '', days: daysUntil });"),
   }),
   'the formatter drops the sign, like fmtCurrency_': b => ({
     'Finance.js': swap(b['Finance.js'],
@@ -55,7 +55,7 @@ const CONTROLS = {
 
   // ---- the Type column, one control per surface ----------------------------
   'the morning email ignores Type again': b => ({
-    'Code.js': swap(b['Code.js'], '        if (isIncomeBillRow_(r[8])) return;', '        ;'),
+    'Code.js': swap(b['Code.js'], '    if (isIncomeBillRow_(r[8])) return;\n    var dueDay = r[2]', '    ;\n    var dueDay = r[2]'),
   }),
   'the bill nudge ignores Type again': b => ({
     'Reminders.js': swap(b['Reminders.js'], '    if (isIncomeBillRow_(row[8])) return;', '    ;'),

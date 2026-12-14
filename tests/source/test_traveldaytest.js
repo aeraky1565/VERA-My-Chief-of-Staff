@@ -136,7 +136,7 @@ console.log('\na renamed trip is one trip, under its current name');
     sendTravelDayBriefing_: k => { sends.push(k); },
   };
   vm.createContext(run);
-  vm.runInContext(['travelRowDate_', 'travelTripKey_', 'travelDayRanges_', 'checkAndSendTravelDayBriefings_']
+  vm.runInContext(['travelRowDate_', 'travelTripKey_', 'travelDayRanges_', 'travelDaySkipEmpty_', 'checkAndSendTravelDayBriefings_']
     .map(n => extractFn(TDB, n)).join('\n'), run);
   run.__o = { dateOverride: '2026-10-23' };
   vm.runInContext('checkAndSendTravelDayBriefings_(__o)', run);

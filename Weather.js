@@ -206,6 +206,11 @@ function buildTickerHtml_(slot9am, slot6pm, rainPct, aqi, awayLabel9am, awayLabe
     return label ? ' <span style="color:#8ab4f8;font-size:11px;">(' + escapeHtml_(label) + ')</span>' : '';
   }
 
+  // One place all day (a stay, not a travel day): one 📍 chip in front, not a tag on each slot.
+  if (awayLabel9am && awayLabel9am === awayLabel6pm) {
+    parts.push('<span style="display:inline-block;background:rgba(138,180,248,0.18);color:#cfe0ff;font-size:12px;font-weight:600;border-radius:10px;padding:1px 8px;">📍 ' + escapeHtml_(awayLabel9am) + '</span>');
+    awayLabel9am = awayLabel6pm = null;
+  }
   if (slot9am) {
     var e9 = weatherEmoji_(slot9am.weather[0].main);
     var t9 = Math.round(slot9am.main.temp);
@@ -328,6 +333,49 @@ function resolveTripWeatherLocation_(todayEvents, targetHour) {
   return firstWithLocation ? firstWithLocation.location : null;
 }
 
+/**
+ * Pure: "Westmont, IL" from "644 Baltimore Ave, Westmont, IL 60559" — the "City, ST" form the
+ * geocoder reads best. '' when the address has no state or province part.
+ */
+function wxCityState_(addr) {
+  var parts = String(addr || '').split(',').map(function(s) { return s.trim(); });
+  for (var i = 1; i < parts.length; i++) {
+    var m = /^([A-Z]{2})(?:\s+[A-Z0-9]{3,5}(?:[- ][A-Z0-9]{3,4})?)?$/.exec(parts[i]);
+    if (m && parts[i - 1] && !/^\d/.test(parts[i - 1])) return parts[i - 1] + ', ' + m[1];
+  }
+  return '';
+}
+
+var WX_STAY_TYPES_ = /^(hotel|arranged_stay|stay|airbnb|rental|lodging)$/i;
+
+/**
+ * Pure: the stay covering today, as "City, ST". rows: Itinerary rows (ID, Trip Key, Type,
+ * Title, Date, Start, End, Location, Notes, Metadata); iso: value → 'yyyy-MM-dd'. A stay covers
+ * from its Date to its checkoutDate (Metadata), or just its Date. The latest one that started wins.
+ */
+function wxStayCity_(rows, todayIso, iso) {
+  var best = null;
+  (rows || []).forEach(function(r) {
+    if (!WX_STAY_TYPES_.test(String(r[2] || '').trim())) return;
+    var city = wxCityState_(r[7]);
+    if (!city) return;
+    var from = iso(r[4]), to = from;
+    try { var md = JSON.parse(String(r[9] || '{}')); if (md && md.checkoutDate) to = String(md.checkoutDate).slice(0, 10); } catch (e) {}
+    if (!from || from > todayIso || to < todayIso) return;
+    if (!best || from > best.from) best = { from: from, city: city };
+  });
+  return best ? best.city : '';
+}
+
+/** Today's stay city from the Itinerary tab, or ''. */
+function wxStayToday_() {
+  var sh = getSpreadsheet().getSheetByName(TABS.ITINERARY);
+  if (!sh || sh.getLastRow() < 2) return '';
+  var tz = Session.getScriptTimeZone();
+  var iso = function(v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v || '').slice(0, 10); };
+  return wxStayCity_(sh.getRange(2, 1, sh.getLastRow() - 1, ITINERARY_HEADERS.length).getValues(), Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), iso);
+}
+
 // ---- Main entry point ----------------------------------------
 
 /**
@@ -356,8 +404,12 @@ function getWeatherTicker_(todayEvents) {
     var loc9am = home, loc6pm = home;
     try {
       if (isTodayOnATrip_()) {
-        loc9am = resolveTripWeatherLocation_(todayEvents, 9)  || home;
-        loc6pm = resolveTripWeatherLocation_(todayEvents, 18) || home;
+        // No located event today (most days of a long stay): where you're sleeping. Without
+        // this, a day in Westmont showed Annandale's weather (#279).
+        var stay = '';
+        try { stay = wxStayToday_(); } catch (stErr) { stay = ''; }
+        loc9am = resolveTripWeatherLocation_(todayEvents, 9)  || stay || home;
+        loc6pm = resolveTripWeatherLocation_(todayEvents, 18) || stay || home;
       }
     } catch (tripErr) {
       Logger.log('getWeatherTicker_: trip-location lookup failed, using home — ' + tripErr.message);

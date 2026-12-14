@@ -208,6 +208,7 @@ function harness(opts) {
    extractFn(CODE, 'buildCalPlanHtml_'),
    extractFn(CODE, 'getDaySequencingAnalysis_'),
    extractFn(CODE, 'buildDaySequencingSection_'),
+   extractFn(CODE, 'billsDueSoon_'),
    extractFn(CODE, 'buildMorningIntelligence_')].forEach(src => vm.runInContext(src, ctx));
   return ctx;
 }

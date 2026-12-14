@@ -190,6 +190,22 @@ function travelDayRanges_(sheetRows, calTrips, tz) {
  * Safe no-op if no travel today.
  * Respects config key: travel_day_briefing_enabled (default: true)
  */
+/**
+ * Pure: skip today's briefing? Only on a day strictly inside the trip (not the first or last
+ * day), with nothing planned today and no flight tomorrow. rows: today's items; range: {min,
+ * max}; data: the Itinerary tab's rows (for tomorrow's flight).
+ */
+function travelDaySkipEmpty_(rows, today, range, data, tripKey, tz) {
+  if ((rows || []).length || !range || today === range.min || today === range.max) return false;
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(today));
+  if (!m) return false;
+  var t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1));
+  var tomorrow = t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + t.getUTCDate()).slice(-2);
+  return !(data || []).some(function(r) {
+    return travelTripKey_(r[1]) === tripKey && /flight/i.test(String(r[2] || '')) && travelRowDate_(r[4], tz) === tomorrow;
+  });
+}
+
 function checkAndSendTravelDayBriefings_(opts) {
   var _tdbStart = Date.now();
   // opts.dateOverride ('yyyy-MM-dd') lets TestBench.js preview a briefing for a
@@ -312,6 +328,14 @@ function checkAndSendTravelDayBriefings_(opts) {
       } catch (itinErr) {
         Logger.log('TravelDayBriefing: webGetItinerary_ failed for ' + tripKey +
                    ' — falling back to sheet rows. ' + itinErr.message);
+      }
+
+      // A day in the middle of a trip with nothing planned today and no flight tomorrow: the
+      // briefing would only say "nothing logged yet", 50 seconds before the morning email that
+      // already carries the trip (day N of M, Today in <city>). One email, not two (#279).
+      if (travelDaySkipEmpty_(_rows, today, _range, data, tripKey, tz) && !_tdbForce && !_tdbDateOverride) {
+        Logger.log('TravelDayBriefing: nothing planned today for "' + _lbl + '" — the morning email carries the trip');
+        return;
       }
 
       sendTravelDayBriefing_(tripKey, _rows, { date: today, firstDay: _range.min, lastDay: _range.max });

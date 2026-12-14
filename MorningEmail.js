@@ -1,21 +1,23 @@
 // ============================================================
-// MorningEmail.js — the morning email's layout (docs/mockups/notifications.html, #250)
+// MorningEmail.js — the morning email's layout (#250, redesigned in #279)
 // ============================================================
 //
-//   Subject: ☀️ Tuesday, Nov 17: 2 things need you today
-//   [weather ticker, as before]
-//   Good morning, Ahmed.
-//   NEEDS YOU TODAY   High · Car registration expires Friday · Vehicles
-//                     Due  · Electric bill, $142, due today · Bills
-//   📆 YOUR DAY, SEQUENCED   (as before)
-//   THIS WEEK         Water bill $48 · Thu · Bills
-//   HELD OVERNIGHT    🎟️ Coupon ends tomorrow (arrived in quiet hours) · 9:40 PM
-//   ALSO              📬 2 pieces of mail arriving today · USPS
-//   [Open Needs you in VERA]
-//   Everything in this email stays quiet in Slack today. …
+//   Subject: ☀️ Mon Dec 14 · Chicago day 2 · 2 things need you
+//   [weather ticker; a 📍 city chip when you're away]
+//   Good morning, Ahmed.  Day 2 of 21 in Chicago, back Sat, Jan 2. 2 things need you today.
+//   NEEDS YOU TODAY        Due · 💳 AMEX Gold $310 and Sapphire $95 due today · Bills
+//   ⚡ CLASHES & DECISIONS  Act today · Ally CD matures today … · Money      (only with entries)
+//   📆 YOUR DAY             (the day plan, as before)
+//   🗓️ YOUR WEEK (Mondays) / THIS WEEK (other days)
+//                          🤝 Promises · …  ✅ Tasks · …  💳 Bills · Dominion Energy, Tue
+//   HELD OVERNIGHT · ALSO  (as before)
 //
-// morningNudge (Code.js) gathers the facts; everything here is pure, so the layout is
-// tested and previewed without sending anything.
+// Each item appears in exactly one section. A section with nothing in it isn't printed at
+// all: no heading, no "nothing here" line. Clashes and decisions are flags whose Key starts
+// CLASH- or DECIDE- (#269 writes them); the section is wired now and shows when one exists.
+//
+// morningNudge gathers the facts; everything here is pure, so the layout is tested and
+// previewed without sending anything.
 
 var ME_FLAG_AREAS_ = [
   ['Finances', /financ|budget|bill|tax|card|perk|coupon|contract|net worth|subscri|hsa|fsa|bank|purchase|money/i],
@@ -37,31 +39,101 @@ function meDateLabel_(d) {
   return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ', ' +
     ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + ' ' + d.getDate();
 }
-/** Pure: the subject line. */
-function meSubject_(dateLabel, needCount) {
-  return '☀️ ' + dateLabel + ': ' + (needCount ? needCount + ' thing' + (needCount === 1 ? ' needs' : 's need') + ' you today' : 'nothing needs you today');
+/** Pure: "Mon Dec 14" from "Monday, Dec 14". */
+function meShortDate_(label) { return String(label || '').replace(/^(\w{3})\w*,\s*/, '$1 '); }
+/** Pure: the subject line. lead: the day's top thing ("Chicago day 2", "leave for Chicago"), optional. */
+function meSubject_(dateLabel, needCount, lead) {
+  return '☀️ ' + meShortDate_(dateLabel) + (lead ? ' · ' + lead : '') + ' · ' +
+    (needCount ? needCount + ' thing' + (needCount === 1 ? ' needs' : 's need') + ' you' : 'nothing needs you');
 }
+/** Pure: "a", "a and b", "a, b and c". */
+function meList_(xs) {
+  xs = (xs || []).filter(Boolean);
+  return xs.length < 2 ? (xs[0] || '') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+}
+/** A clash or decision flag: its Key starts CLASH- or DECIDE- (#269). */
+var ME_CLASH_KEY_ = /^(CLASH|DECIDE|DECISION)[-_:]/i;
+/** Pure: the chip for a clash or decision. Under 3 days away is Act today. */
+function meClashChip_(x) { return x.days != null && x.days < 3 ? 'Act today' : (x.kind === 'clash' ? 'Clash' : 'Decide'); }
 
 /**
  * Pure: the flags, sorted into the email's sections. rows: Flags rows (FLAG_HEADERS) already
- * filtered to active. High flags and anything Due today lead (Needs you today); a flag due in
- * the next 7 days goes in This week; the rest are counted for a line under Also.
- * → {needs:[], week:[], more:n}
+ * filtered to active. A clash or decision (Key CLASH-/DECIDE-) within 7 days goes to Clashes &
+ * decisions, and only there. Otherwise High flags and anything Due today lead (Needs you today);
+ * a flag due in the next 7 days goes in This week; the rest are counted for a line under Also.
+ * → {needs:[], clashes:[], week:[], more:n}
  */
 function meFlagItems_(rows, todayIso) {
-  var out = { needs: [], week: [], more: 0 };
+  var out = { needs: [], clashes: [], week: [], more: 0 };
   var t0 = new Date(todayIso + 'T12:00:00').getTime();
   (rows || []).forEach(function(r) {
     var text = String(r[3] || '').trim(); if (!text) return;
     var due = r[11] instanceof Date ? r[11].toISOString().slice(0, 10) : String(r[11] || '').slice(0, 10);
     var days = /^\d{4}-\d{2}-\d{2}$/.test(due) ? Math.round((new Date(due + 'T12:00:00').getTime() - t0) / 86400000) : null;
     var area = meArea_(r[2]);
+    var key = String(r[9] || '');
+    if (ME_CLASH_KEY_.test(key)) {
+      if (days === null || days <= 7) out.clashes.push({ kind: /^CLASH/i.test(key) ? 'clash' : 'decide', text: text, area: area, days: days,
+        when: days === null ? '' : days <= 0 ? 'today' : meWeekday_(due + 'T12:00:00') });
+      else out.more++;
+      return;
+    }
     if (r[5] === 'High') out.needs.push({ chip: 'High', text: text, area: area });
     else if (days !== null && days <= 0) out.needs.push({ chip: days < 0 ? 'Overdue' : 'Due', text: text, area: area });
     else if (days !== null && days <= 7) out.week.push({ text: text, when: meWeekday_(due + 'T12:00:00'), area: area, days: days });
     else out.more++;
   });
+  out.clashes.sort(function(a, b) { return (a.days == null ? 99 : a.days) - (b.days == null ? 99 : b.days); });
   return out;
+}
+
+/**
+ * Pure: today's bills as ONE Needs-you line (counted once), in the place of the first.
+ * A bill item: {kind:'bill', name, amount}. Everything else passes through.
+ */
+function meGroupNeeds_(needs) {
+  var bills = (needs || []).filter(function(x) { return x.kind === 'bill'; });
+  if (!bills.length) return (needs || []).slice();
+  var named = bills.map(function(b) { return b.name + (b.amount ? ' ' + b.amount : ''); });
+  var line = { chip: 'Due', area: 'Bills', text: bills.length === 1
+    ? '💳 ' + bills[0].name + ' bill' + (bills[0].amount ? ', ' + bills[0].amount : '') + ', due today'
+    : '💳 ' + meList_(named) + ' due today' };
+  var out = [], put = false;
+  needs.forEach(function(x) {
+    if (x.kind !== 'bill') { out.push(x); return; }
+    if (!put) { out.push(line); put = true; }
+  });
+  return out;
+}
+
+var ME_WEEK_GROUPS_ = [['promise', '🤝 Promises', 'Tasks'], ['task', '✅ Tasks', 'Tasks'], ['bill', '💳 Bills', 'Bills']];
+
+/**
+ * Pure: the week's items with promises, Tasks and bills each grouped into one line
+ * ("💳 Bills · Dominion Energy $120, Tue · Claude, Thu"), soonest first inside it; the
+ * grouped lines lead, then the other items soonest first. An item: {kind?, name?, amount?,
+ * text, when, area, days}. A grouped line: {group, label, parts:[{name, when}], more, area, days}.
+ */
+function meGroupWeek_(week) {
+  var byDays = function(a, b) { return (a.days == null ? 99 : a.days) - (b.days == null ? 99 : b.days); };
+  var items = (week || []).slice().sort(byDays), out = [];
+  var grouped = function(x) { return ME_WEEK_GROUPS_.some(function(g) { return g[0] === x.kind; }); };
+  ME_WEEK_GROUPS_.forEach(function(g) {
+    var xs = items.filter(function(x) { return x.kind === g[0]; });
+    if (!xs.length) return;
+    var parts = xs.map(function(x) { return { name: x.name + (x.amount ? ' ' + x.amount : ''), when: x.when || '' }; });
+    out.push({ group: g[0], label: g[1], parts: parts.slice(0, 5), more: Math.max(0, parts.length - 5), area: g[2], days: xs[0].days });
+  });
+  return out.concat(items.filter(function(x) { return !grouped(x); }));
+}
+
+/** Pure: "Mon Dec 14 – Sun Dec 20" for the week starting on todayIso. */
+function meWeekRange_(todayIso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(todayIso || ''));
+  if (!m) return '';
+  var a = new Date(+m[1], +m[2] - 1, +m[3]), b = new Date(+m[1], +m[2] - 1, +m[3] + 6);
+  var f = function(x) { return meShortDate_(meDateLabel_(x)); };
+  return f(a) + ' – ' + f(b);
 }
 
 /** Pure: what waited for this email, split: pushed-but-held (quiet hours, the cap) vs. its home is the email. */
@@ -71,12 +143,14 @@ function meHeldSplit_(list) {
   return out;
 }
 
-var ME_CHIP_ = { High: ['#fdecea', '#c62828'], Due: ['#fff4e0', '#b25e00'], Overdue: ['#fdecea', '#c62828'] };
+var ME_CHIP_ = { High: ['#fdecea', '#c62828'], Due: ['#fff4e0', '#b25e00'], Overdue: ['#fdecea', '#c62828'], 'Act today': ['#fdecea', '#c62828'] };
 
 /**
- * Pure: the email. d: {name, dateLabel, weatherHtml, welcomeHtml, welcomeText, needs:[{chip,text,area}],
- * dayPlanHtml, todayEvents:[{time,title}], week:[{text,when,area}], overnight:[{label,text,at,why}],
- * also:[{label,text}], moreFlags, ptoHtml, ptoText, staleHtml, staleText, dashboardUrl}
+ * Pure: the email. d: {name, dateLabel, todayIso, weatherHtml, welcomeHtml, welcomeText,
+ * needs:[{chip,text,area} | {kind:'bill',name,amount}], clashes:[{kind,text,area,days,when}],
+ * dayPlanHtml, todayEvents:[{time,title}], week:[{text,when,area,days} | {kind,name,amount,when,days}],
+ * overnight:[{label,text,at,why}], also:[{label,text}], moreFlags, ptoHtml, ptoText, staleHtml,
+ * staleText, dashboardUrl, lead, tripLine, leaving:{city, back}}
  * → {subject, html, text}
  */
 function meRender_(d) {
@@ -92,20 +166,47 @@ function meRender_(d) {
   var table = function(rows) { return '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">' + rows.join('') + '</table>'; };
   var chip = function(c) {
     var k = ME_CHIP_[c] || ['#eef1f7', '#3d4a66'];
-    return '<span style="display:inline-block;min-width:52px;text-align:center;background:' + k[0] + ';color:' + k[1] + ';font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;">' + esc(c) + '</span>';
+    return '<span style="display:inline-block;min-width:52px;text-align:center;background:' + k[0] + ';color:' + k[1] + ';font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap;">' + esc(c) + '</span>';
   };
-  var needs = d.needs || [], week = (d.week || []).slice().sort(function(a, b) { return (a.days == null ? 99 : a.days) - (b.days == null ? 99 : b.days); });
+  // A deadline stands out: bold on a soft amber.
+  var by = function(t) { return '<span style="background:#fff3d6;color:#8a5a00;font-weight:700;border-radius:3px;padding:0 3px;">' + esc(t) + '</span>'; };
+  var needText = function(t) { var m = /^(.*?)(due today)$/.exec(String(t)); return m ? esc(m[1]) + by(m[2]) : esc(t); };
+  var weekText = function(x) {
+    if (x.group) return esc(x.label) + ' · ' + x.parts.map(function(p) { return esc(p.name) + (p.when ? ', <strong>' + esc(p.when) + '</strong>' : ''); }).join(' · ') + (x.more ? ' · and ' + x.more + ' more' : '');
+    return esc(x.text) + (x.when ? ' <span style="color:#8a93a6;">· <strong>' + esc(x.when) + '</strong></span>' : '');
+  };
+  var weekPlain = function(x) {
+    if (x.group) return x.label + ' · ' + x.parts.map(function(p) { return p.name + (p.when ? ', ' + p.when : ''); }).join(' · ') + (x.more ? ' · and ' + x.more + ' more' : '');
+    return x.text + (x.when ? ' · ' + x.when : '');
+  };
+  var clashWhen = function(x) { return x.when ? (x.when === 'today' ? 'today' : 'by ' + x.when) : ''; };
+  var needs = meGroupNeeds_(d.needs || []);
+  var clashes = (d.clashes || []).slice();
+  var week = meGroupWeek_(d.week || []);
   var overnight = d.overnight || [], also = (d.also || []).slice();
   if (d.moreFlags) also.push({ label: '🚩', text: d.moreFlags + ' more flag' + (d.moreFlags === 1 ? '' : 's') + ' on the Flags screen' });
-  var subject = meSubject_(d.dateLabel, needs.length);
+  var actToday = clashes.filter(function(x) { return meClashChip_(x) === 'Act today'; }).length;
+  var count = needs.length + actToday;
+  var subject = meSubject_(d.dateLabel, count, d.lead || '');
+  // Mondays, the week ahead (it replaced the Sunday email); other days, the rest of the week.
+  var monday = d.todayIso ? new Date(d.todayIso + 'T12:00:00').getDay() === 1 : /^Mon/.test(String(d.dateLabel || ''));
+  var weekTitle = monday ? '🗓️ Your week' + (d.todayIso ? ' · ' + meWeekRange_(d.todayIso) : '') : 'This week';
+  var countLine = count ? count + ' thing' + (count === 1 ? ' needs' : 's need') + ' you today.' : 'Nothing needs you today.';
 
   var body = '<p style="margin:0 0 4px;font-size:17px;font-weight:600;color:#0d1b3e;">Good morning, ' + esc(d.name || 'Ahmed') + '.</p>' +
-    '<p style="margin:0;font-size:15px;color:#555555;">' + (needs.length ? needs.length + ' thing' + (needs.length === 1 ? ' needs' : 's need') + ' you today.' : 'Nothing needs you today.') + '</p>';
+    '<p style="margin:0;font-size:15px;color:#555555;">' + (d.tripLine ? esc(d.tripLine) + ' ' : '') + countLine + '</p>';
+  if (d.leaving && d.leaving.city) body += '<div style="margin:16px 0 0;padding:12px 14px;background:#f2f6ff;border-left:4px solid #0d1b3e;border-radius:6px;font-size:14px;color:#0d1b3e;"><strong>✈️ Leaving for ' + esc(d.leaving.city) + ' today</strong>' + (d.leaving.back ? '<br><span style="color:#5a6680;">Back ' + esc(d.leaving.back) + '. Away mode turns on as you leave.</span>' : '') + '</div>';
   if (d.welcomeHtml) body += '<p style="margin:16px 0 8px;font-size:15px;color:#555555;">Welcome home. Here’s what piled up.</p>' + d.welcomeHtml;
-  if (needs.length) body += head('Needs you today') + table(needs.map(function(x) { return row(chip(x.chip), esc(x.text), x.area); }));
+  if (needs.length) body += head('Needs you today') + table(needs.map(function(x) { return row(chip(x.chip), needText(x.text), x.area); }));
+  if (clashes.length) body += head('⚡ Clashes &amp; decisions') + table(clashes.map(function(x) { return row(chip(meClashChip_(x)), esc(x.text) + (clashWhen(x) ? ' · ' + by(clashWhen(x)) : ''), x.area); }));
   if (d.dayPlanHtml) body += d.dayPlanHtml;
   else if ((d.todayEvents || []).length) body += head('📆 Today') + table(d.todayEvents.map(function(e) { return row('<span style="color:#8a93a6;font-size:13px;">' + esc(e.time) + '</span>', esc(e.title), ''); }));
-  if (week.length) body += head('This week') + table(week.map(function(x) { return row('', esc(x.text) + (x.when ? ' <span style="color:#8a93a6;">· ' + esc(x.when) + '</span>' : ''), x.area); }));
+  if (week.length) {
+    var wt = table(week.map(function(x) { return row('', weekText(x), x.area); }));
+    body += monday
+      ? '<div style="margin:26px 0 0;padding:12px 14px 6px;background:#f3f6fd;border:1px solid #c9d6f2;border-radius:8px;"><p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#0d1b3e;">' + esc(weekTitle) + '</p>' + wt + '</div>'
+      : head(weekTitle) + wt;
+  }
   if (d.ptoHtml) body += d.ptoHtml;
   if (overnight.length) body += head('Held overnight') + table(overnight.map(function(x) {
     return row('', esc((x.label ? x.label + ' ' : '') + x.text) + ' <span style="color:#8a93a6;">(' + (x.why === 'cap' ? 'past today’s ' + 'push limit' : 'arrived in quiet hours') + ')</span>', x.at || '');
@@ -126,12 +227,14 @@ function meRender_(d) {
     '<tr><td style="padding:14px 40px;background:#f7f7fa;border-top:1px solid #eeeeee;"><p style="margin:0;font-size:12px;color:#aaaaaa;text-align:center;">Sent by VERA &mdash; Virtual Executive &amp; Reminder Assistant</p></td></tr>' +
     '</table></td></tr></table></body></html>';
 
-  var lines = ['Good morning, ' + (d.name || 'Ahmed') + '.', needs.length ? needs.length + ' thing' + (needs.length === 1 ? ' needs' : 's need') + ' you today.' : 'Nothing needs you today.'];
+  var lines = ['Good morning, ' + (d.name || 'Ahmed') + '.', (d.tripLine ? d.tripLine + ' ' : '') + countLine];
+  if (d.leaving && d.leaving.city) lines.push('', '✈️ Leaving for ' + d.leaving.city + ' today' + (d.leaving.back ? ' · back ' + d.leaving.back : ''));
   if (d.welcomeText) lines.push('', d.welcomeText);
   var sect = function(t, items, fmt) { if (items.length) { lines.push('', t.toUpperCase()); items.forEach(function(x) { lines.push('  ' + fmt(x)); }); } };
   sect('Needs you today', needs, function(x) { return x.chip + ' · ' + x.text + (x.area ? ' · ' + x.area : ''); });
+  sect('⚡ Clashes & decisions', clashes, function(x) { return meClashChip_(x) + ' · ' + x.text + (clashWhen(x) ? ' · ' + clashWhen(x) : '') + (x.area ? ' · ' + x.area : ''); });
   sect('Today', d.dayPlanHtml ? [] : (d.todayEvents || []), function(e) { return e.time + '  ' + e.title; });
-  sect('This week', week, function(x) { return x.text + (x.when ? ' · ' + x.when : '') + (x.area ? ' · ' + x.area : ''); });
+  sect(weekTitle, week, function(x) { return weekPlain(x) + (x.area ? ' · ' + x.area : ''); });
   if (d.ptoText) lines.push('', d.ptoText);
   sect('Held overnight', overnight, function(x) { return (x.label ? x.label + ' ' : '') + x.text + (x.at ? ' · ' + x.at : ''); });
   sect('Also', also, function(x) { return (x.label ? x.label + ' ' : '') + x.text; });
@@ -144,6 +247,26 @@ function meRender_(d) {
 /** Pure: nothing in any section, so no email this morning. Today's calendar alone doesn't count. */
 function meIsEmpty_(d) {
   d = d || {};
-  return !(d.needs || []).length && !(d.week || []).length && !d.dayPlanHtml && !(d.overnight || []).length &&
+  return !(d.needs || []).length && !(d.clashes || []).length && !(d.week || []).length && !d.dayPlanHtml && !(d.overnight || []).length &&
     !(d.also || []).length && !d.moreFlags && !d.ptoHtml && !d.welcomeHtml;
+}
+
+/** Pure: a home chore Task (trash nights, upkeep): it pauses while you're away. */
+function meIsHomeChore_(t) { return /VERA home (trash|upkeep):/.test(String((t && t.notes) || '')); }
+
+/**
+ * Pure: where you are today, from the trips. trips: getUpcomingTravel_ entries {label,
+ * startDate, endDate, isExtendedFamily}; city: the stay's "City, ST" when known.
+ * → null, or {label, city, start, end, day, of, leaving, back} — day N of M counted from the
+ * trip's real first day, so every email agrees.
+ */
+function meTripToday_(trips, todayIso, city) {
+  var t = (trips || []).filter(function(x) { return x && !x.isExtendedFamily && x.startDate <= todayIso && x.endDate >= todayIso; })[0];
+  if (!t) return null;
+  var days = function(a, b) { return Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 86400000); };
+  // "Christmas in Chicago Trip" → Chicago: the place you'd name. Else the stay's town, else the trip's name.
+  var named = /\bin ([A-Z][A-Za-z.' -]*?)(?:\s+(?:Trip|Vacation|Visit|Getaway))?$/.exec(String(t.label || ''));
+  var where = (named && named[1].trim()) || String(city || '').split(',')[0].trim() || String(t.label || '').replace(/^(vacation|trip|holiday|travel)\s*[:\-]\s*/i, '');
+  return { label: t.label, city: where, start: t.startDate, end: t.endDate, day: days(t.startDate, todayIso) + 1, of: days(t.startDate, t.endDate) + 1,
+           leaving: t.startDate === todayIso, back: meDateLabel_(new Date(+t.endDate.slice(0, 4), +t.endDate.slice(5, 7) - 1, +t.endDate.slice(8, 10))) };
 }

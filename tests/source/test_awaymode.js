@@ -153,24 +153,69 @@ console.log('\nsendNudge_: held, sent, counted');
   check('the bill reminder passes its due date', /'bill_due',\s*\n\s*dueIso/.test(REM));
 }
 
-console.log('\nawayEditionHtml_: the morning email while away');
+console.log('\nawayEditionHtml_: the morning email while away (#279)');
 {
   const c = ctx();
-  c.d = { away: { on: true, until: '2026-11-18', trip: '2026-11-10|Island <Cruise>', started: '2026-11-10' }, today: '2026-11-15',
+  run(c, read('MorningEmail.js'));
+  c.d = { away: { on: true, until: '2026-11-18', trip: '2026-11-10|Island <Cruise>', started: '2026-11-12' }, today: '2026-11-15',
+          trip: { label: 'Island <Cruise>', city: 'Nassau', day: 6, of: 9, back: 'Wednesday, Nov 18', start: '2026-11-10', end: '2026-11-18' },
           items: [{ time: '9:00 AM', title: 'Snorkel tour', where: 'Pier 2' }], flights: [{ date: '2026-11-18', time: '4:10 PM', title: 'Flight home' }],
-          through: [{ urgency: 'High', flag: 'Invented bill due', reason: 'Pay online', due: '2026-11-17' }],
+          canWait: [{ chip: 'High', text: 'Invented bill due · due Tue, Nov 17', area: 'Finances' }],
+          clashes: [{ kind: 'decide', text: 'Invented lease: renew or give notice', days: 4, when: 'Thu', area: 'Home' }],
+          comingUp: [{ date: '2026-11-16', time: '7:00 PM', title: 'Dinner cruise', where: '' }], paused: ['Take the trash out'],
           held: { flags: 3, reminders: 1, nudges: 0, total: 4 }, dashboardUrl: 'https://example.invalid/vera' };
   const e = run(c, 'awayEditionHtml_(d)');
-  check('the subject names the edition, the trip and the day', e.subject === '✈️ VERA · Away edition — Island <Cruise> · Sun, Nov 15', e.subject);
+  check('the subject: Away, the day, where you are and day N of M, and how many can’t wait', e.subject === '✈️ Away · Sun Nov 15 · Nassau day 6 of 9 · 2 can’t wait', e.subject);
   check('the header says AWAY EDITION', /AWAY EDITION/.test(e.html));
-  check('Day 6 of 9 of the trip, escaped', /Day 6 of 9 of the <strong>Island &lt;Cruise&gt;<\/strong>/.test(e.html) && !/Island <Cruise>/.test(e.html));
-  check('what got through is listed with its due date', /NEEDS YOU BEFORE YOU’RE BACK/.test(e.html) && /Invented bill due · due Tue, Nov 17/.test(e.html));
+  check('the day count comes from the trip, not from when Away mode went on', /Day 6 of 9 in Nassau, back Wednesday, Nov 18\./.test(e.html), e.html.match(/Day[^<]*/)[0]);
+  check('what can’t wait is listed with its chip and area', /CAN’T WAIT UNTIL YOU’RE BACK/.test(e.html) && /Invented bill due · due Tue, Nov 17/.test(e.html));
+  check('…and clashes and decisions in their own section', /⚡ CLASHES &amp; DECISIONS/.test(e.html) && /Invented lease: renew or give notice · <strong>by Thu<\/strong>/.test(e.html));
   check('the held counts, and the footer about the catch-up', /4 items held<\/strong> for when you’re back: 3 flags, 1 reminder\./.test(e.html) && /The 4 held items arrive in “While you were away”/.test(e.html));
-  check('today and the flights home', /Snorkel tour · Pier 2/.test(e.html) && /YOUR FLIGHTS/.test(e.html) && /Wed, Nov 18 4:10 PM · Flight home/.test(e.html));
-  check('the plain-text part too', /Needs you before you’re back:\n- Invented bill due \(due 2026-11-17\)/.test(e.text));
-  c.d.through = []; c.d.held = { flags: 0, reminders: 0, nudges: 0, total: 0 };
+  check('Today in the trip’s city, coming up, and the flights home', /TODAY IN NASSAU/.test(e.html) && /Snorkel tour · Pier 2/.test(e.html) && /COMING UP ON THE TRIP/.test(e.html) && /Dinner cruise/.test(e.html) && /YOUR FLIGHTS/.test(e.html) && /Wed, Nov 18 4:10 PM · Flight home/.test(e.html));
+  check('home chores: one line, paused', /AT HOME WHILE YOU’RE AWAY/.test(e.html) && /Take the trash out · paused until you’re back/.test(e.html));
+  check('the trip name is escaped wherever it shows', !/Island <Cruise>/.test(e.html));
+  const esc = run(c, 'awayEditionHtml_(Object.assign({}, d, { trip: Object.assign({}, d.trip, { city: "Nas<sau>" }) }))');
+  check('…and so is the city', /in Nas&lt;sau&gt;, back/.test(esc.html) && !/Nas<sau>/.test(esc.html));
+  check('the plain-text part too', /Can’t wait until you’re back:\n- High · Invented bill due · due Tue, Nov 17 · Finances/.test(e.text) && /Clashes & decisions:\n- Decide · Invented lease/.test(e.text));
+  Object.assign(c.d, { canWait: [], clashes: [], items: [], comingUp: [], paused: [], held: { flags: 0, reminders: 0, nudges: 0, total: 0 } });
   const q = run(c, 'awayEditionHtml_(d)');
-  check('a quiet day says so, and lists nothing as needing you', /Nothing needs you today\./.test(q.html) && !/NEEDS YOU/.test(q.html) && !/items? held/.test(q.html));
+  check('a quiet day says so; empty sections leave no heading', /Nothing needs you before you’re back\./.test(q.html) && !/CAN’T WAIT|CLASHES|COMING UP|AT HOME/.test(q.html) && !/items? held/.test(q.html));
+  check('…but Today says nothing is planned, and where to add plans', /Nothing planned yet\. <a href="https:\/\/example\.invalid\/vera"[^>]*>Add plans in Travel →/.test(q.html));
+  check('…and the subject drops the count', q.subject === '✈️ Away · Sun Nov 15 · Nassau day 6 of 9', q.subject);
+}
+
+console.log('\nawayCanWait_: what can’t wait until you’re back (#279)');
+{
+  const c = ctx();
+  run(c, read('MorningEmail.js'));
+  ['ftAddDays_', 'ftNames_', 'ftLinkTask_'].forEach(n => run(c, fnSrc(read('FlagsTasks.js'), n)));
+  if (!c.FT_QUOTES_) run(c, (read('FlagsTasks.js').match(/^var FT_QUOTES_[^\n]*$/m) || ['var FT_QUOTES_ = null;'])[0]);
+  const away = { on: true, until: '2027-01-02' };
+  // The Dec 14 case: the AMEX flag has no date of its own; its Task (named in quotes) is due Thursday.
+  const flags = [
+    { id: 'F1', urgency: 'High', key: 'ai_amex', flag: 'Invented: change card billing', reason: 'Task "Change billing to shared checking" is due', source: 'Finances', due: '' },
+    { id: 'F2', urgency: 'Medium', key: 'ai_x', flag: 'Invented: no date, no Task', reason: '', source: 'Home', due: '' },
+    { id: 'F3', urgency: 'High', key: 'DECIDE-lease', flag: 'Invented lease notice', reason: '', source: 'Contracts', due: '2026-12-31' },
+    { id: 'F4', urgency: 'High', key: 'CLASH-later', flag: 'Invented clash after you’re back', reason: '', source: 'Health', due: '2027-01-10' }];
+  const idx = [{ id: 'T1', title: 'Change billing to shared checking', due: '2026-12-17', done: false, completed: '', flagged: '' }];
+  const tasks = [
+    { task: 'Change billing to shared checking', dueDate: '2026-12-17', notes: '' },
+    { task: 'Invented: call the bank', dueDate: '2026-12-15', notes: '' },
+    { task: 'Take the trash out', dueDate: '2026-12-16', notes: 'VERA home trash:H1|Wed' },
+    { task: 'Invented: after the week', dueDate: '2026-12-30', notes: '' }];
+  const bills = [{ name: 'Gold', amount: '$310', days: 0 }, { name: 'Sapphire', amount: '$95', days: 0 }, { name: 'Electric', amount: '$120', days: 1 }, { name: 'Far bill', days: 12 }];
+  c.A = [away, flags, tasks, idx, bills];
+  const r = run(c, 'awayCanWait_(A[0], A[1], A[2], A[3], A[4], "2026-12-14", "2026-12-21")');
+  const texts = r.canWait.map(x => x.text);
+  check('the flag with no date gets through by its Task’s due date', texts.some(x => /^Invented: change card billing · Task due Thu$/.test(x)), J(texts));
+  check('…and its Task isn’t listed a second time', !texts.some(x => /^Change billing to shared checking/.test(x)), J(texts));
+  check('a flag with no date and no Task stays held', !texts.some(x => /no date, no Task/.test(x)));
+  check('a Task due this week gets through, with its day', texts.indexOf('Invented: call the bank · due Tue') !== -1, J(texts));
+  check('…not one due after the week', !texts.some(x => /after the week/.test(x)));
+  check('home chores pause instead', J(r.paused) === J(['Take the trash out']) && !texts.some(x => /trash/.test(x)));
+  check('all the bills by then are ONE line: today’s, then later ones with their day', texts.indexOf('Gold and Sapphire bill payments today · Electric Tue') !== -1 && !texts.some(x => /Far bill/.test(x)), J(texts));
+  check('a decision due before you’re back is in Clashes & decisions; a clash after it isn’t', r.clashes.length === 1 && r.clashes[0].kind === 'decide' && r.clashes[0].when === 'Thu' && r.clashes[0].text === 'Invented lease notice', J(r.clashes));
+  check('…and neither is in can’t-wait', !texts.some(x => /lease|clash/i.test(x)));
 }
 
 console.log('\nThe Due column');

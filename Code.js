@@ -1724,6 +1724,40 @@ function readSummaryTab_(ss, tabName) {
  * @param {Array=}      subTimings Collector for per-block {name, ms}.
  * @returns {string} HTML string (may be empty if nothing urgent)
  */
+/**
+ * The unpaid bills due within maxDays: [{name, amount, days}], days 0 = today. Read from the
+ * tracker and Bill Schedule (BillSchedule.js); the old Bills sheet only when the tracker can't be
+ * read. Shared by the morning email and its away edition, so both read bills the same way.
+ * ssFn (optional): returns the spreadsheet handle.
+ */
+function billsDueSoon_(maxDays, ssFn) {
+  var tz = Session.getScriptTimeZone();
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var dayOfMon = today.getDate(), out = [];
+  var currMonth = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+  var billsData = (typeof bsBillRows_ === 'function' && bsBillRows_(currMonth));
+  var billsSheet = billsData ? null : (ssFn ? ssFn() : getSpreadsheet()).getSheetByName(TABS.BILLS);
+  if (!billsData && !(billsSheet && billsSheet.getLastRow() >= 2)) return out;
+  if (!billsData) billsData = billsSheet.getRange(2, 1, billsSheet.getLastRow() - 1, BILL_HEADERS.length).getValues();
+  billsData.forEach(function(r) {
+    var name   = String(r[0] || '').trim();
+    if (!name) return;
+    // Income is not a bill. The Bills tab holds both — a paycheck row is what
+    // addBillTypeColumn's docstring suggests putting there — and this section
+    // listed them as "DUE TODAY" alongside the money going out.
+    if (isIncomeBillRow_(r[8])) return;
+    var dueDay = r[2] !== '' ? Number(r[2]) : null;
+    var paid   = String(r[6] || '').trim() === currMonth;
+    // How often it's due (BillSchedule.js): not due this month → not listed; every 2 weeks → the next date.
+    if (typeof bsRowDue_ === 'function') { var rdM = bsRowDue_(r, currMonth, dayOfMon); if (!rdM.due) return; dueDay = rdM.day; paid = rdM.paid; }
+    if (paid || dueDay === null) return;
+    var daysUntil = dueDay - dayOfMon;
+    if (daysUntil < 0) daysUntil += new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+    if (daysUntil <= maxDays) out.push({ name: name, amount: fmtMoney_(r[1]), days: daysUntil });
+  });
+  return out;
+}
+
 function buildMorningIntelligence_(allEvents, openTasks, capMode, subTimings, out) {
   // out (optional): the same facts as items for the email's sections (MorningEmail.js):
   // out.needs (today), out.week (the next 7 days), out.dayPlanHtml.
@@ -1783,39 +1817,17 @@ function buildMorningIntelligence_(allEvents, openTasks, capMode, subTimings, ou
 
   // ---- Today's Focus: Bills due within 5 days -----------------------------
   sub_('bills', function() {
-    var currMonth = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
-    // The tracker and Bill Schedule (BillSchedule.js); the old Bills sheet only when the tracker can't be read.
-    var billsData = (typeof bsBillRows_ === 'function' && bsBillRows_(currMonth));
-    var billsSheet = billsData ? null : ss_().getSheetByName(TABS.BILLS);
-    if (billsData || (billsSheet && billsSheet.getLastRow() >= 2)) {
-      if (!billsData) billsData = billsSheet.getRange(2, 1, billsSheet.getLastRow() - 1, BILL_HEADERS.length).getValues();
-      billsData.forEach(function(r) {
-        var name   = String(r[0] || '').trim();
-        if (!name) return;
-        // Income is not a bill. The Bills tab holds both — a paycheck row is what
-        // addBillTypeColumn's docstring suggests putting there — and this section
-        // listed them as "DUE TODAY" alongside the money going out.
-        if (isIncomeBillRow_(r[8])) return;
-        var dueDay = r[2] !== '' ? Number(r[2]) : null;
-        var paid   = String(r[6] || '').trim() === currMonth;
-        // How often it's due (BillSchedule.js): not due this month → not listed; every 2 weeks → the next date.
-        if (typeof bsRowDue_ === 'function') { var rdM = bsRowDue_(r, currMonth, dayOfMon); if (!rdM.due) return; dueDay = rdM.day; paid = rdM.paid; }
-        if (paid || dueDay === null) return;
-        var daysUntil = dueDay - dayOfMon;
-        if (daysUntil < 0) daysUntil += new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-        if (daysUntil <= 7) {
-          var m7 = fmtMoney_(r[1]);
-          if (daysUntil === 0) out.needs.push({ chip: 'Due', text: name + ' bill' + (m7 ? ', ' + m7 : '') + ', due today', area: 'Bills' });
-          else out.week.push({ text: name + ' bill' + (m7 ? ' ' + m7 : ''), when: meDay(new Date(today.getTime() + daysUntil * 86400000)), area: 'Bills', days: daysUntil });
-        }
-        if (daysUntil > 5) return;
-        var money  = fmtMoney_(r[1]);
-        var amtStr = money ? ' (' + money + ')' : '';
-        var dueStr = daysUntil === 0 ? 'DUE TODAY' : 'due in ' + daysUntil + ' day' + (daysUntil === 1 ? '' : 's');
-        focusRows.push('<p style="margin:0 0 4px;font-size:14px;color:#444444;">• <strong>' +
-          escapeHtml_(name) + amtStr + '</strong> <span style="color:#e65100;font-size:13px;">— ' + dueStr + '</span></p>');
-      });
-    }
+    billsDueSoon_(7, ss_).forEach(function(b) {
+      var name = b.name, daysUntil = b.days, m7 = b.amount;
+      // kind/name/amount: the email groups all of a day's bills into one line (#279).
+      if (daysUntil === 0) out.needs.push({ chip: 'Due', kind: 'bill', name: name, amount: m7, text: name + ' bill' + (m7 ? ', ' + m7 : '') + ', due today', area: 'Bills' });
+      else out.week.push({ kind: 'bill', name: name, amount: m7, text: name + ' bill' + (m7 ? ' ' + m7 : ''), when: meDay(new Date(today.getTime() + daysUntil * 86400000)), area: 'Bills', days: daysUntil });
+      if (daysUntil > 5) return;
+      var amtStr = m7 ? ' (' + m7 + ')' : '';
+      var dueStr = daysUntil === 0 ? 'DUE TODAY' : 'due in ' + daysUntil + ' day' + (daysUntil === 1 ? '' : 's');
+      focusRows.push('<p style="margin:0 0 4px;font-size:14px;color:#444444;">• <strong>' +
+        escapeHtml_(name) + amtStr + '</strong> <span style="color:#e65100;font-size:13px;">— ' + dueStr + '</span></p>');
+    });
   });
 
   // ---- Expiring coupons (≤3 days) — Issue #173 ----------------------------
@@ -3856,7 +3868,7 @@ function morningNudge() {
     const medCount  = surfaced.filter(function(r) { return r[5] === 'Medium'; }).length;
     const lowCount  = surfaced.filter(function(r) { return r[5] === 'Low';    }).length;
 
-    var subject = '';   // set by meRender_ below (MorningEmail.js): "☀️ Tuesday, Nov 17: 2 things need you today"
+    var subject = '';   // set by meRender_ below (MorningEmail.js): "☀️ Mon Dec 14 · Chicago day 2 · 2 things need you"
 
     // ---- Build urgency rows for HTML ------------------------------------
     function urgencyRow(color, dot, label, count) {
@@ -4062,8 +4074,17 @@ function morningNudge() {
     var intelligenceSection = '';
     var intelSubTimings     = [];
     var meOut               = { needs: [], week: [] };   // the same facts as the email's sections (MorningEmail.js)
+    // Where you are: one day count for every email, from the trip's real first day (#279).
+    var meTrip = null;
+    nightlyStep_(ctx, 'meTripToday_', function() {
+      var stayCity = '';
+      try { stayCity = typeof wxStayToday_ === 'function' ? wxStayToday_() : ''; } catch (sErr) {}
+      meTrip = meTripToday_(getUpcomingTravel_(readPTOConfig_()), todayStr, stayCity);
+    });
+    // On a trip, home chores (trash nights, upkeep) pause: no Task line for a house you're not in.
+    var mePaused = meTrip ? (openTasks || []).filter(function(t) { return meIsHomeChore_(t) && t.daysUntilDue != null && t.daysUntilDue <= 7; }) : [];
     // One notification per item: a Task a flag in this email already covers isn't listed again (FlagsTasks.js).
-    meOut.covers = function(t) { return typeof ftCoveredByFlag_ === 'function' && ftCoveredByFlag_(t, typeof surfaced !== 'undefined' ? surfaced : []); };
+    meOut.covers = function(t) { return (!!meTrip && meIsHomeChore_(t)) || (typeof ftCoveredByFlag_ === 'function' && ftCoveredByFlag_(t, typeof surfaced !== 'undefined' ? surfaced : [])); };
     nightlyStep_(ctx, 'buildMorningIntelligence_', function() {
       intelligenceSection = buildMorningIntelligence_(allEvents, openTasks, capMode, intelSubTimings, meOut);
     });
@@ -4130,13 +4151,27 @@ function morningNudge() {
     (openTasks || []).filter(function(t) { return !t.isOverdue && t.daysUntilDue === 0 && !meOut.covers(t); }).slice(0, 3).forEach(function(t) {
       meNeeds.push({ chip: 'Due', text: t.task, area: 'Tasks' });
     });
+    // The rest of the week's Tasks, one grouped line (🤝 promises their own) — #279. A Task a
+    // flag already covers is on the flag's line, so it isn't listed again.
+    (openTasks || []).filter(function(t) { return !t.isOverdue && t.daysUntilDue >= 1 && t.daysUntilDue <= 7 && !meOut.covers(t); }).forEach(function(t) {
+      var promise = /^\s*🤝/.test(t.task);
+      meOut.week.push({ kind: promise ? 'promise' : 'task', name: String(t.task).replace(/^\s*🤝\s*/, ''), when: meWeekday_(t.dueDate + 'T12:00:00'), area: 'Tasks', days: t.daysUntilDue });
+    });
+    // Home chores paused while you're away: one line, not a Task each (#279).
+    if (meTrip && mePaused.length) meOut.week.push({ text: '🏠 Paused while you’re away: ' + mePaused.slice(0, 4).map(function(t) { return t.task; }).join(', ') + (mePaused.length > 4 ? ' and ' + (mePaused.length - 4) + ' more' : ''), when: '', area: 'Home', days: 99 });
+    var meAct = meFlags.clashes.filter(function(x) { return meClashChip_(x) === 'Act today'; })[0];
+    var meLead = meTrip ? (meTrip.leaving ? 'leave for ' + meTrip.city : meTrip.city + ' day ' + meTrip.day)
+               : (meAct ? String(meAct.text).slice(0, 48) : '');
     if (gOverdueCount || gDueTodayCount) meNeeds.push({ chip: gOverdueCount ? 'Overdue' : 'Due', text: (gOverdueCount ? gOverdueCount + ' overdue' : '') + (gOverdueCount && gDueTodayCount ? ', ' : '') + (gDueTodayCount ? gDueTodayCount + ' due today' : '') + ' in Google Tasks', area: 'Tasks' });
     var meLabels = {}; try { NOTIF_REGISTRY.forEach(function(r) { meLabels[r.key] = r.emoji; }); } catch (e) {}
     var meHeld = meHeldSplit_(typeof notifHeldList_ === 'function' ? notifHeldList_() : []);
     var meMap = function(x) { return { label: meLabels[x.key] || '', text: x.text, at: String(x.at || '').replace(/^\w{3} /, ''), why: x.why }; };
     var me = meRender_({
-      name: 'Ahmed', dateLabel: meDateLabel_(new Date()), logoTag: logoTag, weatherHtml: weatherTicker,
+      name: 'Ahmed', dateLabel: meDateLabel_(new Date()), todayIso: todayStr, logoTag: logoTag, weatherHtml: weatherTicker,
       welcomeHtml: welcomeBack ? welcomeBack.html : '', welcomeText: welcomeBack ? welcomeBack.text : '',
+      lead: meLead, clashes: meFlags.clashes,
+      tripLine: meTrip && !meTrip.leaving ? 'Day ' + meTrip.day + ' of ' + meTrip.of + ' in ' + meTrip.city + ', back ' + meTrip.back + '.' : '',
+      leaving: meTrip && meTrip.leaving ? { city: meTrip.city, back: meTrip.back } : null,
       needs: meNeeds, dayPlanHtml: meOut.dayPlanHtml || '',
       todayEvents: todayEvents.map(function(e) { return { time: e.isAllDay ? 'All day' : (e.start.split(' ')[1] || ''), title: e.title }; }),
       week: meOut.week.concat(meFlags.week), overnight: meHeld.overnight.map(meMap), also: meHeld.also.map(meMap),
@@ -4148,7 +4183,7 @@ function morningNudge() {
     const plainText = me.text;
 
     // Nothing in any section: no email this morning (a welcome-home catch-up still goes alone, #244).
-    if (meIsEmpty_({ needs: meNeeds, week: meOut.week.concat(meFlags.week), dayPlanHtml: meOut.dayPlanHtml || '', overnight: meHeld.overnight, also: meHeld.also,
+    if (meIsEmpty_({ needs: meNeeds, clashes: meFlags.clashes, week: meOut.week.concat(meFlags.week), dayPlanHtml: meOut.dayPlanHtml || '', overnight: meHeld.overnight, also: meHeld.also,
                      moreFlags: meFlags.more + heldCount, ptoHtml: ptoPlanSection ? ptoPlanSection.html : '', welcomeHtml: welcomeBack ? welcomeBack.html : '' })) {
       if (T) { T.result = { ok: true, empty: true }; return; }   // the real one would send nothing either
       Logger.log('Morning nudge: nothing to say today, no email.');
