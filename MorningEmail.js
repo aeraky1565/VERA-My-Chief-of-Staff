@@ -202,10 +202,16 @@ function meRender_(d) {
   if (clashes.length) body += head('⚡ Clashes &amp; decisions') + table(clashes.map(function(x) { return row(chip(meClashChip_(x)), esc(x.text) + (clashWhen(x) ? ' · ' + by(clashWhen(x)) : ''), x.area); }));
   if (d.dayPlanHtml) body += d.dayPlanHtml;
   else if ((d.todayEvents || []).length) body += head('📆 Today') + table(d.todayEvents.map(function(e) { return row('<span style="color:#8a93a6;font-size:13px;">' + esc(e.time) + '</span>', esc(e.title), ''); }));
-  if (week.length) {
-    var wt = table(week.map(function(x) { return row('', weekText(x), x.area); }));
+  // Mondays: 3 priorities and the week at a glance (Ahead.js, #269), inside Your week.
+  var pri = monday ? (d.priorities || []).slice(0, 3) : [], glance = monday ? String(d.glance || '') : '';
+  if (week.length || pri.length || glance) {
+    var wt = week.length ? table(week.map(function(x) { return row('', weekText(x), x.area); })) : '';
+    var sub = function(t) { return '<p style="margin:14px 0 4px;font-size:11px;font-weight:700;color:#0d1b3e;letter-spacing:1px;text-transform:uppercase;">' + t + '</p>'; };
+    var extra = (pri.length ? sub('3 priorities') + table(pri.map(function(p, i) { return row('<span style="color:#8a93a6;font-size:13px;">' + (i + 1) + '</span>', esc(p), ''); })) : '') +
+      (glance ? sub('The week at a glance') + '<p style="margin:0;font-size:14px;color:#333333;">' + esc(glance) + '</p>' : '') +
+      (pri.length && d.dashboardUrl ? '<p style="margin:8px 0 0;font-size:13px;"><a href="' + esc(d.dashboardUrl) + '" style="color:#1a56db;">Swap or block them in Ahead →</a></p>' : '');
     body += monday
-      ? '<div style="margin:26px 0 0;padding:12px 14px 6px;background:#f3f6fd;border:1px solid #c9d6f2;border-radius:8px;"><p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#0d1b3e;">' + esc(weekTitle) + '</p>' + wt + '</div>'
+      ? '<div style="margin:26px 0 0;padding:12px 14px 6px;background:#f3f6fd;border:1px solid #c9d6f2;border-radius:8px;"><p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#0d1b3e;">' + esc(weekTitle) + '</p>' + wt + extra + '</div>'
       : head(weekTitle) + wt;
   }
   if (d.ptoHtml) body += d.ptoHtml;
@@ -236,6 +242,8 @@ function meRender_(d) {
   sect('⚡ Clashes & decisions', clashes, function(x) { return meClashChip_(x) + ' · ' + x.text + (clashWhen(x) ? ' · ' + clashWhen(x) : '') + (x.area ? ' · ' + x.area : ''); });
   sect('Today', d.dayPlanHtml ? [] : (d.todayEvents || []), function(e) { return e.time + '  ' + e.title; });
   sect(weekTitle, week, function(x) { return weekPlain(x) + (x.area ? ' · ' + x.area : ''); });
+  if (pri.length) { lines.push('', '3 PRIORITIES'); pri.forEach(function(p, i) { lines.push('  ' + (i + 1) + '. ' + p); }); }
+  if (glance) lines.push('', 'THE WEEK AT A GLANCE', '  ' + glance);
   if (d.ptoText) lines.push('', d.ptoText);
   sect('Held overnight', overnight, function(x) { return (x.label ? x.label + ' ' : '') + x.text + (x.at ? ' · ' + x.at : ''); });
   sect('Also', also, function(x) { return (x.label ? x.label + ' ' : '') + x.text; });

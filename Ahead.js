@@ -131,6 +131,57 @@ function ahCounts_(week) {
   return { decisions: (week.decisions || []).length, clashes: (week.clashes || []).length, promises: (week.promises || []).length };
 }
 
+// ---- promises (#269, step 3) ----------------------------------------------------------------------
+// "remind me I promised Sam the photos by Friday" in Chat makes a 🤝 Task, due Friday. The evening
+// before, VERA nudges once. Open promises show on Ahead › Week; one leaves once ticked off.
+
+/** Pure: a promise's Task text from what you said: "Sam the photos" → "🤝 Sam the photos"; "to call Mom" → "🤝 Call Mom". */
+function ahPromiseText_(said) {
+  var s = String(said || '').replace(/^\s*🤝\s*/, '').replace(/^(that\s+)?(i('ll| will)?\s+)?/i, '').replace(/^to\s+/i, '').trim().replace(/[.!]+$/, '');
+  return s ? '🤝 ' + s.charAt(0).toUpperCase() + s.slice(1) : '';
+}
+
+/** Pure: open 🤝 Tasks due tomorrow — tonight's nudges. */
+function ahPromisesDueTomorrow_(tasks, todayIso) {
+  var tomorrow = ahAddDays_(todayIso, 1);
+  return (tasks || []).filter(function(t) { return /^\s*🤝/.test(t.task) && String(t.dueDate || '').slice(0, 10) === tomorrow; });
+}
+
+/** Hourly, 6–9 PM: one nudge for each promise due tomorrow, once. → how many sent. */
+function ahPromiseNudges_(now, hour) {
+  if (hour < 18 || hour > 21) return 0;
+  var today = Utilities.formatDate(now || new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'), n = 0;
+  ahPromisesDueTomorrow_(getOpenTasks(), today).forEach(function(t) {
+    var key = 'promise_nudge_' + t.id + '_' + t.dueDate;
+    if (wasRecentlySent_(key, 3 * 1440)) return;
+    sendNudge_(key, 'Promise due tomorrow', '🤝 Tomorrow: ' + String(t.task).replace(/^\s*🤝\s*/, '') + '. You promised it.', 'promise_nudge', String(t.dueDate).slice(0, 10));
+    n++;
+  });
+  return n;
+}
+
+/**
+ * Pure: the morning email's share of Ahead. On every day: decisions due within 7 days, as
+ * Clashes & decisions items (DECIDE- flags are already there, so not again). On Mondays: 3
+ * priorities and the week at a glance, for 🗓️ Your week. ahead: webAhead_'s result.
+ */
+function ahForEmail_(ahead, monday) {
+  var wd = function(iso) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(iso + 'T12:00:00Z').getUTCDay()]; };
+  var out = { decisions: [], priorities: [], glance: '' };
+  if (!ahead || ahead.ok === false) return out;
+  (ahead.decisions || []).forEach(function(d) {
+    if (d.kind === 'flag' || d.days == null || d.days > 7) return;
+    out.decisions.push({ kind: 'decide', text: d.title, area: d.from, days: d.days, when: d.days <= 0 ? 'today' : wd(d.deadline) });
+  });
+  if (monday && ahead.week) {
+    out.priorities = (ahead.week.priorities || []).slice(0, 3).map(function(p) { return p.text; });
+    var g = ahead.week.glance || {};
+    out.glance = [g.meetings + ' meeting' + (g.meetings === 1 ? '' : 's'), g.busiest ? g.busiest + ' is the busiest' : '', g.bills ? g.bills + ' bill' + (g.bills === 1 ? '' : 's') + ' due' : '',
+      (g.trips || []).length ? 'leaving: ' + g.trips.join(', ') : ''].filter(Boolean).join(' · ');
+  }
+  return out;
+}
+
 // ---- reading and writing ----------------------------------------------------------------------
 
 function ahToday_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }

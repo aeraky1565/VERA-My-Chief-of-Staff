@@ -151,6 +151,13 @@ function cnaIntent_(message, data) {
     if (hits.length) return pickOr(hits, 'a list item', gq, function(h) { return one('toggle_shopping_item', [h.store, h.label], 'Checked off ' + h.label + ' (' + h.store + ').', h.label + ' · ' + h.store); });
   }
 
+  // ---- promises (#269): "remind me I promised Sam the photos by Friday" → a 🤝 Task, nudged the evening before ----
+  if ((m = msg.match(/^(?:remind me (?:that )?i promised|i promised|promise:?)\s+(.+)$/i))) {
+    var px = m[1], pd = cnaDate_(px, today), ptext = typeof ahPromiseText_ === 'function' ? ahPromiseText_(pd ? pd.rest : px) : '🤝 ' + (pd ? pd.rest : px);
+    if (!cnaStr_(ptext.replace(/^🤝\s*/, ''))) return null;
+    return one('create_task', [ptext, pd ? pd.ymd : '', ''], 'Added the promise “' + ptext + '”' + (pd ? ', due ' + pd.ymd + '. I’ll nudge you the evening before' : '') + '.');
+  }
+
   // ---- tasks ----
   if ((m = msg.match(/^(?:remind me to|task:?|todo:?|to do:?|add (?:a )?task:?)\s+(.+)$/i))) {
     var tx = m[1], d = cnaDate_(tx, today), text = d ? d.rest : tx;

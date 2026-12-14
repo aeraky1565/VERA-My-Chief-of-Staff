@@ -3,7 +3,7 @@ const fs = require('fs'), vm = require('vm'), path = require('path');
 const REPO = path.join(__dirname, '..', '..');
 const ROOT = process.env.VERA_ROOT || REPO;
 const read = f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return fs.readFileSync(path.join(REPO, f), 'utf8'); } };
-const AH = read('Ahead.js'), WEB = read('WebApp.js'), APP = read('docs/app.js');
+const AH = read('Ahead.js'), WEB = read('WebApp.js'), APP = read('docs/app.js'), CNA = read('ChatNoAi.js'), CHAT = read('Chat.js'), REM = read('Reminders.js'), ME = read('MorningEmail.js'), CODE = read('Co' + 'de.js');
 
 let pass = 0, fail = 0;
 const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (d !== undefined ? '  — ' + d : '')));
@@ -87,6 +87,49 @@ console.log('\nThe page');
   check('in All › Today, after Tasks, and a main tab', /\['✅','Tasks','tasks'\],\['🧭','Ahead','ahead'\]\]\}/.test(APP) && /\{id:'tasks',label:'Tasks'\},\{id:'ahead',label:'Ahead'\}/.test(APP));
   check('rendered when picked', /activeTab==='ahead'&&React\.createElement\(AheadView,\{apiUrl:apiUrl,apiToken:apiToken,onGoto:handleGoto\}\)/.test(APP));
   check('the Home card, after the Tests line', /React\.createElement\(TestsHomeLine,\{apiUrl:apiUrl,apiToken:apiToken\}\),React\.createElement\(AheadCard,/.test(APP));
+}
+
+
+console.log('\nStep 3: promises from Chat');
+{
+  check('what you said becomes the promise: 🤝, capitalised, no “to”', c.ahPromiseText_('Sam the photos') === '🤝 Sam the photos' && c.ahPromiseText_('to call Mom back.') === '🤝 Call Mom back' && c.ahPromiseText_('that I will send Dan the drill') === '🤝 Send Dan the drill' && c.ahPromiseText_('') === '', c.ahPromiseText_('that I will send Dan the drill'));
+  const n = { String, Number, JSON, Math, Date, Array, Object, RegExp, Logger: { log() {} } };
+  vm.createContext(n); vm.runInContext(CNA, n); vm.runInContext(AH, n);
+  n.D = { today: '2026-12-14', tasks: [], flags: [], stores: [], lists: [] };
+  const r = vm.runInContext('cnaIntent_("remind me I promised Sam the photos by Friday", D)', n);
+  check('Chat without AI: “remind me I promised … by Friday” makes a 🤝 Task due Friday', r && r.kind === 'act' && /create_task/.test(J(r.action)) && /🤝 Sam the photos/.test(J(r.action)) && /2026-12-18/.test(J(r.action)), J(r));
+  check('…and says it’ll nudge the evening before', /I’ll nudge you the evening before/.test(r.say));
+  check('“I promised to call Mom Saturday” works too', /🤝 Call Mom/.test(J(vm.runInContext('cnaIntent_("I promised to call Mom Saturday", D)', n).action)));
+  check('…it’s checked before plain tasks', CNA.indexOf("// ---- promises (#269)") < CNA.indexOf("// ---- tasks ----"));
+  check('Chat with AI is told the same', /A PROMISE \(#269\): when Ahmed says he promised someone something/.test(CHAT) && /starting "🤝 "/.test(CHAT));
+  c.PT = [{ id: 'T1', task: '🤝 Send Sam the photos', dueDate: '2026-12-15' }, { id: 'T2', task: 'Not a promise', dueDate: '2026-12-15' }, { id: 'T3', task: '🤝 Later one', dueDate: '2026-12-20' }];
+  check('tonight’s nudges: promises due tomorrow only', J(vm.runInContext('ahPromisesDueTomorrow_(PT, "2026-12-14")', c).map(x => x.id)) === J(['T1']));
+  const sent = [];
+  Object.assign(c, { getOpenTasks: () => c.PT, wasRecentlySent_: k => sent.some(s => s[0] === k), sendNudge_: function() { sent.push([].slice.call(arguments)); } });
+  check('not before 6 PM', vm.runInContext('ahPromiseNudges_(new Date("2026-12-14T15:00:00Z"), 15)', c) === 0 && sent.length === 0);
+  vm.runInContext('ahPromiseNudges_(new Date("2026-12-14T23:00:00Z"), 19)', c);
+  vm.runInContext('ahPromiseNudges_(new Date("2026-12-14T23:30:00Z"), 20)', c);
+  check('one nudge per promise, the evening before, under its own setting', sent.length === 1 && sent[0][1] === 'Promise due tomorrow' && sent[0][2] === '🤝 Tomorrow: Send Sam the photos. You promised it.' && sent[0][3] === 'promise_nudge', J(sent));
+  check('it runs on the hourly check, and has a notification row', /try \{ if \(typeof ahPromiseNudges_ === 'function'\) ahPromiseNudges_\(now, hour\); \}/.test(REM) && /\{ key: 'promise_nudge',\s+label: 'Promise Due Tomorrow'/.test(CODE));
+}
+
+console.log('\nStep 3: the morning email’s share');
+{
+  const ahead = { ok: true, decisions: [{ kind: 'contract', title: 'Invented lease: renew or give notice', from: 'Contracts', days: 3, deadline: '2026-12-17' }, { kind: 'flag', title: 'Already a flag', days: 1, deadline: '2026-12-15' }, { kind: 'cd', title: 'Far', days: 20, deadline: '2027-01-03' }],
+    week: { priorities: [{ text: 'A' }, { text: 'B' }, { text: 'C' }, { text: 'D' }], glance: { meetings: 9, busiest: 'Tue', bills: 2, trips: ['Invented Chicago Sat'] } } };
+  c.AH0 = ahead;
+  const mon = vm.runInContext('ahForEmail_(AH0, true)', c), tue = vm.runInContext('ahForEmail_(AH0, false)', c);
+  check('decisions due within 7 days join Clashes & decisions; a DECIDE- flag isn’t added twice', J(mon.decisions) === J([{ kind: 'decide', text: 'Invented lease: renew or give notice', area: 'Contracts', days: 3, when: 'Thu' }]), J(mon.decisions));
+  check('Mondays: 3 priorities and the glance; other days neither', J(mon.priorities) === J(['A', 'B', 'C']) && mon.glance === '9 meetings · Tue is the busiest · 2 bills due · leaving: Invented Chicago Sat' && tue.priorities.length === 0 && tue.glance === '' && tue.decisions.length === 1);
+  const m = { String, Number, JSON, Math, Date, Array, Object, RegExp }; vm.createContext(m); vm.runInContext(ME, m);
+  m.X = { name: 'Ahmed', dateLabel: 'Monday, Dec 14', todayIso: '2026-12-14', week: [{ kind: 'task', name: 'T', when: 'Thu', days: 3 }], priorities: ['Decide on the lease', 'Sort the refill', 'Send Sam the photos'], glance: '9 meetings · Tue is the busiest', dashboardUrl: 'https://example.test/' };
+  const e = vm.runInContext('meRender_(X)', m), strip = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  check('the email: inside Your week, 3 priorities and the glance, with a link to swap or block', /🗓️ Your week · Mon Dec 14 – Sun Dec 20.*3 priorities\s+1\s+Decide on the lease\s+2\s+Sort the refill\s+3\s+Send Sam the photos\s+The week at a glance\s+9 meetings · Tue is the busiest/.test(strip(e.html)) && /Swap or block them in Ahead →/.test(e.html), strip(e.html).slice(0, 600));
+  check('…and in the plain text', /3 PRIORITIES\n  1\. Decide on the lease/.test(e.text) && /THE WEEK AT A GLANCE\n  9 meetings/.test(e.text));
+  m.X.dateLabel = 'Tuesday, Dec 15'; m.X.todayIso = '2026-12-15';
+  check('not on a Tuesday', !/3 priorities|at a glance/i.test(vm.runInContext('meRender_(X)', m).html));
+  check('morningNudge gathers it in its own step and hands it over', /nightlyStep_\(ctx, 'webAhead_', function\(\) \{\n\s+if \(typeof webAhead_ === 'function'\) meAhead = ahForEmail_\(webAhead_\(\), new Date\(todayStr \+ 'T12:00:00'\)\.getDay\(\) === 1\);/.test(CODE)
+    && /meFlags\.clashes = meFlags\.clashes\.concat\(meAhead\.decisions\)/.test(CODE) && /priorities: meAhead\.priorities, glance: meAhead\.glance,/.test(CODE));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_ah');
-const FILES = ['Ahead.js', 'WebApp.js', 'docs/app.js'];
+const FILES = ['Ahead.js', 'WebApp.js', 'docs/app.js', 'ChatNoAi.js', 'Chat.js', 'Reminders.js', 'MorningEmail.js', 'Co' + 'de.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 const swap = (src, from, to) => {
@@ -31,6 +31,17 @@ const CONTROLS = [
   ["deciding isn't owner-only", "WebApp.js", "return jsonOut_(peopleOwnerOnly_() || webAheadDecide_(e.parameter));", "return jsonOut_(webAheadDecide_(e.parameter));"],
   ["no Ahead in All › Today", "docs/app.js", ",['🧭','Ahead','ahead']]}", "]}"],
   ["no Home card", "docs/app.js", "React.createElement(AheadCard,{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate}),", ""],
+  // Step 3
+  ["no promise phrasing in Chat", "ChatNoAi.js", "if ((m = msg.match(/^(?:remind me (?:that )?i promised|i promised|promise:?)\\s+(.+)$/i))) {", "if (false) {"],
+  ["the AI isn't told about promises", "Chat.js", "'- A PROMISE (#269): when Ahmed says he promised someone something", "'- A thing (#269): when Ahmed says he promised someone something"],
+  ["nudged in the afternoon too", A, "if (hour < 18 || hour > 21) return 0;", "if (hour > 21) return 0;"],
+  ["nudged every hour", A, "if (wasRecentlySent_(key, 3 * 1440)) return;", ""],
+  ["promises due later are nudged tonight", A, "String(t.dueDate || '').slice(0, 10) === tomorrow;", "String(t.dueDate || '').slice(0, 10) >= tomorrow;"],
+  ["the hourly check never nudges", "Reminders.js", "try { if (typeof ahPromiseNudges_ === 'function') ahPromiseNudges_(now, hour); }", "try { }"],
+  ["a DECIDE- flag is listed twice", A, "if (d.kind === 'flag' || d.days == null || d.days > 7) return;", "if (d.days == null || d.days > 7) return;"],
+  ["priorities every day", A, "  if (monday && ahead.week) {", "  if (ahead.week) {"],
+  ["the email drops the priorities", "MorningEmail.js", "var pri = monday ? (d.priorities || []).slice(0, 3) : []", "var pri = []"],
+  ["morningNudge leaves Ahead out", "Co" + "de.js", "meFlags.clashes = meFlags.clashes.concat(meAhead.decisions)", "meFlags.clashes = meFlags.clashes"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
 
 let allBit = true;

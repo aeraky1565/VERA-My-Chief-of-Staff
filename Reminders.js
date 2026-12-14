@@ -71,6 +71,8 @@ function hourlyCheck() {
 
     Logger.log('hourlyCheck: hour=' + hour + ', isWeekday=' + isWeekday);
     runAnticipatorRules_(now, hour, isWeekday, cfg);
+    // A promise due tomorrow gets one nudge the evening before (Ahead.js, #269).
+    try { if (typeof ahPromiseNudges_ === 'function') ahPromiseNudges_(now, hour); } catch (pnErr) { Logger.log('ahPromiseNudges_ (non-fatal): ' + pnErr.message); }
 
     // Weekend Planner — Wednesday ~8am by default; day and hour are settings (Feature Flags, #254)
     if (day === schedWeekday_('weekend_planner_day', 3, cfg) && hour === schedHour_('weekend_planner_hour', 8, cfg)) {

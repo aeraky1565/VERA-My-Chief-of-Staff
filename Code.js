@@ -170,6 +170,7 @@ const NOTIF_REGISTRY = [
   { key: 'flag_medium',         label: 'Medium Urgency Flags',  emoji: '🟡', category: 'Flags & Alerts',       channel: 'vera-notifications', description: 'Nightly medium-urgency flag alerts', locked: false, whileAway: 'hold' },
   { key: 'flag_low',            label: 'Low Urgency Flags',     emoji: '🟢', category: 'Flags & Alerts',       channel: 'vera-notifications', description: 'Nightly low-urgency flag alerts', locked: false, whileAway: 'hold' },
   { key: 'bill_due',            label: 'Bill Due',              emoji: '💳', category: 'Flags & Alerts',       channel: 'vera-notifications', description: 'Upcoming bill due reminders', locked: false, whileAway: 'due' },
+  { key: 'promise_nudge',       label: 'Promise Due Tomorrow',  emoji: '🤝', category: 'Planning Nudges',      channel: 'vera-notifications', description: 'The evening before a promise you made in Chat (a 🤝 Task) is due (Ahead.js, #269)', locked: false, whileAway: 'due' },
   { key: 'career_cert_expiry',  label: 'Certification Expiry',  emoji: '🎓', category: 'Flags & Alerts',       channel: 'vera-notifications', description: 'A certification 90, 30 and 7 days before it expires, and renewal credits behind pace', locked: false, whileAway: 'hold' },
   { key: 'cycle_reminders',     label: 'Cycle Reminders',       emoji: '🌸', category: 'Planning Nudges',      channel: 'vera-notifications', description: 'Only while Family Planning is on Trying: period due soon, fertile window and peak days, late (Cycle.js). A private channel or DM is best.', locked: false, whileAway: 'hold' },
   { key: 'growth_nudge',        label: 'Growth Nudge',          emoji: '🌱', category: 'Planning Nudges',      channel: 'vera-notifications', description: 'Weekly, for a Now goal in Life › Growth with no practice in a week (Config growth_nudge_days), with a free slot', locked: false, whileAway: 'hold' },
@@ -4159,6 +4160,12 @@ function morningNudge() {
     });
     // Home chores paused while you're away: one line, not a Task each (#279).
     if (meTrip && mePaused.length) meOut.week.push({ text: '🏠 Paused while you’re away: ' + mePaused.slice(0, 4).map(function(t) { return t.task; }).join(', ') + (mePaused.length > 4 ? ' and ' + (mePaused.length - 4) + ' more' : ''), when: '', area: 'Home', days: 99 });
+    // Ahead (#269): decisions due this week join Clashes & decisions; on Mondays, 3 priorities and the glance.
+    var meAhead = { decisions: [], priorities: [], glance: '' };
+    nightlyStep_(ctx, 'webAhead_', function() {
+      if (typeof webAhead_ === 'function') meAhead = ahForEmail_(webAhead_(), new Date(todayStr + 'T12:00:00').getDay() === 1);
+    });
+    meFlags.clashes = meFlags.clashes.concat(meAhead.decisions).sort(function(a, b) { return (a.days == null ? 99 : a.days) - (b.days == null ? 99 : b.days); });
     var meAct = meFlags.clashes.filter(function(x) { return meClashChip_(x) === 'Act today'; })[0];
     var meLead = meTrip ? (meTrip.leaving ? 'leave for ' + meTrip.city : meTrip.city + ' day ' + meTrip.day)
                : (meAct ? String(meAct.text).slice(0, 48) : '');
@@ -4169,7 +4176,7 @@ function morningNudge() {
     var me = meRender_({
       name: 'Ahmed', dateLabel: meDateLabel_(new Date()), todayIso: todayStr, logoTag: logoTag, weatherHtml: weatherTicker,
       welcomeHtml: welcomeBack ? welcomeBack.html : '', welcomeText: welcomeBack ? welcomeBack.text : '',
-      lead: meLead, clashes: meFlags.clashes,
+      lead: meLead, clashes: meFlags.clashes, priorities: meAhead.priorities, glance: meAhead.glance,
       tripLine: meTrip && !meTrip.leaving ? 'Day ' + meTrip.day + ' of ' + meTrip.of + ' in ' + meTrip.city + ', back ' + meTrip.back + '.' : '',
       leaving: meTrip && meTrip.leaving ? { city: meTrip.city, back: meTrip.back } : null,
       needs: meNeeds, dayPlanHtml: meOut.dayPlanHtml || '',
