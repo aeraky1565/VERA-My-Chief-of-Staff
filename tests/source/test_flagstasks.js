@@ -168,6 +168,29 @@ console.log('\na flag kept as an idea');
   check('the route', /case 'flag_to_idea':\s+return jsonOut_\(webFlagToIdea_\(e\.parameter\)\);/.test(WEB));
 }
 
+console.log('\na flag saved as a note');
+{
+  const mk = (notes) => { const c = ctx([flagRow({ id: 'F1', source: 'Travel', flag: 'Lisbon: ferry times change in May', reason: 'From the trip email' }), flagRow({ id: 'F2', source: 'Gym Tracker', flag: 'Try the climbing gym' })]);
+    c.__notes = notes || []; c.__added = [];
+    c.getNotesDocId_ = () => 'DOC'; c.readAllNotes_ = () => c.__notes;
+    c.ntAdd_ = p => { c.__added.push(p); const id = 'N' + (c.__notes.length + 1); c.__notes.push({ id, title: p.title, content: p.content, category: p.category }); return id; };
+    return c; };
+  const c = mk();
+  const r = c.webFlagToNote_({ id: 'F1' });
+  const n = c.__added[0] || {};
+  check('it saves a note: the flag’s text as the title, its reason and where it came from', r.ok && r.created && n.title === 'Lisbon: ferry times change in May' && n.content === 'From the trip email\n\nFrom flag F1, ' + TODAY, JSON.stringify(n));
+  check('…filed under the flag’s area, tagged flag', n.category === 'Travel' && n.tags === 'flag', JSON.stringify(n));
+  check('…and the flag is resolved', c._sheets.Flags._all[1][8] === 'Yes' && r.resolved);
+  const again = c.webFlagToNote_({ id: 'F1' });
+  check('a second tap adds nothing and returns the same note', again.existing && again.id === r.id && c.__added.length === 1, JSON.stringify(again));
+  c.webFlagToNote_({ id: 'F2' });
+  check('an area Notes doesn’t have becomes General; no reason, just where it came from', c.__added[1].category === 'General' && c.__added[1].content === 'From flag F2, ' + TODAY, JSON.stringify(c.__added[1]));
+  const d = mk([{ id: 'N9', title: 'x', content: 'From flag F12, 2027-03-01' }]);
+  check('flag F1 isn’t mistaken for a note kept from F12', d.webFlagToNote_({ id: 'F1' }).created === true);
+  check('an unknown flag is refused', c.webFlagToNote_({ id: 'F9' }).ok === false);
+  check('the route, owner only like add_note', /case 'flag_to_note':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webFlagToNote_\(e\.parameter\)\);/.test(WEB));
+}
+
 console.log('\nDone this week, Reopen, Delete');
 {
   const rows = [taskRow({ id: 'A', task: 'Today', status: 'Done', completed: TODAY }), taskRow({ id: 'B', task: 'Six days ago', status: 'Done', completed: '2027-03-04' }),

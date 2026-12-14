@@ -22,6 +22,8 @@ const FLAGS = [
   { id: 'F2', date: add(-1), source: 'Finance', flag: 'Water bill not marked paid', reason: '$64.20', urgency: 'Medium', key: 'water_bill_nov', due: add(3), auto: false, clears: '', items: [{ id: 'OH-1', name: 'spinach' }, { id: 'OH-2', name: 'strawberries' }] },
   { id: 'F3', date: add(-5), source: 'Gym Tracker', flag: 'No gym visit in 9 days', reason: '', urgency: 'Low', key: '', due: '', auto: false, clears: '' },
   { id: 'F4', date: add(-2), source: 'System', flag: 'TESS is late', reason: 'No run logged', urgency: 'Low', key: 'AGENT_HEALTH|TESS', due: '', auto: true, clears: 'Clears on the agent’s next good run.' },
+  { id: 'F6', date: add(-230), source: 'Finance', flag: 'Look into a rewards card for travel', reason: '', urgency: 'Low', key: '', due: '', auto: false, clears: '' },
+  { id: 'F7', date: add(-240), source: 'Finance', flag: 'Old automatic check', reason: '', urgency: 'Low', key: 'card_fee_x', due: '', auto: true, clears: 'Clears itself.' },
   { id: 'F5', date: add(-9), source: 'Finance', flag: 'Snoozed card fee', reason: '', urgency: 'High', key: 'card_fee', due: '', auto: false, clears: '', snoozedUntil: add(4) },
 ];
 const TASKS = [
@@ -48,7 +50,7 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
           : a === 'status' ? { ok: true, activeFlags: 4, features: {} } : a === 'vehicles' ? { ok: true, vehicles: [] }
           : a === 'flags_quiet' ? { ok: true, heldOn: '2027-03-09', held: [{ i: 0, flag: 'Confirm the Friendsgiving dish', why: 'Same topic as a flag you resolved 2027-03-06 · quiet until 2027-03-13: Friendsgiving Saturday' }], muted: [{ id: 'M1', key: 'aviation_gap', title: 'Aviation data gap', since: '2027-03-01', until: 'never', words: ['aviationstack'] }], quiet: [] }
           : a === 'flag_mute' ? { ok: true, id: p.id, action: 'muted' } : a === 'flag_raise_held' ? { ok: true, action: 'raised' } : a === 'flag_unmute' ? { ok: true, action: 'unmuted' }
-          : a === 'flag_to_task' ? { ok: true, id: 'TASK-3', created: true } : a === 'flag_to_idea' ? { ok: true, id: 'IDEA-20270310-01', created: true, resolved: true } : a === 'complete_task' ? { ok: true, id: p.id, action: 'completed', flag: 'resolved' }
+          : a === 'flag_to_task' ? { ok: true, id: 'TASK-3', created: true } : a === 'flag_to_idea' ? { ok: true, id: 'IDEA-20270310-01', created: true, resolved: true } : a === 'flag_to_note' ? { ok: true, id: 'N1', created: true, resolved: true } : a === 'complete_task' ? { ok: true, id: p.id, action: 'completed', flag: 'resolved' }
           : { ok: true, rows: [], items: [], tasks: [], flags: [], summaries: [] };
         return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body), text: () => Promise.resolve(JSON.stringify(body)) });
       };
@@ -84,7 +86,7 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
     // filters
     await page.selectOption('.flag-urg-filter', 'Low'); await wait(80);
     const lowGroups = await page.$$eval('.flag-group', ns => ns.map(n => n.dataset.group).join());
-    check(L + ': the urgency filter', lowGroups === 'health,system', lowGroups);
+    check(L + ': the urgency filter', lowGroups === 'finances,health,system', lowGroups);
     await page.selectOption('.flag-urg-filter', 'all'); await page.selectOption('.flag-area-filter', 'vehicles'); await wait(80);
     check(L + ': the area filter', (await page.$$eval('.flag-group', ns => ns.map(n => n.dataset.group).join())) === 'vehicles');
     await page.selectOption('.flag-area-filter', 'all'); await wait(80);
@@ -104,12 +106,38 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
     check(L + ': ＋ Task makes a task from the flag', c.some(x => x.action === 'flag_to_task' && x.id === 'F2'), JSON.stringify(c));
     // 💡 Keep as idea: on flags that aren't automatic checks
     await wait(1700); await clearCalls();
-    const ideaOn = await page.evaluate(() => ['F1', 'F2'].map(id => !!document.querySelector('.flag-card[data-flag="' + id + '"] .btn-toidea')));
-    check(L + ': 💡 Keep as idea on an open flag, not on an automatic check', JSON.stringify(ideaOn) === JSON.stringify([false, true]), JSON.stringify(ideaOn));
-    await page.click('.flag-card[data-flag="F2"] .btn-toidea'); await wait(250);
+    // A flag open 200+ days: a box with both buttons, no extra tap
+    await clearCalls();
+    const stale = await page.evaluate(() => ['F2', 'F6', 'F7'].map(id => { const b = document.querySelector('.flag-card[data-flag="' + id + '"] .flag-stale'); return b ? b.innerText : ''; }));
+    check(L + ': a flag raised 230 days ago asks to be kept, with both buttons', /Raised 230 days ago and still open/.test(stale[1]) && /Park an idea/.test(stale[1]) && /Save as a note/.test(stale[1]), JSON.stringify(stale));
+    check(L + ': …not a newer flag, and not an automatic check', stale[0] === '' && stale[2] === '', JSON.stringify(stale));
+    check(L + ': …the age is counted in whole days', await page.evaluate(() => flagAgeDays_('2027-01-01', '2027-07-20') === 200 && flagAgeDays_('2027-01-02', '2027-07-20') === 199 && flagAgeDays_('', '2027-07-20') === null));
+    await page.click('.flag-card[data-flag="F6"] .btn-stale-note'); await wait(250);
     c = await calls();
-    check(L + ': …a tap keeps it in Ideas', c.some(x => x.action === 'flag_to_idea' && x.id === 'F2'), JSON.stringify(c));
-    check(L + ': …and says so', /Kept in Ideas · flag resolved/.test(await page.evaluate(() => document.body.innerText)));
+    check(L + ': …Save as a note posts flag_to_note', c.some(x => x.action === 'flag_to_note' && x.id === 'F6'), JSON.stringify(c));
+    await wait(1700); await clearCalls();
+    await page.click('.flag-card[data-flag="F6"] .btn-stale-idea'); await wait(250);
+    c = await calls();
+    check(L + ': …Park an idea posts flag_to_idea', c.some(x => x.action === 'flag_to_idea' && x.id === 'F6'), JSON.stringify(c));
+    await wait(1700); await clearCalls();
+    const keepOn = await page.evaluate(() => ['F1', 'F2'].map(id => !!document.querySelector('.flag-card[data-flag="' + id + '"] .btn-keep')));
+    check(L + ': 📌 Keep as… on an open flag, not on an automatic check', JSON.stringify(keepOn) === JSON.stringify([false, true]), JSON.stringify(keepOn));
+    await page.click('.flag-card[data-flag="F2"] .btn-keep'); await wait(80);
+    const choice = await page.$eval('.flag-card[data-flag="F2"] .flag-keep-choice', n => n.innerText).catch(() => '');
+    check(L + ': …it offers Park an idea or Save as a note, and posts nothing yet', /Park an idea/.test(choice) && /Save as a note/.test(choice) && !(await calls()).length, choice);
+    await page.click('.flag-card[data-flag="F2"] .btn-keep-no'); await wait(60);
+    check(L + ': …Cancel closes it', !(await page.$('.flag-card[data-flag="F2"] .flag-keep-choice')));
+    await page.click('.flag-card[data-flag="F2"] .btn-keep'); await wait(80);
+    await page.click('.flag-card[data-flag="F2"] .btn-keep-note'); await wait(250);
+    c = await calls();
+    check(L + ': …Save as a note posts flag_to_note', c.some(x => x.action === 'flag_to_note' && x.id === 'F2') && !c.some(x => x.action === 'flag_to_idea'), JSON.stringify(c));
+    check(L + ': …and says so', /Saved as a note · flag resolved/.test(await page.evaluate(() => document.body.innerText)));
+    await wait(1700); await clearCalls();
+    await page.click('.flag-card[data-flag="F2"] .btn-keep'); await wait(80);
+    await page.click('.flag-card[data-flag="F2"] .btn-keep-idea'); await wait(250);
+    c = await calls();
+    check(L + ': …Park an idea posts flag_to_idea', c.some(x => x.action === 'flag_to_idea' && x.id === 'F2') && !c.some(x => x.action === 'flag_to_note'), JSON.stringify(c));
+    check(L + ': …and says so', /Parked in Ideas · flag resolved/.test(await page.evaluate(() => document.body.innerText)));
     // #258: Don't raise this again, with a confirm
     await clearCalls();
     await page.click('.flag-card[data-flag="F2"] .btn-mute'); await wait(80);

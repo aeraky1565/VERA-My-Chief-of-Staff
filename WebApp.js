@@ -128,6 +128,7 @@ function doGet(e) {
       case 'update_task':           return jsonOut_(webUpdateTask_(e));
       case 'flag_to_task':          return jsonOut_(webFlagToTask_(e.parameter));   // FlagsTasks.js
       case 'flag_to_idea':          return jsonOut_(webFlagToIdea_(e.parameter));   // FlagsTasks.js: a flag kept in Ideas
+      case 'flag_to_note':          return jsonOut_(peopleOwnerOnly_() || webFlagToNote_(e.parameter));   // FlagsTasks.js: a flag saved as a note (owner only, like add_note)
       case 'reopen_task':           return jsonOut_(webReopenTask_(id));            // FlagsTasks.js
       case 'shopping':        return jsonOut_(webGetShopping_());
       case 'shopping_toggle': return jsonOut_(webToggleShoppingItem_(e));

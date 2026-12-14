@@ -221,6 +221,42 @@ function webFlagToIdea_(p) {
   });
 }
 
+/** Pure: the Notes category for a flag's Source (one Notes has, else General). */
+var FT_NOTE_CATS_ = ['Travel', 'Finance', 'Health'];
+function ftNoteCategory_(source) {
+  var s = String(source || '').trim().toLowerCase();
+  for (var i = 0; i < FT_NOTE_CATS_.length; i++) if (s.indexOf(FT_NOTE_CATS_[i].toLowerCase()) === 0) return FT_NOTE_CATS_[i];
+  return 'General';
+}
+
+/**
+ * GET flag_to_note — id → the flag saved as a note (Notes.js), then resolved. Owner only, like add_note.
+ * Once only: a note that already says "From flag <ID>," is returned as it is.
+ * → {ok, id, created|existing, resolved}
+ */
+function webFlagToNote_(p) {
+  p = p || {};
+  var found;
+  try { found = findFlagRow_(p.id); } catch (e) { return { ok: false, error: e.message }; }
+  var row = found.sheet.getRange(found.rowNum, 1, 1, FLAG_HEADERS.length).getValues()[0];
+  var flagId = String(row[0]).trim();
+  var mark = 'From flag ' + flagId + ',';
+  return veraLocked_(function() {
+    var id = '', existing = false;
+    var notes = readAllNotes_(getNotesDocId_()) || [];
+    for (var i = 0; i < notes.length; i++) if (String(notes[i].content || '').indexOf(mark) !== -1) { id = notes[i].id; existing = true; break; }
+    if (!id) {
+      var text = String(row[3] || '').trim();
+      if (!text) return { ok: false, error: 'The flag has no text' };
+      var day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+      var reason = String(row[4] || '').trim();
+      id = ntAdd_({ title: text, content: (reason ? reason + '\n\n' : '') + mark + ' ' + day, category: ftNoteCategory_(row[2]), tags: 'flag' });
+    }
+    found.sheet.getRange(found.rowNum, 9).setValue('Yes');   // Resolved: it's kept, so it leaves the list
+    return existing ? { ok: true, id: id, existing: true, resolved: true } : { ok: true, id: id, created: true, resolved: true };
+  });
+}
+
 /**
  * After a task is checked off: its flag, if it has one. A one-off flag is resolved;
  * an automatic one is left for its check, which clears it once the cause is gone.
