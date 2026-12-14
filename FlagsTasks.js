@@ -181,6 +181,46 @@ function webFlagToTask_(p) {
   });
 }
 
+/** Pure: the Ideas category for a flag's Source (its own word when Ideas has it, else General). */
+var FT_IDEA_CATS_ = ['Home', 'Finance', 'Health', 'Career', 'Travel'];
+function ftIdeaCategory_(source) {
+  var s = String(source || '').trim().toLowerCase();
+  for (var i = 0; i < FT_IDEA_CATS_.length; i++) if (s.indexOf(FT_IDEA_CATS_[i].toLowerCase()) === 0) return FT_IDEA_CATS_[i];
+  return 'General';
+}
+
+/**
+ * GET flag_to_idea — id → the flag kept in Ideas, then resolved: it was a thought, not a job.
+ * Once only: an idea that already says "from flag <ID>" is returned as it is.
+ * → {ok, id, created|existing, resolved}
+ */
+function webFlagToIdea_(p) {
+  p = p || {};
+  var found;
+  try { found = findFlagRow_(p.id); } catch (e) { return { ok: false, error: e.message }; }
+  var row = found.sheet.getRange(found.rowNum, 1, 1, FLAG_HEADERS.length).getValues()[0];
+  var flagId = String(row[0]).trim();
+  var mark = 'from flag ' + flagId;
+  return veraLocked_(function() {
+    var sheet = getSpreadsheet().getSheetByName(TABS.IDEAS);
+    if (!sheet) return { ok: false, error: 'Ideas tab not found' };
+    var id = '', existing = false;
+    if (sheet.getLastRow() >= 2) {
+      var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, IDEA_HEADERS.length).getValues();
+      for (var i = 0; i < rows.length; i++) if (String(rows[i][5] || '').indexOf(mark + ',') !== -1 || String(rows[i][5] || '').indexOf(mark + ')') !== -1) { id = String(rows[i][0]).trim(); existing = true; break; }
+    }
+    if (!id) {
+      var text = String(row[3] || '').trim();
+      if (!text) return { ok: false, error: 'The flag has no text' };
+      var day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+      var reason = String(row[4] || '').trim();
+      id = ideaAppend_(text, ftIdeaCategory_(row[2]), '', (reason ? reason + ' ' : '') + '(' + mark + ', ' + day + ')');
+    }
+    found.sheet.getRange(found.rowNum, 9).setValue('Yes');   // Resolved: it's kept, so it leaves the list
+    return existing ? { ok: true, id: id, existing: true, resolved: true } : { ok: true, id: id, created: true, resolved: true };
+  });
+}
+
 /**
  * After a task is checked off: its flag, if it has one. A one-off flag is resolved;
  * an automatic one is left for its check, which clears it once the cause is gone.

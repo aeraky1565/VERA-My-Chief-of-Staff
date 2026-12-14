@@ -127,6 +127,7 @@ function doGet(e) {
       case 'add_task':              return jsonOut_(webAddTask_(e));
       case 'update_task':           return jsonOut_(webUpdateTask_(e));
       case 'flag_to_task':          return jsonOut_(webFlagToTask_(e.parameter));   // FlagsTasks.js
+      case 'flag_to_idea':          return jsonOut_(webFlagToIdea_(e.parameter));   // FlagsTasks.js: a flag kept in Ideas
       case 'reopen_task':           return jsonOut_(webReopenTask_(id));            // FlagsTasks.js
       case 'shopping':        return jsonOut_(webGetShopping_());
       case 'shopping_toggle': return jsonOut_(webToggleShoppingItem_(e));
@@ -7183,9 +7184,16 @@ function webAddIdea_(e) {
   const p        = e.parameter || {};
   const ideaText = (p.idea || '').trim();
   if (!ideaText) throw new Error('Idea text is required');
+  const id = ideaAppend_(ideaText, p.category, p.tags, p.notes);
+  return { ok: true, id: id, action: 'created' };
+}
 
-  const ss    = getSpreadsheet();
-  const sheet = ss.getSheetByName(TABS.IDEAS);
+/**
+ * Adds one row to the Ideas tab and returns its ID (IDEA-yyyyMMdd-NN). Shared by add_idea
+ * and a flag kept as an idea (FlagsTasks.js), so every idea gets the same kind of ID.
+ */
+function ideaAppend_(text, category, tags, notes) {
+  const sheet = getSpreadsheet().getSheetByName(TABS.IDEAS);
   if (!sheet) throw new Error('Ideas tab not found');
 
   // Generate ID: IDEA-YYYYMMDD-NN
@@ -7203,14 +7211,13 @@ function webAddIdea_(e) {
 
   // IDEA_HEADERS: ID | Date Added | Idea | Category | Tags | Notes | Status
   sheet.getRange(sheet.getLastRow() + 1, 1, 1, IDEA_HEADERS.length).setValues([[
-    ideaId, addedStr, ideaText,
-    (p.category || 'General').trim(),
-    (p.tags  || '').trim(),
-    (p.notes || '').trim(),
+    ideaId, addedStr, String(text || '').trim(),
+    String(category || 'General').trim() || 'General',
+    String(tags  || '').trim(),
+    String(notes || '').trim(),
     'New',
   ]]);
-
-  return { ok: true, id: ideaId, action: 'created' };
+  return ideaId;
 }
 
 function webUpdateIdea_(e) {

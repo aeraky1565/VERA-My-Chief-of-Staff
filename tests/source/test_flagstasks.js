@@ -28,7 +28,7 @@ function fn(src, name) {
   throw new Error('unbalanced: ' + name);
 }
 const arr = n => JSON.parse(CODE.match(new RegExp('const ' + n + '\\s*=\\s*(\\[[^\\]]*\\]);'))[1].replace(/'/g, '"'));
-const FLAG_HEADERS = arr('FLAG_HEADERS'), TASK_HEADERS = arr('TASK_HEADERS');
+const FLAG_HEADERS = arr('FLAG_HEADERS'), TASK_HEADERS = arr('TASK_HEADERS'), IDEA_HEADERS = arr('IDEA_HEADERS');
 const TODAY = '2027-03-10';
 
 // A sheet over rows (row 1 is the header), recording writes.
@@ -51,19 +51,19 @@ const flagRow = (o) => FLAG_HEADERS.map(h => ({ ID: o.id, Date: o.date || '2027-
   Acknowledged: o.ack || 'No', 'Snoozed Until': o.snoozed || '', Resolved: o.resolved || 'No', Key: o.key || '', Escalated: o.escalated || '', Due: o.due || '' })[h]);
 const taskRow = (o) => [o.id, o.task || 'A task', o.added || '2027-03-01', o.due || '', o.status || 'Open', o.recurring || '', o.notes || '', o.flagged || '', o.completed || ''];
 
-function ctx(flags, tasks) {
-  const sheets = { Flags: sheet('Flags', FLAG_HEADERS, flags || []), Tasks: sheet('Tasks', TASK_HEADERS, tasks || []) };
+function ctx(flags, tasks, ideas) {
+  const sheets = { Flags: sheet('Flags', FLAG_HEADERS, flags || []), Tasks: sheet('Tasks', TASK_HEADERS, tasks || []), Ideas: sheet('Ideas', IDEA_HEADERS, ideas || []) };
   const c = { String, Number, Object, Array, Date, Math, JSON, RegExp, isNaN, parseInt, Error, Set,
     Logger: { log: () => {} }, Session: { getScriptTimeZone: () => 'UTC' },
     Utilities: { formatDate: (d, tz, f) => { const iso = new Date(d).toISOString(); return f === 'yyyyMMdd' ? '20270310' : f === 'yyyy-MM-dd' ? TODAY : iso; } },
-    TABS: { FLAGS: 'Flags', TASKS: 'Tasks' }, FLAG_HEADERS, TASK_HEADERS,
+    TABS: { FLAGS: 'Flags', TASKS: 'Tasks', IDEAS: 'Ideas' }, FLAG_HEADERS, TASK_HEADERS, IDEA_HEADERS,
     getSpreadsheet: () => ({ getSheetByName: n => sheets[n] || null }),
     veraLocked_: f => f(), recordFlagOutcome_: () => {}, getConfigValues: () => ({}),
     _sheets: sheets };
   vm.createContext(c);
   vm.runInContext(FT, c);
   ['findFlagRow_', 'findTaskRow_', 'webAcknowledge_', 'webSnooze_', 'webResolve_', 'webGetFlags_', 'webCompleteTask_', 'webDeleteTask_', 'webAddTask_', 'webUpdateTask_', 'webGetTasks_',
-   'computeNextDueDate_', 'parseCadence_', 'cadenceProblem_', 'addMonthsClamped_', 'isWeekdayAnchored_', 'parseDayOfWeek_', 'nextWeekday_', 'formatDateVal_'].forEach(n => { try { vm.runInContext(fn(WEB, n), c); } catch (e) { if (n !== 'formatDateVal_') throw e; } });
+   'webAddIdea_', 'ideaAppend_', 'computeNextDueDate_', 'parseCadence_', 'cadenceProblem_', 'addMonthsClamped_', 'isWeekdayAnchored_', 'parseDayOfWeek_', 'nextWeekday_', 'formatDateVal_'].forEach(n => { try { vm.runInContext(fn(WEB, n), c); } catch (e) { if (n !== 'formatDateVal_') throw e; } });
   if (typeof c.formatDateVal_ !== 'function') c.formatDateVal_ = v => String(v || '');
   vm.runInContext('var DAY_NAMES_ = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];', c);
   vm.runInContext(fn(CODE, 'flagDueCell_'), c);
@@ -142,6 +142,30 @@ console.log('\na task made from a flag');
   done = c.webCompleteTask_('T-R');
   const next = c._sheets.Tasks._all[2];
   check('a recurring task’s next one is a whole row of the new width', done.recurring && next && next.length >= TASK_HEADERS.length && next[4] === 'Open' && next[8] === '', J(next));
+}
+
+console.log('\na flag kept as an idea');
+{
+  const c = ctx([flagRow({ id: 'F1', source: 'Home', flag: 'Think about a smart garden', reason: 'Spring planting starts in March' }), flagRow({ id: 'F2', source: 'Calendar', flag: 'Learn to sail' })],
+                [], [['IDEA-20270310-01', '2027-03-10', 'Older idea', 'General', '', '', 'New']]);
+  const r = c.webFlagToIdea_({ id: 'F1' });
+  const ideas = c._sheets.Ideas._all;
+  const row = ideas[ideas.length - 1];
+  check('it adds an idea with the flag’s text, a new ID, today and New', r.ok && r.created && r.id === 'IDEA-20270310-02' && row[0] === r.id && row[1] === TODAY && row[2] === 'Think about a smart garden' && row[6] === 'New', J(row));
+  check('…filed under the flag’s area, with its reason and where it came from', row[3] === 'Home' && row[5] === 'Spring planting starts in March (from flag F1, ' + TODAY + ')', J(row));
+  check('…and the flag is resolved', c._sheets.Flags._all[1][8] === 'Yes' && r.resolved === true);
+  const again = c.webFlagToIdea_({ id: 'F1' });
+  check('a second tap adds nothing and returns the same idea', again.ok && again.existing && again.id === r.id && c._sheets.Ideas._all.length === ideas.length, J(again));
+  const g = c.webFlagToIdea_({ id: 'F2' });
+  const gr = c._sheets.Ideas._all[c._sheets.Ideas._all.length - 1];
+  check('an area Ideas doesn’t have becomes General; no reason, just where it came from', g.created && gr[3] === 'General' && gr[5] === '(from flag F2, ' + TODAY + ')', J(gr));
+  check('flag F12 isn’t mistaken for F1', c.ftIdeaCategory_ && (function() { const d = ctx([flagRow({ id: 'F12', flag: 'Another' })], [], [['IDEA-1', '', 'x', 'General', '', '(from flag F1, 2027-03-01)', 'New']]); return d.webFlagToIdea_({ id: 'F12' }).created === true; })());
+  check('an unknown flag is refused', c.webFlagToIdea_({ id: 'F9' }).ok === false);
+  check('the areas', c.ftIdeaCategory_('Finance') === 'Finance' && c.ftIdeaCategory_('Health') === 'Health' && c.ftIdeaCategory_('Career') === 'Career' && c.ftIdeaCategory_('Travel') === 'Travel' && c.ftIdeaCategory_('Home Front') === 'Home' && c.ftIdeaCategory_('') === 'General');
+  const a = c.webAddIdea_({ parameter: { idea: ' Plant tomatoes ', category: 'Home', tags: 'garden', notes: 'by May' } });
+  const ar = c._sheets.Ideas._all[c._sheets.Ideas._all.length - 1];
+  check('add_idea still writes the same row through the shared writer', a.ok && a.action === 'created' && ar[2] === 'Plant tomatoes' && ar[3] === 'Home' && ar[4] === 'garden' && ar[5] === 'by May' && ar[6] === 'New' && /^IDEA-20270310-0\d$/.test(a.id), J(ar));
+  check('the route', /case 'flag_to_idea':\s+return jsonOut_\(webFlagToIdea_\(e\.parameter\)\);/.test(WEB));
 }
 
 console.log('\nDone this week, Reopen, Delete');

@@ -48,7 +48,7 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
           : a === 'status' ? { ok: true, activeFlags: 4, features: {} } : a === 'vehicles' ? { ok: true, vehicles: [] }
           : a === 'flags_quiet' ? { ok: true, heldOn: '2027-03-09', held: [{ i: 0, flag: 'Confirm the Friendsgiving dish', why: 'Same topic as a flag you resolved 2027-03-06 · quiet until 2027-03-13: Friendsgiving Saturday' }], muted: [{ id: 'M1', key: 'aviation_gap', title: 'Aviation data gap', since: '2027-03-01', until: 'never', words: ['aviationstack'] }], quiet: [] }
           : a === 'flag_mute' ? { ok: true, id: p.id, action: 'muted' } : a === 'flag_raise_held' ? { ok: true, action: 'raised' } : a === 'flag_unmute' ? { ok: true, action: 'unmuted' }
-          : a === 'flag_to_task' ? { ok: true, id: 'TASK-3', created: true } : a === 'complete_task' ? { ok: true, id: p.id, action: 'completed', flag: 'resolved' }
+          : a === 'flag_to_task' ? { ok: true, id: 'TASK-3', created: true } : a === 'flag_to_idea' ? { ok: true, id: 'IDEA-20270310-01', created: true, resolved: true } : a === 'complete_task' ? { ok: true, id: p.id, action: 'completed', flag: 'resolved' }
           : { ok: true, rows: [], items: [], tasks: [], flags: [], summaries: [] };
         return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body), text: () => Promise.resolve(JSON.stringify(body)) });
       };
@@ -102,6 +102,14 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
     await page.click('.flag-card[data-flag="F2"] .btn-totask'); await wait(200);
     c = await calls();
     check(L + ': ＋ Task makes a task from the flag', c.some(x => x.action === 'flag_to_task' && x.id === 'F2'), JSON.stringify(c));
+    // 💡 Keep as idea: on flags that aren't automatic checks
+    await wait(1700); await clearCalls();
+    const ideaOn = await page.evaluate(() => ['F1', 'F2'].map(id => !!document.querySelector('.flag-card[data-flag="' + id + '"] .btn-toidea')));
+    check(L + ': 💡 Keep as idea on an open flag, not on an automatic check', JSON.stringify(ideaOn) === JSON.stringify([false, true]), JSON.stringify(ideaOn));
+    await page.click('.flag-card[data-flag="F2"] .btn-toidea'); await wait(250);
+    c = await calls();
+    check(L + ': …a tap keeps it in Ideas', c.some(x => x.action === 'flag_to_idea' && x.id === 'F2'), JSON.stringify(c));
+    check(L + ': …and says so', /Kept in Ideas · flag resolved/.test(await page.evaluate(() => document.body.innerText)));
     // #258: Don't raise this again, with a confirm
     await clearCalls();
     await page.click('.flag-card[data-flag="F2"] .btn-mute'); await wait(80);
