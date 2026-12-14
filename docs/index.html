@@ -2773,7 +2773,11 @@ function FlagCard({flag,onAction,busy,onGoto,onMakeTask,onKeepIdea,notesOn,today
   var due=flagDueChip_(flag.due,day),go=onGoto?flagGoto_(flag):null;
   // One item, one place: a flag about a Task handles that Task here (FlagsTasks.js links them); a gym check-in is answered here.
   var task=flag.task||null,gym=/^GYM-/.test(String(flag.key||''))&&!flag.resolved;
-  var main=gym?'gym':task&&!task.done?'task':task&&task.done?'done':go?'go':onMakeTask?'totask':'';
+  // A trip details flag is answered on the card (TripDetails.js, #280): the kind of trip, and one box per question.
+  var trip=!isDone&&flag.tripInfo||null;var[tKind,setTKind]=React.useState('');var[tAns,setTAns]=React.useState({});
+  var tFilled=!!tKind||Object.keys(tAns).some(function(k){return String(tAns[k]||'').trim();});
+  function tSave(){onAction('trip_details_save',flag.key,null,null,null,{kind:tKind,answers:JSON.stringify(tAns)});}
+  var main=trip?'trip':gym?'gym':task&&!task.done?'task':task&&task.done?'done':go?'go':onMakeTask?'totask':'';
   var canKeep=onKeepIdea&&!flag.auto&&!task;
   function snooze(c){setMenu(false);onAction('snooze',flag.id,null,c.until,c.label);}
   return h("div",{className:'flag-card '+uc+(isDone?' done':''),'data-flag':flag.id},
@@ -2791,8 +2795,18 @@ function FlagCard({flag,onAction,busy,onGoto,onMakeTask,onKeepIdea,notesOn,today
     flag.auto&&flag.clears&&!flag.resolved&&h("div",{className:"flag-clears",style:{fontSize:12,color:'#8a96b8',marginTop:4}},flag.clears+' Resolve it to keep it quiet until then.'),
     !isDone&&task&&h("div",{className:"flag-task",style:{marginTop:8,display:'flex',gap:8,alignItems:'baseline',flexWrap:'wrap',fontSize:13,color:task.done?'#69f0ae':'#c9d3ee',background:'#0a1220',border:'1px solid #1e2a44',borderRadius:8,padding:'7px 10px'}},
       task.done?h("span",null,"✓ The task is done: ",h("b",null,task.title)):h(React.Fragment,null,h("span",{style:{fontWeight:600}},"✅ Task"),h("span",{style:{flex:'1 1 200px',minWidth:0}},task.title),task.due&&h("span",{style:{color:'#8a96b8',whiteSpace:'nowrap'}},'due '+ftNice_(task.due)))),
+    trip&&h("div",{className:"flag-trip",style:{marginTop:8,display:'grid',gap:8,background:'#0a1220',border:'1px solid #1e2a44',borderRadius:10,padding:10}},
+      trip.kinds&&h("div",null,h("div",{style:{fontSize:12.5,fontWeight:600,color:'#c9d3ee',marginBottom:6}},"What kind of trip is it?"),
+        h("div",{role:"group","aria-label":"Kind of trip",style:{display:'flex',flexWrap:'wrap',gap:6}},trip.kinds.map(function(k){var on=tKind===k;
+          return h("button",{key:k,type:"button",className:"trip-kind","aria-pressed":on,style:Object.assign({},on?FT_BTN_SOLID:FT_BTN,{borderRadius:999}),onClick:function(){setTKind(on?'':k);}},k);}))),
+      trip.qs.map(function(x){return h("label",{key:x.id,style:{display:'grid',gap:4,fontSize:12.5,fontWeight:600,color:'#c9d3ee'}},x.q,
+        h("textarea",{className:"trip-answer",rows:2,maxLength:400,value:tAns[x.id]||'','data-q':x.id,style:{font:'inherit',fontSize:14,fontWeight:400,background:'#0f1a2e',color:'#e8ecf8',border:'1px solid #2a3a60',borderRadius:8,padding:8,resize:'vertical'},
+          onChange:function(ev){var v=ev.target.value;setTAns(function(p){var n=Object.assign({},p);n[x.id]=v;return n;});}}));}),
+      h("div",{style:{fontSize:12,color:'#8a96b8'}},"Added to the end of the trip’s notes with today’s date. Nothing you wrote is replaced.")),
     !isDone&&h("div",{className:"flag-actions",style:{flexWrap:'wrap'}},
-      h("button",{className:"btn btn-resolve",disabled:busy,onClick:function(){onAction('resolve',flag.id);}},"✅ Resolve"),
+      main==='trip'&&h("button",{className:"btn btn-trip-save",style:FT_BTN_SOLID,disabled:busy||!tFilled,onClick:tSave},"Save to the trip"),
+      main==='trip'&&h("button",{className:"btn btn-trip-skip",style:FT_BTN,disabled:busy,onClick:function(){onAction('trip_details_save',flag.key,null,null,null,{skip:'1'});}},"Not needed"),
+      main!=='trip'&&h("button",{className:"btn btn-resolve",disabled:busy,onClick:function(){onAction('resolve',flag.id);}},"✅ Resolve"),
       main!=='done'&&main!=='gym'&&h("button",{className:"btn btn-snooze",disabled:busy,'aria-expanded':menu,onClick:function(){setMenu(!menu);}},"💤 Snooze ▾"),
       main==='gym'&&h("button",{className:"btn btn-gym-went",style:FT_BTN_SOLID,disabled:busy,onClick:function(){onAction('gym_attend',flag.key);}},"✓ Went"),
       main==='gym'&&h("button",{className:"btn btn-gym-skip",style:FT_BTN,disabled:busy,onClick:function(){onAction('gym_skip',flag.key);}},"Skipped"),
@@ -21554,9 +21568,9 @@ const order={High:0,Medium:1,Low:2};const sorted=(f.flags||[]).sort((a,b)=>(orde
 useEffect(()=>{if(apiUrl&&apiToken)loadAll(apiUrl,apiToken,filterActive);},[apiUrl,apiToken,filterActive,loadAll]);// Pre-load lazy tab data so the Home tab has something to show
 useEffect(()=>{if(apiUrl&&apiToken){loadGoogleTasks(apiUrl,apiToken);loadProjects(apiUrl,apiToken);loadGoals(apiUrl,apiToken);loadShopping(apiUrl,apiToken);loadPTO(apiUrl,apiToken);loadPacingStatus(apiUrl,apiToken);loadMailCounter();// Issue #175 — always load for Home tab bento card
 }},[apiUrl,apiToken]);// eslint-disable-line react-hooks/exhaustive-deps
-function showToast(msg,isError){setToast({msg,isError:!!isError});if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(null),3000);}async function handleAction(action,id,days,until,untilLabel){setBusy(true);setError(null);// Optimistic UI update — show result immediately so the user
+function showToast(msg,isError){setToast({msg,isError:!!isError});if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(null),3000);}async function handleAction(action,id,days,until,untilLabel,extra){setBusy(true);setError(null);// Optimistic UI update — show result immediately so the user
 // sees the badge change before loadAll re-filters the list
-setFlags(prev=>prev.map(f=>{if(f.id!==id)return f;if(action==='acknowledge')return{...f,acknowledged:true};if(action==='resolve'||action==='flag_mute')return{...f,resolved:true};if(action==='snooze')return{...f,snoozedUntil:until||'soon'};return f;}));try{const params={id};if(days!=null)params.days=days;if(until)params.until=until;const res=await apiAction(apiUrl,apiToken,action,params);if(res&&res.ok===false)throw new Error(res.error||'refused');const labels={acknowledge:'✓ Flag acknowledged',resolve:res&&res.quietUntil?'✓ Resolved · VERA stays quiet about it until '+ftNice_(res.quietUntil):'✓ Flag resolved',flag_mute:'🔕 Muted · VERA won’t raise this topic again',onhand_used:'✓ Marked used',complete_task:res&&res.flag==='resolved'?'✓ Task done · flag resolved':'✓ Task done',gym_attend:'💪 Logged: you went',gym_skip:'Logged: skipped',snooze:until?'💤 Snoozed until '+(untilLabel&&untilLabel!==ftNice_(until)?untilLabel.toLowerCase()+', '+ftNice_(until):ftNice_(until)):'💤 Flag snoozed for '+(days||2)+'d'};showToast(labels[action]||'✓ Done');// Short delay lets the user see the state change badge before
+setFlags(prev=>prev.map(f=>{if(f.id!==id)return f;if(action==='acknowledge')return{...f,acknowledged:true};if(action==='resolve'||action==='flag_mute')return{...f,resolved:true};if(action==='snooze')return{...f,snoozedUntil:until||'soon'};return f;}));try{const params=Object.assign({id},extra||{});if(days!=null)params.days=days;if(until)params.until=until;const res=await apiAction(apiUrl,apiToken,action,params);if(res&&res.ok===false)throw new Error(res.error||'refused');const labels={acknowledge:'✓ Flag acknowledged',resolve:res&&res.quietUntil?'✓ Resolved · VERA stays quiet about it until '+ftNice_(res.quietUntil):'✓ Flag resolved',flag_mute:'🔕 Muted · VERA won’t raise this topic again',onhand_used:'✓ Marked used',complete_task:res&&res.flag==='resolved'?'✓ Task done · flag resolved':'✓ Task done',gym_attend:'💪 Logged: you went',trip_details_save:extra&&extra.skip?'Marked not needed · flag resolved':res&&res.left?'✓ Saved to the trip':'✓ Saved to the trip · flag resolved',gym_skip:'Logged: skipped',snooze:until?'💤 Snoozed until '+(untilLabel&&untilLabel!==ftNice_(until)?untilLabel.toLowerCase()+', '+ftNice_(until):ftNice_(until)):'💤 Flag snoozed for '+(days||2)+'d'};showToast(labels[action]||'✓ Done');// Short delay lets the user see the state change badge before
 // loadAll re-fetches and filters the flag out of the active view
 setTimeout(()=>{loadAll(apiUrl,apiToken,filterActive);setQuietTick(n=>n+1);},1500);}catch(err){setError('Action failed: '+err.message);// Revert optimistic update by re-fetching real state
 await loadAll(apiUrl,apiToken,filterActive);}setBusy(false);}// Checking a task off waits 5 seconds before it's written, so Undo has nothing to reverse.

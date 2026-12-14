@@ -123,6 +123,7 @@ function doGet(e) {
       case 'flag_unmute':     return jsonOut_(webFlagUnmute_(id));
       case 'flag_raise_held': return jsonOut_(webFlagRaiseHeld_(e.parameter.i));
       case 'onhand_used':     return jsonOut_(webOnHandSet_({ parameter: { id: id, status: 'used' } }));   // a Used it on a Use soon flag
+      case 'trip_details_save': return jsonOut_(webTripDetailsSave_(e.parameter));   // TripDetails.js (#280): answered on the flag
       case 'complete_task':         return jsonOut_(webCompleteTask_(id));
       case 'add_task':              return jsonOut_(webAddTask_(e));
       case 'update_task':           return jsonOut_(webUpdateTask_(e));
@@ -1180,6 +1181,11 @@ function webGetFlags_(e) {
       if (tIdx.length) flags.forEach(function(f) { var t = ftLinkTask_(f, tIdx, tToday); if (t) f.task = t; });
     }
   } catch (ftErr) { Logger.log('webGetFlags_: tasks (non-fatal) — ' + ftErr.message); }
+
+  // A trip details flag carries its questions, answered on the card (TripDetails.js, #280).
+  try {
+    if (typeof tdFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('TRIPINFO|') === 0 && !f.resolved) { var ti = tdFlagInfo_(f.key); if (ti) f.tripInfo = ti; } });
+  } catch (tdErr) { Logger.log('webGetFlags_: trip details (non-fatal) — ' + tdErr.message); }
 
   // A combined "Use soon" flag carries its foods, for a Used it button each (OnHand.js).
   try {
