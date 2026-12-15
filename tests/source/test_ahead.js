@@ -186,5 +186,27 @@ console.log('\nWILLA’s tight months');
   check('the page shows why and links to it', /d\.why&&h\('div',\{className:'ah-why'/.test(APP) && /className:'ah-open',href:d\.url/.test(APP));
 }
 
+console.log('\nContracts by kind: a policy, a lease, the notice period');
+{
+  c.S4 = { contracts: [
+    { id: 'p1', name: 'Invented jewelry cover', kind: 'Insurance', endDate: '2027-01-20', noticeDays: 30, noticeSet: false, status: 'Active' },
+    { id: 'l1', name: 'Invented flat lease', kind: 'Housing', endDate: '2027-01-25', noticeDays: 30, noticeSet: false, status: 'Active' },
+    { id: 'p2', name: 'Invented pet cover', kind: 'Insurance', endDate: '2027-01-10', noticeDays: 0, noticeSet: true, status: 'Active' },
+    { id: 'o1', name: 'Invented gym', kind: 'Other', endDate: '2027-03-01', noticeDays: 60, noticeSet: true, status: 'Active' }] };
+  const d = vm.runInContext('ahCandidates_(S4, "' + TODAY + '")', c), by = id => d.find(x => x.key.indexOf('contract|' + id + '|') === 0) || {};
+  const p = by('p1'), l = by('l1');
+  check('a policy: due 30 days before it ends; keep it or cancel; check the price and autopay', p.deadline === '2026-12-21' && p.title === 'Invented jewelry cover renews Jan 20: keep it or cancel?'
+    && J(p.options) === J(['Keep it', 'Cancel it', 'Not sure yet']) && p.why === 'Notice: 30 days before it ends (the policy default). Check the renewal price, and that autopay stays set on the right card.', J(p));
+  check('a lease: renew, go month-to-month, or give notice; notice in writing', l.deadline === '2026-12-26' && l.title === 'Invented flat lease ends Jan 25: renew, go month-to-month, or give notice?'
+    && J(l.options) === J(['Renew', 'Month-to-month', 'Give notice', 'Not sure yet']) && /\(the lease default\)\. Notice goes in writing\./.test(l.why), J(l));
+  check('a notice of 0 (cancel any time) is due on the end date, not 60 days before', by('p2').deadline === '2027-01-10' && by('p2').why === 'No notice needed: decide by the day it ends. Check the renewal price, and that autopay stays set on the right card.', J(by('p2')));
+  check('its own period says nothing about a default', by('o1').deadline === '2026-12-31' && by('o1').why === 'Notice: 60 days before it ends.' && by('o1').title === 'Invented gym: renew or give notice');
+  c.X4 = d;
+  const step = (id, choice) => vm.runInContext('ahNextStep_(X4.filter(function(x) { return x.key.indexOf("contract|' + id + '|") === 0; })[0], ' + J(choice) + ', "' + TODAY + '")', c);
+  check('next steps: keep a policy → check its renewal price and autopay; cancel → cancel before it renews', J(step('p1', 'Keep it')) === J({ title: 'Check Invented jewelry cover’s renewal: the new price, and autopay still on the right card', due: '2026-12-21' })
+    && step('p1', 'Cancel it').title === 'Cancel Invented jewelry cover before it renews');
+  check('…a lease: month-to-month → tell the landlord in writing; give notice → send it', step('l1', 'Month-to-month').title === 'Tell the landlord in writing: month-to-month after Invented flat lease ends' && step('l1', 'Give notice').title === 'Send notice: Invented flat lease');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

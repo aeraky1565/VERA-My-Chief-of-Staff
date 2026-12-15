@@ -9591,7 +9591,7 @@ function webAddContract_(e) {
     (p.startDate    || ''),
     (p.endDate      || ''),
     (p.autoRenews   || 'Unknown'),
-    ctWarnDays_(p.noticeDays),   // Contracts.js: warn me N days ahead, 60 by default
+    ctNoticeCell_(p.noticeDays),   // Contracts.js: its own notice period, or blank for its kind's default
     p.monthlyCost !== '' && p.monthlyCost !== undefined ? Number(p.monthlyCost) : '',
     (p.status       || 'Active'),
     (p.docLink      || ''),
@@ -9618,7 +9618,7 @@ function webUpdateContract_(e) {
         'Start Date':         p.startDate,
         'End Date':           p.endDate,
         'Auto-Renews':        p.autoRenews,
-        'Notice Period Days': p.noticeDays !== undefined ? ctWarnDays_(p.noticeDays) : undefined,
+        'Notice Period Days': p.noticeDays !== undefined ? ctNoticeCell_(p.noticeDays) : undefined,
         'Monthly Cost':       p.monthlyCost !== undefined ? (p.monthlyCost !== '' ? Number(p.monthlyCost) : '') : undefined,
         'Status':             p.status,
         'Document Link':      p.docLink,

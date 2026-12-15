@@ -1,7 +1,7 @@
 // ============================================================
 // VERA — Contracts.js
-// Finances › Contracts: each contract's "warn me N days ahead" is the Notice Period Days column,
-// 60 by default (a blank or unreadable cell reads as 60; contracts that already say 30 keep 30).
+// Finances › Contracts: each contract's notice period is the Notice Period Days column (blank: its
+// kind's default, below). The old "warn me N days ahead" reading (ctWarnDays_, 60 when blank) stays for callers that need it.
 // Shop around makes a Task "Get quotes for …", due a week before the contract ends (today when
 // that has passed); one open Task per contract, tagged in its notes.
 // ============================================================
@@ -9,10 +9,44 @@
 var CT_WARN_DEFAULT_ = 60;
 var CT_TASK_TAG_ = 'VERA contract shop:';
 
+// The notice period: how many days before the end date the decision is due. Set per contract in
+// Notice Period Days; blank uses its kind's default. Config contract_notice_default:<Insurance|
+// Housing|Other> overrides one.
+//   Insurance (a policy): 30 days — decide to keep or cancel, and check the renewal price and that
+//                         autopay stays set.
+//   Housing (a lease):    60 days — the lease's notice for renewal or termination.
+//   Anything else:        60 days.
+var CT_NOTICE_DEFAULTS_ = { Insurance: 30, Housing: 60, Other: 60 };
+
 /** Pure: a contract's warning window in days (1–365), 60 when blank or unreadable. */
 function ctWarnDays_(v) {
   var n = parseInt(v, 10);
   return n >= 1 && n <= 365 ? n : CT_WARN_DEFAULT_;
+}
+
+/** Pure: a Notice Period Days cell as it's kept: a whole number 0–365, or '' (use the default). */
+function ctNoticeCell_(v) {
+  var s = String(v == null ? '' : v).trim(), n = parseInt(s, 10);
+  return s !== '' && n >= 0 && n <= 365 ? n : '';
+}
+
+/** Pure: what kind of contract it is, for its default: Insurance, Housing or Other. */
+function ctKind_(category, name) {
+  var c = String(category || '').trim(), n = String(name || '');
+  if (/^insurance$/i.test(c) || (!c && /insurance|policy/i.test(n))) return 'Insurance';
+  if (/^housing$/i.test(c) || (!c && /\blease\b|rental agreement/i.test(n))) return 'Housing';
+  return 'Other';
+}
+
+/**
+ * Pure: a contract's notice period. cell: Notice Period Days; cfg: Config values.
+ * → {days, set (true when the contract has its own), kind, default}
+ */
+function ctNotice_(cell, category, name, cfg) {
+  var kind = ctKind_(category, name), own = ctNoticeCell_(cell);
+  var c = parseInt((cfg || {})['contract_notice_default:' + kind], 10);
+  var def = c >= 0 && c <= 365 ? c : CT_NOTICE_DEFAULTS_[kind];
+  return { days: own === '' ? def : own, set: own !== '', kind: kind, 'default': def };
 }
 
 /** Pure: when the Shop around Task is due: a week before the end date, never before today. */

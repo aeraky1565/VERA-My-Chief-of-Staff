@@ -2492,6 +2492,7 @@ function checkContracts_() {
   var today   = new Date(); today.setHours(0, 0, 0, 0);
   var data    = sheet.getRange(2, 1, sheet.getLastRow() - 1, CONTRACT_HEADERS.length).getValues();
   var flagsGenerated = 0;
+  var ctCfg = {}; try { ctCfg = getConfigValues() || {}; } catch (e) {}
 
   data.forEach(function(row) {
     var id            = String(row[0]).trim();
@@ -2500,7 +2501,7 @@ function checkContracts_() {
     var counterparty  = String(row[3]).trim();
     var endDateRaw    = row[5];
     var autoRenews    = String(row[6]).trim();
-    var noticeDays    = ctWarnDays_(row[7]);   // Contracts.js: warn me N days ahead, 60 by default
+    var noticeDays    = ctNotice_(row[7], row[2], row[1], ctCfg).days;   // Contracts.js: its own, else its kind's default
     var status        = String(row[9]).trim();
 
     if (!id || !name || status === 'Expired' || status === 'Terminated' || status === 'Renewed') return;
@@ -3549,12 +3550,13 @@ function getContracts_() {
   var tz    = Session.getScriptTimeZone();
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var data  = sheet.getRange(2, 1, sheet.getLastRow() - 1, CONTRACT_HEADERS.length).getValues();
+  var ctCfg = {}; try { ctCfg = getConfigValues() || {}; } catch (e) {}
 
   return data.map(function(row, i) {
     var endDateRaw = row[5];
     var endDate    = endDateRaw ? new Date(endDateRaw) : null;
     var daysUntil  = endDate ? Math.round((endDate - today) / 86400000) : null;
-    var noticeDays = ctWarnDays_(row[7]);   // Contracts.js: 60 by default
+    var notice     = ctNotice_(row[7], row[2], row[1], ctCfg), noticeDays = notice.days;   // Contracts.js: its own, else its kind's default
     var alertStatus;
     if (daysUntil === null) {
       alertStatus = 'OK';
@@ -3578,6 +3580,9 @@ function getContracts_() {
       endDate:      endDate ? Utilities.formatDate(endDate, tz, 'yyyy-MM-dd') : '',
       autoRenews:   String(row[6]).trim(),
       noticeDays:   noticeDays,
+      noticeSet:    notice.set,
+      noticeDefault: notice['default'],
+      kind:         notice.kind,
       monthlyCost:  row[8] !== '' ? Number(row[8]) : null,
       status:       String(row[9]).trim() || 'Active',
       docLink:      String(row[10]).trim(),

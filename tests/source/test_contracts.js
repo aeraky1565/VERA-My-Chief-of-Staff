@@ -1,6 +1,7 @@
 // Finances › Contracts (Contracts.js, the contract routes, checkContracts_ / getContracts_, ContractsTab). Pins:
 //  - "warn me N days ahead" is Notice Period Days, 60 when blank or unreadable (30 stays 30);
-//    a new contract defaults to 60; the nightly check and the read use the same rule;
+//    the notice period: its own, else its kind's default (a policy 30, a lease 60 — its notice
+//    for renewal or termination — anything else 60; Config can override); blank keeps the default;
 //  - Shop around makes one Task "Get quotes for …", due a week before the end (never in the past);
 //  - Renewed / Cancel send the outcome in its own parameter (the route name already uses action);
 //  - the screen: counters, category chips, renewing soon first with the three actions, the warning
@@ -26,8 +27,17 @@ function sheetOf(rows) { return { rows, getLastRow: () => rows.length, appendRow
 console.log('\nthe warning window');
 const C = { String, Number, Math, JSON, Date, Object }; vm.createContext(C); vm.runInContext(CT, C);
 check('60 when blank or unreadable; a set number stays', C.ctWarnDays_('') === 60 && C.ctWarnDays_(null) === 60 && C.ctWarnDays_('x') === 60 && C.ctWarnDays_(0) === 60 && C.ctWarnDays_('30') === 30 && C.ctWarnDays_(45) === 45 && C.ctWarnDays_(999) === 60);
-check('the nightly check and the read both use it', /var noticeDays\s+= ctWarnDays_\(row\[7\]\);/.test(fnSrc(CODE, 'checkContracts_')) && /var noticeDays = ctWarnDays_\(row\[7\]\);/.test(fnSrc(CODE, 'getContracts_')));
-check('a new contract and an update both use it', /ctWarnDays_\(p\.noticeDays\),/.test(fnSrc(WEB, 'webAddContract_')) && /'Notice Period Days': p\.noticeDays !== undefined \? ctWarnDays_\(p\.noticeDays\)/.test(fnSrc(WEB, 'webUpdateContract_')));
+check('the notice period: its own (0 allowed: cancel any time), else its kind’s default', J(C.ctNotice_('', 'Insurance', 'Jewelry cover', {})) === J({ days: 30, set: false, kind: 'Insurance', default: 30 })
+  && C.ctNotice_(45, 'Insurance', 'x', {}).days === 45 && C.ctNotice_('0', 'Insurance', 'x', {}).days === 0 && C.ctNotice_(0, 'Insurance', 'x', {}).set === true
+  && C.ctNotice_('', '', 'Invented Townhome Lease', {}).kind === 'Housing' && C.ctNotice_('', '', 'Invented Townhome Lease', {}).days === 60 && C.ctNotice_('', 'Services', 'Gym', { 'contract_notice_default:Other': '45' }).days === 45
+  && C.ctNotice_('', 'Services', 'Gym', {}).days === 60 && C.ctNotice_('', '', 'Renters Insurance', {}).kind === 'Insurance');
+check('Config can change a kind’s default', C.ctNotice_('', 'Insurance', 'x', { 'contract_notice_default:Insurance': '21' }).days === 21 && C.ctNotice_('', 'Housing', 'x', { 'contract_notice_default:Housing': 'x' }).days === 60);
+check('the card: its notice and where it comes from; “Use the default” sends blank', /'Notice: '\+ctWarn_\(c\)\+' days before it ends'\+\(ctNoticeFrom_\(c\)\?' \('\+ctNoticeFrom_\(c\)\+'\)':''\)/.test(APP) && /className:'btn ct-warn-default',disabled:busy,onClick:function\(\)\{setWarnEdit\(null\);run\(\{action:'update_contract',id:c\.id,noticeDays:''\}\);\}/.test(APP)
+  && /return c\.kind==='Insurance'\?'policy default':c\.kind==='Housing'\?'lease default':'default';/.test(APP));
+check('a cell is kept as a number or blank', C.ctNoticeCell_('') === '' && C.ctNoticeCell_('x') === '' && C.ctNoticeCell_('30') === 30 && C.ctNoticeCell_(0) === 0 && C.ctNoticeCell_(400) === '');
+check('the nightly check and the read both use it', /var noticeDays\s+= ctNotice_\(row\[7\], row\[2\], row\[1\], ctCfg\)\.days;/.test(fnSrc(CODE, 'checkContracts_')) && /var notice\s+= ctNotice_\(row\[7\], row\[2\], row\[1\], ctCfg\), noticeDays = notice\.days;/.test(fnSrc(CODE, 'getContracts_'))
+  && /noticeSet:\s+notice\.set,/.test(fnSrc(CODE, 'getContracts_')));
+check('a new contract and an update keep it as given (blank = the default)', /ctNoticeCell_\(p\.noticeDays\),/.test(fnSrc(WEB, 'webAddContract_')) && /'Notice Period Days': p\.noticeDays !== undefined \? ctNoticeCell_\(p\.noticeDays\)/.test(fnSrc(WEB, 'webUpdateContract_')));
 check('the Shop around due date: a week before the end, never in the past', C.ctShopDue_('2026-12-20', '2026-11-16') === '2026-12-13' && C.ctShopDue_('2026-11-20', '2026-11-16') === '2026-11-16' && C.ctShopDue_('2027-01-03', '2026-11-16') === '2026-12-27' && C.ctShopDue_('', '2026-11-16') === '2026-11-16');
 
 console.log('\nShop around → Task');
@@ -94,7 +104,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check('chips', J(await page.$$eval('#ct .ct-chip', ns => ns.map(n => n.textContent))) === J(['All', 'Housing', 'Insurance', 'Services']));
     check('renewing soon first, then the rest, ended folded', J(await page.$$eval('#ct .ct-card', ns => ns.map(n => n.dataset.contract))) === J(['d', 'a', 'c', 'b', 'f']));
     const a = await page.$eval('#ct .ct-card[data-contract="a"]', n => n.innerText);
-    check('a soon card: when, the line, the three actions, the window', /Renews in 23 d/.test(a) && /Insurance · \$148\/mo · auto-renews/.test(a) && /Shop around → Task/.test(a) && /Renewed/.test(a) && /Cancel/.test(a) && /Warn me 60 days ahead/.test(a), a);
+    check('a soon card: when, the line, the three actions, the window', /Renews in 23 d/.test(a) && /Insurance · \$148\/mo · auto-renews/.test(a) && /Shop around → Task/.test(a) && /Renewed/.test(a) && /Cancel/.test(a) && /Notice: 60 days before it ends ✎/.test(a), a);
     check('…a later one has no actions', !(await page.$('#ct .ct-card[data-contract="b"] .ct-shop')) && /Jun 2027/.test(await page.$eval('#ct .ct-card[data-contract="b"]', n => n.innerText)));
     await page.click('#ct .ct-card[data-contract="a"] .ct-shop'); await page.waitForTimeout(60);
     check('Shop around makes the Task and says so', J((await page.evaluate(() => window.__ev)).filter(p => p.action === 'contract_shop_around').pop()) === J({ action: 'contract_shop_around', id: 'a' }) && /Task added: Get quotes for Car insurance/.test(await page.$eval('#ct', n => n.innerText)));
@@ -109,7 +119,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.click('#ct .ct-chip >> text=All'); await page.click('#ct .ct-fold'); await page.waitForTimeout(40);
     check('ended unfold', !!(await page.$('#ct .ct-card.ended[data-contract="e"]')));
     await page.click('#ct .ct-add'); await page.waitForTimeout(40);
-    check('a new contract defaults to 60 days ahead', await page.evaluate(() => Array.from(document.querySelectorAll('.ct-modal label')).some(l => /Warn me \(days ahead\)/.test(l.textContent) && l.parentNode.querySelector('input').value === '60')));
+    check('a new contract’s notice starts blank (its kind’s default)', await page.evaluate(() => Array.from(document.querySelectorAll('.ct-modal label')).some(l => /Notice \(days before it ends; blank = default\)/.test(l.textContent) && l.parentNode.querySelector('input').value === '')));
     check('no sideways scroll, no page errors', !(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) && !errs.length, errs.join(' | '));
     await page.close();
   }

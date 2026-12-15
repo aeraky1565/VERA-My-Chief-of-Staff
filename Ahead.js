@@ -98,8 +98,16 @@ function ahCandidates_(src, todayIso) {
   var add = function(d) { if (d.deadline && d.deadline >= todayIso && d.deadline <= until) out.push(d); };
   (src.contracts || []).forEach(function(c) {
     if (!c.endDate || !/active/i.test(c.status || 'Active')) return;
-    add({ key: 'contract|' + c.id + '|' + c.endDate, kind: 'contract', title: c.name + ': renew or give notice',
-      deadline: ahAddDays_(c.endDate, -(Number(c.noticeDays) || 60)), options: ['Renew', 'Give notice', 'Not sure yet'], from: 'Contracts', tab: 'home_front' });
+    // Decide by the end date less its notice period (its own, else its kind's default: Contracts.js).
+    var nd = c.noticeDays === '' || c.noticeDays == null || isNaN(Number(c.noticeDays)) ? 60 : Number(c.noticeDays);
+    var kind = c.kind || (typeof ctKind_ === 'function' ? ctKind_(c.category, c.name) : 'Other'), ends = ahMonthDay_(c.endDate);
+    var why = nd ? 'Notice: ' + nd + ' days before it ends' + (c.noticeSet === false ? ' (the ' + (kind === 'Insurance' ? 'policy' : kind === 'Housing' ? 'lease' : 'usual') + ' default)' : '') + '.' : 'No notice needed: decide by the day it ends.';
+    var d = { key: 'contract|' + c.id + '|' + c.endDate, kind: 'contract', name: c.name, sort: kind, deadline: ahAddDays_(c.endDate, -nd), from: 'Contracts', tab: 'finances' };
+    if (kind === 'Insurance') add(Object.assign(d, { title: c.name + ' renews ' + ends + ': keep it or cancel?', options: ['Keep it', 'Cancel it', 'Not sure yet'],
+      why: why + ' Check the renewal price, and that autopay stays set on the right card.' }));
+    else if (kind === 'Housing') add(Object.assign(d, { title: c.name + ' ends ' + ends + ': renew, go month-to-month, or give notice?', options: ['Renew', 'Month-to-month', 'Give notice', 'Not sure yet'],
+      why: why + ' Notice goes in writing.' }));
+    else add(Object.assign(d, { title: c.name + ': renew or give notice', options: ['Renew', 'Give notice', 'Not sure yet'], why: why }));
   });
   (src.cds || []).forEach(function(c) {
     var d = ahIso_(c.matures);
@@ -150,12 +158,25 @@ function ahOpen_(cands, log, todayIso) {
     .map(function(d) { var n = ahDays_(todayIso, d.deadline); return Object.assign({}, d, { days: n }); });
 }
 
+/** Pure: a contract's next step, by its kind. */
+function ahContractStep_(d, c, due) {
+  var n = d.name || d.title.replace(/: renew or give notice$/, '');
+  if (d.sort === 'Insurance') return /cancel/i.test(c) ? { title: 'Cancel ' + n + ' before it renews', due: due }
+    : { title: 'Check ' + n + '’s renewal: the new price, and autopay still on the right card', due: due };
+  if (/month-to-month/i.test(c)) return { title: 'Tell the landlord in writing: month-to-month after ' + n + ' ends', due: due };
+  return { title: (/notice/i.test(c) ? 'Send notice: ' : 'Renew: ') + n, due: due };
+}
+function ahMonthDay_(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  return m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + (+m[3]) : '';
+}
+
 /** Pure: VERA's next step after a choice: a Task it can make. → {title, due} or null. */
 function ahNextStep_(d, choice, todayIso) {
   var due = d.deadline && d.deadline >= todayIso ? d.deadline : todayIso;
   var c = String(choice || '');
   if (/not sure|something else|wait/i.test(c)) return null;
-  if (d.kind === 'contract') return { title: (/notice/i.test(c) ? 'Send notice: ' : 'Renew: ') + d.title.replace(/: renew or give notice$/, ''), due: due };
+  if (d.kind === 'contract') return ahContractStep_(d, c, due);
   if (d.kind === 'cd') return { title: c + ': ' + d.title.replace(/ matures: .*$/, ''), due: due };
   if (d.kind === 'return') return /return/i.test(c) ? { title: d.title.replace(/^Keep or return /, 'Return '), due: due } : null;
   if (d.kind === 'fee') return /downgrade|cancel/i.test(c) ? { title: 'Call to downgrade or cancel ' + d.title.replace(/: keep it.*$/, ''), due: ahAddDays_(due, -3) < todayIso ? todayIso : ahAddDays_(due, -3) } : null;

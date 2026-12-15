@@ -15,7 +15,12 @@ const T = 'test_ahead.js', A = 'Ahead.js';
 const CONTROLS = [
   ["past deadlines are listed", A, "if (d.deadline && d.deadline >= todayIso && d.deadline <= until) out.push(d);", "if (d.deadline && d.deadline <= until) out.push(d);"],
   ["no 45-day limit", A, "if (d.deadline && d.deadline >= todayIso && d.deadline <= until) out.push(d);", "if (d.deadline && d.deadline >= todayIso) out.push(d);"],
-  ["the contract's notice days are ignored", A, "deadline: ahAddDays_(c.endDate, -(Number(c.noticeDays) || 60))", "deadline: c.endDate"],
+  ["the contract's notice days are ignored", A, "deadline: ahAddDays_(c.endDate, -nd)", "deadline: c.endDate"],
+  ["a 0-day notice reads as 60", A, "var nd = c.noticeDays === '' || c.noticeDays == null || isNaN(Number(c.noticeDays)) ? 60 : Number(c.noticeDays);", "var nd = Number(c.noticeDays) || 60;"],
+  ["a policy loses its wording", A, "if (kind === 'Insurance') add(", "if (false) add("],
+  ["a lease loses month-to-month", A, "options: ['Renew', 'Month-to-month', 'Give notice', 'Not sure yet']", "options: ['Renew', 'Give notice', 'Not sure yet']"],
+  ["keeping a policy makes no check", A, ": { title: 'Check ' + n + '’s renewal: the new price, and autopay still on the right card', due: due };", ": null;"],
+  ["the default isn't named", A, "(c.noticeSet === false ? ' (the '", "(false ? ' (the '"],
   ["ended contracts count", A, "if (!c.endDate || !/active/i.test(c.status || 'Active')) return;", "if (!c.endDate) return;"],
   ["any flag is a decision", A, "if (!/^(DECIDE|DECISION)[-_:]/i.test(k) && !aria) return;", ";"],
   ["decided ones stay listed", A, "if (r.choice) decided[r.key] = true;", "if (false) decided[r.key] = true;"],

@@ -155,7 +155,7 @@ function clSources_(todayIso) {
   try {
     getContracts_().forEach(function(c) {
       if (!c.endDate || !/active/i.test(c.status || 'Active')) return;
-      src.contract.push({ id: c.id, name: c.name, date: clAddDays_(c.endDate, -(Number(c.noticeDays) || 60)) });
+      src.contract.push({ id: c.id, name: c.name, date: clAddDays_(c.endDate, -(c.noticeDays === '' || c.noticeDays == null || isNaN(Number(c.noticeDays)) ? 60 : Number(c.noticeDays))) });
     });
   } catch (e) { Logger.log('clSources_ contracts: ' + e.message); }
   try {
