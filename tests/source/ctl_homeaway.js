@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
-const OUT = path.join(__dirname, 'ctl_ha');
+const OUT = path.join(__dirname, 'ctl_homeaway');
 const FILES = ['HomeAway.js', 'HomeUpkeep.js', 'Homes.js', 'HomeFront.js', 'Chores.js', 'TripIdeas.js', 'WebApp.js', 'docs/app.js', 'Co' + 'de.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
