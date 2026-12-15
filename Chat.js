@@ -2971,6 +2971,17 @@ function stripActions_(text) {
  * @param {string|null} imageMimeType - MIME type of image (e.g. 'image/jpeg', 'image/png')
  * @returns {{ ok: boolean, reply: string }}
  */
+/**
+ * May this chat write the owner's private Notes (#283)? Not from the lite dashboard's session, and
+ * not when the request was signed in as someone other than the owner. Slack and triggers have no
+ * signed-in person (_veraWho_ unset) and are the owner's own.
+ */
+function chatNoteAllowed_(sessionId) {
+  if (sessionId === 'victoria_dashboard') return false;
+  var who = typeof _veraWho_ !== 'undefined' ? _veraWho_ : null;
+  return !(who && !who.owner);
+}
+
 function processChat_(userMessage, sessionId, imageBase64, imageMimeType) {
   sessionId = sessionId || 'dashboard';
 
@@ -3011,6 +3022,8 @@ function processChat_(userMessage, sessionId, imageBase64, imageMimeType) {
   var noteMatch = trimmedMsg.match(/^(?:note(?:\s*:|:)|save\s+a\s+note[:\s]|remember\s+this[:\s]|log\s+this[:\s])\s*(.+)/i);
   if (noteMatch) {
     // A private note (#252): straight into the Notes Doc, never Memory, never read by the AI.
+    // Notes are the owner's (#283): the lite dashboard's Chat, or anyone else signed in, can't write them.
+    if (!chatNoteAllowed_(sessionId)) return { ok: true, reply: 'Notes are Ahmed’s private notes, so I didn’t save that.' };
     var noteParts = ntSplit_(noteMatch[1].trim());
     try {
       ntAdd_({ title: noteParts.title, content: noteParts.content });

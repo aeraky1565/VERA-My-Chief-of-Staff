@@ -76,6 +76,9 @@ function qcFile_(act) {
 
 /** POST life_quick_capture { text } */
 function webLifeQuickCapture_(body) {
+  // It can write the owner's private Notes (#283): owner only.
+  var denied = typeof peopleOwnerOnly_ === 'function' ? peopleOwnerOnly_() : null;
+  if (denied) return denied;
   var text = lfStr_(body && body.text, 600);
   if (!text) return { ok: false, error: 'Type something to file' };
   // A note is private (#252): one that says so ("note: …", or a #tag) is saved straight to
