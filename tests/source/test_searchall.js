@@ -55,7 +55,7 @@ const proj = run('veProjRows_(p)', { p: [{ projectName: 'Garage shelves', tasks:
 check('projects: the project, and its open steps under its name', proj.map(r => r.t + '|' + r.sub).join() === 'Garage shelves|project,Buy brackets|Garage shelves');
 
 console.log('\nwhere the box is wired');
-check('Home passes tasks, shopping, projects and trips into the search', /React\.createElement\(NotesHome,\{[^}]*tasks:tasks,shopping:shopping,projects:projects,trips:pto&&pto\.ahmedStats&&pto\.ahmedStats\.upcomingTravel\|\|\[\]\}\)/.test(APP));
+check('Home passes tasks, shopping, projects and trips into the search', /React\.createElement\(NotesHome,\{[^}]*tasks:tasks,shopping:shopping,projects:projects,trips:pto&&pto\.ahmedStats&&pto\.ahmedStats\.upcomingTravel\|\|\[\],lists:/.test(APP));
 check('with Notes off, the box still searches everything else (no Notes load)', /notesOn=p\.notesOn!==false/.test(APP) && /if\(!notesOn\|\|!p\.apiUrl/.test(APP));
 check('lite searches Shopping and Trips only, never Notes or Tasks', /veSearch_\(q, \{ shopping: veShopRows_\(shopping\), trips: veTripRows_\(trips\) \}\)/.test(LITE)
   && !/veraNotesLoad_|ntSearch_\(/.test(LITE.slice(LITE.indexOf('function LiteSearch'), LITE.indexOf('function OverviewLiteTab'))));

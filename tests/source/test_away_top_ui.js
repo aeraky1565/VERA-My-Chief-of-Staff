@@ -1,5 +1,5 @@
 // Away mode on Home: while on, the card is the first thing under the top bar, tinted yellow, and the
-// "Turn on Away mode" tile is gone; while off, only the tile shows. Turning on from the tile moves the
+// tile shows "Away until … · tap to end" (it asks first, #281); while off, only the tile shows. Turning on from the tile moves the
 // card to the top, and ending it brings the tile back, with no reload. The real AwayBanner from
 // docs/app.js runs in the page over a stand-in server. At 390 and 1280 px. Every value is invented.
 const fs = require('fs'), path = require('path');
@@ -61,7 +61,10 @@ ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(
       if (on) {
         check(L + ' on: the card is the first thing on Home', s.first === 'away-on-card', JSON.stringify(s));
         check(L + ' on: tinted yellow, with a gold border', s.bg === 'rgb(42, 34, 8)' && s.border === 'rgb(184, 145, 42)', s.bg + ' ' + s.border);
-        check(L + ' on: it says until when, and the tile is gone', /^Away mode on until /.test(s.title || '') && !s.tile, JSON.stringify(s));
+        check(L + ' on: it says until when; the tile stays and shows it (#281)', /^Away mode on until /.test(s.title || '') && s.inActs && /Away until .* · tap to end/.test(await page.textContent('.fh-acts .fh-away-tile')), JSON.stringify(s));
+        page.once('dialog', d => d.dismiss());
+        await page.click('.fh-acts .fh-away-tile'); await wait(150);
+        check(L + ' on: the tile asks before ending, and No keeps it on', !!(await page.$('.away-on-card')));
         const sub = await page.evaluate(() => document.querySelector('.away-on-card p').textContent);
         check(L + ' on: the trip and the day of the trip', /^Lisbon in Spring · day 3 of 9\. /.test(sub), sub);
         await page.click('text=End away mode'); await wait(200);
@@ -70,10 +73,12 @@ ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(
       } else {
         check(L + ' off: no card at the top, the tile is in the row', !s.card && s.inActs && s.first === 'fh-hello', JSON.stringify(s));
         await page.click('.fh-away-tile'); await wait(100);
+        await page.click('[role=dialog] button:has-text("Tomorrow")'); await wait(50);
+        check(L + ' off: Tonight and Tomorrow set the date in one tap', await page.inputValue('[role=dialog] input[type=date]') === await page.evaluate(() => iso(1)));
         await page.fill('input[type=date]', await page.evaluate(() => iso(5))); await page.fill('input[type=text]', 'Lisbon in Spring');
         await page.click('[role=dialog] button:has-text("Turn on")'); await wait(200);
         const t = await page.evaluate(() => { const h = document.querySelector('.fh-home'); return { first: h.firstElementChild.className, tile: !!document.querySelector('.fh-away-tile') }; });
-        check(L + ' turning on from the tile: the card moves to the top, the tile goes', t.first === 'away-on-card' && !t.tile, JSON.stringify(t));
+        check(L + ' turning on from the tile: the card moves to the top, the tile shows it’s on', t.first === 'away-on-card' && t.tile && !!(await page.$('.fh-acts .fh-away-on')), JSON.stringify(t));
         if (W === 390) await page.screenshot({ path: path.join(__dirname, 'zz_away_top.png') }).catch(() => {});
       }
       check(L + (on ? ' on' : ' off') + ': no errors, no sideways scroll', !errs.length && !s.wide, errs.join(' | '));

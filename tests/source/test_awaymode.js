@@ -294,7 +294,8 @@ console.log('\nThe dashboard');
   const home = fnSrc(APP, 'HomeTab');
   check('Home shows the Away banner (as a tile beside Log a grocery run while off)', /React\.createElement\(AwayBanner,\{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate,variant:'tile',slot:'tile'\}\)/.test(home) && /if\(!st\.on&&variant==='tile'\)return/.test(APP));
   check('…and, while on, as the first thing on Home, under the top bar', /React\.createElement\("div",\{className:"fh-home"\},React\.createElement\(AwayBanner,\{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate,slot:'top'\}\),/.test(home));
-  check('…the top one shows only while on, the tile only while off', /if\(slot==='top'&&!st\.on\)return null;if\(slot==='tile'&&st\.on\)return null;/.test(APP));
+  check('…the top one shows only while on; while on, the tile shows its state and ends it after asking (#281)', /if\(slot==='top'&&!st\.on\)return null;if\(slot==='tile'&&st\.on\)return React\.createElement\("button",\{type:'button',className:'fh-away-tile fh-away-on','data-on':'1',disabled:busy,onClick:\(\)=>\{if\(window\.confirm\('End away mode now\?'\)\)save\(false\);\}\}/.test(APP)
+    && /'Away until '\+awayNice_\(st\.until\)/.test(APP) && /\[\['Tonight',0\],\['Tomorrow',1\]\]\.map/.test(APP));
   check('…a change in one moves it to the other', /window\.dispatchEvent\(new CustomEvent\('vera-away-changed',\{detail:d\}\)\)/.test(APP) && /window\.addEventListener\('vera-away-changed',f\)/.test(APP));
   check('…tinted yellow while on', /className:'away-on-card',style:\{[^}]*background:'#2a2208',border:'1px solid #b8912a'/.test(APP) && /fontSize:15,color:'#f5c542'\}\},st\.until\?'Away mode on until '/.test(APP));
   check('…and the old Vacation Mode banner is gone', !/Vacation Mode/.test(home) && !/showVacation/.test(home) && /showPacing&&/.test(home));
