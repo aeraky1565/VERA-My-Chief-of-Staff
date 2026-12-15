@@ -196,25 +196,30 @@ function huSyncTasks_() {
       if (dueBy) { var pace = huCadence_(c.Cadence) || 'Annually', d = dueBy, n = 0; while (d <= when && n++ < 60) d = huAdd_(d, pace); c['Due By'] = d; ch.sheet.getRange(c._row, dueCol).setValue(d); }
     }
   });
-  // 2. Open Tasks: one per job, dated as the job says; strays go.
-  var have = {};
+  // 2. Open Tasks: one per job, dated as the job says (moved past a trip you're on, HomeAway.js); strays go.
+  var have = {}, win = typeof haWindowNow_ === 'function' ? haWindowNow_() : null;
   for (var i = rows.length - 1; i >= 0; i--) {
     var mm = huText_(rows[i][6]).match(/VERA home upkeep:([^|\s]+\|[^\s]+)/);
     if (!mm || huText_(rows[i][4]) !== 'Open') continue;
     var c2 = jobs[mm[1]];
     if (!c2 || have[mm[1]]) { tasks.deleteRow(i + 2); ended++; continue; }
     have[mm[1]] = true;
-    var st = huState_(c2, today), text = huTaskText_(c2);
-    if (hmYmd_(rows[i][3]) !== st.next) tasks.getRange(i + 2, 4).setValue(st.next);
+    var st = huState_(c2, today), text = huTaskText_(c2), notes = String(rows[i][6] || '');
+    var when = typeof haUpkeepDue_ === 'function' ? haUpkeepDue_(st.next, win, haMovedFrom_(notes), hmYmd_(rows[i][3])) : { due: st.next, from: '' };
+    if (hmYmd_(rows[i][3]) !== when.due) tasks.getRange(i + 2, 4).setValue(when.due);
+    if (typeof haNotesWithMove_ === 'function' && haNotesWithMove_(notes, when.from) !== notes) tasks.getRange(i + 2, 7).setValue(haNotesWithMove_(notes, when.from));
     if (huText_(rows[i][1]) !== text) tasks.getRange(i + 2, 2).setValue(text);
   }
   Object.keys(jobs).forEach(function(k) {
     if (have[k]) return;
     var c = jobs[k], st = huState_(c, today);
+    var when = typeof haUpkeepDue_ === 'function' ? haUpkeepDue_(st.next, win, '', '') : { due: st.next, from: '' };
+    var notes = HU_TAG_ + k + ' (from Household › Homes › Upkeep)';
+    if (when.from) notes = haNotesWithMove_(notes, when.from);
     veraLocked_(function() {
       var id = taskNextId_(tasks, today.replace(/-/g, ''));
-      tasks.getRange(tasks.getLastRow() + 1, 1, 1, TASK_HEADERS.length).setValues([[id, huTaskText_(c), today, st.next, 'Open', '',
-        HU_TAG_ + k + ' (from Household › Homes › Upkeep)', '', '']]);
+      tasks.getRange(tasks.getLastRow() + 1, 1, 1, TASK_HEADERS.length).setValues([[id, huTaskText_(c), today, when.due, 'Open', '',
+        notes, '', '']]);
     });
     made++;
   });
@@ -441,6 +446,7 @@ function webHomeUpkeepTidy_(body) {
 /** Nightly: every home's upkeep Tasks in step (a Task ticked in the sheet logs its job). */
 function huNightly_() {
   var s = huSyncTasks_();
-  Logger.log('home upkeep: ' + s.logged + ' logged, ' + s.made + ' Task(s) made, ' + s.ended + ' removed');
+  try { s.trashMoved = typeof haTrashShift_ === 'function' ? haTrashShift_() : 0; } catch (e) { Logger.log('home upkeep: trash away shift — ' + e.message); }
+  Logger.log('home upkeep: ' + s.logged + ' logged, ' + s.made + ' Task(s) made, ' + s.ended + ' removed' + (s.trashMoved ? ', ' + s.trashMoved + ' trash night(s) moved past the trip' : ''));
   return s;
 }

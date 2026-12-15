@@ -1359,7 +1359,10 @@ function webGetTasks_() {
   } catch (e) { Logger.log('webGetTasks_: ' + e.message); }
   // A recurring task you do on your own schedule: the suggested change (Learning.js).
   try { if (typeof rlTaskHints_ === 'function') rlTaskHints_(tasks, rlTasks_(), ftToday_()); } catch (e) { Logger.log('webGetTasks_: hints (non-fatal) — ' + e.message); }
-  return { ok: true, count: tasks.length, tasks: tasks, doneThisWeek: doneThisWeek };
+  // Away: home chores fold into one paused line, out of the list and the counts (HomeAway.js).
+  let split = { tasks: tasks, paused: null };
+  try { if (typeof haSplitTasks_ === 'function') split = haSplitTasks_(tasks, haWindowNow_()); } catch (e) { Logger.log('webGetTasks_: away (non-fatal) — ' + e.message); }
+  return { ok: true, count: split.tasks.length, tasks: split.tasks, paused: split.paused, doneThisWeek: doneThisWeek };
 }
 
 // ---- Summaries -------------------------------------------------------------

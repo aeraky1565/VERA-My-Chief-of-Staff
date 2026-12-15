@@ -22,7 +22,7 @@ const CONTROLS = [
   ['only-in-some-months is ignored', srv(HU, "  next = huInSeason_(next, huMonths_(row.Months));\n", "")],
   ['a month adds 30 days', srv(HU, "return p[0] ? hmAddDays_(ymd, p[0]) : hfAddMonths_(ymd, p[1]);", "return hmAddDays_(ymd, p[0] || p[1] * 30);")],
   ['a stray open Task stays', srv(HU, "if (!c2 || have[mm[1]]) { tasks.deleteRow(i + 2); ended++; continue; }", "if (!c2 || have[mm[1]]) { continue; }")],
-  ['an open Task isn’t re-dated', srv(HU, "if (hmYmd_(rows[i][3]) !== st.next) tasks.getRange(i + 2, 4).setValue(st.next);", "")],
+  ['an open Task isn’t re-dated', srv(HU, "if (hmYmd_(rows[i][3]) !== when.due) tasks.getRange(i + 2, 4).setValue(when.due);", "")],
   ['a past home keeps its Tasks', srv(HU, "hmHomes_().forEach(function(h) { if (h.kind !== 'past') live[h.id] = h; });", "hmHomes_().forEach(function(h) { live[h.id] = h; });")],
   ['no “Ask the landlord:”', srv(HU, "return (hmYes_(c.Landlord) ? 'Ask the landlord: ' : '') + huText_(c.Chore);", "return huText_(c.Chore);")],
   ['✓ Done doesn’t tick the Task', srv(HU, "  huTickTask_(huText_(c.Home), id, today);\n", "")],

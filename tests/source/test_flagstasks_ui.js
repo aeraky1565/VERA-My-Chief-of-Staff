@@ -34,6 +34,7 @@ const TASKS = [
   { id: 'TASK-2', task: 'Pay the water bill', dueDate: TODAY, daysUntilDue: 0, status: 'Open', notes: '', flagId: 'F2', flag: { id: 'F2', flag: 'Water bill not marked paid', resolved: false, auto: false } },
 ];
 const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }];
+const PAUSED = { label: 'Invented lake trip', back: 'Jan 2', items: [{ id: 'TASK-7', task: 'Take Out Recycling', wasDue: '2026-12-15' }, { id: 'TASK-8', task: 'Water the plants', wasDue: '2026-12-20' }] };
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -42,14 +43,14 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
     console.log('\nfull dashboard ' + L);
     const page = await browser.newPage({ viewport: { width, height: 1000 } });
     const errs = []; page.on('pageerror', e => errs.push(e.message));
-    await page.addInitScript(({ FLAGS, TASKS, DONE }) => {
+    await page.addInitScript(({ FLAGS, TASKS, DONE, PAUSED }) => {
       try { localStorage.setItem('vera_url', 'https://vera.test/exec'); localStorage.setItem('vera_token', 't'); localStorage.removeItem('vera_flag_groups'); localStorage.removeItem('vera_vh_open'); } catch (e) {}
       window.__calls = [];
       window.fetch = function(url) {
         let p = {}; try { const u = new URL(url); u.searchParams.forEach((v, k) => { p[k] = v; }); } catch (e) {}
         window.__calls.push(p);
         const a = p.action;
-        const body = a === 'flags' ? { ok: true, flags: FLAGS } : a === 'tasks' ? { ok: true, tasks: TASKS, doneThisWeek: DONE }
+        const body = a === 'flags' ? { ok: true, flags: FLAGS } : a === 'tasks' ? { ok: true, tasks: TASKS, doneThisWeek: DONE, paused: PAUSED }
           : a === 'status' ? { ok: true, activeFlags: 4, features: {} } : a === 'vehicles' ? { ok: true, vehicles: [] }
           : a === 'flags_quiet' ? { ok: true, heldOn: '2027-03-09', held: [{ i: 0, flag: 'Confirm the Friendsgiving dish', why: 'Same topic as a flag you resolved 2027-03-06 · quiet until 2027-03-13: Friendsgiving Saturday' }], muted: [{ id: 'M1', key: 'aviation_gap', title: 'Aviation data gap', since: '2027-03-01', until: 'never', words: ['aviationstack'] }], quiet: [] }
           : a === 'flag_mute' ? { ok: true, id: p.id, action: 'muted' } : a === 'flag_raise_held' ? { ok: true, action: 'raised' } : a === 'flag_unmute' ? { ok: true, action: 'unmuted' }
@@ -57,7 +58,7 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
           : { ok: true, rows: [], items: [], tasks: [], flags: [], summaries: [] };
         return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body), text: () => Promise.resolve(JSON.stringify(body)) });
       };
-    }, { FLAGS, TASKS, DONE });
+    }, { FLAGS, TASKS, DONE, PAUSED });
     await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => Array.from(document.querySelectorAll('.tab-btn')).some(b => /Flags/.test(b.textContent)), null, { timeout: 15000 }).catch(() => {});
     const tab = label => page.evaluate(l => { const b = Array.from(document.querySelectorAll('.tab-btn')).find(n => n.textContent.indexOf(l) !== -1); if (b) b.click(); return !!b; }, label);
@@ -213,6 +214,13 @@ const DONE = [{ id: 'TASK-9', task: 'Renew library books', completed: add(-1) }]
     await page.click(firstQuick + ' button:first-child'); await wait(300);
     c = await calls();
     check(L + ': Tomorrow moves the due date', c.some(x => x.action === 'update_task' && x.dueDate === add(1) && !('task' in x)), JSON.stringify(c));
+    // Away: home chores fold into one paused line (HomeAway.js).
+    const ph = await page.$eval('.away-paused-head', n => n.textContent).catch(() => '');
+    check(L + ': away: one folded “⏸ Paused while you’re away” line with its count', /⏸ Paused while you’re away\s*2$/.test(ph) && !(await page.$('.away-paused-item')), ph);
+    await page.click('.away-paused-head'); await wait(100);
+    const pi = await page.$$eval('.away-paused-item', ns => ns.map(n => n.textContent));
+    const pl = await page.$eval('.away-paused-list', n => n.textContent).catch(() => '');
+    check(L + ': opened: each chore greyed with the date it was due, and when you’re back', pi.join('|') === 'Take Out Recyclingwas due Dec 15|Water the plantswas due Dec 20' && /Invented lake trip, back Jan 2\. They return the day after\./.test(pl), pi.join('|') + ' / ' + pl);
     check(L + ': no sideways scroll on Tasks', !(await sideways()));
     await clearCalls();
     // complete then undo

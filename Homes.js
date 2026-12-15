@@ -188,13 +188,19 @@ function hmPeopleLinks_() {
   return hmRows_(HM_PEOPLE_TAB_, HM_PEOPLE_HEADERS_).filter(function(r) { return hmText_(r[0]) && hmText_(r[1]); })
     .map(function(r) { return { home: hmText_(r[0]), personId: hmText_(r[1]), role: hmText_(r[2]) }; });
 }
+/**
+ * Pure: Skip while away is on unless turned Off. (Before it became the default, saving wrote "No"
+ * when the box was simply left alone, so "No" and blank count as on.)
+ */
+function hmSkipAway_(v) { return !/^off$/i.test(hmText_(v)); }
+
 /** → { home: { streams: [{stream, days}], binsOut, rule, holidays, skipAway } } */
 function hmTrash_() {
   var out = {};
   hmRows_(HM_TRASH_TAB_, HM_TRASH_HEADERS_).forEach(function(r) {
     var home = hmText_(r[0]); if (!home) return;
-    var t = out[home] = out[home] || { streams: [], binsOut: '', rule: 'none', holidays: [], skipAway: false };
-    if (hmText_(r[1]) === '*') { t.binsOut = hmText_(r[3]); t.rule = HM_RULES_.indexOf(hmText_(r[4])) === -1 ? 'none' : hmText_(r[4]); t.holidays = hmHolidayList_(r[5]); t.skipAway = hmYes_(r[6]); }
+    var t = out[home] = out[home] || { streams: [], binsOut: '', rule: 'none', holidays: [], skipAway: true };
+    if (hmText_(r[1]) === '*') { t.binsOut = hmText_(r[3]); t.rule = HM_RULES_.indexOf(hmText_(r[4])) === -1 ? 'none' : hmText_(r[4]); t.holidays = hmHolidayList_(r[5]); t.skipAway = hmSkipAway_(r[6]); }
     else if (hmText_(r[1])) t.streams.push({ stream: hmText_(r[1]), days: hmDays_(r[2]) });
   });
   return out;
@@ -243,7 +249,7 @@ function webGetHomes_() {
   var homes = hmHomes_(), links = hmPeopleLinks_(), contracts = hmContracts_(), trash = hmTrash_(), rows = hmTaskRows_(), book = hmPeopleBook_(), today = hmToday_();
   var chores = []; try { chores = typeof huReadChores_ === 'function' ? huReadChores_(getSpreadsheet().getSheetByName(TABS.CHORES)) : []; } catch (e) {}
   var out = homes.map(function(h) {
-    var t = trash[h.id] || { streams: [], binsOut: '', rule: 'none', holidays: [], skipAway: false }, nights = hmTrashNights_(h.id, t.streams);
+    var t = trash[h.id] || { streams: [], binsOut: '', rule: 'none', holidays: [], skipAway: true }, nights = hmTrashNights_(h.id, t.streams);
     var linked = rows.filter(function(r) { return hmText_(r[6]).indexOf(HM_TRASH_TAG_ + h.id + '|') !== -1 && hmText_(r[4]) === 'Open'; })
       .map(function(r) { return { id: hmText_(r[0]), task: hmText_(r[1]), due: hmYmd_(r[3]), recurring: hmText_(r[5]) }; });
     return Object.assign({}, h, {
@@ -413,7 +419,7 @@ function webHomeTrashSave_(body) {
       sh.deleteRow(i);
     }
     var pad = function(row, key) { var x = extra[key] || []; for (var j = n; j < width; j++) row.push(x[j - n] == null ? '' : x[j - n]); return row; };
-    var rows = [pad([home, '*', '', binsOut, rule, hols.join(', '), String(b.skipAway) === 'true' || b.skipAway === true ? 'Yes' : 'No'], '*')];
+    var rows = [pad([home, '*', '', binsOut, rule, hols.join(', '), String(b.skipAway) === 'false' || b.skipAway === false ? 'Off' : 'Yes'], '*')];
     streams.forEach(function(s) { if (s.days.length) rows.push(pad([home, s.stream, s.days.map(function(d) { return HM_DAYS_[d]; }).join(', '), '', '', '', ''], s.stream)); });
     sh.getRange(sh.getLastRow() + 1, 1, rows.length, width).setNumberFormat('@').setValues(rows);
   });
@@ -430,7 +436,7 @@ function hmTrashSync_(home) {
   var t = hmTrash_()[home] || { streams: [] }, nights = hmTrashNights_(home, t.streams), sheet = getSpreadsheet().getSheetByName(TABS.TASKS);
   if (!sheet) return { made: 0, ended: 0 };
   var rows = hmTaskRows_(), today = hmToday_(), made = 0, ended = 0, away = { on: false };
-  try { away = awayStatus_(); } catch (e) {}
+  try { away = typeof haWindowNow_ === 'function' ? haTrashAway_(haWindowNow_()) : awayStatus_(); } catch (e) {}   // a trip you're on, else Away mode (HomeAway.js)
   var found = hmTrashFound_(home, nights, rows).map(function(f) { return f.night; });
   // Linked Tasks for nights the schedule no longer has.
   for (var i = rows.length - 1; i >= 0; i--) {
@@ -478,7 +484,7 @@ function hmTrashAdjust_(notes, nextIso) {
   var m = hmText_(notes).match(/VERA home trash:([^|\s]+)\|/);
   if (!m) return nextIso;
   var t = hmTrash_()[m[1]]; if (!t) return nextIso;
-  var away = { on: false }; try { away = awayStatus_(); } catch (e) {}
+  var away = { on: false }; try { away = typeof haWindowNow_ === 'function' ? haTrashAway_(haWindowNow_()) : awayStatus_(); } catch (e) {}
   return hmTrashNextDue_(nextIso, t.rule, t.holidays, away, t.skipAway);
 }
 
