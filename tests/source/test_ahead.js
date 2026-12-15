@@ -132,5 +132,59 @@ console.log('\nStep 3: the morning email’s share');
     && /meFlags\.clashes = meFlags\.clashes\.concat\(meAhead\.decisions\)/.test(CODE) && /priorities: meAhead\.priorities, glance: meAhead\.glance,/.test(CODE));
 }
 
+console.log('\nTESS deadlines (shared with the Slack follow-ups)');
+{
+  const NT = read('Notify.js');
+  const n = { String, Number, JSON, Math, Date, Array, Object, RegExp, Logger: { log: () => {} }, Session: { getScriptTimeZone: () => 'UTC' }, Utilities: { formatDate: () => '2026-12-14' } };
+  vm.createContext(n); vm.runInContext(NT + '\n' + AH, n);
+  const dl = (notes, cell) => n.tessDeadline_(notes, cell);
+  check('each way TESS writes a closing date', dl('Verified; deadline 2026-11-12; pay top') === '2026-11-12' && dl('req R-1, posted 2026-11-13, closes 2026-11-26)') === '2026-11-26'
+    && dl('posted ~2026-11-26, apply by 2027-01-27)') === '2027-01-27' && dl('evergreen, open through 2026-12-31)') === '2026-12-31'
+    && dl('evergreen through 2026-12-31') === '2026-12-31' && dl('applications through 2026-11-30, possibly extended') === '2026-11-30');
+  check('a posting or removal date isn’t a deadline', dl('posted 2026-11-10; Built In shows removed 2026-09-25') === '');
+  check('a Deadline column wins over the notes', dl('closes 2026-11-26', '2026-12-20') === '2026-12-20' && dl('closes 2026-11-26', '') === '2026-11-26');
+  const H = ['Date found', 'Company', 'Title', 'Tier', 'Score', 'Job link', 'Materials folder', 'Status', 'Notes'];
+  const row = (co, title, status, notes, link) => ['2026-12-01', co, title, '1', '88', link || '', '', status, notes];
+  n.R = [H, row('Invented Co', 'Director A', 'New', 'Remote; apply by 2027-01-10', 'https://jobs.example.test/a'), row('Invented Two', 'Director B', 'Saved', 'Hybrid; closes 2026-12-18'),
+         row('Invented Three', 'Director C', 'Passed', 'closes 2026-12-20'), row('Invented Four', 'Director D', 'New', 'no date here'), row('Invented Five', 'Director E', 'Applied', 'closes 2026-12-22')];
+  const jobs = vm.runInContext('ahTessJobs_(R)', n);
+  check('New and Saved jobs with a closing date; not Passed, Applied or undated', J(jobs.map(j => j.company)) === J(['Invented Co', 'Invented Two']), J(jobs));
+  n.S2 = { jobs: jobs };
+  const d = vm.runInContext('ahCandidates_(S2, "' + TODAY + '")', n);
+  check('a saved job: apply before it closes; a new match: apply or pass', d[0].title === 'Apply before it closes: Director B · Invented Two' && d[1].title === 'Apply or pass: Director A · Invented Co'
+    && d[0].deadline === '2026-12-18' && d[0].from === 'TESS' && J(d[0].options) === J(['Apply', 'Pass', 'Not sure yet']) && d[1].url === 'https://jobs.example.test/a');
+  n.X2 = d;
+  check('Apply → a Task 2 days before it closes; Pass → nothing (passing stays in TESS)', J(vm.runInContext('ahNextStep_(X2[1], "Apply", "' + TODAY + '")', n)) === J({ title: 'Apply: Director A · Invented Co', due: '2027-01-08' })
+    && vm.runInContext('ahNextStep_(X2[1], "Pass", "' + TODAY + '")', n) === null);
+  check('the hourly Slack follow-up reads the same wording', /var by = tessDeadline_\(col\(r, 'notes'\), col\(r, 'deadline'\) \|\| col\(r, 'closes'\)\);/.test(NT)
+    && n.actNowTessFollowPicks_([H, row('Invented Six', 'Director F', 'Saved', 'evergreen, open through 2026-12-16')], TODAY, [], { _: 1 }).picks.some(p => /Closes in 2 days/.test(p.kind)));
+}
+
+console.log('\nWILLA’s tight months');
+{
+  c.P = [{ item: 'Invented getaway', month: '2027-01', amount: 1200, category: 'Trip', canDefer: true },
+         { item: 'Invented tuition', month: '2027-01', amount: 6000, category: 'School', canDefer: false },
+         { item: 'Invented sofa', month: '2027-02', amount: 900, category: 'Home', canDefer: true },        // Feb: one item only
+         { item: 'Invented bonus', month: '2027-03', amount: -5000, category: 'Income', canDefer: false },
+         { item: 'Invented bikes', month: '2027-03', amount: 800, category: 'Fun', canDefer: true },        // Mar: more in than out
+         { item: 'Invented lamp', month: '2026-12', amount: 300, category: 'Home', canDefer: true },
+         { item: 'Invented rug', month: '2026-12', amount: 700, category: 'Home', canDefer: true }];        // Dec: tight, but already here
+  c.RS = [{ month: '2027-01', value: 2000 }];
+  c.CD = [{ name: 'Invented CD', matures: '2027-01-20', amount: 1000 }];
+  const t = vm.runInContext('ahTightMonths_(P, RS, CD)', c);
+  check('tight: 2+ items and more going out than in; RSUs, CDs and income count as in', J(Object.keys(t).sort()) === J(['2026-12', '2027-01']) && t['2027-01'].out === 2 && t['2027-01'].in === 2, J(Object.keys(t)));
+  check('it says why', t['2027-01'].why === 'Jan 2027 is tight: 2 going out ($7,200), 2 coming in ($3,000).', t['2027-01'].why);
+  c.S3 = { plans: c.P, rsus: c.RS, cds: [], willaUrl: 'https://docs.google.com/spreadsheets/d/invented/edit' };
+  const d = vm.runInContext('ahCandidates_(S3, "' + TODAY + '")', c).filter(x => x.kind === 'tight');
+  check('only a plan that can wait, in a tight month not yet started', J(d.map(x => x.item)) === J(['Invented getaway']), J(d.map(x => x.item)));
+  check('…due the 1st of that month, keep it or push it', d[0].deadline === '2027-01-01' && d[0].title === 'Invented getaway ($1,200) lands in a tight month: keep it in Jan 2027 or push it?'
+    && J(d[0].options) === J(['Keep it in Jan 2027', 'Push it later', 'Not sure yet']) && d[0].from === 'WILLA' && /^https:/.test(d[0].url));
+  c.X3 = d;
+  check('push → a Task to move it in WILLA; keep → nothing', J(vm.runInContext('ahNextStep_(X3[0], "Push it later", "' + TODAY + '")', c)) === J({ title: 'Move Invented getaway to a later month in WILLA', due: TODAY })
+    && vm.runInContext('ahNextStep_(X3[0], "Keep it in Jan 2027", "' + TODAY + '")', c) === null);
+  check('Ahead reads WILLA’s CDs, RSUs and Plan items, and TESS’s Tracker', /nwReadTabs_\(id, \['CDs', 'RSUs', 'Plan items'\]\)/.test(AH) && /src\.jobs = ahTessJobs_\(/.test(AH));
+  check('the page shows why and links to it', /d\.why&&h\('div',\{className:'ah-why'/.test(APP) && /className:'ah-open',href:d\.url/.test(APP));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

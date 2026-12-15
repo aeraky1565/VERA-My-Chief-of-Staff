@@ -18642,7 +18642,7 @@ function AheadView({apiUrl,apiToken,onGoto}){var h=React.createElement;
     return h('div',{key:d.key,className:'ah-dec','data-key':d.key,style:{borderTop:'1px solid #1e2a44',padding:'10px 0'}},
       h('div',{style:{display:'flex',gap:10,alignItems:'baseline',flexWrap:'wrap'}},
         h('div',{style:{minWidth:64,whiteSpace:'nowrap'}},h('div',{style:{fontSize:11,color:'#8a96b8'}},ahNice_(d.deadline).split(' ')[0]),h('div',{style:{fontWeight:700,color:'#c9d9ff'}},ahNice_(d.deadline).split(' ').slice(1).join(' '))),
-        h('div',{style:{flex:'1 1 220px',minWidth:0}},h('div',{style:{fontWeight:600,color:'#e8ecf8'}},d.title),h('div',{style:{fontSize:12,color:'#8a96b8'}},d.from+' · decide '+ahWhen_(d.days))),
+        h('div',{style:{flex:'1 1 220px',minWidth:0}},h('div',{style:{fontWeight:600,color:'#e8ecf8'}},d.title),h('div',{style:{fontSize:12,color:'#8a96b8'}},d.from+' · decide '+ahWhen_(d.days),/^https:\/\//.test(d.url||'')&&h('a',{className:'ah-open',href:d.url,target:'_blank',rel:'noopener noreferrer',style:{color:'#8fb4ff',marginLeft:6}},'Open ↗')),d.why&&h('div',{className:'ah-why',style:{fontSize:12,color:'#c9b98a',marginTop:2}},d.why)),
         h('button',{className:'btn ah-decide',style:FT_BTN,'aria-expanded':isOpen,onClick:function(){setOpen(isOpen?null:d.key);setNote('');}},isOpen?'Close':'Decide')),
       isOpen&&h('div',{className:'ah-options',style:{marginTop:8,display:'grid',gap:8}},
         h('div',{role:'group','aria-label':'Options',style:{display:'flex',gap:6,flexWrap:'wrap'}},d.options.map(function(o){return h('button',{key:o,className:'btn ah-opt',style:FT_BTN_SOLID,disabled:busy,onClick:function(){decide(d,o);}},o);}),

@@ -58,7 +58,7 @@ const CONTROLS = [
   ['WILLA forgets what can wait', nf("+ (wait ? ' ' + wait + ' can wait.' : '')", ''), SRV],
   ['HAILEY posts any home that went', nf('if (!under && !shown) return;', ''), SRV],
   ['HAILEY posts a home gone days ago', nf("if (String(col(r, 'notes')).indexOf('Gone ' + today) === -1) return;", ''), SRV],
-  ['TESS closing date on any status', nf("    if (low === 'saved') {\n      var m = String(col(r, 'notes'))", "    if (true) {\n      var m = String(col(r, 'notes'))"), SRV],
+  ['TESS closing date on any status', nf("    if (low === 'saved') {\n      var by = tessDeadline_(", "    if (true) {\n      var by = tessDeadline_("), SRV],
   ['TESS first run posts every status', nf("var out = [], next = { _: 1 }, firstRun = !seen || !seen._;", "var out = [], next = { _: 1 }, firstRun = false;"), SRV],
   ['TESS repeats an unchanged status', nf("&& seen[id] !== low) {", ') {'), SRV],
   ['TESS statuses are never remembered', nf("try { if (tId) veraStateSet_('ACTNOW', { ACTNOW_SEEN: JSON.stringify(seen) }); }", 'try { 0; }'), SRV],

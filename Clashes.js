@@ -14,7 +14,8 @@
 // moved, the bill paid, the trip changed) closes itself on the next run.
 //
 // Not a clash: a Victoria-only trip, one from the family calendar, a date before the trip.
-// Left for later (#269): planned purchases in WILLA's tight months; HOA deadlines.
+// WILLA's tight months and TESS job deadlines are Ahead decisions (Ahead.js). HOA deadlines are
+// left out: renting, the landlord deals with the HOA.
 
 var CL_FLAG_PREFIX_ = 'CLASH-';
 var CL_AHEAD_DAYS_ = 30;

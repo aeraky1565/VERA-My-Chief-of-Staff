@@ -6,8 +6,8 @@
 //   Week — decisions due this week, clashes this week (Clashes.js), promises still open
 //          (🤝 Tasks), 3 suggested priorities (Swap, Block on calendar) and the week at a glance.
 //   Decisions — every decision with a deadline, soonest first: a contract's decide-by date, a CD
-//          maturing, a return window closing, a card's annual fee, ARIA's "book now", and any
-//          flag keyed DECIDE-. One tap on an option (plus an optional note) logs it; "Ask me
+//          maturing, a return window closing, a card's annual fee, ARIA's "book now", a TESS job
+//          closing, a WILLA plan that lands in a tight month, and any flag keyed DECIDE-. One tap on an option (plus an optional note) logs it; "Ask me
 //          tomorrow" hides it for a day. After deciding, VERA offers its next step as a Task.
 //          The Log shows past decisions, with "Good call?" 👍/👎 once 30 days have passed.
 //
@@ -36,6 +36,57 @@ function ahIso_(v) {
 }
 function ahText_(s) { return String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[=+\-@]+\s*/, '').slice(0, 300); }
 
+// ---- TESS deadlines and WILLA's tight months ---------------------------------------------------
+// TESS: a New or Saved job with a closing date (tessDeadline_, Notify.js) is an "apply or pass".
+// WILLA: a month is tight when it has at least AH_TIGHT_MIN_ITEMS_ cash-flow items and more goes
+// out than comes in. Out: Plan items. In: RSUs paying out, CDs maturing, and any Plan item that is
+// income (a negative amount, or an Income category). A Plan item that can wait, in a tight month
+// that hasn't started yet, is a "keep it or push it" decision, due the 1st of that month.
+
+var AH_TIGHT_MIN_ITEMS_ = 2;
+
+function ahShortId_(k) { return typeof actNowShort_ === 'function' ? actNowShort_(k) : String(k || '').slice(0, 40); }
+function ahMoney_(n) { return '$' + Math.round(Math.abs(Number(n) || 0)).toLocaleString('en-US'); }
+function ahMonthName_(ym) {
+  var m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+  return m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + m[1] : String(ym || '');
+}
+function ahPlanIsIn_(p) { return (Number(p.amount) || 0) < 0 || /income|bonus|refund|payout/i.test(p.category || ''); }
+
+/** Pure: TESS's Tracker rows (with header) → New and Saved jobs that have a closing date. */
+function ahTessJobs_(rows) {
+  if (!rows || rows.length < 2 || typeof tessDeadline_ !== 'function') return [];
+  var c = actNowCols_(rows[0]), col = function(r, n) { var i = c[n]; return i === undefined ? '' : r[i]; };
+  return rows.slice(1).map(function(r) {
+    var status = String(col(r, 'status')).trim().toLowerCase();
+    if (status !== 'new' && status !== 'saved') return null;
+    var title = String(col(r, 'title')).trim(), co = String(col(r, 'company')).trim();
+    var deadline = tessDeadline_(col(r, 'notes'), col(r, 'deadline') || col(r, 'closes'));
+    if ((!title && !co) || !deadline) return null;
+    return { title: title, company: co, status: status, deadline: deadline, url: String(col(r, 'job link')).trim(), score: String(col(r, 'score') || '').trim() };
+  }).filter(Boolean);
+}
+
+/** Pure: WILLA's months → {'yyyy-MM': {in, out, inTotal, outTotal, why}} for the tight ones only. */
+function ahTightMonths_(plans, rsus, cds) {
+  var m = {}, at = function(ym) { return m[ym] = m[ym] || { in: 0, out: 0, inTotal: 0, outTotal: 0 }; };
+  (plans || []).forEach(function(p) {
+    if (!/^\d{4}-\d{2}$/.test(p.month || '')) return;
+    var x = at(p.month), a = Math.abs(Number(p.amount) || 0);
+    if (ahPlanIsIn_(p)) { x.in++; x.inTotal += a; } else { x.out++; x.outTotal += a; }
+  });
+  (rsus || []).forEach(function(r) { if (/^\d{4}-\d{2}$/.test(r.month || '')) { var x = at(r.month); x.in++; x.inTotal += Number(r.value) || 0; } });
+  (cds || []).forEach(function(c) { var ym = String(c.matures || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) { var x = at(ym); x.in++; x.inTotal += Number(c.amount) || 0; } });
+  var out = {};
+  Object.keys(m).forEach(function(ym) {
+    var x = m[ym];
+    if (x.in + x.out < AH_TIGHT_MIN_ITEMS_ || x.outTotal <= x.inTotal) return;
+    x.why = ahMonthName_(ym) + ' is tight: ' + x.out + ' going out (' + ahMoney_(x.outTotal) + '), ' + (x.in ? x.in + ' coming in (' + ahMoney_(x.inTotal) + ')' : 'nothing coming in') + '.';
+    out[ym] = x;
+  });
+  return out;
+}
+
 /**
  * Pure: the decisions from each source's items. src: {contracts:[{id,name,endDate,noticeDays,status}],
  * cds:[{name, matures}], returns:[{id, item, returnBy}], cards:[{id, name, fee, feeDate}],
@@ -63,6 +114,21 @@ function ahCandidates_(src, todayIso) {
   (src.cards || []).forEach(function(c) {
     add({ key: 'fee|' + (c.id || c.name) + '|' + c.feeDate, kind: 'fee', title: c.name + ': keep it for its ' + c.fee + ' annual fee?', deadline: c.feeDate,
       options: ['Keep it', 'Downgrade or cancel'], from: 'Cards', tab: 'finances' });
+  });
+  (src.jobs || []).forEach(function(j) {
+    var name = [j.title, j.company].filter(Boolean).join(' · ');
+    add({ key: 'job|' + ahShortId_(j.url || j.company + '|' + j.title) + '|' + j.deadline, kind: 'job',
+      title: (j.status === 'saved' ? 'Apply before it closes: ' : 'Apply or pass: ') + name, deadline: j.deadline,
+      why: 'TESS ' + (j.status === 'saved' ? 'job you saved' : 'match') + (j.score ? ', score ' + j.score : '') + '. Closes ' + j.deadline + '.',
+      options: ['Apply', 'Pass', 'Not sure yet'], from: 'TESS', tab: 'career', url: j.url || '' });
+  });
+  var tight = ahTightMonths_(src.plans, src.rsus, src.cds);
+  (src.plans || []).forEach(function(p) {
+    var t = tight[p.month];
+    if (!t || !p.canDefer || ahPlanIsIn_(p)) return;   // a month already started drops out with its past deadline
+    var mon = ahMonthName_(p.month);
+    add({ key: 'tight|' + p.item + '|' + p.month, kind: 'tight', title: p.item + (p.amount ? ' (' + ahMoney_(p.amount) + ')' : '') + ' lands in a tight month: keep it in ' + mon + ' or push it?',
+      deadline: p.month + '-01', why: t.why, item: p.item, options: ['Keep it in ' + mon, 'Push it later', 'Not sure yet'], from: 'WILLA', tab: 'finances', url: src.willaUrl || '' });
   });
   (src.flags || []).forEach(function(f) {
     var k = String(f.key || ''), aria = /^ARIA\|/.test(k) && /book/i.test(f.flag || '');
@@ -93,6 +159,8 @@ function ahNextStep_(d, choice, todayIso) {
   if (d.kind === 'cd') return { title: c + ': ' + d.title.replace(/ matures: .*$/, ''), due: due };
   if (d.kind === 'return') return /return/i.test(c) ? { title: d.title.replace(/^Keep or return /, 'Return '), due: due } : null;
   if (d.kind === 'fee') return /downgrade|cancel/i.test(c) ? { title: 'Call to downgrade or cancel ' + d.title.replace(/: keep it.*$/, ''), due: ahAddDays_(due, -3) < todayIso ? todayIso : ahAddDays_(due, -3) } : null;
+  if (d.kind === 'job') return /^apply$/i.test(c) ? { title: 'Apply: ' + d.title.replace(/^(Apply or pass|Apply before it closes): /, ''), due: ahAddDays_(due, -2) < todayIso ? todayIso : ahAddDays_(due, -2) } : null;
+  if (d.kind === 'tight') return /push/i.test(c) ? { title: 'Move ' + d.item + ' to a later month in WILLA', due: todayIso } : null;
   if (d.kind === 'book') return /book/i.test(c) ? { title: 'Book it: ' + d.title, due: todayIso } : null;
   return { title: 'Follow up: ' + d.title + ' (' + c + ')', due: due };
 }
@@ -197,12 +265,25 @@ function ahLog_() {
 
 /** Each source's items; each fails on its own. */
 function ahSources_(todayIso) {
-  var src = { contracts: [], cds: [], returns: [], cards: [], flags: [] };
+  var src = { contracts: [], cds: [], returns: [], cards: [], flags: [], jobs: [], plans: [], rsus: [], willaUrl: '' };
+  var cfg = {};
+  try { cfg = getConfigValues() || {}; } catch (e) {}
   try { src.contracts = getContracts_(); } catch (e) { Logger.log('ahSources_ contracts: ' + e.message); }
   try {
-    var id = String((getConfigValues() || {})['planner_sheet_id'] || '').trim();
-    if (id) { var c = nwParseCds_(nwReadTabs_(id, ['CDs'])['CDs']); if (c.status === 'ok') src.cds = c.items || []; }
-  } catch (e) { Logger.log('ahSources_ cds: ' + e.message); }
+    var id = typeof ariaSheetIdFrom_ === 'function' ? ariaSheetIdFrom_(cfg['planner_sheet_id']) : String(cfg['planner_sheet_id'] || '').trim();
+    if (id) {
+      var tabs = nwReadTabs_(id, ['CDs', 'RSUs', 'Plan items']), ok = function(r) { return r && r.status === 'ok' ? r.items || [] : []; };
+      src.cds = tabs['CDs'] ? ok(nwParseCds_(tabs['CDs'])) : [];
+      src.rsus = tabs['RSUs'] ? ok(nwParseRsus_(tabs['RSUs'])) : [];
+      src.plans = tabs['Plan items'] ? ok(nwParsePlans_(tabs['Plan items'])) : [];
+      src.willaUrl = 'https://docs.google.com/spreadsheets/d/' + id + '/edit';
+    }
+  } catch (e) { Logger.log('ahSources_ WILLA: ' + e.message); }
+  try {
+    var tId = typeof ariaSheetIdFrom_ === 'function' ? ariaSheetIdFrom_(cfg['career_' + 'alert_sheet_id']) : '';
+    var tr = tId ? SpreadsheetApp.openById(tId).getSheetByName('Tracker') : null;
+    if (tr && tr.getLastRow() >= 2) src.jobs = ahTessJobs_(tr.getRange(1, 1, Math.min(tr.getLastRow(), 600), tr.getLastColumn()).getValues());
+  } catch (e) { Logger.log('ahSources_ TESS: ' + e.message); }
   try { var p = webPlannedPurchases_(); src.returns = ((p && (p.purchases || p.items)) || []).filter(function(x) { return x.returnBy; }).map(function(x) { return { id: x.id, item: x.item, returnBy: x.returnBy }; }); } catch (e) { Logger.log('ahSources_ returns: ' + e.message); }
   try {
     var y = Number(todayIso.slice(0, 4)), mo = Number(todayIso.slice(5, 7));

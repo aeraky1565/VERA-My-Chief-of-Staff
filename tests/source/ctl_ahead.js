@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_ah');
-const FILES = ['Ahead.js', 'WebApp.js', 'docs/app.js', 'ChatNoAi.js', 'Chat.js', 'Reminders.js', 'MorningEmail.js', 'Co' + 'de.js'];
+const FILES = ['Notify.js', 'Ahead.js', 'WebApp.js', 'docs/app.js', 'ChatNoAi.js', 'Chat.js', 'Reminders.js', 'MorningEmail.js', 'Co' + 'de.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 const swap = (src, from, to) => {
@@ -41,6 +41,21 @@ const CONTROLS = [
   ["a DECIDE- flag is listed twice", A, "if (d.kind === 'flag' || d.days == null || d.days > 7) return;", "if (d.days == null || d.days > 7) return;"],
   ["priorities every day", A, "  if (monday && ahead.week) {", "  if (ahead.week) {"],
   ["the email drops the priorities", "MorningEmail.js", "var pri = monday ? (d.priorities || []).slice(0, 3) : []", "var pri = []"],
+  // TESS deadlines and WILLA's tight months
+  ["TESS's 'open through' isn't read", "Notify.js", "|open|evergreen)", "|evergreen)"],
+  ["a posting date reads as a deadline", "Notify.js", "(?:deadline|closes|", "(?:posted|deadline|closes|"],
+  ["the Deadline column is ignored", "Notify.js", "if (/^\\d{4}-\\d{2}-\\d{2}$/.test(c)) return c;", ";"],
+  ["the Slack follow-up keeps its old reader", "Notify.js", "var by = tessDeadline_(col(r, 'notes'), col(r, 'deadline') || col(r, 'closes'));", "var by = (String(col(r, 'notes')).match(/(?:deadline|closes|closing|apply by)\\s*:?\\s*(\\d{4}-\\d{2}-\\d{2})/i) || [])[1] || '';"],
+  ["passed jobs are asked", A, "if (status !== 'new' && status !== 'saved') return null;", "if (status === 'applied') return null;"],
+  ["Pass makes a Task", A, "return /^apply$/i.test(c) ? {", "return true ? {"],
+  ["one item makes a month tight", A, "if (x.in + x.out < AH_TIGHT_MIN_ITEMS_ || x.outTotal <= x.inTotal) return;", "if (x.outTotal <= x.inTotal) return;"],
+  ["money coming in is ignored", A, "if (x.in + x.out < AH_TIGHT_MIN_ITEMS_ || x.outTotal <= x.inTotal) return;", "if (x.in + x.out < AH_TIGHT_MIN_ITEMS_) return;"],
+  ["RSUs don't count as in", A, "(rsus || []).forEach(function(r) {", "[].forEach(function(r) {"],
+  ["income plan items count as out", A, "return (Number(p.amount) || 0) < 0 || /income|bonus|refund|payout/i.test(p.category || '');", "return false;"],
+  ["plans that can't wait are asked", A, "if (!t || !p.canDefer || ahPlanIsIn_(p)", "if (!t || ahPlanIsIn_(p)"],
+  ["a month already started is asked", A, "add({ key: 'tight|'", "out.push({ key: 'tight|'"],
+  ["Ahead doesn't read TESS", A, "src.jobs = ahTessJobs_(", "src.nojobs = ahTessJobs_("],
+  ["the page hides why", "docs/app.js", "d.why&&h('div',{className:'ah-why'", "false&&h('div',{className:'ah-why'"],
   ["morningNudge leaves Ahead out", "Co" + "de.js", "meFlags.clashes = meFlags.clashes.concat(meAhead.decisions)", "meFlags.clashes = meFlags.clashes"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
 

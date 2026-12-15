@@ -763,6 +763,18 @@ function actNowHaileyGonePicks_(rows, today, posted) {
 
 var TESS_QUIET_STATUSES_ = ['', 'new', 'saved', 'passed'];
 
+// How TESS writes a closing date in a job's notes: "deadline 2026-11-12", "closes 2026-11-26",
+// "apply by 2027-01-27", "open through 2026-12-31", "evergreen through …", "applications through …".
+var TESS_DEADLINE_RE_ = /(?:deadline|closes|closing(?: date)?|apply by|(?:applications?|accepting applications|open|evergreen)\s+(?:through|until))\s*(?:on|is|:)?\s*(\d{4}-\d{2}-\d{2})/i;
+
+/** Pure: a Tracker job's closing date: a Deadline (or Closes) column when TESS has one, else its notes. '' when none. */
+function tessDeadline_(notes, cell) {
+  var c = cell instanceof Date ? actNowIso_(cell) : String(cell == null ? '' : cell).trim().slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(c)) return c;
+  var m = String(notes || '').match(TESS_DEADLINE_RE_);
+  return m ? m[1] : '';
+}
+
 /** Pure: TESS follow-ups, and the statuses to remember. seen: {short job id: status}. → {picks, seen} */
 function actNowTessFollowPicks_(rows, today, posted, seen) {
   // Only Saved and later statuses are remembered (New and Passed are most of the Tracker), so the
@@ -778,10 +790,10 @@ function actNowTessFollowPicks_(rows, today, posted, seen) {
     var name = title + ' · ' + co;
     if (low && low !== 'passed' && low !== 'new') next[id] = low;
     if (low === 'saved') {
-      var m = String(col(r, 'notes')).match(/(?:deadline|closes|closing|apply by)\s*:?\s*(\d{4}-\d{2}-\d{2})/i);
-      var d = m ? actNowDays_(today, m[1]) : -1;
-      if (m && d >= 0 && d <= 3) out.push({ key: 'tess|closes|' + (url || co + '|' + title) + '|' + m[1], kind: 'Closes ' + (d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'),
-        title: name, reason: 'You saved this one. Apply before ' + m[1] + ' if you still want it.' + (col(r, 'salary range') ? ' ' + col(r, 'salary range') : ''), url: url });
+      var by = tessDeadline_(col(r, 'notes'), col(r, 'deadline') || col(r, 'closes'));
+      var d = by ? actNowDays_(today, by) : -1;
+      if (by && d >= 0 && d <= 3) out.push({ key: 'tess|closes|' + (url || co + '|' + title) + '|' + by, kind: 'Closes ' + (d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'),
+        title: name, reason: 'You saved this one. Apply before ' + by + ' if you still want it.' + (col(r, 'salary range') ? ' ' + col(r, 'salary range') : ''), url: url });
     }
     if (!firstRun && TESS_QUIET_STATUSES_.indexOf(low) === -1 && seen[id] !== low) {
       out.push({ key: 'tess|status|' + (url || co + '|' + title) + '|' + low, kind: 'Now ' + status, title: name,
