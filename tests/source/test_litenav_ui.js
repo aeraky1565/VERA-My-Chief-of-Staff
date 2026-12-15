@@ -131,6 +131,17 @@ const noSideScroll = page => page.evaluate(() => document.documentElement.scroll
     const order = await page.$$eval('.lite-main > div > *', ns => ns.map(n => n.className || n.tagName).filter(Boolean));
     check('the grocery run isn’t on Today any more (it’s at the top of Lists)', !/grocery run/i.test(await page.textContent('.lite-main')));
     check('Today first: greeting, the day, Needs you, then the tiles', order.indexOf('lite-hello') < order.indexOf('lite-hero') && order.indexOf('lite-hero') < order.indexOf('lite-need') && order.indexOf('lite-need') < order.indexOf('lite-tiles'), J(order));
+    check('a search box sits between the greeting and the day (#282)', order.indexOf('lite-hello') < order.indexOf('lite-search') && order.indexOf('lite-search') < order.indexOf('lite-hero'), J(order));
+    await page.fill('.lite-search-in', 'lisbon');
+    await page.waitForTimeout(60);
+    check('…it finds trips, with their dates', J(await page.$$eval('.lite-search .ve-group', ns => ns.map(n => n.dataset.group))) === '["trips"]' && /Lisbon\s*2027-02-04 – 2027-02-11/.test(await page.textContent('.lite-search')), await page.textContent('.lite-search'));
+    await page.fill('.lite-search-in', 'towels');
+    await page.waitForTimeout(60);
+    check('…skips what’s already ticked off', /Nothing matches “towels”/.test(await page.textContent('.lite-search')));
+    await page.fill('.lite-search-in', 'socks');
+    await page.waitForTimeout(60);
+    check('…and a shopping item shows its store', /Socks\s*Target/.test(await page.textContent('.lite-search .ve-hit')), await page.textContent('.lite-search'));
+    await page.fill('.lite-search-in', '');
     check('the day’s events with colour rails, and the next trip', J(await txt(page, '.lite-ev b')) === J(['Swim lesson', 'Dinner with friends']) && /10:30 – 11:30/.test(await page.textContent('.lite-hero'))
           && (await page.textContent('.lite-trip')).trim() === '✈️ Lisbon in 10 days');
     const needs = await page.$$eval('.lite-need-row', ns => ns.map(n => ({ k: n.dataset.need, t: n.querySelector('b') ? n.querySelector('b').textContent : '', due: (n.querySelector('.lite-due') || {}).textContent || '', tick: !!n.querySelector('input') })));

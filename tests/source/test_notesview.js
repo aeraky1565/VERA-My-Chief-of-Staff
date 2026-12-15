@@ -53,8 +53,9 @@ console.log('\nwiring');
 check('Gift Ideas person cards show their notes', /function GiftIdeasView\(\{notes,/.test(APP) && APP.indexOf("h(LinkedNotes,{notes:notes||[],names:[person]})") !== -1);
 check('a trip’s summary shows its notes', APP.indexOf(",viewMode==='summary'&&React.createElement(LinkedNotes,{apiUrl:apiUrl,apiToken:apiToken,names:[trip.label,trip.tripKey],title:\"Notes for this trip\"})") !== -1);
 check('the Projects tab shows each project’s notes', APP.indexOf('React.createElement(ProjectNotes,{apiUrl:props.apiUrl,apiToken:props.apiToken,projects:props.projects})') !== -1);
-check('Home: Jot a note between Log a grocery run and Away, then the notes search and Back today', APP.indexOf("React.createElement(GroceryRunButton,{apiUrl:apiUrl,apiToken:apiToken,who:'Ahmed',variant:'tile'}),!(status&&status.features&&status.features.notes===false)&&React.createElement(JotNoteTile,{apiUrl:apiUrl,apiToken:apiToken}),React.createElement(AwayBanner,") !== -1 && /React\.createElement\(AwayBanner,\{[^}]*variant:'tile'[^}]*\}\)\),!\(status&&status\.features&&status\.features\.notes===false\)&&React\.createElement\(NotesHome,/.test(APP));
-check('…both hidden while Notes is off in Feature Flags (#254)', (APP.match(/!\(status&&status\.features&&status\.features\.notes===false\)&&React\.createElement\((JotNoteTile|NotesHome),/g) || []).length === 2);
+check('Home: Jot a note between Log a grocery run and Away, then the notes search and Back today', APP.indexOf("React.createElement(GroceryRunButton,{apiUrl:apiUrl,apiToken:apiToken,who:'Ahmed',variant:'tile'}),!(status&&status.features&&status.features.notes===false)&&React.createElement(JotNoteTile,{apiUrl:apiUrl,apiToken:apiToken}),React.createElement(AwayBanner,") !== -1 && /React\.createElement\(AwayBanner,\{[^}]*variant:'tile'[^}]*\}\)\),React\.createElement\(NotesHome,\{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate,notesOn:!\(status&&status\.features&&status\.features\.notes===false\),/.test(APP));
+check('…Jot a note hidden while Notes is off in Feature Flags (#254); search stays, without Notes (#282)', (APP.match(/!\(status&&status\.features&&status\.features\.notes===false\)&&React\.createElement\(JotNoteTile,/g) || []).length === 1
+  && /if\(!notesOn\|\|!p\.apiUrl\|\|!p\.apiToken\)return;/.test(APP) && /var noteHits=notesOn&&/.test(APP));
 check('a card shows 4 lines (2 on a phone)', /\.nq-body \{[^}]*-webkit-line-clamp: 4;/.test(read('docs/index.html')) && /\.nq-grid \.nq-body \{ -webkit-line-clamp: 2; \}/.test(read('docs/index.html')));
 check('the installed app can share into Notes', /"share_target"[\s\S]*"action": "\.\/index\.html\?tab=life&sub=notes"/.test(read('docs/manifest-full.webmanifest')) && APP.indexOf("sessionStorage.setItem('vera_share_text'") !== -1);
 
@@ -79,7 +80,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
       ReactDOM.createRoot(document.getElementById('ln')).render(React.createElement(LinkedNotes, { notes, names: ['Wren'] }));
       ReactDOM.createRoot(document.getElementById('pn')).render(React.createElement(ProjectNotes, { apiUrl: 'x', apiToken: 't', projects: [{ projectId: 'p1', projectName: 'Garden shed' }, { projectId: 'p2', projectName: 'Attic' }] }));
       window.__nav = []; NT_CACHE_.p = null;
-      ReactDOM.createRoot(document.getElementById('hm')).render(React.createElement('div', null, React.createElement(JotNoteTile, { apiUrl: 'x', apiToken: 't' }), React.createElement(NotesHome, { apiUrl: 'x', apiToken: 't', onNavigate: t => window.__nav.push(t) })));
+      ReactDOM.createRoot(document.getElementById('hm')).render(React.createElement('div', null, React.createElement(JotNoteTile, { apiUrl: 'x', apiToken: 't' }), React.createElement(NotesHome, { apiUrl: 'x', apiToken: 't', onNavigate: t => window.__nav.push(t), tasks: [{ task: 'Renew the library card', dueDate: '2026-12-20' }], shopping: [{ storeName: 'Corner Market', items: [{ text: 'Library tote bag', done: false }, { text: 'Library bookmark', done: true }] }], projects: [], trips: [{ label: 'Harbor Town weekend', startDate: '2027-01-08', endDate: '2027-01-10' }] })));
     }, { notes: NOTES });
     await page.waitForTimeout(350);
     const ids = sel => page.$$eval(sel, ns => ns.map(n => n.dataset.note));
@@ -155,6 +156,14 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
       check(L + 'Home: the notes search shows matches', /Lisbon tram tips/.test(await txt('#hm .nq-hits')));
       await page.click('#hm .nq-hit'); await page.waitForTimeout(40);
       check(L + '…and opens Notes with it', J(await page.evaluate(() => window.__nav)) === '["life"]' && await page.evaluate(() => sessionStorage.getItem('vera_notes_q')) === 'tram' && await page.evaluate(() => localStorage.getItem('vera_life_sub')) === 'notes');
+      await page.fill('#hm .nq-search', 'library'); await page.waitForTimeout(40);
+      check(L + 'Home: search everything groups what it finds (#282)', J(await page.$$eval('#hm .ve-group', els => els.map(e => e.getAttribute('data-group')))) === '["tasks","shopping"]'
+        && /Renew the library card/.test(await txt('#hm [data-group=tasks]')) && /Library tote bag/.test(await txt('#hm [data-group=shopping]')) && !/bookmark/.test(await txt('#hm .ve-groups')), await txt('#hm .ve-groups'));
+      await page.click('#hm [data-group=shopping] .ve-hit'); await page.waitForTimeout(40);
+      check(L + '…and a result opens its tab', J(await page.evaluate(() => window.__nav)) === '["life","shopping"]', J(await page.evaluate(() => window.__nav)));
+      await page.fill('#hm .nq-search', 'zebra crossing'); await page.waitForTimeout(40);
+      check(L + '…and says so when nothing matches', /Nothing matches “zebra crossing”/.test(await txt('#hm .nq-home')));
+      await page.fill('#hm .nq-search', '');
       await page.evaluate(() => document.activeElement.blur());
       await page.keyboard.press('/');
       check(L + '/ jumps to the notes search', await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-notes-search')));

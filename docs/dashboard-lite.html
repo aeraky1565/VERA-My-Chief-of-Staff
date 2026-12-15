@@ -299,6 +299,13 @@
     .lite-bar-btn:focus-visible, .lite-tile:focus-visible, .lite-app:focus-visible, .lite-need-go:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 2px; }
     .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
     .chat-wrap { height: calc(100vh - 230px - env(safe-area-inset-bottom, 0px)); }
+    .lite-search { margin-bottom: 14px; }
+    .lite-search-in { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid #2a3a50; background: #0d1520; color: #dde1f0; font-size: 15px; }
+    .lite-search .ve-group-h { font-size: 11px; font-weight: 700; letter-spacing: 1.1px; color: #8a96b8; text-transform: uppercase; margin: 8px 2px 2px; }
+    .lite-search .ve-hit { display: flex; width: 100%; gap: 8px; align-items: center; text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #dde1f0; font-size: 14px; cursor: pointer; }
+    .lite-search .ve-hit:hover, .lite-search .ve-hit:focus-visible { background: #16213a; }
+    .lite-search .ve-hit small { margin-left: auto; color: #8a96b8; font-size: 12px; white-space: nowrap; }
+    .lite-search-none { display: block; color: #8a96b8; font-size: 13px; margin-top: 6px; }
     .lite-hello { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
     .lite-hello h2 { font-size: 21px; font-weight: 800; color: #dde1f0; }
     .lite-hello small { display: block; font-size: 12.5px; color: #6b7fa8; }
@@ -17982,6 +17989,42 @@ function LiteAllView({ onOpen, status, plan }) {
 }
 // ---- /Lite shell ----
 
+// ---- VeSearch (Search everything, #282) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Pure: what a search on Home finds, grouped by where it lives. sources: {tasks, lists, shopping, projects,
+// trips, notes}: rows of {t, sub, go}; a row marked pre was already matched (Notes, by their own search).
+var VE_GROUPS_=[['tasks','Tasks'],['lists','Quick lists'],['shopping','Shopping'],['projects','Projects'],['trips','Trips'],['notes','Notes · yours only']];
+function veWords_(q){return String(q||'').toLowerCase().split(/\s+/).map(function(w){return w.replace(/^#/,'');}).filter(Boolean);}
+function veSearch_(q,sources,cap){var w=veWords_(q);if(!w.length)return [];cap=cap||4;var out=[];
+  VE_GROUPS_.forEach(function(g){var rows=(sources&&sources[g[0]])||[];
+    var hits=rows.filter(function(r){if(r.pre)return true;var hay=(String(r.t||'')+' '+String(r.sub||'')).toLowerCase();return w.every(function(x){return hay.indexOf(x)!==-1;});});
+    if(hits.length)out.push({key:g[0],name:g[1],rows:hits.slice(0,cap),more:Math.max(0,hits.length-cap)});});
+  return out;}
+function veShopRows_(stores){var out=[];(stores||[]).forEach(function(s){(s.items||[]).forEach(function(i){if(!i.done&&i.text)out.push({t:i.text,sub:s.storeName,go:['shopping','lists']});});});return out;}
+function veTripRows_(trips){return (trips||[]).map(function(t){return {t:t.label,sub:(t.startDate||'')+(t.endDate&&t.endDate!==t.startDate?' – '+t.endDate:''),go:['travel','trips']};});}
+// ---- /VeSearch ----
+
+// Today: search Shopping and Trips (#282). Notes and Tasks stay on Ahmed's dashboard.
+function LiteSearch({ shopping, trips, onNavigate }) {
+  const [q, setQ] = useState('');
+  const groups = veSearch_(q, { shopping: veShopRows_(shopping), trips: veTripRows_(trips) });
+  return (
+    <div className="lite-search">
+      <input type="search" className="lite-search-in" value={q} onChange={e => setQ(e.target.value)} placeholder="Search shopping and trips…" aria-label="Search shopping and trips" />
+      {groups.map(g => (
+        <div key={g.key} className="ve-group" data-group={g.key}>
+          <div className="ve-group-h">{g.name}{g.more ? ' · ' + (g.rows.length + g.more) : ''}</div>
+          {g.rows.map((r, i) => (
+            <button key={i} type="button" className="ve-hit" onClick={() => onNavigate && onNavigate(r.go[0], r.go[1])}>
+              <span>{r.t}</span>{r.sub ? <small>{r.sub}</small> : null}
+            </button>
+          ))}
+        </div>
+      ))}
+      {q.trim() && !groups.length && <small className="lite-search-none">Nothing matches “{q.trim()}”.</small>}
+    </div>
+  );
+}
+
 function OverviewLiteTab({ apiUrl, apiToken, shopping, status, onNavigate, who }) {
   // Each key resolves independently (no Promise.all) so tiles reveal their
   // stat as soon as their own fetch lands, instead of all waiting on the
@@ -18081,6 +18124,8 @@ function OverviewLiteTab({ apiUrl, apiToken, shopping, status, onNavigate, who }
         <div><small>{dateLabel}</small><h2>{greeting}{me ? ', ' + me : ''}</h2></div>
         {me && <div className="lite-av" aria-hidden="true">{me.charAt(0).toUpperCase()}</div>}
       </div>
+
+      <LiteSearch shopping={shopping} trips={trips || []} onNavigate={onNavigate} />
 
       {/* Today first: the day's events, and how far off the next trip is. */}
       <div className="lite-hero" aria-label="Today">
