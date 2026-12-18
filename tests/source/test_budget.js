@@ -117,6 +117,9 @@ check('two paychecks in a regular month: gross, deductions and take-home × 2', 
   const v = run('budgetCompute_(budgetModel_(G), {}, {})', { G: g }); return v.people[0].gross === 20000 && v.people[0].takeHome === 13800 && v.people[0].fromPay === 200 && v.shared.total === 3250; })());
 check('a shared bill kept as set-aside counts for the person who pays it', (() => { const v = run('budgetCompute_(budgetModel_(G), {}, {})', { G: tracker({ bills: [['Jewellery cover', 12, 'Fixed', 'Shared', 'Pat', 'Set-aside', 'Insurance']] }) });
   return v.people[0].setAside === 112 && v.people[1].setAside === 0; })());
+check('a set-aside Joint pays is split by share, so the row adds across (#294)', (() => { const v = run('budgetCompute_(budgetModel_(G), {}, {})', { G: tracker({ bills: [['Water', 60, 'Variable', 'Shared', 'Joint', 'Set-aside', 'Utilities']] }) });
+  const a = v.people[0], b = v.people[1];
+  return Math.abs(a.setAside - (100 + 60 * a.share)) < 0.01 && Math.abs(b.setAside - 60 * b.share) < 0.01 && Math.abs(v.setAside - 160) < 0.01; })());
 check('a variable bill is its own type, and counts as required', (() => { const v = run('budgetCompute_(budgetModel_(G), {}, {})', { G: tracker({ bills: [['Water', '$30.00', 'Variable', 'Shared', 'Joint', 'Actual', 'Utilities']] }) });
   return v.shared.variable === 30 && v.shared.required === 3030 && v.shared.lines.find(x => x.name === 'Water').kind === 'variable'; })());
 check('the sheet’s Category wins over the rules; Config wins over both', (() => {

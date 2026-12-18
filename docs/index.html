@@ -19717,7 +19717,7 @@ function FinanceSummaryTab({bills,accounts,budget,split,saveSplit,trackerBudget,
 //   take-home         = net deposit × paychecks in a regular month
 //   left over         = take-home − Joint − shared savings − shared bills on own card − personal bills − personal savings
 //   settle-up         = what the first person covers of the second's share (their cards and pay, crossed)
-//   set-asides        = the set-aside bills, by who pays them
+//   set-asides        = the set-aside bills, by who pays them, plus each person's share of Joint's
 //   required          = the shared fixed and variable costs; the emergency fund is that × 3, 6 and 9 months
 // Amounts are a month throughout; a paycheck line keeps `per` (one paycheck) and `perMonth` for the sheet.
 // Overrides (What if) are { key: amount a month }: '<person>.gross', '<person>.ded:<line>',
@@ -19874,7 +19874,8 @@ function budgetCompute_(model,ov,catMap,raw){ov=ov||{};var own=function(x){retur
     var mine=lines.filter(function(x){return keyOf[String(x.account).toLowerCase()]===p.key;});
     var ownAll=sum(mine),fromPayLines=mine.filter(function(x){return x.fromPay;}),fromPay=sum(fromPayLines),ownCard=ownAll-fromPay;
     var fx=sum(fixed),nc=sum(nice),netExp=fx+nc+psave+contribution+ssave;
-    var setAside=sum(fixed.concat(nice).filter(function(x){return x.keptAs==='Set-aside';}))+sum(mine.filter(function(x){return x.keptAs==='Set-aside';}));
+    var setAside=sum(fixed.concat(nice).filter(function(x){return x.keptAs==='Set-aside';}))+sum(mine.filter(function(x){return x.keptAs==='Set-aside';}))
+      +share*sum(lines.filter(function(x){return String(x.account).toLowerCase()==='joint'&&x.keptAs==='Set-aside';}));   // and their share of Joint's (the sheet's row adds across)
     return {key:p.key,name:p.name,share:share,gross:bgRound_(gross),deductions:ded,net:bgRound_(net),fixed:fixed,nice:nice,
       fixedTotal:bgRound_(fx),niceTotal:bgRound_(nc),personalBills:bgRound_(fx+nc),psave:bgRound_(psave),contribution:bgRound_(contribution),sharedSavings:bgRound_(ssave),
       contributions:bgRound_(psave+contribution+ssave),ownCards:bgRound_(ownAll),ownCard:bgRound_(ownCard),checking:bgRound_(contribution-ownAll),savings:bgRound_(ssave),

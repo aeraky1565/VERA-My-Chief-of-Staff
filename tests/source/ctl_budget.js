@@ -22,6 +22,7 @@ const TEST = 'test_budget.js', UI = 'test_budget_ui.js';
 
 const CONTROLS = [
   // the engine (Budget.js and both dashboards)
+  ['Joint’s set-asides aren’t shared out (#294)', engine("\n      +share*sum(lines.filter(function(x){return String(x.account).toLowerCase()==='joint'&&x.keptAs==='Set-aside';}));", ";")],
   ['a “Shared cost? Yes” deduction stays a personal deduction', engine("var shared=sharedCol>-1&&/^y/i.test(bgText_(at(r,sharedCol)));", "var shared=false;")],
   ['paychecks aren’t × paychecks in a regular month', engine("var n=x.perMonth;x.gross=bgRound_((x.grossPer||0)*n);", "var n=1;x.gross=bgRound_((x.grossPer||0)*n);")],
   ['taxes left out of the deductions', engine("if(x.taxesPer!=null)own.push(", "if(false)own.push(")],
@@ -71,7 +72,7 @@ const CONTROLS = [
   ['sections forget being opened', both("n[id]=!p[id];bgOpenWrite_(n);return n;", "n[id]=!p[id];return n;"), UI],
   ['actuals never show', both("setActs(r&&r.ok&&r.lines?r:null);", "setActs(null);"), UI],
   ['a scenario sends everything typed', both("changes:changed,starts:", "changes:ov,starts:"), UI],
-  ['the lite Budget isn’t BudgetTab', b => ({ [L]: swap(b[L], "{activeFinanceTab === 'fin_budget' && <BudgetTab apiUrl={apiUrl} apiToken={apiToken} />}", "{activeFinanceTab === 'fin_budget' && <div />}") }), UI],
+  ['the lite Budget isn’t BudgetTab', b => ({ [L]: swap(b[L], "case 'fin_budget': return <BudgetTab apiUrl={apiUrl} apiToken={apiToken} />;", "case 'fin_budget': return <div />;") }), UI],
 ];
 
 const HAS_BROWSER = (() => {
