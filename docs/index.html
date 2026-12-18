@@ -19880,9 +19880,15 @@ function budgetCompute_(model,ov,catMap,raw){ov=ov||{};var own=function(x){retur
       fixedTotal:bgRound_(fx),niceTotal:bgRound_(nc),personalBills:bgRound_(fx+nc),psave:bgRound_(psave),contribution:bgRound_(contribution),sharedSavings:bgRound_(ssave),
       contributions:bgRound_(psave+contribution+ssave),ownCards:bgRound_(ownAll),ownCard:bgRound_(ownCard),checking:bgRound_(contribution-ownAll),savings:bgRound_(ssave),
       netExpenses:bgRound_(netExp),disposable:bgRound_(net-netExp),fromPay:bgRound_(fromPay),fromPayLines:fromPayLines.map(function(x){return {name:x.name,amount:bgRound_(x.amount)};}),
-      takeHome:bgRound_(net-fromPay),setAside:bgRound_(setAside),perMonth:p.perMonth,cadence:p.cadence,grossPer:p.grossPer,netPer:p.netPer};});
+      takeHome:bgRound_(net-fromPay),setAside:bgRound_(setAside),perMonth:p.perMonth,perYear:p.perYear,cadence:p.cadence,grossPer:p.grossPer,netPer:p.netPer};});
   var A=people[0],V=people[1],takeAll=A.takeHome+V.takeHome;
   people.forEach(function(p){p.takeHomeShare=takeAll?p.takeHome/takeAll:0;});
+  // Is the split fair (#294)? Fair = each puts the same % of take-home toward shared costs and savings. Over a year,
+  // counting the extra paychecks a biweekly year brings (take-home × paychecks a year ÷ (a regular month's × 12)).
+  var avgOf=function(p){var py=Number(p.perYear)||0,pm=Number(p.perMonth)||1;return py?p.takeHome*py/(pm*12):p.takeHome;};
+  var avgA=avgOf(A),avgV=avgOf(V),avgAll=avgA+avgV,fairShare=avgAll?avgA/avgAll:split,gapPts=split-fairShare;
+  var fair={share:Math.round(fairShare*10000)/10000,regularShare:Math.round((takeAll?A.takeHome/takeAll:split)*10000)/10000,
+    gapPts:Math.round(gapPts*10000)/10000,gapMonthly:bgRound_(gapPts*(total+savings)),warn:Math.abs(gapPts)>0.02};
   var emergency=[3,6,9].map(function(n){var t=required*n;return {months:n,total:bgRound_(t),half:bgRound_(t/2),
     byShare:people.map(function(p){return {key:p.key,amount:bgRound_(t*p.share)};})};});
   var joint=sum(lines.filter(function(x){return String(x.account).toLowerCase()==='joint';}));
@@ -19890,7 +19896,7 @@ function budgetCompute_(model,ov,catMap,raw){ov=ov||{};var own=function(x){retur
       nice:bgRound_(sum(ofKind('nice'))),required:bgRound_(required),savings:bgRound_(savings),categories:categories,other:other,joint:bgRound_(joint)},
     people:people,emergency:emergency,totalNet:bgRound_(A.net+V.net),totalTakeHome:bgRound_(takeAll),totalDisposable:bgRound_(A.disposable+V.disposable),
     settleUp:bgRound_(V.ownCards*A.share-A.ownCards*V.share),jointCheck:bgRound_(joint-A.checking-V.checking),
-    setAside:bgRound_(A.setAside+V.setAside),incomplete:(model.bills||[]).filter(function(b){return b.incomplete;}).length};}
+    setAside:bgRound_(A.setAside+V.setAside),fair:fair,incomplete:(model.bills||[]).filter(function(b){return b.incomplete;}).length};}
 // Pure: VERA's figures beside the sheet's. ok within 5¢ (the sheet rounds as it goes).
 function budgetMatch_(model,c,raw){var rows=[],T=model.tracker||{};
   var add=function(id,label,vera,trk,because){if(trk==null||trk==='')return;var d=bgRound_(vera-trk);rows.push({id:id,label:label,vera:bgRound_(vera),tracker:bgRound_(trk),diff:d,ok:Math.abs(d)<=0.05,because:because||''});};
@@ -20061,7 +20067,7 @@ function BudgetTab(props){var h=React.createElement;
   var jointOk=Math.abs(c.jointCheck)<0.05;
   var kpis=h('div',{className:'bg-kpis',style:{display:'grid',gridTemplateColumns:narrow?'repeat(2,minmax(0,1fr))':'repeat(auto-fit,minmax(min(100%,200px),1fr))',gap:narrow?8:12}},
     tile('bg-kpi-take','Take-home, together',bgMoney_(c.totalTakeHome),A.name+' '+bgMoney_(A.takeHome)+' · '+V.name+' '+bgMoney_(V.takeHome)),
-    tile('bg-kpi-shared','Shared costs',bgMoney_(c.shared.total),'split '+Math.round(c.split*100)+' / '+Math.round((1-c.split)*100)+' · you earn '+bgPctTxt_(A.takeHomeShare).replace('%','')+' / '+bgPctTxt_(V.takeHomeShare).replace('%','')),
+    tile('bg-kpi-shared','Shared costs',bgMoney_(c.shared.total),'split '+Math.round(c.split*100)+' / '+Math.round((1-c.split)*100)+' · fair share '+(c.fair.share*100).toFixed(1)+' / '+((1-c.fair.share)*100).toFixed(1)+' ('+(c.fair.regularShare*100).toFixed(1)+' without extra paychecks)'+(c.fair.warn?' · talk about the split':'')),
     tile('bg-kpi-joint','Into Joint Checking',bgMoney_(A.checking+V.checking),jointOk?'matches what Joint pays out ✓':'Joint pays '+bgMoney_(c.shared.joint)+' · off by '+bgMoney_(c.jointCheck)),
     tile('bg-kpi-left','Left over',bgMoney_(c.totalDisposable),A.name+' '+bgMoney_(A.disposable)+' · '+V.name+' '+bgMoney_(V.disposable),true));
   var segs=function(p){var ownShared=p.ownCard;return [['Joint Checking',p.checking,BGC.joint],['Shared savings',p.savings,BGC.ssave],['Shared bills on own card',ownShared,BGC.own],['Personal bills',p.personalBills,BGC.pers],['Personal savings',p.psave,BGC.psave],['Left over',p.disposable,BGC.left]];};

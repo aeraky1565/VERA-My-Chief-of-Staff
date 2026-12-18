@@ -117,6 +117,25 @@ check('two paychecks in a regular month: gross, deductions and take-home × 2', 
   const v = run('budgetCompute_(budgetModel_(G), {}, {})', { G: g }); return v.people[0].gross === 20000 && v.people[0].takeHome === 13800 && v.people[0].fromPay === 200 && v.shared.total === 3250; })());
 check('a shared bill kept as set-aside counts for the person who pays it', (() => { const v = run('budgetCompute_(budgetModel_(G), {}, {})', { G: tracker({ bills: [['Jewellery cover', 12, 'Fixed', 'Shared', 'Pat', 'Set-aside', 'Insurance']] }) });
   return v.people[0].setAside === 112 && v.people[1].setAside === 0; })());
+console.log('\nis the split fair (#294)');
+const bgR = n => Math.round(n * 100) / 100;
+const fairOf = (g) => run('budgetCompute_(budgetModel_(G), {}, {})', { G: g });
+let fv = fairOf(tracker());
+check('fair share = take-home ÷ both; at the fair split there is no gap and no warning', fv.fair.share === 0.6 && fv.fair.regularShare === 0.6 && fv.fair.gapPts === 0 && fv.fair.warn === false
+  && run('bgFairFlag_(C)', { C: fv }) === null, J(fv.fair));
+const g13 = tracker(); g13.forEach(r => { if (/^Paychecks a year/.test(r[0])) r[1] = '13'; });
+fv = fairOf(g13);
+check('extra paychecks count over a year (13 a year, 1 in a regular month)', Math.abs(fv.fair.share - 7475 / 12075) < 0.0001 && fv.fair.regularShare === 0.6, J(fv.fair));
+fv = fairOf(tracker({ split: 0.7 }));
+check('a split 10 points past the fair share warns, with the $ gap a month on costs + savings', fv.fair.warn === true && Math.abs(fv.fair.gapPts - 0.1) < 0.0001
+  && Math.abs(fv.fair.gapMonthly - bgR(0.1 * (fv.shared.total + fv.shared.savings))) < 0.01, J(fv.fair));
+const ff = run('bgFairFlag_(C)', { C: fv });
+check('…and one flag, keyed by fair share and split, says who pays more', ff && ff.key === 'budget_fair_split_60_70' && /the split is 70 \/ 30/.test(ff.flag) && /Pat pays about \$/.test(ff.reason), J(ff));
+fv = fairOf(tracker({ split: 0.615 }));
+check('within 2 points: no warning, no flag', fv.fair.warn === false && run('bgFairFlag_(C)', { C: fv }) === null, J(fv.fair));
+check('the nightly budget figures check it', /bgCheckFairness_\(c\);/.test(read('Finance.js')));
+check('Finances › Budget shows the fair share by the split, both dashboards', [APP, LITE].every(s => s.indexOf("' · fair share '+(c.fair.share*100).toFixed(1)") !== -1 && s.indexOf("(c.fair.warn?' · talk about the split':'')") !== -1));
+
 check('a set-aside Joint pays is split by share, so the row adds across (#294)', (() => { const v = run('budgetCompute_(budgetModel_(G), {}, {})', { G: tracker({ bills: [['Water', 60, 'Variable', 'Shared', 'Joint', 'Set-aside', 'Utilities']] }) });
   const a = v.people[0], b = v.people[1];
   return Math.abs(a.setAside - (100 + 60 * a.share)) < 0.01 && Math.abs(b.setAside - 60 * b.share) < 0.01 && Math.abs(v.setAside - 160) < 0.01; })());

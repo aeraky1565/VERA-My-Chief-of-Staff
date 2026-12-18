@@ -199,9 +199,15 @@ function budgetCompute_(model,ov,catMap,raw){ov=ov||{};var own=function(x){retur
       fixedTotal:bgRound_(fx),niceTotal:bgRound_(nc),personalBills:bgRound_(fx+nc),psave:bgRound_(psave),contribution:bgRound_(contribution),sharedSavings:bgRound_(ssave),
       contributions:bgRound_(psave+contribution+ssave),ownCards:bgRound_(ownAll),ownCard:bgRound_(ownCard),checking:bgRound_(contribution-ownAll),savings:bgRound_(ssave),
       netExpenses:bgRound_(netExp),disposable:bgRound_(net-netExp),fromPay:bgRound_(fromPay),fromPayLines:fromPayLines.map(function(x){return {name:x.name,amount:bgRound_(x.amount)};}),
-      takeHome:bgRound_(net-fromPay),setAside:bgRound_(setAside),perMonth:p.perMonth,cadence:p.cadence,grossPer:p.grossPer,netPer:p.netPer};});
+      takeHome:bgRound_(net-fromPay),setAside:bgRound_(setAside),perMonth:p.perMonth,perYear:p.perYear,cadence:p.cadence,grossPer:p.grossPer,netPer:p.netPer};});
   var A=people[0],V=people[1],takeAll=A.takeHome+V.takeHome;
   people.forEach(function(p){p.takeHomeShare=takeAll?p.takeHome/takeAll:0;});
+  // Is the split fair (#294)? Fair = each puts the same % of take-home toward shared costs and savings. Over a year,
+  // counting the extra paychecks a biweekly year brings (take-home × paychecks a year ÷ (a regular month's × 12)).
+  var avgOf=function(p){var py=Number(p.perYear)||0,pm=Number(p.perMonth)||1;return py?p.takeHome*py/(pm*12):p.takeHome;};
+  var avgA=avgOf(A),avgV=avgOf(V),avgAll=avgA+avgV,fairShare=avgAll?avgA/avgAll:split,gapPts=split-fairShare;
+  var fair={share:Math.round(fairShare*10000)/10000,regularShare:Math.round((takeAll?A.takeHome/takeAll:split)*10000)/10000,
+    gapPts:Math.round(gapPts*10000)/10000,gapMonthly:bgRound_(gapPts*(total+savings)),warn:Math.abs(gapPts)>0.02};
   var emergency=[3,6,9].map(function(n){var t=required*n;return {months:n,total:bgRound_(t),half:bgRound_(t/2),
     byShare:people.map(function(p){return {key:p.key,amount:bgRound_(t*p.share)};})};});
   var joint=sum(lines.filter(function(x){return String(x.account).toLowerCase()==='joint';}));
@@ -209,7 +215,7 @@ function budgetCompute_(model,ov,catMap,raw){ov=ov||{};var own=function(x){retur
       nice:bgRound_(sum(ofKind('nice'))),required:bgRound_(required),savings:bgRound_(savings),categories:categories,other:other,joint:bgRound_(joint)},
     people:people,emergency:emergency,totalNet:bgRound_(A.net+V.net),totalTakeHome:bgRound_(takeAll),totalDisposable:bgRound_(A.disposable+V.disposable),
     settleUp:bgRound_(V.ownCards*A.share-A.ownCards*V.share),jointCheck:bgRound_(joint-A.checking-V.checking),
-    setAside:bgRound_(A.setAside+V.setAside),incomplete:(model.bills||[]).filter(function(b){return b.incomplete;}).length};}
+    setAside:bgRound_(A.setAside+V.setAside),fair:fair,incomplete:(model.bills||[]).filter(function(b){return b.incomplete;}).length};}
 // Pure: VERA's figures beside the sheet's. ok within 5¢ (the sheet rounds as it goes).
 function budgetMatch_(model,c,raw){var rows=[],T=model.tracker||{};
   var add=function(id,label,vera,trk,because){if(trk==null||trk==='')return;var d=bgRound_(vera-trk);rows.push({id:id,label:label,vera:bgRound_(vera),tracker:bgRound_(trk),diff:d,ok:Math.abs(d)<=0.05,because:because||''});};
@@ -354,6 +360,33 @@ function bgFlagUncategorized_(names) {
         urgency: 'Low', key: 'budget_uncategorized_' + bgLow_(n).replace(/[^a-z0-9]+/g, '_') };
     }));
   } catch (e) {}
+}
+
+/**
+ * Pure (#294): the flag when the split drifts from the fair share (each puts the same % of take-home,
+ * counting extra paychecks) by more than 2 points; null otherwise. Keyed by the rounded fair share and
+ * split, so it's written once per change (writeFlags never writes a key twice).
+ */
+function bgFairFlag_(c) {
+  var f = c && c.fair, P = (c && c.people) || [];
+  if (!f || !f.warn || P.length !== 2) return null;
+  var fairPct = Math.round(f.share * 100), splitPct = Math.round(c.split * 100);
+  var payer = f.gapPts > 0 ? P[0].name : P[1].name, amt = Math.round(Math.abs(f.gapMonthly));
+  return { source: 'Budget', urgency: 'Low', key: 'budget_fair_split_' + fairPct + '_' + splitPct,
+    flag: 'Fair share is now ' + fairPct + ' / ' + (100 - fairPct) + '; the split is ' + splitPct + ' / ' + (100 - splitPct),
+    reason: 'By take-home, counting extra paychecks, ' + P[0].name + '’s fair share is ' + (f.share * 100).toFixed(1) + '%. At ' + splitPct + '/' + (100 - splitPct) + ', ' +
+      payer + ' pays about $' + amt + ' a month more than an equal-percentage split. Talk about the split? (Finances › Budget; the sheet’s “The math, step by step” tab, section 7.)' };
+}
+
+/** Nightly (from getSATSummaries_): writes the fair-share flag when the split has drifted. Never fails the caller. */
+function bgCheckFairness_(c) {
+  try {
+    var fl = bgFairFlag_(c);
+    if (!fl || typeof writeFlags !== 'function') return 0;
+    var n = writeFlags([fl]);
+    if (n && typeof veraLog_ === 'function') veraLog_('bgCheckFairness_', 'Budget', 'Success', 'Flagged: ' + fl.flag);
+    return n || 0;
+  } catch (e) { Logger.log('bgCheckFairness_: ' + e.message); return 0; }
 }
 
 /** GET budget_model → { ok, model, computed, match, categoryMap, scenarios, quarter }. */

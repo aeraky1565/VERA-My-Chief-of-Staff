@@ -22,6 +22,11 @@ const TEST = 'test_budget.js', UI = 'test_budget_ui.js';
 
 const CONTROLS = [
   // the engine (Budget.js and both dashboards)
+  ['extra paychecks aren’t counted in the fair share (#294)', engine("return py?p.takeHome*py/(pm*12):p.takeHome;", "return p.takeHome;")],
+  ['the fair-share warning never fires (#294)', engine("warn:Math.abs(gapPts)>0.02};", "warn:false};")],
+  ['the $ gap leaves out shared savings (#294)', engine("gapMonthly:bgRound_(gapPts*(total+savings))", "gapMonthly:bgRound_(gapPts*total)")],
+  ['the fair-share flag names the wrong person (#294)', b => ({ [B]: swap(b[B], "var payer = f.gapPts > 0 ? P[0].name : P[1].name", "var payer = P[1].name") })],
+  ['the nightly figures skip the fairness check (#294)', b => ({ 'Finance.js': swap(b['Finance.js'], "  if (typeof bgCheckFairness_ === 'function') bgCheckFairness_(c);", "") })],
   ['Joint’s set-asides aren’t shared out (#294)', engine("\n      +share*sum(lines.filter(function(x){return String(x.account).toLowerCase()==='joint'&&x.keptAs==='Set-aside';}));", ";")],
   ['a “Shared cost? Yes” deduction stays a personal deduction', engine("var shared=sharedCol>-1&&/^y/i.test(bgText_(at(r,sharedCol)));", "var shared=false;")],
   ['paychecks aren’t × paychecks in a regular month', engine("var n=x.perMonth;x.gross=bgRound_((x.grossPer||0)*n);", "var n=1;x.gross=bgRound_((x.grossPer||0)*n);")],

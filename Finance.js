@@ -59,6 +59,7 @@ function getSATSummaries_() {
   var model = bgModel_(t.grid);
   if (!model.ok) { Logger.log('Finance: ' + model.error); return []; }
   var c = budgetCompute_(model, {}, bgCategoryMap_());
+  if (typeof bgCheckFairness_ === 'function') bgCheckFairness_(c);   // #294: flags the split once it drifts from the fair share
   var today = todayStr_(), src = AUTO_PREFIX + ' Budget Tracker', out = [];
   c.people.forEach(function(p) {
     out.push(row_(src, p.name + ' — Take-Home', fmtCurrency_(p.takeHome), today));
