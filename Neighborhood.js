@@ -40,10 +40,42 @@ function nbJointCal_() {
   return found;
 }
 
+// ── Where VERA writes events ─────────────────────────────────────────────────
+// Everything VERA adds for the two of you (Ahead blocks, service reminders, doctor visits,
+// Chat events, flyers) goes on the shared Joint Chaos calendar, never quietly on Ahmed's own,
+// and every title starts with ✦ so you can tell VERA put it there.
+var VERA_MARK_ = '✦';
+var VERA_SHARED_CAL_MISSING_ = 'Couldn’t find the Joint Chaos calendar, so nothing was added.';
+
+/** The Joint Chaos calendar. Throws a plain-words error when it's missing; never falls back to Ahmed's own. */
+function veraSharedCal_() {
+  var cal = nbJointCal_();
+  if (!cal) throw new Error(VERA_SHARED_CAL_MISSING_);
+  return cal;
+}
+
+/** "✦ title": VERA's mark in front, added once. */
+function veraTitle_(t) {
+  var s = String(t == null ? '' : t).trim();
+  return s.indexOf(VERA_MARK_) === 0 ? s : VERA_MARK_ + ' ' + s;
+}
+
+/** The title without VERA's mark, for code that reads titles back (DR: events). */
+function veraUntitle_(t) {
+  var s = String(t == null ? '' : t);
+  return s.indexOf(VERA_MARK_) === 0 ? s.slice(VERA_MARK_.length).trim() : s;
+}
+
+/** A description that ends with "Added by VERA" (once). */
+function veraDesc_(d) {
+  var s = String(d == null ? '' : d).trim();
+  return /Added by VERA\.?$/.test(s) ? s : (s ? s + '\n\n' : '') + 'Added by VERA.';
+}
+
 /** Makes the event for a flyer on a calendar: timed (2 hours) when it has a time, else all day. */
 function nbMakeEvent_(cal, f) {
-  var title = '🏘 ' + (String(f.title || '').trim() || 'Neighborhood event');
-  var opts = { location: String(f.location || ''), description: String(f.description || '') + '\n\nFrom VERA’s Neighborhood board.' };
+  var title = veraTitle_('🏘 ' + (String(f.title || '').trim() || 'Neighborhood event'));
+  var opts = { location: String(f.location || ''), description: veraDesc_(String(f.description || '') + '\n\nFrom VERA’s Neighborhood board.') };
   var t = String(f.time || '').trim(), m = /^(\d{1,2}):(\d{2})/.exec(t);
   if (m) {
     var start = new Date(f.date + 'T' + ('0' + m[1]).slice(-2) + ':' + m[2] + ':00');

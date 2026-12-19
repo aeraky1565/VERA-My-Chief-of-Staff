@@ -20,7 +20,7 @@ const CONTROLS = [
   ['cleared after 3 days', swapIn(S, "var NB_KEEP_PAST_DAYS_ = 30;", "var NB_KEEP_PAST_DAYS_ = 3;")],
   ['a date cell comes back as a timestamp', swapIn(['WebApp.js'], "obj[h] = h === 'Date' ? nbYmd_(x.r[i], tzF) : x.r[i] instanceof Date", "obj[h] = x.r[i] instanceof Date")],
   ['RSVP doesn’t touch the calendar', swapIn(['WebApp.js'], "    try { cal = nbSyncRsvp_(sheet, row, status); }", "    try { }")],
-  ['Add to calendar uses the default one', swapIn(['WebApp.js'], "    var cal = nbJointCal_() || CalendarApp.getDefaultCalendar();", "    var cal = CalendarApp.getDefaultCalendar();")],
+  ['Add to calendar uses the default one', swapIn(['WebApp.js'], "    var cal = veraSharedCal_();   // Joint Chaos, so you both see it; says so when it's missing", "    var cal = CalendarApp.getDefaultCalendar();")],
   ['the nightly clean-up isn’t run', swapIn(['NightlyRunner.js'], "    S('purgeOldFlyers_', 5, function() { purgeOldFlyers_(); }),\n", "")],
   ['this week is 3 days', swapIn(FULL, "if(n>=0&&n<=6)return 'week';", "if(n>=0&&n<=2)return 'week';")],
   ['tapping your answer doesn’t clear it', swapIn(FULL, "var next=f.Status===status?'':status;", "var next=status;")],

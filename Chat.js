@@ -1119,7 +1119,7 @@ function buildChatSystemPrompt_(context) {
     'After the questions, emit ACTION:add_country if the destination isn\'t already in COUNTRIES VISITED, ' +
     'using the trip notes as the Notes field. Confirm each item logged. End with a brief summary of what was captured. ' +
     'Then emit ACTION:complete_debrief|{tripKey} (use the TripKey from RECENTLY COMPLETED TRIPS) to record that the debrief is complete — this triggers the recap email.\n' +
-    '- For apply_day_plan: emit ACTION:apply_day_plan (no arguments) when Ahmed says "apply today\'s plan", "block out my day", "apply the sequencing", or similar. This reads today\'s cached plan and creates 📌 time-block events on the Vera calendar for any suggested time shifts. Tell Ahmed how many blocks were added.\n' +
+    '- For apply_day_plan: emit ACTION:apply_day_plan (no arguments) when Ahmed says "apply today\'s plan", "block out my day", "apply the sequencing", or similar. This reads today\'s cached plan and creates ✦ 📌 time-block events on the shared Joint Chaos calendar for any suggested time shifts. Tell Ahmed how many blocks were added.\n' +
     '- COUNTRIES + BUCKET LIST INTELLIGENCE: When Ahmed mentions upcoming travel, cross-check against visited countries (first-time destinations are exciting milestones) and bucket list. ' +
     'If a planned destination matches or is near a bucket list item, proactively mention it. ' +
     'If Ahmed mentions a place he has never visited, offer to add it to the bucket list.\n' +
@@ -1789,19 +1789,19 @@ function executeActions_(rawText) {
         var evTime     = (args[2] || 'all-day').trim().toLowerCase();
         var evDuration = parseInt(args[3], 10) || 60;
         if (!evTitle || !evDate) throw new Error('Title and date are required for create_calendar_event');
-        var veraCalendars = CalendarApp.getCalendarsByName('Vera');
-        var cal = veraCalendars.length > 0 ? veraCalendars[0] : CalendarApp.getDefaultCalendar();
+        var cal = veraSharedCal_();   // Joint Chaos; throws (and Chat says so) when it's missing
+        var evVTitle = veraTitle_(evTitle);
         if (evTime === 'all-day' || evTime === '') {
           var startD = new Date(evDate + 'T00:00:00');
           if (isNaN(startD.getTime())) throw new Error('Invalid date: ' + evDate);
-          cal.createAllDayEvent(evTitle, startD);
+          cal.createAllDayEvent(evVTitle, startD, { description: veraDesc_('From VERA Chat.') });
         } else {
           var startDT = new Date(evDate + 'T' + evTime + ':00');
           if (isNaN(startDT.getTime())) throw new Error('Invalid date/time: ' + evDate + ' ' + evTime);
           var endDT   = new Date(startDT.getTime() + evDuration * 60 * 1000);
-          cal.createEvent(evTitle, startDT, endDT);
+          cal.createEvent(evVTitle, startDT, endDT, { description: veraDesc_('From VERA Chat.') });
         }
-        executed.push(type + ' ("' + evTitle + '" on ' + evDate + ')');
+        executed.push(type + ' ("' + evVTitle + '" on ' + evDate + ', added to ' + cal.getName() + ')');
       }
 
       // ---- Tasks (extended) ------------------------------------------------
@@ -2919,8 +2919,7 @@ function executeActions_(rawText) {
         var dpJson  = veraNoteGet_('day_plan_' + dpToday);
         if (!dpJson) throw new Error('No day plan found for today — was the morning nudge sent today?');
         var dpPlan   = JSON.parse(dpJson);
-        var dpCals   = CalendarApp.getCalendarsByName('Vera');
-        var dpCal    = dpCals.length > 0 ? dpCals[0] : CalendarApp.getDefaultCalendar();
+        var dpCal    = veraSharedCal_();   // Joint Chaos; throws (and Chat says so) when it's missing
         var dpBlocks = [];
         (dpPlan.sequence || []).forEach(function(item) {
           if (!item.suggestedTime) return;
@@ -2935,12 +2934,12 @@ function executeActions_(rawText) {
           var startDT = new Date(dpToday + 'T00:00:00');
           startDT.setHours(h, m, 0, 0);
           var endDT = new Date(startDT.getTime() + 60 * 60 * 1000);
-          dpCal.createEvent('📌 ' + (item.title || 'Block'), startDT, endDT);
+          dpCal.createEvent(veraTitle_('📌 ' + (item.title || 'Block')), startDT, endDT, { description: veraDesc_('From today’s day plan.') });
           dpBlocks.push((item.title || 'Block') + ' @ ' + item.suggestedTime);
         });
         var dpMsg = dpBlocks.length === 0
           ? 'apply_day_plan (no time shifts needed — all events already optimally sequenced)'
-          : 'apply_day_plan (' + dpBlocks.length + ' blocks added to Vera calendar: ' + dpBlocks.join(', ') + ')';
+          : 'apply_day_plan (' + dpBlocks.length + ' blocks added to ' + dpCal.getName() + ': ' + dpBlocks.join(', ') + ')';
         executed.push(dpMsg);
       }
 

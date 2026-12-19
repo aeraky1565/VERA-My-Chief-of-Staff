@@ -102,6 +102,7 @@ function getHealthAppointments_() {
 
     events.forEach(function(event) {
       var title = event.getTitle() || '';
+      if (typeof veraUntitle_ === 'function') title = veraUntitle_(title);   // "✦ DR: …" is VERA's own
       if (title.substring(0, 3).toUpperCase() !== 'DR:') return;
 
       var rest    = title.substring(3).trim();

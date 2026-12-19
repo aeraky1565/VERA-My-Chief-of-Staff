@@ -4126,6 +4126,7 @@ function webRecordService_(e) {
   var interval = Number(sheet.getRange(rowNum, 7).getValue() || 0); // Col G = Interval
   var nextStr  = '';
   var eventId  = '';
+  var calNote  = '', calWarn = '';
 
   if (interval > 0) {
     var next = new Date(today);
@@ -4133,15 +4134,22 @@ function webRecordService_(e) {
     nextStr = Utilities.formatDate(next, tz, 'yyyy-MM-dd');
     sheet.getRange(rowNum, 6).setValue(nextStr); // Col F = Next Service
     var itemName = String(sheet.getRange(rowNum, 1).getValue() || 'Item');
-    var calEvent = CalendarApp.getDefaultCalendar().createAllDayEvent(
-      '🔧 Service: ' + itemName, next,
-      { description: 'VERA scheduled service reminder for ' + itemName }
-    );
-    eventId = calEvent.getId();
+    // The reminder goes on Joint Chaos; if it can't, the service is still recorded and the reply says so.
+    try {
+      var svcCal = veraSharedCal_();
+      var svcTitle = veraTitle_('🔧 Service: ' + itemName);
+      var calEvent = svcCal.createAllDayEvent(svcTitle, next,
+        { description: veraDesc_('VERA scheduled service reminder for ' + itemName) });
+      eventId = calEvent.getId();
+      calNote = 'Reminder added to ' + svcCal.getName() + ': ' + svcTitle + ', ' + nextStr;
+    } catch (calErr) { calWarn = calErr.message; }
   }
   // An overdue service's Task (HomeSteward.js) is done now.
   try { hsSyncTask_(String(sheet.getRange(rowNum, 1).getValue() || ''), '', true); } catch (err) { Logger.log('record service task: ' + err.message); }
-  return { ok: true, lastService: todayStr, nextService: nextStr, calEventId: eventId };
+  var out = { ok: true, lastService: todayStr, nextService: nextStr, calEventId: eventId,
+    message: 'Service recorded for ' + todayStr + '.' + (calNote ? ' ' + calNote + '.' : '') };
+  if (calWarn) out.warning = 'Service recorded, but the reminder wasn’t added: ' + calWarn;
+  return out;
 }
 
 function webAddHomeItem_(e) {
@@ -11295,7 +11303,7 @@ function webGetHealthAppointments_() {
 /**
  * Creates a past Google Calendar event to record a health visit.
  * Victoria's visits go on the first calendar listed in the victoria_calendars
- * config key; all others go on the primary (Ahmed's) calendar.
+ * config key; all others go on the shared Joint Chaos calendar (never Ahmed's own).
  *
  * Params: person (default Ahmed), type (required), date (YYYY-MM-DD or blank = today)
  */
@@ -11309,7 +11317,7 @@ function webLogHealthVisit_(e) {
   var visitDate = new Date(p.date ? p.date : Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'));
   visitDate.setHours(12, 0, 0, 0);  // noon avoids timezone edge-cases on all-day events
 
-  // Choose calendar: Victoria → first victoria_calendars entry; Ahmed → primary
+  // Choose calendar: Victoria → first victoria_calendars entry; otherwise → Joint Chaos
   var cal = null;
   var cfg = getConfigValues();
   if (person.toLowerCase() === 'victoria') {
@@ -11321,10 +11329,11 @@ function webLogHealthVisit_(e) {
       });
     }
   }
-  if (!cal) cal = CalendarApp.getDefaultCalendar();
+  if (!cal) cal = veraSharedCal_();   // Ahmed's (and Victoria's without her calendar) go on Joint Chaos
 
-  var title = 'DR: ' + person + ' - ' + apptType;
-  cal.createAllDayEvent(title, visitDate);
+  // ✦ in front marks it as VERA's; getHealthAppointments_ reads past the mark.
+  var title = veraTitle_('DR: ' + person + ' - ' + apptType);
+  cal.createAllDayEvent(title, visitDate, { description: veraDesc_('') });
 
   // Compute next due for the response
   var interval = healthApptInterval_(apptType);
@@ -11337,6 +11346,7 @@ function webLogHealthVisit_(e) {
     ok: true, person: person, type: apptType,
     visitDate: visitStr, nextDue: nextDue,
     calendarName: cal.getName(), action: 'logged',
+    message: 'Added to ' + cal.getName() + ': ' + title + ', ' + visitStr + ' · next due ' + nextDue,
   };
 }
 
@@ -12337,16 +12347,17 @@ function webFlyerToCalendar_(e) {
     var location = (p.location || '').toString().trim();
     var desc     = (p.description || '').toString().trim();
     if (!dateStr) return { ok: false, error: 'date param required (YYYY-MM-DD)' };
-    var cal = nbJointCal_() || CalendarApp.getDefaultCalendar();   // Joint Chaos, so you both see it
+    var cal = veraSharedCal_();   // Joint Chaos, so you both see it; says so when it's missing
+    var vTitle = veraTitle_(title);
     if (timeStr) {
       var start = new Date(dateStr + 'T' + timeStr + ':00');
       var end   = new Date(start.getTime() + 2 * 3600 * 1000); // 2-hour default
-      cal.createEvent(title, start, end, { location: location, description: desc });
+      cal.createEvent(vTitle, start, end, { location: location, description: veraDesc_(desc) });
     } else {
-      cal.createAllDayEvent(title, new Date(dateStr + 'T12:00:00'),
-        { location: location, description: desc });
+      cal.createAllDayEvent(vTitle, new Date(dateStr + 'T12:00:00'),
+        { location: location, description: veraDesc_(desc) });
     }
-    return { ok: true };
+    return { ok: true, calendar: cal.getName(), title: vTitle, message: 'Added to ' + cal.getName() + ': ' + vTitle + ', ' + dateStr + (timeStr ? ' ' + timeStr : '') };
   } catch (err) {
     return { ok: false, error: err.message };
   }

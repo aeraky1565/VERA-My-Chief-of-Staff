@@ -5387,8 +5387,9 @@ function NeighborhoodWatchView({ apiUrl, apiToken }) {
       action: 'flyer_to_calendar',
       title: flyer.Title, date: flyer.Date, time: flyer.Time,
       location: flyer.Location, description: flyer.Description,
-    }).then(function() {
-      showToast('Added to Calendar ✓');
+    }).then(function(r) {
+      if (r && r.ok === false) showToast('Calendar error: ' + (r.error || 'nothing was added'));
+      else showToast(((r && r.message) || 'Added to Calendar') + ' ✓');
     }).catch(function(err) {
       showToast('Calendar error: ' + err.message);
     }).finally(function() { setBusy(false); });
@@ -6142,7 +6143,7 @@ function HomeFrontLiteTab({ apiUrl, apiToken, features, onOpenProjects, openSub,
   function handleRecordService(row) {
     setBusy(true);
     apiGet(apiUrl, apiToken, { action: 'homesteward_service', row: row })
-      .then(function() { loadHomeFront(); showToast('Service recorded'); })
+      .then(function(r) { loadHomeFront(); showToast((r && r.warning) || (r && r.message) || 'Service recorded'); })
       .catch(function(e) { showToast('Error: ' + e.message); })
       .finally(function() { setBusy(false); });
   }
