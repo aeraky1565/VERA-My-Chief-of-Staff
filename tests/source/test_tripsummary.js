@@ -302,8 +302,8 @@ check('full: Travel has no Discover or Budget tab; each trip gets its own, opene
 check('both: a panel opened on one trip loads it and skips the picker', [APP, LITE].every(src => /focusTripKey\)o\[focusTripKey\]=true;/.test(src) && /if\(focusTripKey&&!recommendations\[focusTripKey\]\)onLoadRecs\(focusTripKey\);/.test(src)
       && /var\[selectedKey,setSelectedKey\]=React\.useState\(focusTripKey\|\|null\);/.test(src) && /return\/\*#__PURE__\*\/React\.createElement\("div",null,!focusTripKey&&/.test(src)));
 check('lite: no Discover or Budget in the Travel menu; they are trip tabs', !/\['discover','✨ Discover'\],\['countries'/.test(LITE) && !/travSub === 'discover'/.test(LITE) && !/travSub === 'budget'/.test(LITE)
-      && /<RecommendationsPanel trips=\{\[t\]\} focusTripKey=\{tripKey\}/.test(LITE) && /<TripBudgetPanel trips=\{\[t\]\} focusTripKey=\{tripKey\}/.test(LITE));
-check('lite: Summary first and default', /tripTabs\[tripKey\] \|\| 'summary'/.test(LITE) && /\[\['summary','📋 Summary'\],\['agenda','📅 Agenda'\],\['packing','🎒 Packing'\],\['discover','✨ Discover'\],\['budget','💰 Budget'\]\]/.test(LITE));
+      && /<RecommendationsPanel trips=\{\[t\]\} focusTripKey=\{tripKey\}/.test(LITE) && /<TripMoneyView trip=\{\{\.\.\.t,tripKey\}\} apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));   // #289: the trip's Money tab
+check('lite: Summary first and default', /tripTabs\[tripKey\] \|\| 'summary'/.test(LITE) && /\[\['summary','📋 Summary'\],\['agenda','📅 Agenda'\],\['packing','🎒 Packing'\],\['discover','✨ Discover'\],\['budget','💰 Money'\]\]/.test(LITE));
 check('lite: Summary renders TripSummaryView and jumps to the day', /<TripSummaryView trip=\{\{\.\.\.t,tripKey\}\} who="Victoria" items=\{filteredItin\.items\}/.test(LITE) && /id=\{tsDayId_\(trip\.tripKey, date\)\}/.test(LITE));
 check('lite: the old SummaryLitePanel is gone', !/SummaryLitePanel/.test(LITE));
 check('full: the Visa view and its state are gone', !/viewMode==='visa'/.test(itin) && !/handleVisaCheck/.test(itin));

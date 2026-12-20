@@ -611,6 +611,7 @@ function doGet(e) {
       case 'trip_list_due':        return jsonOut_(webTripListDue_());
       case 'lists':                return jsonOut_(webLists_());   // Lists.js (#281): owner-only inside
       case 'mylists':              return jsonOut_(webMyLists_());   // MyLists.js (#284, #292): what this person sees
+      case 'trip_money':           return jsonOut_(webTripMoney_(e));       // TripMoney.js (#289): a trip's Money view
       case 'ramadan':              return jsonOut_(webRamadan_());           // Ramadan.js (#302): the Home card
       case 'movement':             return jsonOut_(webMovement_());          // Movement.js (#307): every plan (Victoria: Ahmed's view only)
       case 'movement_import':      return jsonOut_(webMovementImport_());    // Movement.js: the repeating workouts as a draft plan
@@ -780,6 +781,12 @@ function doPost(e) {
       case 'vehicle_upkeep_delete':      return jsonOut_(webVehicleUpkeepDelete_(body));
       case 'vehicle_upkeep_log':         return jsonOut_(webVehicleUpkeepLog_(body));
       case 'vehicle_upkeep_undo':        return jsonOut_(webVehicleUpkeepUndo_(body));
+      case 'trip_money_spend':           return jsonOut_(webTripMoneySpend_(body));     // TripMoney.js (#289)
+      case 'trip_money_spend_delete':    return jsonOut_(webTripMoneySpendDelete_(body));
+      case 'trip_money_settings':        return jsonOut_(webTripMoneySettings_(body));
+      case 'trip_money_line_payer':      return jsonOut_(webTripMoneyLinePayer_(body));
+      case 'trip_money_paid':            return jsonOut_(webTripMoneyPaid_(body));
+      case 'trip_money_receipt':         return jsonOut_(webTripMoneyReceipt_(body));
       case 'ramadan_shift':              return jsonOut_(webRamadanShift_(body));     // Ramadan.js (#302): moon sighting
       case 'ramadan_zakat_paid':         return jsonOut_(webRamadanZakatPaid_());
       case 'movement_save':              return jsonOut_(webMovementSave_(body));     // Movement.js (#307)
@@ -11595,6 +11602,7 @@ function webGetTripBudget_(e) {
     totalBudgeted += Number(it['Budgeted']) || 0;
     totalActual   += Number(it['Actual'])   || 0;
   });
+  if (typeof tmSpendsTotal_ === 'function') totalActual += tmSpendsTotal_(tripKey, p.tripId);   // TripMoney.js (#289): spends count
 
   // A Business Trip's costs are the employer's: shown as "Employer pays", to claim back (WorkTrips.js).
   var employerPays = tripWorkKind_(meta.context) === 'business';

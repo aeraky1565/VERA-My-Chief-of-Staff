@@ -437,6 +437,33 @@
     .rm-shift { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .rm-link { font: inherit; font-size: 12.5px; color: #8ab4f8; background: none; border: 0; padding: 4px 0; cursor: pointer; min-height: 34px; }
     .mb-ram { font-size: 12px; color: #b8aef0; padding: 0 2px 4px; }
+    /* A trip's Money (#289) */
+    .tm { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
+    .tm-card { display: flex; flex-direction: column; gap: 6px; background: #0d1b3e; border: 1px solid #1e3060; border-radius: 12px; padding: 10px 12px; }
+    .tm-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .tm-dim { font-size: 12px; color: #9fb0d4; }
+    .tm-err { font-size: 12.5px; color: #f28b82; }
+    .tm-msg { font-size: 12.5px; color: #81c995; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .tm-big { font-size: 24px; color: #fff; font-variant-numeric: tabular-nums; }
+    .tm-left { color: #8fe0a8; font-size: 13px; } .tm-over { color: #f28b82; }
+    .tm-bar { height: 6px; border-radius: 3px; background: #1a2a50; overflow: hidden; } .tm-bar span { display: block; height: 100%; }
+    .tm-h { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: #8a9abf; margin-top: 4px; }
+    .tm-line-h { display: flex; justify-content: space-between; gap: 8px; width: 100%; background: none; border: 0; padding: 0; color: #e8eaf6; font: inherit; font-size: 14px; cursor: pointer; text-align: left; min-height: 30px; align-items: center; font-variant-numeric: tabular-nums; }
+    .tm-spends { display: flex; flex-direction: column; border-top: 1px solid #1a2a50; }
+    .tm-spend { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #1a2a50; font-size: 13px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+    .tm-spend-what { flex: 1; min-width: 140px; } .tm-spend-what small { color: #8a9abf; }
+    .tm-link { font: inherit; font-size: 12.5px; color: #8ab4f8; background: none; border: 0; padding: 4px 2px; cursor: pointer; min-height: 32px; }
+    .tm-actions { justify-content: flex-start; }
+    .tm-receipt { cursor: pointer; display: inline-flex; align-items: center; }
+    .tm-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9fb0d4; flex: 1; min-width: 90px; }
+    .tm-field input, .tm-field select, .tm-person input, .tm-how, .tm-line-payer { background: #060e24; border: 1px solid #2a4080; border-radius: 8px; padding: 7px 9px; color: #e8eaf6; font: inherit; font-size: 14px; min-height: 36px; box-sizing: border-box; min-width: 0; }
+    .tm-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .tm-chip { font: inherit; font-size: 12.5px; border-radius: 999px; padding: 5px 11px; min-height: 34px; border: 1px solid #2a4080; background: #0a1220; color: #9fb0d4; cursor: pointer; }
+    .tm-chip.on { background: #13234a; border-color: #8ab4f8; color: #e8eaf6; }
+    .tm-person input { flex: 1; }
+    .tm-how { width: 90px; }
+    .tm-grid { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; padding: 6px 0; border-top: 1px solid #1a2a50; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .tm-grid-h { font-size: 11px; color: #8a9abf; text-transform: uppercase; letter-spacing: .8px; border-top: 0; }
   </style>
 </head>
 <body>
@@ -14057,7 +14084,7 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
 
                 {/* Subtab buttons */}
                 <div style={{padding:'8px 16px',display:'flex',gap:6,borderBottom:'1px solid #1a2a40'}}>
-                  {[['summary','📋 Summary'],['agenda','📅 Agenda'],['packing','🎒 Packing'],['discover','✨ Discover'],['budget','💰 Budget']].map(([tab,label]) => (
+                  {[['summary','📋 Summary'],['agenda','📅 Agenda'],['packing','🎒 Packing'],['discover','✨ Discover'],['budget','💰 Money']].map(([tab,label]) => (
                     <button key={tab}
                       onClick={e=>{e.stopPropagation();setTripTab(tripKey,tab);}}
                       style={{padding:'5px 12px',borderRadius:7,cursor:'pointer',fontSize:12,fontWeight:600,
@@ -14077,7 +14104,7 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
                       onSaveRec={(recId, rk) => apiGet(apiUrl, apiToken, { action: 'trip_list_save_rec', recId }).then(() => loadRecs(rk)).catch(() => {})}
                       onGoToItinerary={()=>setTripTab(tripKey,'agenda')} />
                   ) : activeTab === 'budget' ? (
-                    <TripBudgetPanel trips={[t]} focusTripKey={tripKey} apiUrl={apiUrl} apiToken={apiToken} />
+                    <TripMoneyView trip={{...t,tripKey}} apiUrl={apiUrl} apiToken={apiToken} />
                   ) : activeTab === 'packing' ? (
                     <PackTab apiUrl={apiUrl} apiToken={apiToken} tripKey={tripKey} startDate={t.startDate} endDate={t.endDate} who="Victoria" />
                   ) : isItinLoading ? (
@@ -18305,6 +18332,96 @@ function RamadanCard(p){var h=React.createElement;
       h('button',{type:'button',className:'rm-link rm-earlier',disabled:busy,onClick:function(){post({action:'ramadan_shift',dir:-1});}},'A day earlier')),
     err&&h('div',{className:'rm-err',role:'alert'},err),msg&&h('div',{className:'rm-msg',role:'status'},msg));}
 // ---- /RamadanCard ----
+// ---- TripMoney (#289) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// A trip's 💰 Money tab (both dashboards): spent against the budget (before / on the trip), the budget
+// lines with what was spent on each (the earlier booking or typed amount, then each spend), + Add spend,
+// 📷 Snap a receipt (read, then checked, then saved), the trip's currency converted at the day's rate,
+// and on a trip with another household, settle-up By household (one transfer, Mark paid) or Everyone.
+// Ahmed's only: Budget & people (currency, people and households, default split), who paid a booking,
+// Mark paid, and Edit budget lines (props.renderLines). Victoria adds spends and sees it all.
+var TM_SPLIT_UI_=[['household','By household'],['person','Per person'],['us','Just us']];
+function tmMoneyUI_(n){var v=Math.round(Math.abs(Number(n)||0)*100)/100;var s=(v%1?v.toFixed(2):String(v)).replace(/\B(?=(\d{3})+(?!\d))/g,',');return (Number(n)<0?'−':'')+'$'+s;}
+function tmTodayUI_(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function tmBlankSpend_(view){return {what:'',amount:'',currency:view.currency||'USD',date:tmTodayUI_(),lineId:'',paidBy:view.who||'Ahmed',split:view.defaultSplit||'household',source:'manual'};}
+// Pure: what a split means for this spend, in words ("Us $92 · Mom & Dad $92").
+function tmSplitWords_(amount,split,view){var hh=view.households||[],ppl=view.people||[],a=Number(amount)||0;if(!a||hh.length<2)return '';
+  if(split==='us')return 'Only '+((ppl.filter(function(p){return p.name===view._payer;})[0]||{}).household||'Us')+' pays this one';
+  if(split==='person')return ppl.length+' people · '+tmMoneyUI_(a/ppl.length)+' each';
+  return hh.map(function(h){return h+' '+tmMoneyUI_(a/hh.length);}).join(' · ');}
+function TripMoneyView(p){var h=React.createElement,trip=p.trip||{};
+  var _v=React.useState(null),view=_v[0],setView=_v[1];var _f=React.useState(null),form=_f[0],setForm=_f[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _u=React.useState(''),undo=_u[0],setUndo=_u[1];
+  var _e=React.useState(''),err=_e[0],setErr=_e[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _o=React.useState(''),openLine=_o[0],setOpenLine=_o[1];
+  var _s=React.useState('household'),settleView=_s[0],setSettleView=_s[1];var _g=React.useState(null),sets=_g[0],setSets=_g[1];var _l=React.useState(false),lines=_l[0],setLines=_l[1];var _h=React.useState(''),how=_h[0],setHow=_h[1];
+  var tripKey=trip.tripKey||(trip.startDate+'|'+trip.label);
+  function load(){return apiGet(p.apiUrl,p.apiToken,{action:'trip_money',tripKey:tripKey,tripId:trip.tripId||'',start:trip.startDate||''}).then(function(r){if(r&&r.ok===false)throw new Error(r.error);setView(r);}).catch(function(e){setErr('Couldn’t load the money: '+e.message);setView({lines:[],notPlanned:[],totals:{},people:[],households:[]});});}
+  React.useEffect(function(){load();},[tripKey]);
+  function post(body,then){setBusy(true);setErr('');return apiPost(p.apiUrl,p.apiToken,body).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'not saved');setMsg((r&&r.message)||'Saved.');if(then)then(r);if(r&&r.view)setView(r.view);else return load();})
+    .catch(function(e){setErr(e.message);}).then(function(){setBusy(false);});}
+  if(!view)return h('div',{className:'tm-dim'},'Loading the money…');
+  var T=view.totals||{},shared=!!view.shared,owner=!!view.owner;
+  var save=function(){var f=form;post({action:'trip_money_spend',tripKey:tripKey,tripId:trip.tripId||'',spend:f},function(r){setForm(null);setUndo(f.id?'':r.id);});};
+  var readReceipt=function(file){if(!file)return;var rd=new FileReader();setBusy(true);setErr('');setMsg('Reading the receipt…');
+    rd.onload=function(){var s=String(rd.result||''),b64=s.slice(s.indexOf(',')+1);apiPost(p.apiUrl,p.apiToken,{action:'trip_money_receipt',imageBase64:b64,imageMimeType:file.type||'image/jpeg'}).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'not read');
+      var x=r.read||{};setForm(Object.assign(tmBlankSpend_(view),{what:x.what||'',amount:String(x.amount||''),currency:x.currency||view.currency||'USD',date:x.date||tmTodayUI_(),source:'receipt'}));setMsg((r.message||'Read from the photo.')+(r.source?' ('+r.source+')':''));})
+      .catch(function(e){setErr(e.message);setMsg('');}).then(function(){setBusy(false);});};rd.readAsDataURL(file);};
+  var chip=function(on,cls,label,onClick){return h('button',{type:'button',className:'tm-chip '+cls+(on?' on':''),'aria-pressed':!!on,onClick:onClick},label);};
+  var bar=function(spent,budgeted){var pc=budgeted?Math.min(100,Math.round(spent/budgeted*100)):0;return h('div',{className:'tm-bar'},h('span',{style:{width:pc+'%',background:budgeted&&spent>budgeted?'#f28b82':'#8ab4f8'}}));};
+  var payerSel=function(l){return owner&&shared?h('select',{className:'tm-line-payer','aria-label':'Who paid '+l.label,value:(l.payer&&l.payer.paidBy)||(view.people[0]||{}).name,onChange:function(e){post({action:'trip_money_line_payer',tripKey:tripKey,tripId:trip.tripId||'',lineId:l.id,paidBy:e.target.value,split:(l.payer&&l.payer.split)||view.defaultSplit});}},
+    view.people.map(function(pp){return h('option',{key:pp.name,value:pp.name},pp.name+' paid');})):null;};
+  var spendRow=function(s){return h('div',{key:s.id,className:'tm-spend','data-spend':s.id},h('span',{className:'tm-spend-what'},s.what,h('small',null,' · '+s.date+' · '+s.paidBy+' paid'+(shared&&s.split!=='household'?' · '+((TM_SPLIT_UI_.filter(function(x){return x[0]===s.split;})[0]||[])[1]||''):'')+(s.source==='receipt'?' · 📷':''))),
+    h('b',null,s.currency?s.local+' '+s.currency+' · '+tmMoneyUI_(s.amount):tmMoneyUI_(s.amount)),
+    (owner||s.addedBy===view.who)&&h('button',{type:'button',className:'tm-link tm-remove','aria-label':'Remove '+s.what,onClick:function(){if(window.confirm('Remove “'+s.what+'”?'))post({action:'trip_money_spend_delete',id:s.id});}},'×'));};
+  var f=form;
+  return h('div',{className:'tm'},
+    h('div',{className:'tm-card tm-sum'},h('div',{className:'tm-row'},h('span',{className:'tm-dim'},T.budget?'Spent of the '+tmMoneyUI_(T.budget)+' budget':'Spent so far'),owner&&h('button',{type:'button',className:'tm-link tm-open-settings',onClick:function(){setSets(sets?null:{currency:view.currency||'',people:view.people.map(function(x){return Object.assign({},x);}),defaultSplit:view.defaultSplit});}},'Budget & people')),
+      h('div',{className:'tm-row'},h('b',{className:'tm-big'},tmMoneyUI_(T.spent||0)),T.budget?h('span',{className:(T.left<0?'tm-over':'tm-left')},T.left<0?tmMoneyUI_(-T.left)+' over':tmMoneyUI_(T.left)+' left'):null),
+      T.budget?bar(T.spent||0,T.budget):null,
+      h('span',{className:'tm-dim'},'Paid before the trip '+tmMoneyUI_(T.before||0)+' · On the trip '+tmMoneyUI_(T.during||0)+(view.currency?' · spends in '+view.currency:'')),
+      shared&&view.settle&&h('span',{className:'tm-dim tm-hh'},view.settle.households.map(function(x){return x.name+' paid '+tmMoneyUI_(x.paid);}).join(' · ')+' · '+view.people.length+' people')),
+    err&&h('div',{className:'tm-err',role:'alert'},err),
+    msg&&h('div',{className:'tm-msg',role:'status'},msg,undo&&h('button',{type:'button',className:'tm-link tm-undo',onClick:function(){var id=undo;setUndo('');post({action:'trip_money_spend_delete',id:id});}},'Undo')),
+    sets&&h('div',{className:'tm-card tm-settings'},h('b',null,'Budget & people'),
+      h('label',{className:'tm-field'},'Trip currency (blank = dollars)',h('input',{className:'tm-cur',value:sets.currency,maxLength:3,placeholder:'EUR',onChange:function(e){setSets(Object.assign({},sets,{currency:e.target.value.toUpperCase()}));}})),
+      sets.people.map(function(pp,i){var setP=function(k,v){var ps=sets.people.map(function(x,j){if(j!==i)return x;var o=Object.assign({},x);o[k]=v;return o;});setSets(Object.assign({},sets,{people:ps}));};var fixed=pp.name==='Ahmed'||pp.name==='Victoria';
+        return h('div',{key:i,className:'tm-row tm-person'},h('input',{className:'tm-p-name','aria-label':'Name',value:pp.name,disabled:fixed,onChange:function(e){setP('name',e.target.value);}}),h('input',{className:'tm-p-hh','aria-label':'Household',value:pp.household,disabled:fixed,onChange:function(e){setP('household',e.target.value);}}),
+          !fixed&&h('button',{type:'button',className:'tm-link',onClick:function(){setSets(Object.assign({},sets,{people:sets.people.filter(function(x,j){return j!==i;})}));}},'×'));}),
+      h('button',{type:'button',className:'tm-link tm-add-person',onClick:function(){setSets(Object.assign({},sets,{people:sets.people.concat([{name:'',household:''}])}));}},'+ Person'),
+      h('label',{className:'tm-field'},'Default split',h('select',{className:'tm-default-split',value:sets.defaultSplit,onChange:function(e){setSets(Object.assign({},sets,{defaultSplit:e.target.value}));}},TM_SPLIT_UI_.map(function(x){return h('option',{key:x[0],value:x[0]},x[1]);}))),
+      h('span',{className:'tm-dim'},'You and Victoria are one household (Us): never an IOU between you.'),
+      h('div',{className:'tm-row'},h('button',{type:'button',className:'btn btn-primary tm-settings-save',disabled:busy,onClick:function(){post({action:'trip_money_settings',tripKey:tripKey,tripId:trip.tripId||'',currency:sets.currency,people:sets.people.filter(function(x){return String(x.name||'').trim();}),defaultSplit:sets.defaultSplit},function(){setSets(null);});}},'Save'),
+        h('button',{type:'button',className:'btn',onClick:function(){setSets(null);}},'Cancel'))),
+    h('div',{className:'tm-h'},h('span',null,'Budget lines · planned vs spent'),owner&&p.renderLines&&h('button',{type:'button',className:'tm-link tm-edit-lines','aria-expanded':lines,onClick:function(){setLines(!lines);}},lines?'Done':'Edit lines')),
+    lines&&p.renderLines&&h('div',{className:'tm-lines-editor'},p.renderLines()),
+    (view.lines||[]).map(function(l){var isOpen=openLine===l.id;return h('div',{key:l.id,className:'tm-card tm-line','data-line':l.id},
+      h('button',{type:'button',className:'tm-line-h','aria-expanded':isOpen,onClick:function(){setOpenLine(isOpen?'':l.id);}},h('b',null,l.label),h('span',{className:l.budgeted&&l.spent>l.budgeted?'tm-over':''},tmMoneyUI_(l.spent)+(l.budgeted?' / '+tmMoneyUI_(l.budgeted):''))),
+      l.budgeted?bar(l.spent,l.budgeted):null,
+      h('span',{className:'tm-dim'},(l.spends.length+(l.base?1:0))+' entr'+((l.spends.length+(l.base?1:0))===1?'y':'ies')+(l.baseKind==='itinerary'?' · from the itinerary':'')+(l.spends[0]?' · last: '+l.spends[0].what+' '+tmMoneyUI_(l.spends[0].amount):'')),
+      isOpen&&h('div',{className:'tm-spends'},l.base?h('div',{className:'tm-spend tm-base'},h('span',{className:'tm-spend-what'},l.baseKind==='itinerary'?'Bookings from the itinerary':'Amount typed before',h('small',null,' · '+((l.payer&&l.payer.paidBy)||(view.people[0]||{}).name)+' paid')),h('b',null,tmMoneyUI_(l.base)),payerSel(l)):null,
+        l.spends.map(spendRow)));}),
+    (view.notPlanned||[]).length>0&&h('div',{className:'tm-card tm-line','data-line':'none'},h('div',{className:'tm-line-h'},h('b',null,'Not planned'),h('span',null,tmMoneyUI_(view.notPlanned.reduce(function(a,s){return a+s.amount;},0)))),h('div',{className:'tm-spends'},view.notPlanned.map(spendRow))),
+    !f&&h('div',{className:'tm-row tm-actions'},h('button',{type:'button',className:'btn btn-primary tm-add',onClick:function(){setMsg('');setForm(tmBlankSpend_(view));}},'+ Add spend'),
+      h('label',{className:'btn tm-receipt'},'📷 Snap a receipt',h('input',{type:'file',accept:'image/*,application/pdf',capture:'environment',className:'tm-receipt-in',style:{display:'none'},onChange:function(e){readReceipt(e.target.files&&e.target.files[0]);e.target.value='';}}))),
+    f&&h('div',{className:'tm-card tm-form'},h('b',null,f.source==='receipt'?'From the receipt: check it, then save':'Add a spend'),
+      h('div',{className:'tm-row'},h('label',{className:'tm-field'},'Amount',h('input',{className:'tm-amount',inputMode:'decimal',value:f.amount,onChange:function(e){setForm(Object.assign({},f,{amount:e.target.value}));}})),
+        view.currency?h('label',{className:'tm-field'},'In',h('select',{className:'tm-currency',value:f.currency,onChange:function(e){setForm(Object.assign({},f,{currency:e.target.value}));}},[view.currency,'USD'].map(function(c){return h('option',{key:c,value:c},c);}))):null,
+        h('label',{className:'tm-field'},'Date',h('input',{type:'date',className:'tm-date',value:f.date,onChange:function(e){setForm(Object.assign({},f,{date:e.target.value}));}}))),
+      f.currency&&f.currency!=='USD'&&h('span',{className:'tm-dim'},'Converted to dollars at that day’s rate when you save; the rate is kept with it.'),
+      h('label',{className:'tm-field'},'What',h('input',{className:'tm-what',value:f.what,placeholder:'Dinner at the pier',onChange:function(e){setForm(Object.assign({},f,{what:e.target.value}));}})),
+      h('div',{className:'tm-chips',role:'group','aria-label':'Line'},(view.lines||[]).map(function(l){return chip(f.lineId===l.id,'tm-line-pick',l.label,function(){setForm(Object.assign({},f,{lineId:l.id}));});}).concat([chip(!f.lineId,'tm-line-pick','Not planned',function(){setForm(Object.assign({},f,{lineId:''}));})])),
+      h('div',{className:'tm-chips',role:'group','aria-label':'Paid by'},h('span',{className:'tm-dim'},'Paid by'),(view.people||[]).map(function(pp){return chip(f.paidBy===pp.name,'tm-paid',pp.name,function(){setForm(Object.assign({},f,{paidBy:pp.name}));});})),
+      shared?h('div',{className:'tm-chips',role:'group','aria-label':'Split'},TM_SPLIT_UI_.map(function(x){return chip(f.split===x[0],'tm-split',x[1],function(){setForm(Object.assign({},f,{split:x[0]}));});})):h('span',{className:'tm-dim'},'Just the two of you on this trip: no split, no settle-up.'),
+      shared&&h('span',{className:'tm-dim tm-split-words'},tmSplitWords_(f.amount,f.split,Object.assign({},view,{_payer:f.paidBy}))),
+      h('div',{className:'tm-row'},h('button',{type:'button',className:'btn btn-primary tm-save',disabled:busy||!String(f.amount).trim()||!String(f.what).trim(),onClick:save},busy?'Saving…':'Save'),h('button',{type:'button',className:'btn tm-cancel',onClick:function(){setForm(null);}},'Cancel'))),
+    shared&&view.settle&&h('div',{className:'tm-card tm-settle'},h('div',{className:'tm-row'},h('b',null,'Settle up'),h('div',{className:'tm-chips'},chip(settleView==='household','tm-sv','By household',function(){setSettleView('household');}),chip(settleView==='everyone','tm-sv','Everyone',function(){setSettleView('everyone');}))),
+      settleView==='household'?h('div',{className:'tm-settle-hh'},view.settle.households.map(function(x){return h('div',{key:x.name,className:'tm-row tm-hh-row'},h('span',null,x.name),h('span',{className:'tm-dim'},'paid '+tmMoneyUI_(x.paid)+' · share '+tmMoneyUI_(x.share)));}),
+        view.settle.transfers.length?view.settle.transfers.map(function(x,i){return h('div',{key:i,className:'tm-row tm-transfer'},h('span',null,x.from+' → '+x.to),h('b',null,tmMoneyUI_(x.amount)),
+          owner&&h('input',{className:'tm-how','aria-label':'How it was paid',placeholder:'Zelle',value:how,onChange:function(e){setHow(e.target.value);}}),
+          owner?h('button',{type:'button',className:'btn tm-mark',disabled:busy,onClick:function(){post({action:'trip_money_paid',tripKey:tripKey,tripId:trip.tripId||'',from:x.from,to:x.to,amount:x.amount,how:how},function(){setHow('');});}},'Mark paid'):h('span',{className:'tm-dim'},'🔒 Ahmed marks it paid'));})
+          :h('span',{className:'tm-msg'},'All square.'))
+      :h('div',{className:'tm-settle-everyone'},h('div',{className:'tm-grid tm-grid-h'},h('span',null,'Person'),h('span',null,'Paid'),h('span',null,'Share'),h('span',null,'Balance')),
+        view.settle.persons.map(function(x){return h('div',{key:x.name,className:'tm-grid tm-person-row'},h('span',null,x.name),h('span',null,tmMoneyUI_(x.paid)),h('span',null,tmMoneyUI_(x.share)),h('b',{className:x.balance<0?'tm-over':'tm-left'},(x.balance>0?'+':'')+tmMoneyUI_(x.balance)));}),
+        h('span',{className:'tm-dim'},'Who paid what, person by person, for a look. Paying back still goes by household.'))));}
+// ---- /TripMoney ----
 // ---- MyLists (#284, #292) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // Life › Lists (full) and Shopping › Our lists (lite): every list you can see, "Just me" or "Shared";
 // open one to tick, add (several at once: lines or commas), edit an item's note, day, time and who it's
