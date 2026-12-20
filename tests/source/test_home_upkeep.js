@@ -150,6 +150,22 @@ check('a home that becomes a past home drops its open upkeep Tasks', r.ended ===
 STORE.Homes[1][3] = 'main';
 check('…and back as the main residence, they come back', run('huSyncTasks_()').made === 5);
 
+console.log('\na booked next date (e.g. the cleaner), then back to its pace');
+TODAY = '2026-12-16';
+r = run('webHomeUpkeepSave_(B)', { B: { home: 'H1', id: plantsId, chore: 'Water Plants', cadence: 'Monthly', lastDone: '2026-12-16', dueBy: '2027-01-09' } });
+const plantsJob = () => homeJobs().find(c => c.ID === plantsId);
+check('saving a Next date keeps it and says so', r.ok && plantsJob()['Due By'] === '2027-01-09' && /next on Jan 9, then monthly from that visit/.test(r.message), J(r));
+check('…its open Task moves to that day', openPlants().length === 1 && openPlants()[0][3] === '2027-01-09', J(openPlants()));
+check('…a next date in the past is refused', run('webHomeUpkeepSave_(B).ok', { B: { home: 'H1', id: plantsId, chore: 'Water Plants', cadence: 'Monthly', dueBy: '2026-12-01' } }) === false);
+TODAY = '2027-01-09';
+STORE.Tasks.forEach(t => { if (t[4] === 'Open' && t[6].indexOf('|' + plantsId + ' ') !== -1) { t[4] = 'Done'; t[8] = '2027-01-09'; } });
+r = run('huSyncTasks_()');
+check('once that visit is done, the date clears and the next is a month from it', r.logged === 1 && plantsJob()['Due By'] === '' && plantsJob()['Last Done'] === '2027-01-09' && openPlants().length === 1 && openPlants()[0][3] === '2027-02-09', J([plantsJob(), openPlants()]));
+check('a Seasonal job keeps its day each year (it rolls on, not cleared)', /if \(dueBy && \(huCadence_\(c\.Cadence\) \|\| 'Annually'\) === 'Seasonal'\) \{ var d = dueBy[^]*?huAdd_\(d, 'Seasonal'\)/.test(extractFn(HU, 'huSyncTasks_')));
+const APPJ = read('docs/app.js'), LITE = read('docs/dashboard-lite.html');
+check('both dashboards: the job form has a Next date and Save sends it', [APPJ, LITE].every(s => /input\('Next date \(optional\)',f\.dueBy\|\|'',function\(v\)\{set\('dueBy',v\);\},\{type:'date',className:'hm-up-next',min:d\.today\}\)/.test(s) && /lastDone:f\.lastDone\|\|'',dueBy:f\.dueBy\|\|''\},function\(r\)\{setUf\(null\)/.test(s)));
+TODAY = '2026-12-16';
+
 console.log('\nstarter lists');
 r = run('webHomeUpkeepStarter_({ home: "H2" })');
 const cabin = () => chores().filter(c => c.Home === 'H2');

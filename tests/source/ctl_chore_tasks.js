@@ -26,6 +26,8 @@ const CONTROLS = [
   ["the chore’s tick leaves the Task open", swapIn(["WebApp.js"], "      if (checked && typeof chCloseTask_ === 'function') { try { taskClosed = chCloseTask_(id); }", "      if (false) { try { taskClosed = chCloseTask_(id); }")],
   ["setting the tie makes no Task", swapIn(["WebApp.js"], "        try { r = chSyncTasks_(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'), id); }", "        try { }")],
   ["a home job gets a second Task", swapIn(["Chores.js"], "chRows_(chSheet).forEach(function(c) { if (String(c.Home || '').trim()) return; chores[String(c.ID).trim()] = c; });", "chRows_(chSheet).forEach(function(c) { chores[String(c.ID).trim()] = c; });")],
+  ["App doesn’t pass the tie handler", swapIn(FULL, "onUpdateChoreSitter:handleUpdateChoreSitter,onUpdateChoreTie:handleUpdateChoreTie,", "onUpdateChoreSitter:handleUpdateChoreSitter,")],
+  ["the Chores list reaches for App’s handler", swapIn(FULL, "onUpdateTie:onUpdateChoreTie}", "onUpdateTie:handleUpdateChoreTie}")],
 ];
 const T = 'test_chore_tasks.js';
 let allBit = true;

@@ -5,7 +5,9 @@
 //
 // A chore with a Home set is upkeep for that home. It is counted from the day it was last
 // done (any pace, weekly to yearly), never reset on a calendar day:
-//   next = Due By when set, else Last Done (or the day it was added) + its pace.
+//   next = Due By when set, else Last Done (or the day it was added) + its pace. A Due By (the
+//   form's "Next date", e.g. the cleaner's booked day) is used once: when that visit is logged it
+//   clears and the pace counts from it; only a Seasonal job keeps its day each year.
 // Optional, in their own Chores columns (added by name, chCol_):
 //   Busy Cadence + Busy Months  a different pace for part of the year ("Weekly", "4-10"):
 //                               used when the last time it was done fell in those months
@@ -122,6 +124,9 @@ function huState_(row, today) {
     status: days < 0 ? 'overdue' : days <= soonDays ? 'soon' : 'ok' };
 }
 
+/** Pure: "Jan 9" for 2027-01-09. */
+function huNice_(ymd) { var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p = String(ymd || '').split('-'); return p.length === 3 ? M[+p[1] - 1] + ' ' + (+p[2]) : String(ymd || ''); }
+
 /** Pure: a job's Task text. */
 function huTaskText_(c) { return (hmYes_(c.Landlord) ? 'Ask the landlord: ' : '') + huText_(c.Chore); }
 
@@ -193,7 +198,10 @@ function huSyncTasks_() {
     if (when > (hfYmd_(c['Last Done']) || '')) {
       c['Last Done'] = when; ch.sheet.getRange(c._row, lastCol).setValue(when); logged++;
       var dueBy = hfYmd_(c['Due By']);
-      if (dueBy) { var pace = huCadence_(c.Cadence) || 'Annually', d = dueBy, n = 0; while (d <= when && n++ < 60) d = huAdd_(d, pace); c['Due By'] = d; ch.sheet.getRange(c._row, dueCol).setValue(d); }
+      // A Seasonal job keeps its day each year; any other job's Next date was a one-off
+      // (e.g. the cleaner's booked day), so it clears and the pace counts from today's visit.
+      if (dueBy && (huCadence_(c.Cadence) || 'Annually') === 'Seasonal') { var d = dueBy, n = 0; while (d <= when && n++ < 60) d = huAdd_(d, 'Seasonal'); c['Due By'] = d; ch.sheet.getRange(c._row, dueCol).setValue(d); }
+      else if (dueBy && dueBy <= when) { c['Due By'] = ''; ch.sheet.getRange(c._row, dueCol).setValue(''); }
     }
   });
   // 2. Open Tasks: one per job, dated as the job says (moved past a trip you're on, HomeAway.js); strays go.
@@ -341,6 +349,8 @@ function webHomeUpkeepSave_(body) {
   if (months && !huMonths_(months)) return { ok: false, error: 'Those months don’t read as months.' };
   var last = hfYmd_(b.lastDone), today = hmToday_();
   if (last > today) return { ok: false, error: 'Last done can’t be in the future.' };
+  var next = hfYmd_(b.dueBy);
+  if (next && next < today) return { ok: false, error: 'The next date can’t be in the past.' };
   var out = tiLocked_(function() {
     var ch = huChores_(), sheet = ch.sheet, id = huText_(b.id), c = id ? huReadChores_(sheet).filter(function(x) { return huText_(x.ID) === id; })[0] : null;
     if (id && !c) return { ok: false, error: 'That job is gone.' };
@@ -362,7 +372,7 @@ function webHomeUpkeepSave_(body) {
   if (!out.ok) return out;
   var s = huSyncTasks_();
   var cal = String(b.onCalendar) === 'true' || b.onCalendar === true;
-  return { ok: true, id: out.id, made: s.made, message: 'Saved “' + chore + '”' + (cal ? '. Its next Task shows on Joint Chaos.' : '.') };
+  return { ok: true, id: out.id, made: s.made, message: 'Saved “' + chore + '”' + (next ? ', next on ' + huNice_(next) + ', then ' + cad.toLowerCase() + ' from that visit' : '') + (cal ? '. Its next Task shows on Joint Chaos.' : '.') };
 }
 
 /** POST home_upkeep_done { id } — logs today: its open Task is ticked, the next one made. */
@@ -374,6 +384,8 @@ function webHomeUpkeepDone_(body) {
   var s = huSyncTasks_();
   if (!s.logged) { // no open Task to tick (e.g. a past home): log it straight
     hfChoresSheet_().getRange(c._row, CHORES_HEADERS.indexOf('Last Done') + 1).setValue(today);
+    var due = hfYmd_(c['Due By']);   // a one-off Next date that's been reached clears, as in huSyncTasks_
+    if (due && due <= today && (huCadence_(c.Cadence) || 'Annually') !== 'Seasonal') hfChoresSheet_().getRange(c._row, CHORES_HEADERS.indexOf('Due By') + 1).setValue('');
   }
   return { ok: true, made: s.made };
 }

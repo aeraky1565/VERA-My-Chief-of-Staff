@@ -142,5 +142,12 @@ console.log('\nsetting the tie');
   check('an edit without tie leaves it alone', r.ok && r.tie === undefined && c.chores.grid[1][CH_HEAD.indexOf('Tie to Tasks')] === 'When due');
 }
 
+console.log('\nthe dashboard wiring (the Chores screen crashed when the handler wasn’t passed down)');
+{
+  const APPJ = read('docs/app.js');
+  check('App passes the tie handler to the Household tab', /onUpdateChoreTie:handleUpdateChoreTie[,}]/.test(APPJ));
+  check('the Household tab takes it and hands it to the Chores list (no handler from App’s scope)', /onUpdateChoreSitter,onUpdateChoreTie,/.test(APPJ) && /onUpdateTie:onUpdateChoreTie\}/.test(APPJ) && !/onUpdateTie:handleUpdateChoreTie/.test(APPJ));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
