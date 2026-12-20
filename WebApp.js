@@ -104,6 +104,7 @@ function doGet(e) {
       case 'flags':       return jsonOut_(webGetFlags_(e));
       case 'tasks':       return jsonOut_(webGetTasks_());
       case 'get_google_tasks':     return jsonOut_(webGetGoogleTasks_());
+      case 'google_task_lists':    return jsonOut_(webGoogleTaskLists_());   // GoogleTasks.js (#313)
       case 'complete_google_task': return jsonOut_(webCompleteGoogleTask_(e));
       case 'summaries':   return jsonOut_(webGetSummaries_());
       case 'acknowledge':    return jsonOut_(webAcknowledge_(id));
@@ -1267,6 +1268,7 @@ function webGetGoogleTasks_() {
     var result = [];
     allItems.forEach(function(t) {
       if (t.status === 'completed') return;
+      if (String(t.notes || '').indexOf('VERA task:') !== -1) return;   // VERA's own copy (#313): it's already in Tasks
 
       var dueDate = t.due ? new Date(t.due) : null;
       if (dueDate) dueDate.setHours(0, 0, 0, 0);
@@ -1364,6 +1366,8 @@ function webGetTasks_() {
       doneThisWeek = tasksDoneRecent_(rows, ftToday_(), 7, TASK_HEADERS.indexOf('Completed'));
     }
   } catch (e) { Logger.log('webGetTasks_: ' + e.message); }
+  // Links (#313, #297): which tasks have a Google copy and which show on Joint Chaos.
+  try { if (typeof tkLinksById_ === 'function') { const ln = tkLinksById_(); tasks.forEach(function(t) { const l = ln[String(t.id)]; if (l) { t.onCalendar = l.onCalendar; t.google = l.google; } }); } } catch (e) { Logger.log('webGetTasks_: links (non-fatal) — ' + e.message); }
   // A recurring task you do on your own schedule: the suggested change (Learning.js).
   try { if (typeof rlTaskHints_ === 'function') rlTaskHints_(tasks, rlTasks_(), ftToday_()); } catch (e) { Logger.log('webGetTasks_: hints (non-fatal) — ' + e.message); }
   // Away: home chores fold into one paused line, out of the list and the counts (HomeAway.js).
@@ -1535,6 +1539,69 @@ function isWeekdayAnchored_(recurringStr) {
   return s === 'weekly' || parseDayOfWeek_(s) !== -1;
 }
 
+// ── CadenceRules (#312): the same text in WebApp.js and docs/app.js ──
+// Repeats on chosen days: "every tue, thu" / "weekdays" → {days}; "monthly on the 1st and 15th" → {monthDays};
+// "monthly on the last friday" / "2nd monday" → {nth, weekday}. Pure; null when it isn't one of these.
+var CAD_DAYS_ = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+function cadDay_(t) {
+  t = String(t || '').trim();
+  if (t.length < 3) return -1;
+  var full = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  for (var i = 0; i < 7; i++) if (full[i].indexOf(t) === 0) return i;
+  return -1;
+}
+function cadRuleParse_(v) {
+  var s = String(v == null ? '' : v).trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!s) return null;
+  if (/^(every )?weekdays?$|^every weekday$|^mon(day)?(-| to | through )fri(day)?$/.test(s)) return { days: [1, 2, 3, 4, 5] };
+  var o = '(1st|2nd|3rd|4th|first|second|third|fourth|last)';
+  var nm = s.match(new RegExp('^(?:every |monthly on |on )?(?:the )?' + o + ' ([a-z]+)(?: of (?:each|every|the) month)?$'));
+  if (nm && cadDay_(nm[2]) !== -1) {
+    var nth = { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4, last: -1 }[nm[1]];
+    return { nth: nth, weekday: cadDay_(nm[2]) };
+  }
+  var md = s.match(/^(monthly on |every month on |on )?(?:the )?(\d{1,2}(?:st|nd|rd|th)?(?:(?:, ?| and | ?& ?| ?, and )(?:the )?\d{1,2}(?:st|nd|rd|th)?)*)( of (?:each|every|the) month)?$/);
+  if (md && (md[1] || md[3] || /\d(st|nd|rd|th)/.test(md[2]))) {
+    var nums = md[2].match(/\d{1,2}/g).map(Number);
+    if (nums.every(function(n) { return n >= 1 && n <= 31; })) return { monthDays: nums.filter(function(n, i) { return nums.indexOf(n) === i; }).sort(function(a, b) { return a - b; }) };
+  }
+  var dl = s.replace(/^every /, '').replace(/^on /, '');
+  var parts = dl.split(/ ?, ?and | ?, ?| and | ?& ?/).filter(Boolean);
+  if (parts.length && (/^every /.test(s) || parts.length > 1)) {
+    var days = parts.map(cadDay_);
+    if (days.every(function(d) { return d !== -1; })) return { days: days.filter(function(d, i) { return days.indexOf(d) === i; }).sort(function(a, b) { return a - b; }) };
+  }
+  return null;
+}
+/** Pure: the first date strictly after d (a Date at midnight) that the rule falls on. */
+function cadRuleNext_(d, c) {
+  var x = new Date(d); x.setHours(0, 0, 0, 0);
+  var last = function(y, m) { return new Date(y, m + 1, 0).getDate(); };
+  if (c.days) { for (var i = 1; i <= 7; i++) { var t = new Date(x); t.setDate(x.getDate() + i); if (c.days.indexOf(t.getDay()) !== -1) return t; } return null; }
+  for (var k = 0; k < 15; k++) {
+    var y = x.getFullYear(), m = x.getMonth() + k, base = new Date(y, m, 1), yy = base.getFullYear(), mm = base.getMonth(), cands = [];
+    if (c.monthDays) cands = c.monthDays.map(function(n) { return new Date(yy, mm, Math.min(n, last(yy, mm))); });
+    else if (c.nth != null) {
+      if (c.nth > 0) { var first = new Date(yy, mm, 1), off = ((c.weekday - first.getDay()) + 7) % 7, day = 1 + off + 7 * (c.nth - 1); if (day <= last(yy, mm)) cands = [new Date(yy, mm, day)]; }
+      else { var end = new Date(yy, mm, last(yy, mm)); end.setDate(end.getDate() - (((end.getDay() - c.weekday) + 7) % 7)); cands = [end]; }
+    }
+    cands.sort(function(a, b) { return a - b; });
+    for (var j = 0; j < cands.length; j++) if (cands[j] > x) return cands[j];
+  }
+  return null;
+}
+/** Pure: the words for a rule, which cadRuleParse_ reads back ("Every Tue, Thu", "Weekdays", "Monthly on the 1st and 15th"). */
+function cadRuleLabel_(c) {
+  var cap = function(i) { var s = CAD_DAYS_[i]; return s.charAt(0).toUpperCase() + s.slice(1); };
+  var ord = function(n) { var t = n % 100; return n + ((t >= 11 && t <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th')); };
+  var join = function(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; };
+  if (c.days) return c.days.join(',') === '1,2,3,4,5' ? 'Weekdays' : 'Every ' + c.days.map(cap).join(', ');
+  if (c.monthDays) return 'Monthly on the ' + join(c.monthDays.map(ord));
+  if (c.nth != null) return 'Monthly on the ' + (c.nth === -1 ? 'last' : ord(c.nth)) + ' ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][c.weekday];
+  return '';
+}
+// ── end CadenceRules ──
+
 /**
  * Pure: what a cadence means. → { unit: 'day'|'week'|'month'|'year', n }, { weekday }, { none: true }
  * for no repeat, or null when it can't be read. Understands the presets (Daily … Yearly) and
@@ -1545,6 +1612,8 @@ function parseCadence_(recurringStr) {
   if (!s || s === 'no' || s === 'false' || s === '0') return { none: true };
   var wd = parseDayOfWeek_(s);
   if (wd !== -1) return { weekday: wd };
+  var rule = typeof cadRuleParse_ === 'function' ? cadRuleParse_(s) : null;   // chosen days (#312)
+  if (rule) return rule;
   var named = { 'daily': ['day', 1], 'weekly': ['week', 1], 'bi-weekly': ['week', 2], 'biweekly': ['week', 2], 'fortnightly': ['week', 2],
     'every other week': ['week', 2], 'monthly': ['month', 1], 'quarterly': ['month', 3], 'semi-annual': ['month', 6], 'semi annual': ['month', 6],
     'semiannual': ['month', 6], 'yearly': ['year', 1], 'annual': ['year', 1], 'annually': ['year', 1], 'every year': ['year', 1] };
@@ -1556,7 +1625,7 @@ function parseCadence_(recurringStr) {
 
 /** Pure: '' when VERA can read a cadence, else why not (a new task's cadence is checked on save). */
 function cadenceProblem_(recurringStr) {
-  return parseCadence_(recurringStr) ? '' : 'VERA can’t read the repeat "' + String(recurringStr).trim() + '". Pick a preset, or Custom: every N days, weeks, months or years.';
+  return parseCadence_(recurringStr) ? '' : 'VERA can’t read the repeat "' + String(recurringStr).trim() + '". Pick a preset, or Custom: every N days, weeks, months or years, on chosen days (every Tue, Thu), or monthly on a date (1st and 15th) or a weekday (last Friday).';
 }
 
 /** Pure: a date N months on, kept on the same day or the month's last day (Jan 31 → Feb 28 → Mar 31). */
@@ -1583,6 +1652,7 @@ function computeNextDueDate_(fromDate, recurringStr) {
   }
 
   var c = parseCadence_(s);
+  if (c && (c.days || c.monthDays || c.nth != null)) return cadRuleNext_(base, c);   // chosen days (#312)
   if (!c) c = { unit: 'month', n: 1 };   // an old, unreadable value keeps its old meaning (monthly); new ones are refused on save
   if (c.unit === 'day')   next.setDate(next.getDate() + c.n);
   if (c.unit === 'week')  next.setDate(next.getDate() + 7 * c.n);
@@ -1591,9 +1661,17 @@ function computeNextDueDate_(fromDate, recurringStr) {
   return next;
 }
 
-function webCompleteTask_(id) {
+function webCompleteTask_(id, opts) {
+  opts = opts || {};
   const found = findTaskRow_(id);
   found.sheet.getRange(found.rowNum, 5).setValue('Done'); // Column E = Status
+  // Linked copies (#313 Google Tasks, #297 Joint Chaos): the Google task is ticked too (unless it was
+  // ticked in Google), and the calendar event comes off. Neither can stop the completion.
+  const gtRef = typeof gtRef_ === 'function' ? gtRef_(gtCell_(found.sheet, found.rowNum)) : null;
+  let linkWarn = '';
+  if (gtRef && !opts.fromGoogle) { const gp = gtCompleteRef_(gtRef); if (gp) linkWarn = 'Done in VERA; Google Tasks said: ' + gp; }
+  const onCal = typeof tkCalSync_ === 'function' ? tkOnRow_(found.sheet, found.rowNum) : false;
+  if (typeof tkCalSync_ === 'function') tkCalSync_(found.sheet, found.rowNum);
   // The day it was checked off, for "Done this week"; and the flag it was made from (FlagsTasks.js).
   ftCompletedHeader_(found.sheet);
   found.sheet.getRange(found.rowNum, ftCompletedCol_()).setValue(ftToday_());
@@ -1616,14 +1694,20 @@ function webCompleteTask_(id) {
   var homeTrash = typeof hmTrashAdjust_ === 'function' && notes.indexOf('VERA home trash:') !== -1;
   // A home's upkeep Task logs its job, and the next Task is dated from today (HomeUpkeep.js #274).
   if (typeof huSyncTasks_ === 'function' && notes.indexOf('VERA home upkeep:') !== -1) { try { huSyncTasks_(); } catch (huErr) { Logger.log('complete_task upkeep: ' + huErr.message); } }
+  // A chore's Task ticks the chore (Chores.js #306).
+  let chore = '';
+  if (typeof chTaskDone_ === 'function' && notes.indexOf('VERA chore:') !== -1) { try { chore = chTaskDone_(notes); } catch (chErr) { Logger.log('complete_task chore: ' + chErr.message); } }
 
   const isRecurring = recurringVal !== '' &&
     recurringVal.toLowerCase() !== 'no' &&
     recurringVal.toLowerCase() !== 'false' &&
     recurringVal !== '0';
 
+  const doneMsg = 'Done' + (gtRef && !linkWarn ? ' here and in Google Tasks' : '') + (chore ? ', and “' + chore + '” ticked on Chores' : '') + '.';
   if (!isRecurring || !taskText) {
-    return { ok: true, id: id, action: 'completed', flag: flag };
+    const r0 = { ok: true, id: id, action: 'completed', flag: flag, message: doneMsg };
+    if (linkWarn) r0.warning = linkWarn;
+    return r0;
   }
   // When you actually do it, against when it was due (Learning.js).
   if (typeof rlNoteTaskDone_ === 'function') rlNoteTaskDone_(taskText, recurringVal, dueRaw instanceof Date ? Utilities.formatDate(dueRaw, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(dueRaw || '').slice(0, 10));
@@ -1652,7 +1736,7 @@ function webCompleteTask_(id) {
   const nextDate = computeNextDueDate_(fromDate, recurringVal);
 
   if (!nextDate) {
-    return { ok: true, id: id, action: 'completed', flag: flag };
+    return { ok: true, id: id, action: 'completed', flag: flag, message: doneMsg };
   }
 
   var nextDateStr = Utilities.formatDate(nextDate, tz, 'yyyy-MM-dd');
@@ -1663,21 +1747,35 @@ function webCompleteTask_(id) {
 
   // The regenerated task, with an ID no other row has (FlagsTasks.js taskNextId_).
   const sheet = found.sheet;
+  let newRow = 0;
   const newId = veraLocked_(function() {
     const nid = taskNextId_(sheet, dateKey);
-    sheet.getRange(sheet.getLastRow() + 1, 1, 1, TASK_HEADERS.length).setValues([[
+    newRow = sheet.getLastRow() + 1;
+    sheet.getRange(newRow, 1, 1, TASK_HEADERS.length).setValues([[
       nid, taskText, todayStr, nextDateStr, 'Open', recurringVal, notes, '', ''
     ]]);
     return nid;
   });
-
-  return { ok: true, id: id, action: 'completed', recurring: true, nextTaskId: newId, nextDueDate: nextDateStr, flag: flag };
+  // The next one keeps its links: a fresh Google task (Google can't repeat), and its own calendar event.
+  const out = { ok: true, id: id, action: 'completed', recurring: true, nextTaskId: newId, nextDueDate: nextDateStr, flag: flag,
+    message: doneMsg + ' Next one: ' + nextDateStr + '.' };
+  if (gtRef && newRow) { const gm = gtMirror_(sheet, newRow, newId, taskText, nextDateStr, gtRef.listId); if (gm.warning) linkWarn = gm.warning; }
+  if (onCal && newRow) { const cr = tkCalSet_(sheet, newRow, true); if (cr.warning) linkWarn = (linkWarn ? linkWarn + ' ' : '') + tkCalWords_(cr); }
+  if (linkWarn) out.warning = linkWarn;
+  return out;
 }
 
 function webDeleteTask_(id) {
   const found = findTaskRow_(id);
+  // Its Joint Chaos event and Google copy go with it (#297, #313).
+  let warn = '';
+  if (typeof tkCalSet_ === 'function' && (tkOnRow_(found.sheet, found.rowNum) || tkEventOfRow_(found.sheet, found.rowNum))) { const cr = tkCalSet_(found.sheet, found.rowNum, false); if (cr.warning) warn = tkCalWords_(cr); }
+  const gtRef = typeof gtRef_ === 'function' ? gtRef_(gtCell_(found.sheet, found.rowNum)) : null;
+  if (gtRef) { const gp = gtRemoveRef_(gtRef); if (gp) warn = (warn ? warn + ' ' : '') + 'Google Tasks said: ' + gp; }
   found.sheet.deleteRow(found.rowNum);
-  return { ok: true, id: id, action: 'deleted' };
+  const out = { ok: true, id: id, action: 'deleted', message: 'Deleted' + (gtRef && !warn ? ' here and in Google Tasks' : '') + '.' };
+  if (warn) out.warning = warn;
+  return out;
 }
 
 // ---- Add / Update task -----------------------------------------------------
@@ -1702,13 +1800,26 @@ function webAddTask_(e) {
   const addedStr = Utilities.formatDate(today, tz, 'yyyy-MM-dd');
 
   // TASK_HEADERS: ID | Task | Added Date | Due Date | Status | Recurring | Notes | Flagged | Completed
+  let row = 0;
   const taskId = veraLocked_(function() {
     const id = taskNextId_(sheet, dateStr);
-    sheet.getRange(sheet.getLastRow() + 1, 1, 1, TASK_HEADERS.length).setValues([[id, taskText, addedStr, dueDate, 'Open', recurring, notes, '', '']]);
+    row = sheet.getLastRow() + 1;
+    sheet.getRange(row, 1, 1, TASK_HEADERS.length).setValues([[id, taskText, addedStr, dueDate, 'Open', recurring, notes, '', '']]);
     return id;
   });
 
-  return { ok: true, id: taskId, action: 'created' };
+  // Also to Google Tasks (#313) and/or Joint Chaos (#297): the task is saved either way; the reply says what else happened.
+  const p = e.parameter || {};
+  const out = { ok: true, id: taskId, action: 'created' };
+  const said = ['Added to Tasks' + (recurring ? ' (' + recurring + ')' : '')], warns = [];
+  if (p.gtList && typeof gtMirror_ === 'function') { const gm = gtMirror_(sheet, row, taskId, taskText, dueDate, String(p.gtList)); if (gm.list) said.push('Google Tasks › ' + gm.list); if (gm.warning) warns.push(gm.warning); }
+  if (typeof tkCalSet_ === 'function' && tkOn_(p.onCalendar)) {
+    const cr = tkCalSet_(sheet, row, true);
+    if (cr.warning) warns.push(tkCalWords_(cr)); else if (cr.calendar === 'added') said.push(cr.calendarName); else if (!dueDate) warns.push('Show on Joint Chaos is on, but it needs a due date to go on the calendar.');
+  }
+  out.message = said.length > 1 ? said[0] + ' and to ' + said.slice(1).join(' and ') + '.' : said[0] + '.';
+  if (warns.length) out.warning = warns.join(' ');
+  return out;
 }
 
 function webUpdateTask_(e) {
@@ -1723,7 +1834,17 @@ function webUpdateTask_(e) {
   if (e.parameter.recurring != null) found.sheet.getRange(found.rowNum, 6).setValue(e.parameter.recurring);
   if (e.parameter.notes     != null) found.sheet.getRange(found.rowNum, 7).setValue(e.parameter.notes);
 
-  return { ok: true, id: id, action: 'updated' };
+  // Linked copies follow the edit (#313, #297).
+  const out = { ok: true, id: id, action: 'updated', message: 'Task updated.' }, warns = [], said = [];
+  const gtRef = typeof gtRef_ === 'function' ? gtRef_(gtCell_(found.sheet, found.rowNum)) : null;
+  if (gtRef && (e.parameter.task != null || e.parameter.dueDate != null)) { const gp = gtPatchRef_(gtRef, e.parameter.task, e.parameter.dueDate); if (gp) warns.push('Google Tasks said: ' + gp); else said.push('Google Tasks updated'); }
+  if (typeof tkCalSet_ === 'function') {
+    const cr = e.parameter.onCalendar != null ? tkCalSet_(found.sheet, found.rowNum, tkOn_(e.parameter.onCalendar)) : tkCalSync_(found.sheet, found.rowNum);
+    if (cr.warning) warns.push(tkCalWords_(cr)); else if (tkCalWords_(cr)) said.push(tkCalWords_(cr));
+  }
+  if (said.length) out.message = 'Task updated · ' + said.join(' · ') + '.';
+  if (warns.length) out.warning = warns.join(' ');
+  return out;
 }
 
 // ---- Shopping --------------------------------------------------------------
@@ -9469,7 +9590,10 @@ function webToggleChore_(e) {
       }
       var by = checked ? chWho_() : '';   // Chores.js: who ticked it
       sheet.getRange(i + 1, chCol_(sheet, 'Checked By') + 1).setValue(by);
-      return { ok: true, id: id, checked: checked, checkedAt: at, checkedBy: by };
+      // A tied chore's open Task is done with it (#306).
+      var taskClosed = false;
+      if (checked && typeof chCloseTask_ === 'function') { try { taskClosed = chCloseTask_(id); } catch (tErr) { Logger.log('toggle_chore task: ' + tErr.message); } }
+      return { ok: true, id: id, checked: checked, checkedAt: at, checkedBy: by, taskClosed: taskClosed, message: taskClosed ? 'Done in both: Chores and Tasks.' : '' };
     }
   }
   return { ok: false, error: 'not found' };
@@ -9493,6 +9617,16 @@ function webUpdateChore_(e) {
       if (cadence && cadenceIdx !== -1) sheet.getRange(i + 1, cadenceIdx + 1).setValue(cadence);
       if (p.owner != null && p.owner !== '') sheet.getRange(i + 1, chCol_(sheet, 'Owner') + 1).setValue(chOwner_(p.owner));   // Chores.js
       if (p.sitter != null && p.sitter !== '') sheet.getRange(i + 1, chCol_(sheet, 'For Sitter') + 1).setValue(String(p.sitter) === 'true');   // GuestPage.js: on every sitter's Jobs
+      // Tie to Tasks (#306): Off / When due / Always, then its Task is made or removed right away.
+      if (p.tie != null && typeof chTie_ === 'function') {
+        var tie = chTie_(p.tie);
+        sheet.getRange(i + 1, chCol_(sheet, CH_TIE_COL_) + 1).setValue(tie);
+        var name = String(rows[i][choreIdx] || chore).trim(), r = { made: 0, removed: 0 };
+        try { r = chSyncTasks_(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'), id); } catch (sErr) { Logger.log('update_chore tie: ' + sErr.message); }
+        var msg = tie ? 'Tied to Tasks: ' + name + ' (' + tie.toLowerCase() + ')' + (r.made ? '. Its Task is in your list.' : '. Its Task appears ' + (tie === 'Always' ? 'once it’s unticked.' : 'near the end of its window.'))
+                      : 'Untied: ' + name + (r.removed ? '. Its open Task is removed.' : '.');
+        return { ok: true, id: id, tie: tie, made: r.made, removed: r.removed, message: msg };
+      }
       return { ok: true, id: id };
     }
   }

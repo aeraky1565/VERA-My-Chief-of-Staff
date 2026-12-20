@@ -202,13 +202,14 @@ function huSyncTasks_() {
     var mm = huText_(rows[i][6]).match(/VERA home upkeep:([^|\s]+\|[^\s]+)/);
     if (!mm || huText_(rows[i][4]) !== 'Open') continue;
     var c2 = jobs[mm[1]];
-    if (!c2 || have[mm[1]]) { tasks.deleteRow(i + 2); ended++; continue; }
+    if (!c2 || have[mm[1]]) { if (typeof tkCalSet_ === 'function' && tkEventOfRow_(tasks, i + 2)) tkCalSet_(tasks, i + 2, false); tasks.deleteRow(i + 2); ended++; continue; }
     have[mm[1]] = true;
     var st = huState_(c2, today), text = huTaskText_(c2), notes = String(rows[i][6] || '');
     var when = typeof haUpkeepDue_ === 'function' ? haUpkeepDue_(st.next, win, haMovedFrom_(notes), hmYmd_(rows[i][3])) : { due: st.next, from: '' };
     if (hmYmd_(rows[i][3]) !== when.due) tasks.getRange(i + 2, 4).setValue(when.due);
     if (typeof haNotesWithMove_ === 'function' && haNotesWithMove_(notes, when.from) !== notes) tasks.getRange(i + 2, 7).setValue(haNotesWithMove_(notes, when.from));
     if (huText_(rows[i][1]) !== text) tasks.getRange(i + 2, 2).setValue(text);
+    huCalFollow_(tasks, i + 2, c2);
   }
   Object.keys(jobs).forEach(function(k) {
     if (have[k]) return;
@@ -216,14 +217,24 @@ function huSyncTasks_() {
     var when = typeof haUpkeepDue_ === 'function' ? haUpkeepDue_(st.next, win, '', '') : { due: st.next, from: '' };
     var notes = HU_TAG_ + k + ' (from Household › Homes › Upkeep)';
     if (when.from) notes = haNotesWithMove_(notes, when.from);
+    var newRow = 0;
     veraLocked_(function() {
       var id = taskNextId_(tasks, today.replace(/-/g, ''));
-      tasks.getRange(tasks.getLastRow() + 1, 1, 1, TASK_HEADERS.length).setValues([[id, huTaskText_(c), today, when.due, 'Open', '',
+      newRow = tasks.getLastRow() + 1;
+      tasks.getRange(newRow, 1, 1, TASK_HEADERS.length).setValues([[id, huTaskText_(c), today, when.due, 'Open', '',
         notes, '', '']]);
     });
+    if (newRow) huCalFollow_(tasks, newRow, c);
     made++;
   });
   return { made: made, ended: ended, logged: logged };
+}
+
+/** A job's "On Calendar" (#297) carries to its open Task, which then keeps its Joint Chaos event. */
+function huCalFollow_(tasks, row, c) {
+  if (typeof tkCalSet_ !== 'function') return;
+  var want = tkOn_(c['On Calendar']);
+  if (want || tkOnRow_(tasks, row) || tkEventOfRow_(tasks, row)) tkCalSet_(tasks, row, want);
 }
 
 /** Ticks a job's open Task (Completed = when), so the sync logs it and makes the next one. */
@@ -245,7 +256,7 @@ function huForHome_(homeId, chores, rows, today) {
     var st = huState_(c, today), tag = HU_TAG_ + homeId + '|' + huText_(c.ID);
     var t = rows.filter(function(r) { return huText_(r[4]) === 'Open' && huText_(r[6]).indexOf(tag) !== -1; })[0];
     return { id: huText_(c.ID), chore: huText_(c.Chore), cadence: huCadence_(c.Cadence) || 'Annually', busyCadence: huCadence_(c['Busy Cadence']),
-      busyMonths: huText_(c['Busy Months']), months: huText_(c.Months), landlord: hmYes_(c.Landlord), dueBy: hfYmd_(c['Due By']),
+      busyMonths: huText_(c['Busy Months']), months: huText_(c.Months), landlord: hmYes_(c.Landlord), onCalendar: typeof tkOn_ === 'function' ? tkOn_(c['On Calendar']) : false, dueBy: hfYmd_(c['Due By']),
       last: st.last, next: st.next, days: st.days, status: st.status, pace: st.pace, task: t ? { id: huText_(t[0]), due: hmYmd_(t[3]) } : null };
   }).sort(function(a, b) { return a.next < b.next ? -1 : a.next > b.next ? 1 : a.chore.localeCompare(b.chore); });
 }
@@ -343,13 +354,15 @@ function webHomeUpkeepSave_(body) {
     var set = function(h, v) { sheet.getRange(row, (CHORES_HEADERS.indexOf(h) !== -1 ? CHORES_HEADERS.indexOf(h) : ch.col(h)) + 1).setValue(v); };
     set('Chore', chore); set('Cadence', cad); set('Home', home.id); set('Busy Cadence', busy); set('Busy Months', busy ? busyMonths : ''); set('Months', months);
     set('Landlord', b.landlord === true || String(b.landlord) === 'true' ? 'Yes' : '');
+    if ('onCalendar' in b) set('On Calendar', b.onCalendar === true || String(b.onCalendar) === 'true');   // #297: its Task shows on Joint Chaos
     if ('lastDone' in b) set('Last Done', last);
     if ('dueBy' in b) set('Due By', hfYmd_(b.dueBy));
     return { ok: true, id: id };
   });
   if (!out.ok) return out;
   var s = huSyncTasks_();
-  return { ok: true, id: out.id, made: s.made };
+  var cal = String(b.onCalendar) === 'true' || b.onCalendar === true;
+  return { ok: true, id: out.id, made: s.made, message: 'Saved “' + chore + '”' + (cal ? '. Its next Task shows on Joint Chaos.' : '.') };
 }
 
 /** POST home_upkeep_done { id } — logs today: its open Task is ticked, the next one made. */

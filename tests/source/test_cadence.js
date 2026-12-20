@@ -18,6 +18,8 @@ function fnSrc(src, name) { const a = src.indexOf('function ' + name + '('); if 
 
 const S = { Date, Math, String, Number, JSON, parseInt };
 vm.createContext(S);
+const RULES = WEB.slice(WEB.indexOf('// ── CadenceRules'), WEB.indexOf('// ── end CadenceRules'));   // chosen days (#312)
+vm.runInContext(RULES, S);
 vm.runInContext('var DAY_NAMES_ = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];\n' +
   ['parseDayOfWeek_', 'nextWeekday_', 'isWeekdayAnchored_', 'parseCadence_', 'cadenceProblem_', 'addMonthsClamped_', 'computeNextDueDate_'].map(n => fnSrc(WEB, n)).join('\n'), S);
 const C = { Date, Math, String, Number, JSON, parseInt };

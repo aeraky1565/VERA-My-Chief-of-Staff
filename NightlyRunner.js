@@ -63,6 +63,9 @@ function nightlySteps_() {
     S('checkExpiringCoupons_', 1, function() { checkExpiringCoupons_(); }),
     S('morningRoutineReset', 1, function() { morningRoutineReset_(); }),
     S('resetChoresByCadence_', 1, function() { resetChoresByCadence_(); }),
+    S('chSyncTasks_', 1, function() { return chSyncTasks_(); }),           // Chores.js (#306): tied chores' Tasks
+    S('tkCalSyncAll_', 1, function() { return tkCalSyncAll_(); }),         // TaskCalendar.js (#297): tasks on Joint Chaos
+    S('gtSyncDone_', 1, function() { return gtSyncDone_(); }),             // GoogleTasks.js (#313): ticked in Google
 
     // ---- 2 · Data, and the flags call --------------------------------------------------
     S('getSuppressedKeyPatterns_', 2, function(ctx, st) {

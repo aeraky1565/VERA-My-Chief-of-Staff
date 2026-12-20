@@ -3855,6 +3855,9 @@ function ChoresView({ chores, loading, busy, onToggle, onAdd, onDelete, onUpdate
                                      textDecoration: checked ? 'line-through' : 'none' }}>
                         {ch.Chore}
                       </span>
+                      {/^(always|when due)$/i.test(String(ch['Tie to Tasks'] || '').trim()) && (
+                        <span className="ch-tie-mark" title="Tied to Ahmed's Tasks: ticking it here ticks the Task too" aria-label="Tied to Tasks" style={{ fontSize: 12, marginLeft: 6 }}>🔗</span>
+                      )}
                       <button className="btn btn-ghost" style={{ fontSize: 11, color: '#c0392b', padding: '1px 6px', marginLeft: 6 }}
                         disabled={busy} onClick={function() { onDelete(ch.ID); }}>✕</button>
                     </div>
@@ -6522,10 +6525,10 @@ function HomesView(props){var h=React.createElement,C=EYC;
           h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'flex-end'}},sel('A different pace in some months',f.busyCadence||'',[['','No']].concat(HM_PACES_),function(v){setUf(Object.assign({},f,{busyCadence:v,busyMonths:v?(f.busyMonths||'4-10'):''}));},'hm-up-busy'),
             f.busyCadence?months('In',f.busyMonths,function(v){set('busyMonths',v);},'hm-up-busym','—'):null),
           months('Runs only in',f.months,function(v){set('months',v);},'hm-up-months','All year'),
-          h('div',null,chip(!!f.landlord,'hm-up-landlord','📞 The landlord’s job: remind me to ask',function(){set('landlord',!f.landlord);})),
+          h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},chip(!!f.landlord,'hm-up-landlord','📞 The landlord’s job: remind me to ask',function(){set('landlord',!f.landlord);}),chip(!!f.onCalendar,'hm-up-oncal','📅 Show on Joint Chaos (Victoria sees it)',function(){set('onCalendar',!f.onCalendar);})),
           h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',onClick:function(){setUf(null);},style:btn(false)},'Cancel'),
             f.id?h('button',{type:'button',className:'hm-up-delete',disabled:busy,onClick:function(){if(window.confirm('Remove “'+f.chore+'”? Its open Task goes too.'))post({action:'home_upkeep_delete',id:f.id},function(){setUf(null);flash('Removed.');});},style:btn(false)},'Remove'):null,
-            h('button',{type:'button',className:'hm-up-save',disabled:busy||!String(f.chore||'').trim(),onClick:function(){post({action:'home_upkeep_save',home:hm.id,id:f.id||'',chore:f.chore,cadence:f.cadence,busyCadence:f.busyCadence||'',busyMonths:f.busyCadence?f.busyMonths||'':'',months:f.months||'',landlord:!!f.landlord,lastDone:f.lastDone||''},function(r){setUf(null);flash('Saved'+(r.made?': its Task is in your list':'')+'.');});},style:btn(true)},'Save')));};
+            h('button',{type:'button',className:'hm-up-save',disabled:busy||!String(f.chore||'').trim(),onClick:function(){post({action:'home_upkeep_save',home:hm.id,id:f.id||'',chore:f.chore,cadence:f.cadence,busyCadence:f.busyCadence||'',busyMonths:f.busyCadence?f.busyMonths||'':'',months:f.months||'',landlord:!!f.landlord,onCalendar:!!f.onCalendar,lastDone:f.lastDone||''},function(r){setUf(null);flash((r.message||'Saved.')+(r.made?' Its Task is in your list.':''));});},style:btn(true)},'Save')));};
       var rowsEl=U.map(function(u){var col=u.status==='overdue'?C.bad:u.status==='soon'?C.warn:C.mute,when=u.status==='overdue'?'overdue':u.days===0?'today':u.days===1?'tomorrow':'in '+u.days+' d',open=uf&&uf.id===u.id;
         return h('div',{key:u.id,className:'hm-up-row hm-up-'+u.status,style:{display:'flex',flexDirection:'column',gap:8,padding:'10px 0',borderTop:'1px solid '+C.line}},
           h('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
