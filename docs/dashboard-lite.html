@@ -4125,6 +4125,50 @@ function vhFoldWrite_(m){try{localStorage.setItem('vera_vh_open',JSON.stringify(
 function vhActionOf_(it){if(!it)return '';if(it.kind==='renew')return 'renew';if(it.kind==='service')return 'service';if(it.kind==='miles')return it.key==='oil'?'oil':it.key==='tires'?'tires':'';return '';}
 // Pure: how many items need attention across the vehicles (High or Medium).
 function vhNeedCount_(vehicles){var n=0;(vehicles||[]).forEach(function(v){(v.comingUp||[]).forEach(function(it){if(it.status==='high'||it.status==='med')n++;});});return n;}
+// #290: a car's upkeep list (each job by months and/or miles, its note for the Task), Done… to log a visit,
+// "+ Add upkeep or a visit" (log it, repeat it, or both), the last visits, and Undo on what was just logged.
+var VH_KINDS=[['oil','Oil change'],['service','Service'],['wash','Car wash'],['tires','Tires'],['other','Other']];
+function vhUpChip_(st){return vhChip_(st==='due'?'high':st==='soon'?'med':st==='new'?'low':'ok');}
+function VhUpkeep(p){var h=React.createElement;var v=p.v,jobs=v.upkeep||[],visits=v.visits||[];
+  var _f=React.useState(null),f=_f[0],setF=_f[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _m=React.useState(null),msg=_m[0],setMsg=_m[1];
+  function set(k,val){var o=Object.assign({},f);o[k]=val;setF(o);}
+  function send(body){setBusy(true);setMsg(null);return apiPost(p.apiUrl,p.apiToken,body).then(function(r){setF(null);setMsg({text:r.message||'Saved.',logId:r.logId||''});if(p.onChanged)p.onChanged();})
+    .catch(function(e){setMsg({text:e.message,bad:true});}).finally(function(){setBusy(false);});}
+  function logJob(j){setMsg(null);setF({mode:'log',jobId:j.id,job:j.job,date:vhToday_(),miles:String(v['Current Mileage']||''),cost:'',where:'',note:''});}
+  function addNew(){setMsg(null);setF({mode:'add',kind:'oil',job:'Oil change',log:true,repeat:false,date:vhToday_(),miles:String(v['Current Mileage']||''),cost:'',where:'',note:'',months:'',everyMiles:''});}
+  function save(){var id=v['ID'];if(f.mode==='log')return send({action:'vehicle_upkeep_log',vehicleId:id,jobId:f.jobId,date:f.date,miles:f.miles,cost:f.cost,where:f.where,note:f.note});
+    if(f.log)return send({action:'vehicle_upkeep_log',vehicleId:id,kind:f.kind,job:f.job,date:f.date,miles:f.miles,cost:f.cost,where:f.where,note:f.note,repeat:!!f.repeat,months:f.months,everyMiles:f.everyMiles});
+    return send({action:'vehicle_upkeep_save',vehicleId:id,kind:f.kind,job:f.job,months:f.months,miles:f.everyMiles,note:f.note});}
+  var lab=function(t,el,w){return h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:11.5,color:VH_C.muted,flex:w||'0 1 auto'}},t,el);};
+  var inp=function(k,type,extra){return h('input',Object.assign({type:type||'text',value:f[k]||'',onChange:function(e){set(k,e.target.value);},style:VH_INPUT},extra||{}));};
+  var ok=f&&(f.mode==='log'||(String(f.job||'').trim()&&(f.log||f.repeat)&&(!f.repeat||f.months||f.everyMiles)));
+  var form=f&&h('div',{className:'vh-up-form',style:{display:'flex',flexDirection:'column',gap:8,background:VH_C.sunk,border:'1px solid '+VH_C.line2,borderRadius:10,padding:10,marginTop:6}},
+    f.mode==='add'&&h('div',{role:'group','aria-label':'What kind',style:{display:'flex',gap:6,flexWrap:'wrap'}},VH_KINDS.map(function(k){var on=f.kind===k[0];
+      return h('button',{key:k[0],type:'button',className:'vh-up-kind','aria-pressed':on,onClick:function(){var o=Object.assign({},f,{kind:k[0]});if(k[0]!=='other'&&(!f.job||VH_KINDS.some(function(x){return x[1]===f.job;})))o.job=k[1];setF(o);},style:on?VH_PRIMARY:VH_BTN},k[1]);})),
+    f.mode==='add'?lab('Name',inp('job','text',{className:'vh-up-name',maxLength:80,placeholder:'e.g. Full detail'})):h('b',{style:{fontSize:13.5,color:VH_C.ink}},'Log: '+f.job),
+    f.mode==='add'&&h('div',{style:{display:'flex',gap:14,flexWrap:'wrap'}},
+      h('label',{style:{display:'flex',gap:6,alignItems:'center',fontSize:13,color:VH_C.ink}},h('input',{type:'checkbox',className:'vh-up-log',checked:!!f.log,onChange:function(e){set('log',e.target.checked);}}),'Done (log it)'),
+      h('label',{style:{display:'flex',gap:6,alignItems:'center',fontSize:13,color:VH_C.ink}},h('input',{type:'checkbox',className:'vh-up-repeat',checked:!!f.repeat,onChange:function(e){set('repeat',e.target.checked);}}),'Repeat it')),
+    f.mode==='add'&&f.repeat&&h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},lab('Every … months',inp('months','number',{className:'vh-up-months',min:0,style:Object.assign({},VH_INPUT,{width:110})})),lab('and/or every … miles',inp('everyMiles','number',{className:'vh-up-everymi',min:0,style:Object.assign({},VH_INPUT,{width:130})}))),
+    (f.mode==='log'||f.log)&&h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},lab('Date',inp('date','date',{className:'vh-up-date',max:vhToday_()})),lab('Miles',inp('miles','number',{className:'vh-up-miles',min:0,style:Object.assign({},VH_INPUT,{width:120})})),
+      lab('Cost',inp('cost','number',{className:'vh-up-cost',min:0,step:'0.01',style:Object.assign({},VH_INPUT,{width:100})})),lab('Where',inp('where','text',{className:'vh-up-where',maxLength:80}),'1 1 140px')),
+    lab(f.mode==='log'?'Note':'Note for the Task',inp('note','text',{className:'vh-up-note',maxLength:300,placeholder:'e.g. Full detail $75 at Sparkle'})),
+    h('div',{style:{display:'flex',gap:8}},h('button',{type:'button',className:'vh-up-save',style:VH_PRIMARY,disabled:busy||!ok,onClick:save},busy?'Saving…':'Save'),h('button',{type:'button',style:VH_BTN,onClick:function(){setF(null);}},'Cancel')));
+  return h('div',{className:'vh-upkeep',style:{padding:'0 14px 12px'}},
+    h('div',{style:{fontSize:11,letterSpacing:'.1em',textTransform:'uppercase',color:VH_C.dim,fontWeight:700,margin:'4px 0'}},'Upkeep'),
+    !jobs.length&&!f&&h('div',{style:{fontSize:13,color:VH_C.dim,padding:'4px 0'}},'Nothing yet: add an oil change, a monthly wash, tire rotations… Each gets a Task when it’s due.'),
+    jobs.map(function(j){var sub=[j.every,j.note?'note: '+j.note:'',j.lastDone?'last '+vhNiceDate_(j.lastDone)+(j.lastMiles?' at '+vhMi_(j.lastMiles):''):''].filter(Boolean).join(' · ');
+      return h('div',{key:j.id,className:'vh-up-row','data-job':j.id,style:{display:'flex',gap:'4px 12px',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',padding:'9px 0',borderTop:'1px solid #0f1a30'}},
+        h('div',{style:{minWidth:0,flex:'1 1 180px'}},h('div',{style:{fontWeight:600,fontSize:13.5,color:VH_C.ink}},j.job),h('div',{style:{fontSize:12.5,color:VH_C.muted}},sub)),
+        h('div',{style:{display:'flex',gap:8,alignItems:'center'}},h('span',{className:'vh-up-chip vh-'+j.status,style:vhUpChip_(j.status)},j.chip),
+          !(f&&f.jobId===j.id)&&h('button',{type:'button',className:'vh-up-done',style:j.status==='due'?VH_PRIMARY:VH_BTN,disabled:busy,onClick:function(){logJob(j);}},'Done…')),
+        f&&f.jobId===j.id?h('div',{style:{flexBasis:'100%'}},form):null);}),
+    !(f&&f.mode==='add')&&h('button',{type:'button',className:'vh-up-add',style:Object.assign({},VH_BTN,{marginTop:8}),onClick:addNew},'+ Add upkeep or a visit'),
+    f&&f.mode==='add'?form:null,
+    msg&&h('div',{role:msg.bad?'alert':'status',className:'vh-up-msg',style:{marginTop:8,fontSize:12.5,color:msg.bad?VH_C.high:VH_C.low,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},
+      h('span',null,msg.bad?'Couldn’t save: '+msg.text:'✓ '+msg.text),msg.logId&&h('button',{type:'button',className:'vh-up-undo',style:VH_BTN,onClick:function(){send({action:'vehicle_upkeep_undo',logId:msg.logId});}},'Undo')),
+    visits.length>0&&h('details',{className:'vh-up-visits',style:{marginTop:8}},h('summary',{style:{cursor:'pointer',fontSize:12.5,color:VH_C.link}},'Last visits · '+visits.length),
+      visits.map(function(x){return h('div',{key:x.id,style:{fontSize:12.5,color:VH_C.muted,padding:'4px 0'}},[vhNiceDate_(x.date),x.job,x.miles?vhMi_(x.miles):'',x.cost?'$'+x.cost:'',x.where].filter(Boolean).join(' · '));})));}
 function VehiclesView(props){var h=React.createElement;var vehicles=props.vehicles||[];
   var _o=React.useState(null),open=_o[0],setOpen=_o[1];          // {id, key, act}
   var _v=React.useState({}),vals=_v[0],setVals=_v[1];
@@ -4196,6 +4240,7 @@ function VehiclesView(props){var h=React.createElement;var vehicles=props.vehicl
         !stale&&!(open&&open.id===id&&open.act==='miles')&&h('button',{type:'button',style:Object.assign({},VH_BTN,{marginTop:8}),onClick:function(){start(v,null,'miles');}},'Update miles'),
         !stale&&open&&open.id===id&&open.act==='miles'?fixForm(v):null,
         m&&h('div',{role:m.bad?'alert':'status',className:'vh-msg',style:{marginTop:8,fontSize:12.5,color:m.bad?VH_C.high:VH_C.low}},m.bad?'Couldn’t save: '+m.text:'✓ '+m.text)),
+      h(VhUpkeep,{v:v,apiUrl:props.apiUrl,apiToken:props.apiToken,onChanged:props.onChanged}),
       fold('History',kv([['Last oil change',v['Last Oil Change Date']?vhNiceDate_(v['Last Oil Change Date'])+(v['Last Oil Change Mileage']?' at '+vhMi_(v['Last Oil Change Mileage']):''):''],
         ['Last service',v['Last Service']?vhNiceDate_(v['Last Service']):''],['Tires replaced',v['Tires Last Replaced Date']?vhNiceDate_(v['Tires Last Replaced Date'])+(v['Tires Last Replaced Mileage']?' at '+vhMi_(v['Tires Last Replaced Mileage']):''):'']]
         .concat((v.history||[]).map(function(x){return [x.label,x.when];})))),

@@ -66,6 +66,7 @@ function nightlySteps_() {
     S('chSyncTasks_', 1, function() { return chSyncTasks_(); }),           // Chores.js (#306): tied chores' Tasks
     S('tkCalSyncAll_', 1, function() { return tkCalSyncAll_(); }),         // TaskCalendar.js (#297): tasks on Joint Chaos
     S('gtSyncDone_', 1, function() { return gtSyncDone_(); }),             // GoogleTasks.js (#313): ticked in Google
+    S('vuSyncTasks_', 1, function() { return vuSyncTasks_(); }),           // VehicleUpkeep.js (#290): car upkeep Tasks
 
     // ---- 2 · Data, and the flags call --------------------------------------------------
     S('getSuppressedKeyPatterns_', 2, function(ctx, st) {

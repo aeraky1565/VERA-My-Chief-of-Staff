@@ -771,6 +771,11 @@ function doPost(e) {
       // Quick list (#281, Lists.js): each one owner-only inside
       case 'list_file':                  return jsonOut_(webListFile_(body));
       // Lists (#284, #292; MyLists.js): each checks who may see the list.
+      // Vehicle upkeep (#290; VehicleUpkeep.js)
+      case 'vehicle_upkeep_save':        return jsonOut_(webVehicleUpkeepSave_(body));
+      case 'vehicle_upkeep_delete':      return jsonOut_(webVehicleUpkeepDelete_(body));
+      case 'vehicle_upkeep_log':         return jsonOut_(webVehicleUpkeepLog_(body));
+      case 'vehicle_upkeep_undo':        return jsonOut_(webVehicleUpkeepUndo_(body));
       case 'mylist_save':                return jsonOut_(webMyListSave_(body));
       case 'mylist_delete':              return jsonOut_(webMyListDelete_(body));
       case 'mylist_add':                 return jsonOut_(webMyListAdd_(body));
@@ -1705,6 +1710,8 @@ function webCompleteTask_(id, opts) {
   var homeTrash = typeof hmTrashAdjust_ === 'function' && notes.indexOf('VERA home trash:') !== -1;
   // A home's upkeep Task logs its job, and the next Task is dated from today (HomeUpkeep.js #274).
   if (typeof huSyncTasks_ === 'function' && notes.indexOf('VERA home upkeep:') !== -1) { try { huSyncTasks_(); } catch (huErr) { Logger.log('complete_task upkeep: ' + huErr.message); } }
+  // A car's upkeep Task logs its job, and the next Task is dated from today (VehicleUpkeep.js #290).
+  if (typeof vuSyncTasks_ === 'function' && notes.indexOf('VERA car upkeep:') !== -1) { try { vuSyncTasks_(); } catch (vuErr) { Logger.log('complete_task car upkeep: ' + vuErr.message); } }
   // A chore's Task ticks the chore (Chores.js #306).
   let chore = '';
   if (typeof chTaskDone_ === 'function' && notes.indexOf('VERA chore:') !== -1) { try { chore = chTaskDone_(notes); } catch (chErr) { Logger.log('complete_task chore: ' + chErr.message); } }
@@ -9905,6 +9912,8 @@ function webGetVehicles_() {
     // What's coming up, by the same rules as the renewal flags (Renewals.js, #245).
     var r = renewalItems_(v, todayIso);
     v.comingUp = r.coming; v.history = r.history; v.milesAge = r.milesAge; v.milesStale = r.milesStale; v.name = renewalVehicleName_(v); v.body = renewalBodyOf_(v);
+    // Its upkeep list and last visits (VehicleUpkeep.js #290).
+    if (typeof vuForVehicle_ === 'function') { try { var vu = vuForVehicle_(String(v['ID']).trim(), curMi || 0, todayIso); v.upkeep = vu.upkeep; v.visits = vu.visits; } catch (vuErr) { Logger.log('get_vehicles upkeep: ' + vuErr.message); } }
     hdrs.forEach(function(h) { if (v[h] instanceof Date) v[h] = renewalIso_(v[h]); });
 
     return v;
