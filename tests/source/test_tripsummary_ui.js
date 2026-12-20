@@ -342,11 +342,11 @@ async function assertShare(page, lite) {
     await new Promise(r => setTimeout(r, 300));
     check('ItineraryView opens on Summary', !!(await page.$('#ivprobe .trip-summary')));
     const order = await page.$$eval('#ivprobe .trip-actions button', ns => ns.map(n => n.innerText.replace(/[^A-Za-z]/g, '')));
-    check('the views read Summary, Map, Agenda, Packing, Discover, Budget', order.join() === 'Summary,Map,Agenda,Packing,Discover,Budget', order.join());
-    for (const v of ['Discover', 'Budget']) {
+    check('the views read Summary, Map, Agenda, Packing, Discover, Money (#289)', order.join() === 'Summary,Map,Agenda,Packing,Discover,Money', order.join());
+    for (const [v, probe] of [['Discover', 'discover'], ['Money', 'budget']]) {
       await page.evaluate((v) => Array.from(document.querySelectorAll('#ivprobe .trip-actions button')).find(b => b.innerText.replace(/[^A-Za-z]/g, '') === v).click(), v);
       await new Promise(r => setTimeout(r, 120));
-      check(v + ' opens inside the itinerary, as its own view', !!(await page.$('#ivprobe .probe-' + v.toLowerCase())) && !(await page.$('#ivprobe .trip-summary')));
+      check(v + ' opens inside the itinerary, as its own view', !!(await page.$('#ivprobe .probe-' + probe)) && !(await page.$('#ivprobe .trip-summary')));
     }
     await page.evaluate(() => Array.from(document.querySelectorAll('#ivprobe .trip-actions button')).find(b => /Summary/.test(b.innerText)).click());
     await new Promise(r => setTimeout(r, 120));
