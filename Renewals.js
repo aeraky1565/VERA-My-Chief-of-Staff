@@ -141,7 +141,8 @@ function renewalWantedFlags_(vehicles, todayIso) {
     var id = String(v['ID'] || '').trim();
     if (!id) return;
     var r = renewalItems_(v, todayIso), name = renewalVehicleName_(v);
-    r.coming.forEach(function(it) { if (it.flagKey) out.renewals[it.flagKey] = { flag: it.flag, reason: it.reason, urgency: it.urgency, due: it.date }; });
+    // The insurance renewal carries the miles over time (VehicleMiles.js): what to tell the insurer.
+    r.coming.forEach(function(it) { if (it.flagKey) out.renewals[it.flagKey] = { flag: it.flag, reason: it.reason + (it.key === 'insurance' && v.milesLine ? ' Miles: ' + v.milesLine + '.' : ''), urgency: it.urgency, due: it.date }; });
     if (r.milesStale) {
       out.miles['vehicle_miles_' + id + '_' + todayIso.slice(0, 7)] = { flag: name + ': update the miles',
         reason: (r.milesAge == null ? 'The miles have no date yet' : 'The miles were last updated ' + r.milesAge + ' days ago') + ', so the oil and tire reminders may be off. Home Front › Vehicles › Update miles.',

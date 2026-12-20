@@ -265,7 +265,7 @@ function webVehicleUpkeepLog_(b) {
   if (kind === 'oil') { fields['Last Oil Change Date'] = date; if (miles) fields['Last Oil Change Mileage'] = miles; }
   if (kind === 'tires') { fields['Tires Last Replaced Date'] = date; if (miles) fields['Tires Last Replaced Mileage'] = miles; }
   if (kind === 'service') fields['Last Service'] = date;
-  if (miles && miles > car.miles) { fields['Current Mileage'] = miles; fields['Mileage Updated'] = today; }
+  if (miles && miles > car.miles) { fields['Current Mileage'] = miles; fields['Mileage Updated'] = today; fields._milesOn = date; }   // _milesOn: the miles log keeps the visit's own date
   if (Object.keys(fields).length && typeof _vehicleSetFields_ === 'function') {
     try {
       var vs = getSpreadsheet().getSheetByName(TABS.VEHICLES), prev = vuCarFields_(vs, car.id, Object.keys(fields));

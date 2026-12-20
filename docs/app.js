@@ -12869,6 +12869,7 @@ function VehiclesView(props){var h=React.createElement;var vehicles=props.vehicl
         h('span',{style:{flex:1,minWidth:180,color:VH_C.ink}},'The miles may be out of date, so the oil and tire estimates may be off.'),
         !(open&&open.id===id&&open.act==='miles')&&h('button',{type:'button',style:VH_BTN,onClick:function(){start(v,null,'miles');}},'Update miles'),
         open&&open.id===id&&open.act==='miles'?h('div',{style:{flexBasis:'100%'}},fixForm(v)):null),
+      v.milesLine&&h('div',{className:'vh-miles-line',style:{padding:'10px 14px',borderBottom:'1px solid '+VH_C.line,fontSize:13,color:VH_C.ink,fontVariantNumeric:'tabular-nums'}},v.milesLine),
       h('div',{style:{padding:'12px 14px'}},h('div',{style:{fontSize:11,letterSpacing:'.1em',textTransform:'uppercase',color:VH_C.dim,fontWeight:700,marginBottom:4}},'Coming up'),
         (v.comingUp||[]).length?h('div',{className:'vh-list'},v.comingUp.map(function(it){return row(v,it);})):h('div',{style:{fontSize:13,color:VH_C.dim,padding:'6px 0'}},'No dates on the Vehicles tab yet. Add them under Details, or in the sheet.'),
         !stale&&!(open&&open.id===id&&open.act==='miles')&&h('button',{type:'button',style:Object.assign({},VH_BTN,{marginTop:8}),onClick:function(){start(v,null,'miles');}},'Update miles'),
@@ -12878,6 +12879,8 @@ function VehiclesView(props){var h=React.createElement;var vehicles=props.vehicl
       fold('History',kv([['Last oil change',v['Last Oil Change Date']?vhNiceDate_(v['Last Oil Change Date'])+(v['Last Oil Change Mileage']?' at '+vhMi_(v['Last Oil Change Mileage']):''):''],
         ['Last service',v['Last Service']?vhNiceDate_(v['Last Service']):''],['Tires replaced',v['Tires Last Replaced Date']?vhNiceDate_(v['Tires Last Replaced Date'])+(v['Tires Last Replaced Mileage']?' at '+vhMi_(v['Tires Last Replaced Mileage']):''):'']]
         .concat((v.history||[]).map(function(x){return [x.label,x.when];})))),
+      (v.milesLog||[]).length>0&&fold('Miles log',h('div',{className:'vh-miles-log'},kv(v.milesLog.map(function(x){return [vhNiceDate_(x.date),vhMi_(x.miles)+(/^upkeep/.test(x.source||'')?' · '+String(x.source).replace(/^upkeep: ?/,''):'')];})),
+        h('div',{style:{padding:'0 14px 10px',fontSize:12,color:VH_C.dim}},v.milesLine?'Each Update miles and each visit with miles is kept here.':'Each Update miles and each visit with miles is kept here. The 12-month line starts after two months of readings.'))),
       fold('Details',h('div',null,kv([['VIN',v['VIN']],['Insurance',[v['Insurance Provider'],v['Insurance Policy #']].filter(Boolean).join(' · ')],['Purchased',v['Purchase Date']?vhNiceDate_(v['Purchase Date']):''],
           ['Color',v['Color']],['Tire size',v['Tire Size']],['Oil every',v['Oil Interval (mi)']?vhMi_(v['Oil Interval (mi)']):''],['Service every',v['Service Interval (mo)']?v['Service Interval (mo)']+' months':''],['Notes',v['Notes']]]),
         h('label',{style:{padding:'0 14px 10px',display:'flex',gap:8,alignItems:'center',fontSize:12.5,color:VH_C.dim}},'Icon',

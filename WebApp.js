@@ -9919,6 +9919,9 @@ function webGetVehicles_() {
   var rows  = sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues();
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var todayIso = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  // Miles over time (VehicleMiles.js): every reading, read once for all the cars.
+  var vmAll = {}, vmTyp = 12000;
+  if (typeof vmReadings_ === 'function') { try { vmAll = vmReadings_(); vmTyp = vmTypical_(getConfigValues()); } catch (vmErr) { Logger.log('get_vehicles miles: ' + vmErr.message); } }
 
   var vehicles = rows.map(function(row) {
     var v = {};
@@ -9955,6 +9958,8 @@ function webGetVehicles_() {
     v.comingUp = r.coming; v.history = r.history; v.milesAge = r.milesAge; v.milesStale = r.milesStale; v.name = renewalVehicleName_(v); v.body = renewalBodyOf_(v);
     // Its upkeep list and last visits (VehicleUpkeep.js #290).
     if (typeof vuForVehicle_ === 'function') { try { var vu = vuForVehicle_(String(v['ID']).trim(), curMi || 0, todayIso); v.upkeep = vu.upkeep; v.visits = vu.visits; } catch (vuErr) { Logger.log('get_vehicles upkeep: ' + vuErr.message); } }
+    // Miles over time: the card's line ("Last 12 months: …") and the newest readings.
+    if (typeof vmForVehicle_ === 'function') { try { var vm = vmForVehicle_(v, vmAll, vmTyp); v.milesLine = vm.line; v.milesLog = vm.log; } catch (vmErr2) { Logger.log('get_vehicles miles line: ' + vmErr2.message); } }
     hdrs.forEach(function(h) { if (v[h] instanceof Date) v[h] = renewalIso_(v[h]); });
 
     return v;
@@ -9974,6 +9979,7 @@ function webAddVehicle_(e) {
     return p[h] !== undefined ? p[h] : '';
   });
   sheet.appendRow(row);
+  if (p['Current Mileage'] && typeof vmLog_ === 'function') vmLog_(id, p['Current Mileage'], p['Mileage Updated'], 'added');   // VehicleMiles.js
   return { ok: true, vehicle: webGetVehicleById_(ss, id) };
 }
 
@@ -10099,6 +10105,10 @@ function _vehicleSetFields_(sheet, id, fields) {
         var col = VEHICLE_HEADERS.indexOf(hdr);
         if (col !== -1) sheet.getRange(rowNum, col + 1).setValue(fields[hdr]);
       });
+      // Miles over time (VehicleMiles.js): every new reading is kept with its date. An upkeep
+      // visit's miles (_milesOn) are already in the Vehicle Upkeep Log on the visit's day, and
+      // leave with it when the visit is undone, so they aren't kept twice.
+      if (fields['Current Mileage'] !== undefined && fields['Current Mileage'] !== '' && !fields._milesOn && typeof vmLog_ === 'function') vmLog_(id, fields['Current Mileage'], fields['Mileage Updated'], 'update');
       return true;
     }
   }
