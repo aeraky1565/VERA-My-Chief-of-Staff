@@ -54,17 +54,25 @@ function tkCalSync_(sheet, row) {
     var day = new Date(want.date + 'T12:00:00');
     if (ev) {
       var same = ev.getTitle() === want.title && fmt(ev.getAllDayStartDate ? ev.getAllDayStartDate() : ev.getStartTime()) === want.date;
-      if (same) return { calendar: 'kept', calendarName: cal.getName() };
+      if (same) { tkCalRecolor_(ev); return { calendar: 'kept', calendarName: cal.getName() }; }
       ev.setTitle(want.title);
       if (ev.setAllDayDate) ev.setAllDayDate(day);
       return { calendar: 'moved', calendarName: cal.getName() };
     }
-    var made = cal.createAllDayEvent(want.title, day, { description: veraDesc_('From VERA Tasks.') });
+    var made = veraCreateEvent_('tasks', { cal: cal, title: want.title, day: day, description: 'From VERA Tasks.' }).event;   // #309
     sheet.getRange(row, eCol()).setValue(made.getId());
     return { calendar: 'added', calendarName: cal.getName() };
   } catch (err) {
     return { calendar: 'none', warning: err.message };
   }
+}
+
+/** A kept event takes the Tasks color if it changed in Settings (#309). Never throws. */
+function tkCalRecolor_(ev) {
+  try {
+    var want = typeof veraEventColor_ === 'function' ? veraEventColor_('tasks') : '';
+    if (want && ev.getColor && ev.setColor && String(ev.getColor()) !== want) ev.setColor(want);
+  } catch (e) { Logger.log('tkCalRecolor_: ' + e.message); }
 }
 
 /** Sets a row's On Calendar (adding the column when needed), then syncs it. */

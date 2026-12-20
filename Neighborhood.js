@@ -72,16 +72,84 @@ function veraDesc_(d) {
   return /Added by VERA\.?$/.test(s) ? s : (s ? s + '\n\n' : '') + 'Added by VERA.';
 }
 
+// ── One writer for every event VERA adds (#309) ──────────────────────────────
+// Each feature has a color (Settings › Calendars › Colors, Config event_color_<feature>: a Google color
+// id 1–11, "none" for the calendar's own, blank for the default below). veraCreateEvent_ adds the ✦
+// mark, "Added by VERA." and the color; a color that won't set never stops the event.
+// (PTO's own events on the VERA calendar keep their fixed colors in PTO.js.)
+var VERA_EVENT_COLORS_ = [
+  { id: '1', name: 'Lavender', hex: '#7986cb' }, { id: '2', name: 'Sage', hex: '#33b679' }, { id: '3', name: 'Grape', hex: '#8e24aa' },
+  { id: '4', name: 'Flamingo', hex: '#e67c73' }, { id: '5', name: 'Banana', hex: '#f6bf26' }, { id: '6', name: 'Tangerine', hex: '#f4511e' },
+  { id: '7', name: 'Peacock', hex: '#039be5' }, { id: '8', name: 'Graphite', hex: '#616161' }, { id: '9', name: 'Blueberry', hex: '#3f51b5' },
+  { id: '10', name: 'Basil', hex: '#0b8043' }, { id: '11', name: 'Tomato', hex: '#d50000' }];
+var VERA_EVENT_FEATURES_ = [
+  { k: 'movement', l: 'Movement plans', d: '10' }, { k: 'appointments', l: 'Doctor visits', d: '11' },
+  { k: 'upkeep', l: 'Upkeep & service reminders', d: '8' }, { k: 'tasks', l: 'Tasks on Joint Chaos', d: '7' },
+  { k: 'regulars', l: 'Regular appointments', d: '1' }, { k: 'ramadan', l: 'Ramadan & holidays', d: '5' },
+  { k: 'trips', l: 'Trips & bookings', d: '9' }, { k: 'flyers', l: 'Neighborhood events', d: '6' },
+  { k: 'ahead', l: 'Ahead blocks', d: '2' }, { k: 'perks', l: 'Card perks expiring', d: '4' },
+  { k: 'dates', l: 'Birthdays & important dates', d: '3' }, { k: 'chat', l: 'Chat, day plan & scheduled photos', d: '' }];
+
+/** Pure: a feature's color id ('' = the calendar's own) from Config values. */
+function veraColorFor_(feature, cfg) {
+  var f = VERA_EVENT_FEATURES_.filter(function(x) { return x.k === feature; })[0];
+  if (!f) return '';
+  var v = String((cfg || {})['event_color_' + feature] == null ? '' : cfg['event_color_' + feature]).trim().toLowerCase();
+  if (v === 'none') return '';
+  var hit = VERA_EVENT_COLORS_.filter(function(c) { return c.id === v || c.name.toLowerCase() === v; })[0];
+  return hit ? hit.id : f.d;
+}
+
+/** A feature's color id now ('' = the calendar's own). */
+function veraEventColor_(feature) {
+  var cfg = {};
+  try { cfg = getConfigValues() || {}; } catch (e) {}
+  return veraColorFor_(feature, cfg);
+}
+
+/** Pure: a color id's name ('' → "the calendar's own color"). */
+function veraColorName_(id) {
+  var c = VERA_EVENT_COLORS_.filter(function(x) { return x.id === String(id); })[0];
+  return c ? c.name : 'the calendar’s own color';
+}
+
+/**
+ * Makes one event for a feature. o: {title, start+end | day (all day), description, location, cal}.
+ * Without cal it's Joint Chaos (veraSharedCal_ throws, in plain words, when it's missing).
+ * → {event, id, calendarName, title, color}
+ */
+function veraCreateEvent_(feature, o) {
+  o = o || {};
+  var cal = o.cal || veraSharedCal_();
+  var title = veraTitle_(o.title);
+  var opts = { description: veraDesc_(o.description || '') };
+  if (o.location) opts.location = String(o.location);
+  var ev = o.day ? cal.createAllDayEvent(title, o.day, opts) : cal.createEvent(title, o.start, o.end, opts);
+  var color = veraEventColor_(feature);
+  if (color) { try { ev.setColor(color); } catch (err) { Logger.log('veraCreateEvent_ color (' + feature + '): ' + err.message); color = ''; } }
+  return { event: ev, id: ev.getId(), calendarName: cal.getName(), title: title, color: color };
+}
+
+/** GET event_colors → the features, Google's colors, and each feature's color now. */
+function webEventColors_() {
+  var cfg = {};
+  try { cfg = getConfigValues() || {}; } catch (e) {}
+  return { ok: true, colors: VERA_EVENT_COLORS_, features: VERA_EVENT_FEATURES_.map(function(f) {
+    var raw = String(cfg['event_color_' + f.k] == null ? '' : cfg['event_color_' + f.k]).trim();
+    return { key: f.k, label: f.l, def: f.d, color: veraColorFor_(f.k, cfg), raw: raw };
+  }) };
+}
+
 /** Makes the event for a flyer on a calendar: timed (2 hours) when it has a time, else all day. */
 function nbMakeEvent_(cal, f) {
-  var title = veraTitle_('🏘 ' + (String(f.title || '').trim() || 'Neighborhood event'));
-  var opts = { location: String(f.location || ''), description: veraDesc_(String(f.description || '') + '\n\nFrom VERA’s Neighborhood board.') };
+  var o = { cal: cal, title: '🏘 ' + (String(f.title || '').trim() || 'Neighborhood event'), location: String(f.location || ''),
+    description: String(f.description || '') + '\n\nFrom VERA’s Neighborhood board.' };
   var t = String(f.time || '').trim(), m = /^(\d{1,2}):(\d{2})/.exec(t);
   if (m) {
     var start = new Date(f.date + 'T' + ('0' + m[1]).slice(-2) + ':' + m[2] + ':00');
-    return cal.createEvent(title, start, new Date(start.getTime() + 2 * 3600 * 1000), opts);
-  }
-  return cal.createAllDayEvent(title, new Date(f.date + 'T12:00:00'), opts);
+    o.start = start; o.end = new Date(start.getTime() + 2 * 3600 * 1000);
+  } else o.day = new Date(f.date + 'T12:00:00');
+  return veraCreateEvent_('flyers', o).event;   // #309: marked, colored
 }
 
 /**

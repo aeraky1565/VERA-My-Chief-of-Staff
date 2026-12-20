@@ -8551,6 +8551,7 @@ var CF_GROUPS=[
   {id:'ptocal',l:'Your work calendar',type:'text',key:'pto_calendar_name',f:['pto_planner'],n:['calgrid']},
   {id:'vptocal',l:'Victoria’s work calendar',type:'text',key:'victoria_pto_calendar_name',f:['pto_planner'],n:['calgrid']},
   {id:'veracal',l:'Calendar VERA writes PTO to',type:'text',key:'pto_vera_calendar',f:['pto_planner']},
+  {id:'evcolors',l:'Colors for what VERA adds',type:'colors',u:['Every event VERA puts on Joint Chaos (marked ✦)'],hint:'A new color is used for new events, and for tasks on Joint Chaos overnight. Events already on the calendar keep theirs.'},
   {id:'workbusy',l:'Work busy times (optional)',type:'text',key:'work_busy_ics',mask:true,ph:'Free/busy link (.ics) from your work calendar',u:['Movement nudges wait out your meetings'],f:['reminders']}]},
  {g:'Slack & email',e:'💬',d:'Where VERA talks to you. Send a test to check VERA can post in a channel.',items:[
   {id:'email',l:'Your email',type:'text',key:'morning_nudge_email',mask:true,u:['Every VERA email','Error alerts'],f:['pretrip_briefing','posttrip_capture','monthly_review']},
@@ -8604,8 +8605,14 @@ var CF_GROUPS=[
   {id:'cap',l:'Pushes a day',type:'num',key:'notif_daily_cap',unit:'at most, then the morning email',u:['Notifications']}]}];
 var CF_BUF=[['Getting there','travel_transit_buffer'],['Curb to gate','travel_terminal_buffer'],['Boarding starts (domestic)','travel_boarding_buffer'],['Boarding starts (international)','travel_boarding_buffer_intl'],['International check-in extra','travel_intl_extra'],['Off the plane & bags','travel_bags_buffer'],['Rush-hour traffic extra','travel_rush_extra'],['Parking lot shuttle','travel_park_shuttle'],['Customs (landing from abroad)','travel_customs_buffer']];
 var CF_AIRPORTS=['IAD','DCA','BWI'];
+// #309: Google's 11 event colors and each feature VERA writes events for (the same lists as Neighborhood.js).
+var CF_EV_COLORS=[['1','Lavender','#7986cb'],['2','Sage','#33b679'],['3','Grape','#8e24aa'],['4','Flamingo','#e67c73'],['5','Banana','#f6bf26'],['6','Tangerine','#f4511e'],['7','Peacock','#039be5'],['8','Graphite','#616161'],['9','Blueberry','#3f51b5'],['10','Basil','#0b8043'],['11','Tomato','#d50000']];
+var CF_EV_FEATS=[['movement','Movement plans','10'],['appointments','Doctor visits','11'],['upkeep','Upkeep & service reminders','8'],['tasks','Tasks on Joint Chaos','7'],['regulars','Regular appointments','1'],['ramadan','Ramadan & holidays','5'],['trips','Trips & bookings','9'],['flyers','Neighborhood events','6'],['ahead','Ahead blocks','2'],['perks','Card perks expiring','4'],['dates','Birthdays & important dates','3'],['chat','Chat, day plan & scheduled photos','']];
+// Pure: a feature's color id from its Config value ('' = the calendar's own), like veraColorFor_.
+function cfEvColor_(raw,def){var v=String(raw==null?'':raw).trim().toLowerCase();if(v==='none')return '';var c=CF_EV_COLORS.filter(function(x){return x[0]===v||x[1].toLowerCase()===v;})[0];return c?c[0]:def;}
+function cfEvName_(id){var c=CF_EV_COLORS.filter(function(x){return x[0]===String(id);})[0];return c?c[1]:'the calendar’s own color';}
 var CF_PTO=[['Vacation days','vacation_days'],['Personal hours','personal_hours'],['Rolled over','rollover_days'],['Kept in reserve','buffer_days'],['PTO year','year']];
-function cfKeysOf_(i){if(i.key)return [i.key];if(i.keys)return i.keys.map(function(k){return k[0];});if(i.type==='calgrid')return CF_CALCOLS.map(function(c){return c.k;});
+function cfKeysOf_(i){if(i.key)return [i.key];if(i.keys)return i.keys.map(function(k){return k[0];});if(i.type==='calgrid')return CF_CALCOLS.map(function(c){return c.k;});if(i.type==='colors')return CF_EV_FEATS.map(function(f){return 'event_color_'+f[0];});
   if(i.type==='buffers'){var o=[];CF_BUF.forEach(function(b){o.push(b[1]);CF_AIRPORTS.forEach(function(a){o.push(b[1]+'_'+a);});});return o;}
   if(i.type==='pto'){var p=[];CF_PTO.forEach(function(x){p.push('pto_'+x[1]);p.push('victoria_pto_'+x[1]);});return p;}return [];}
 function cfMask_(v){v=String(v||'');return v?'•••• '+v.slice(-4):'(not set)';}
@@ -8678,6 +8685,11 @@ function SysConfigPanel({apiUrl,apiToken,go}){var h=React.createElement;
     if(i.type==='buffers')return h('div',{className:'cf-grid'},h('table',null,h('thead',null,h('tr',null,h('th',null,'Minutes'),h('th',null,'Any airport'),CF_AIRPORTS.map(function(a){return h('th',{key:a},a);}))),
       h('tbody',null,CF_BUF.map(function(b){return h('tr',{key:b[1]},h('td',null,b[0]),h('td',null,input(b[1],b[0]+' any airport',{num:true,style:{width:66}})),CF_AIRPORTS.map(function(a){return h('td',{key:a},input(b[1]+'_'+a,b[0]+' '+a,{num:true,ph:'same',style:{width:66}}));}));}))));
     if(i.type==='pto')return h('div',{className:'cf-two'},[['You','pto_'],['Victoria','victoria_pto_']].map(function(p){return h('div',{key:p[0],className:'cf-pcol'},h('h4',null,p[0]),CF_PTO.map(function(x){return h('label',{key:x[1],className:'cf-prow'},h('span',null,x[0]),input(p[1]+x[1],p[0]+' '+x[0],{num:true,style:{width:76}}));}));}));
+    if(i.type==='colors')return h(React.Fragment,null,h('div',{className:'cf-colors',style:{display:'flex',flexDirection:'column',gap:6}},CF_EV_FEATS.map(function(f){var k='event_color_'+f[0],raw=val(k),id=cfEvColor_(raw,f[2]),c=CF_EV_COLORS.filter(function(x){return x[0]===id;})[0];
+      return h('div',{key:f[0],className:'cf-evrow','data-feature':f[0],style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}},h('span',{className:'cf-swatch','aria-hidden':'true',style:{width:16,height:16,borderRadius:8,flex:'0 0 16px',background:c?c[2]:'transparent',border:c?'none':'1px dashed #6b7fa8'}}),
+        h('span',{style:{flex:'1 1 160px',minWidth:0}},f[1]),h('select',{className:'cf-evsel','aria-label':f[1]+' color',value:String(raw).trim().toLowerCase()==='none'?'none':(String(raw).trim()?id:''),onChange:function(e){var v=e.target.value,nid=cfEvColor_(v,f[2]);save(k,v,f[1]+' will be '+cfEvName_(nid));}},
+          h('option',{value:''},'Default ('+cfEvName_(f[2])+')'),CF_EV_COLORS.map(function(x){return h('option',{key:x[0],value:x[0]},x[1]);}),h('option',{value:'none'},'The calendar’s own color')));})),
+      i.hint&&h('div',{className:'ff-unit',style:{marginTop:6}},i.hint));
     if(i.type==='calgrid'){var avail=(cals||[]).filter(function(n){return calNames.indexOf(n)===-1;});
       return h(React.Fragment,null,h('div',{className:'cf-grid'},h('table',null,h('thead',null,h('tr',null,h('th',null,'Calendar ',h('span',{className:'cf-sub2'},'and what VERA calls it')),CF_CALCOLS.map(function(c){return h('th',{key:c.k},c.l,h('span',{className:'cf-sub2'},c.s));}),h('th',null,h('span',{className:'cf-sub2'},'remove')))),
         h('tbody',null,calNames.map(function(cal){var skipped=cfList_(rows.skip_calendars).indexOf(cal)!==-1;

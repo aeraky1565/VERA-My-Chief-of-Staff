@@ -543,8 +543,9 @@ function syncImportantDatesToCalendar_() {
         failed++;
         return;
       }
-      var ev = cal.createAllDayEvent(w.label, w.date);
-      ev.setDescription(w.notes ? (w.notes + '\n\n' + marker) : marker);
+      // #309: through VERA's writer (✦, color); the marker stays in the description, and the ✦ doesn't
+      // change normaliseEventTitle_, so the same-day check still matches.
+      veraCreateEvent_('dates', { cal: cal, title: w.label, day: w.date, description: w.notes ? (w.notes + '\n\n' + marker) : marker });
       sheet.getRange(w.rowNum, col['Last Calendar Year'] + 1).setValue(String(w.year));
       day.titles[normaliseEventTitle_(w.label)] = true;  // a same-day duplicate row won't re-add
       created++;

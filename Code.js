@@ -3401,8 +3401,7 @@ function checkCardPerksExpiring_() {
               return (ev.getDescription() || '').indexOf(dedupMark) !== -1;
             });
             if (!dupExists) {
-              var perkEvent = sharedCal.createAllDayEvent(evTitle, periodEnd);
-              perkEvent.setDescription(dedupMark);
+              veraCreateEvent_('perks', { cal: sharedCal, title: evTitle, day: periodEnd, description: dedupMark });   // Neighborhood.js (#309): ✦, color; the mark stays in the description
             }
           }
         } catch (calErr) {

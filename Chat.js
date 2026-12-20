@@ -1789,19 +1789,19 @@ function executeActions_(rawText) {
         var evTime     = (args[2] || 'all-day').trim().toLowerCase();
         var evDuration = parseInt(args[3], 10) || 60;
         if (!evTitle || !evDate) throw new Error('Title and date are required for create_calendar_event');
-        var cal = veraSharedCal_();   // Joint Chaos; throws (and Chat says so) when it's missing
-        var evVTitle = veraTitle_(evTitle);
+        // Joint Chaos through the one writer (#309); it throws (and Chat says so) when the calendar is missing.
+        var evMade;
         if (evTime === 'all-day' || evTime === '') {
           var startD = new Date(evDate + 'T00:00:00');
           if (isNaN(startD.getTime())) throw new Error('Invalid date: ' + evDate);
-          cal.createAllDayEvent(evVTitle, startD, { description: veraDesc_('From VERA Chat.') });
+          evMade = veraCreateEvent_('chat', { title: evTitle, day: startD, description: 'From VERA Chat.' });
         } else {
           var startDT = new Date(evDate + 'T' + evTime + ':00');
           if (isNaN(startDT.getTime())) throw new Error('Invalid date/time: ' + evDate + ' ' + evTime);
           var endDT   = new Date(startDT.getTime() + evDuration * 60 * 1000);
-          cal.createEvent(evVTitle, startDT, endDT, { description: veraDesc_('From VERA Chat.') });
+          evMade = veraCreateEvent_('chat', { title: evTitle, start: startDT, end: endDT, description: 'From VERA Chat.' });
         }
-        executed.push(type + ' ("' + evVTitle + '" on ' + evDate + ', added to ' + cal.getName() + ')');
+        executed.push(type + ' ("' + evMade.title + '" on ' + evDate + ', added to ' + evMade.calendarName + ')');
       }
 
       // ---- Tasks (extended) ------------------------------------------------
@@ -2934,7 +2934,7 @@ function executeActions_(rawText) {
           var startDT = new Date(dpToday + 'T00:00:00');
           startDT.setHours(h, m, 0, 0);
           var endDT = new Date(startDT.getTime() + 60 * 60 * 1000);
-          dpCal.createEvent(veraTitle_('📌 ' + (item.title || 'Block')), startDT, endDT, { description: veraDesc_('From today’s day plan.') });
+          veraCreateEvent_('chat', { title: '📌 ' + (item.title || 'Block'), start: startDT, end: endDT, description: 'From today’s day plan.', cal: dpCal });
           dpBlocks.push((item.title || 'Block') + ' @ ' + item.suggestedTime);
         });
         var dpMsg = dpBlocks.length === 0

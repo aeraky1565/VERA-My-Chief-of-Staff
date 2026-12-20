@@ -116,9 +116,9 @@ console.log('\nChat');
   const blk = (start, end) => { const a = CHAT.indexOf(start); const b = CHAT.indexOf(end, a + 1); return a === -1 || b === -1 ? '' : CHAT.slice(a, b); };
   const ev = blk("else if (type === 'create_calendar_event')", "// ---- Tasks (extended)");
   const dp = blk("else if (type === 'apply_day_plan')", "executed.push(dpMsg);");
-  check('create_calendar_event uses Joint Chaos and marks the title', /veraSharedCal_\(\)/.test(ev) && /veraTitle_\(evTitle\)/.test(ev) && /createAllDayEvent\(evVTitle/.test(ev) && /createEvent\(evVTitle/.test(ev) && !/getDefaultCalendar|getCalendarsByName/.test(ev), ev.slice(0, 200));
-  check('…and its note says where it went', /added to ' \+ cal\.getName\(\)/.test(ev));
-  check('apply_day_plan uses Joint Chaos and marks each block', /veraSharedCal_\(\)/.test(dp) && /createEvent\(veraTitle_\('📌 '/.test(dp) && !/getDefaultCalendar|getCalendarsByName/.test(dp) && /blocks added to ' \+ dpCal\.getName\(\)/.test(dp), dp.slice(0, 200));
+  check('create_calendar_event goes on Joint Chaos through the one writer (marked, colored)', (ev.match(/veraCreateEvent_\('chat', \{ title: evTitle, /g) || []).length === 2 && !/getDefaultCalendar|getCalendarsByName|\.createEvent\(|\.createAllDayEvent\(/.test(ev), ev.slice(0, 200));
+  check('…and its note says where it went', /added to ' \+ evMade\.calendarName/.test(ev));
+  check('apply_day_plan uses Joint Chaos and marks each block', /veraSharedCal_\(\)/.test(dp) && /veraCreateEvent_\('chat', \{ title: '📌 '[^\n]*cal: dpCal \}\)/.test(dp) && !/getDefaultCalendar|getCalendarsByName/.test(dp) && /blocks added to ' \+ dpCal\.getName\(\)/.test(dp), dp.slice(0, 200));
 }
 
 console.log('\nNothing else writes to Ahmed’s own calendar');

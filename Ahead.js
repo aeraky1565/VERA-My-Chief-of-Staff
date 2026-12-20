@@ -377,10 +377,9 @@ function webAheadBlock_(p) {
   var title = ahText_(p.title), date = ahIso_(p.date), mins = Math.max(10, Math.min(120, Number(p.minutes) || 30));
   if (!title || !date) return { ok: false, error: 'A title and a day are needed.' };
   var start = new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), 19, 0, 0), end = new Date(start.getTime() + mins * 60000);
-  var cal;
-  try { cal = veraSharedCal_(); } catch (err) { return { ok: false, error: err.message }; }
-  var vTitle = veraTitle_('🧭 ' + title);
-  var ev = cal.createEvent(vTitle, start, end, { description: veraDesc_('Blocked from VERA › Ahead.') });
-  return { ok: true, id: ev.getId(), when: date + ' 7:00 PM', minutes: mins, calendar: cal.getName(), title: vTitle,
-    message: 'Added to ' + cal.getName() + ': ' + vTitle + ', ' + date + ' 7:00 PM for ' + mins + ' min' };
+  var made;
+  try { made = veraCreateEvent_('ahead', { title: '🧭 ' + title, start: start, end: end, description: 'Blocked from VERA › Ahead.' }); }   // Neighborhood.js (#309)
+  catch (err) { return { ok: false, error: err.message }; }
+  return { ok: true, id: made.id, when: date + ' 7:00 PM', minutes: mins, calendar: made.calendarName, title: made.title,
+    message: 'Added to ' + made.calendarName + ': ' + made.title + ', ' + date + ' 7:00 PM for ' + mins + ' min' };
 }

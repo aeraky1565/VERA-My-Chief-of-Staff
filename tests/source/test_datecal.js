@@ -49,10 +49,10 @@ function makeCal(name, events) {
         getDescription: () => e.desc,
       }));
     },
-    createAllDayEvent: (title, date) => {
-      const rec = { title, day: date.toISOString().slice(0,10), desc: '' };
+    createAllDayEvent: (title, date, opts) => {   // VERA's writer passes the description in opts (#309)
+      const rec = { title, day: date.toISOString().slice(0,10), desc: (opts && opts.description) || '' };
       evs.push(rec);
-      const handle = { setDescription: t => { rec.desc = t; } };
+      const handle = { setDescription: t => { rec.desc = t; }, getId: () => 'EV' + evs.length, setColor: c => { rec.color = c; } };
       cal_created.push({ cal: name, title, day: rec.day, handle });
       return handle;
     },
@@ -80,6 +80,7 @@ function run(sheet, cals, cfg, todayISO) {
     Date: FixedDate, Object, String, Math, parseInt, Array, JSON,
   };
   vm.createContext(ctx);
+  vm.runInContext(require('fs').readFileSync(require('path').join(process.env.VERA_ROOT || require('path').join(__dirname, '..', '..'), 'Neighborhood.js'), 'utf8'), ctx);   // VERA's event writer (#309)
   vm.runInContext(
     ['WEEKDAY_NAMES_','MONTH_NAMES_','ORDINAL_WORDS_'].map(extractVar).join('\n') + '\n' +
     ['parseDateRule_','nthWeekdayOfMonth_','easterSunday_','occurrenceInYear_',
@@ -108,7 +109,7 @@ console.log('\nplacing an occasion nothing knows about');
   check('on the resolved rule date', cal_created[0] && cal_created[0].day === '2026-09-20',
         cal_created[0] && cal_created[0].day);
   check('on the shared calendar', cal_created[0] && cal_created[0].cal === 'Shared');
-  check('titled from the Label', cal_created[0] && cal_created[0].title === 'National Wife Day');
+  check('titled from the Label, marked as VERA’s', cal_created[0] && cal_created[0].title === '✦ National Wife Day');
   check('carries the dedup marker',
         /VERA-DATE:id_1:2026/.test(shared._events[shared._events.length-1].desc),
         shared._events[shared._events.length-1].desc);

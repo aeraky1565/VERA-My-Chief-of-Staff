@@ -299,6 +299,7 @@ console.log('\nThe nightly checker: the Global Entry row, on 20 December');
       }) },
     };
     vm.createContext(ctx); loadSettings_(ctx);
+    vm.runInContext(require('fs').readFileSync(require('path').join(process.env.VERA_ROOT || require('path').join(__dirname, '..', '..'), 'Neighborhood.js'), 'utf8'), ctx);   // VERA's event writer (#309)
     vm.runInContext([
       ...HELPERS.map(n => extractFn(SRC.Code, n)),
       extractFn(SRC.Code, 'perkCalendarMark_'),

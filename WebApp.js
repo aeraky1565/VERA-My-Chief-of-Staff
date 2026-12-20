@@ -105,6 +105,7 @@ function doGet(e) {
       case 'tasks':       return jsonOut_(webGetTasks_());
       case 'get_google_tasks':     return jsonOut_(webGetGoogleTasks_());
       case 'google_task_lists':    return jsonOut_(webGoogleTaskLists_());   // GoogleTasks.js (#313)
+      case 'event_colors':         return jsonOut_(webEventColors_());       // Neighborhood.js (#309)
       case 'complete_google_task': return jsonOut_(webCompleteGoogleTask_(e));
       case 'summaries':   return jsonOut_(webGetSummaries_());
       case 'acknowledge':    return jsonOut_(webAcknowledge_(id));
@@ -4257,12 +4258,9 @@ function webRecordService_(e) {
     var itemName = String(sheet.getRange(rowNum, 1).getValue() || 'Item');
     // The reminder goes on Joint Chaos; if it can't, the service is still recorded and the reply says so.
     try {
-      var svcCal = veraSharedCal_();
-      var svcTitle = veraTitle_('🔧 Service: ' + itemName);
-      var calEvent = svcCal.createAllDayEvent(svcTitle, next,
-        { description: veraDesc_('VERA scheduled service reminder for ' + itemName) });
-      eventId = calEvent.getId();
-      calNote = 'Reminder added to ' + svcCal.getName() + ': ' + svcTitle + ', ' + nextStr;
+      var svc = veraCreateEvent_('upkeep', { title: '🔧 Service: ' + itemName, day: next, description: 'VERA scheduled service reminder for ' + itemName });   // #309
+      eventId = svc.id;
+      calNote = 'Reminder added to ' + svc.calendarName + ': ' + svc.title + ', ' + nextStr;
     } catch (calErr) { calWarn = calErr.message; }
   }
   // An overdue service's Task (HomeSteward.js) is done now.
@@ -11466,8 +11464,7 @@ function webLogHealthVisit_(e) {
   if (!cal) cal = veraSharedCal_();   // Ahmed's (and Victoria's without her calendar) go on Joint Chaos
 
   // ✦ in front marks it as VERA's; getHealthAppointments_ reads past the mark.
-  var title = veraTitle_('DR: ' + person + ' - ' + apptType);
-  cal.createAllDayEvent(title, visitDate, { description: veraDesc_('') });
+  var title = veraCreateEvent_('appointments', { cal: cal, title: 'DR: ' + person + ' - ' + apptType, day: visitDate }).title;   // #309
 
   // Compute next due for the response
   var interval = healthApptInterval_(apptType);
@@ -12482,15 +12479,12 @@ function webFlyerToCalendar_(e) {
     var desc     = (p.description || '').toString().trim();
     if (!dateStr) return { ok: false, error: 'date param required (YYYY-MM-DD)' };
     var cal = veraSharedCal_();   // Joint Chaos, so you both see it; says so when it's missing
-    var vTitle = veraTitle_(title);
+    var fo = { cal: cal, title: title, location: location, description: desc };
     if (timeStr) {
-      var start = new Date(dateStr + 'T' + timeStr + ':00');
-      var end   = new Date(start.getTime() + 2 * 3600 * 1000); // 2-hour default
-      cal.createEvent(vTitle, start, end, { location: location, description: veraDesc_(desc) });
-    } else {
-      cal.createAllDayEvent(vTitle, new Date(dateStr + 'T12:00:00'),
-        { location: location, description: veraDesc_(desc) });
-    }
+      fo.start = new Date(dateStr + 'T' + timeStr + ':00');
+      fo.end   = new Date(fo.start.getTime() + 2 * 3600 * 1000); // 2-hour default
+    } else fo.day = new Date(dateStr + 'T12:00:00');
+    var vTitle = veraCreateEvent_('flyers', fo).title;   // #309
     return { ok: true, calendar: cal.getName(), title: vTitle, message: 'Added to ' + cal.getName() + ': ' + vTitle + ', ' + dateStr + (timeStr ? ' ' + timeStr : '') };
   } catch (err) {
     return { ok: false, error: err.message };

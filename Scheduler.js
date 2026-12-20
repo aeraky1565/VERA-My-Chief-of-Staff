@@ -148,10 +148,7 @@ function createScheduledEvents_(events, calendarName) {
       var startDate = new Date(ev.date + 'T00:00:00');
       if (isNaN(startDate.getTime())) throw new Error('invalid date: ' + ev.date);
 
-      var newEv = cal.createAllDayEvent(ev.title, startDate);
-      if (ev.description) {
-        try { newEv.setDescription(ev.description); } catch (de) { /* non-fatal */ }
-      }
+      veraCreateEvent_('chat', { cal: cal, title: ev.title, day: startDate, description: ev.description || '' });   // Neighborhood.js (#309)
       created.push(ev.title + ' — ' + ev.date);
     } catch (e) {
       Logger.log('Scheduler: failed to create "' + ev.title + '": ' + e.message);
