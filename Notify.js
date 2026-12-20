@@ -180,7 +180,7 @@ function notifGate_(key, text, due) {
     var minute = parseInt(Utilities.formatDate(now, Session.getScriptTimeZone(), 'H'), 10) * 60 + parseInt(Utilities.formatDate(now, Session.getScriptTimeZone(), 'm'), 10);
     var kind = notifKind_(key), delivery = notifDeliveryFrom_(key, cfg);
     var away = delivery !== 'off' && kind !== 'read' && NOTIF_SYSTEM_.indexOf(key) === -1 && delivery !== 'email' && typeof awayHolds_ === 'function' ? awayHolds_(key, due) : false;
-    var d = notifDecide_(key, { delivery: delivery, kind: kind, away: away, quiet: notifQuietAt_(minute, cfg), pushed: notifCounts_().counts.push || 0, cap: notifCap_(cfg) });
+    var d = notifDecide_(key, { delivery: delivery, kind: kind, away: away, quiet: notifQuietAt_(minute, cfg) || (typeof rmQuietNow_ === 'function' && rmQuietNow_(now)), pushed: notifCounts_().counts.push || 0, cap: notifCap_(cfg) });
     if (d.go === 'digest') { notifHold_(key, text, d.why); return false; }
     if (d.go === 'skip') { if (d.why === 'off') notifBump_('off'); return false; }
     if (d.why !== 'system') notifBump_(kind === 'checkin' ? 'checkin' : kind === 'read' ? 'read' : kind === 'act' ? 'act' : 'push');

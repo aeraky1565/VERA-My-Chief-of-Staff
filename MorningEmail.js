@@ -197,6 +197,16 @@ function meRender_(d) {
   var body = '<p style="margin:0 0 4px;font-size:17px;font-weight:600;color:#0d1b3e;">Good morning, ' + esc(d.name || 'Ahmed') + '.</p>' +
     '<p style="margin:0;font-size:15px;color:#555555;">' + (d.tripLine ? esc(d.tripLine) + ' ' : '') + countLine + '</p>';
   if (d.leaving && d.leaving.city) body += '<div style="margin:16px 0 0;padding:12px 14px;background:#f2f6ff;border-left:4px solid #0d1b3e;border-radius:6px;font-size:14px;color:#0d1b3e;"><strong>✈️ Leaving for ' + esc(d.leaving.city) + ' today</strong>' + (d.leaving.back ? '<br><span style="color:#5a6680;">Back ' + esc(d.leaving.back) + '. Away mode turns on as you leave.</span>' : '') + '</div>';
+  // Ramadan mode (#302): the day, suhoor and iftar (the trip city's when away), tonight's iftar, Zakat.
+  if (d.ramadan) {
+    var rm = d.ramadan, rmRow = function(k, v, top) { return '<tr><td style="padding:6px 0;color:#555555;font-size:14px;' + (top ? 'border-top:1px solid #eeeeee;' : '') + '">' + esc(k) + '</td><td style="padding:6px 0;text-align:right;font-size:14px;font-weight:700;color:#1d2333;' + (top ? 'border-top:1px solid #eeeeee;' : '') + '">' + esc(v) + '</td></tr>'; };
+    body += '<div style="margin:16px 0 0;padding:12px 14px;background:#f6f3ff;border-left:4px solid #6b5fb5;border-radius:6px;">' +
+      '<p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#6b5fb5;letter-spacing:1px;text-transform:uppercase;">🌙 Ramadan · day ' + rm.day + (rm.away ? ' · in ' + esc(rm.away) : '') + '</p>' +
+      (rm.last ? '<p style="margin:0 0 6px;font-size:14px;color:#1d2333;">Eid is expected tomorrow (' + esc(rm.eidLabel) + '). Ramadan mode switches off after Eid.</p>' : '') +
+      '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">' + rmRow('Suhoor ends (Fajr)', rm.suhoor || '—', false) + rmRow('Iftar (Maghrib)', rm.iftar || '—', true) +
+      (rm.meal ? rmRow('Iftar tonight', rm.meal, true) : '') + '</table>' +
+      (rm.zakat ? '<p style="margin:8px 0 0;padding:7px 10px;background:#fbf3dc;border-radius:6px;font-size:13px;color:#7a5a00;">🤲 Zakat al-Fitr: ' + esc(rm.zakat) + '.</p>' : '') + '</div>';
+  }
   if (d.welcomeHtml) body += '<p style="margin:16px 0 8px;font-size:15px;color:#555555;">Welcome home. Here’s what piled up.</p>' + d.welcomeHtml;
   if (needs.length) body += head('Needs you today') + table(needs.map(function(x) { return row(chip(x.chip), needText(x.text), x.area); }));
   if (clashes.length) body += head('⚡ Clashes &amp; decisions') + table(clashes.map(function(x) { return row(chip(meClashChip_(x)), esc(x.text) + (clashWhen(x) ? ' · ' + by(clashWhen(x)) : ''), x.area); }));
@@ -236,6 +246,11 @@ function meRender_(d) {
 
   var lines = ['Good morning, ' + (d.name || 'Ahmed') + '.', (d.tripLine ? d.tripLine + ' ' : '') + countLine];
   if (d.leaving && d.leaving.city) lines.push('', '✈️ Leaving for ' + d.leaving.city + ' today' + (d.leaving.back ? ' · back ' + d.leaving.back : ''));
+  if (d.ramadan) {
+    lines.push('', '🌙 RAMADAN · DAY ' + d.ramadan.day + (d.ramadan.away ? ' · IN ' + String(d.ramadan.away).toUpperCase() : ''),
+      '  Suhoor ends ' + (d.ramadan.suhoor || '—') + ' · Iftar ' + (d.ramadan.iftar || '—') + (d.ramadan.meal ? ' · ' + d.ramadan.meal : ''));
+    if (d.ramadan.zakat) lines.push('  🤲 Zakat al-Fitr: ' + d.ramadan.zakat + '.');
+  }
   if (d.welcomeText) lines.push('', d.welcomeText);
   var sect = function(t, items, fmt) { if (items.length) { lines.push('', t.toUpperCase()); items.forEach(function(x) { lines.push('  ' + fmt(x)); }); } };
   sect('Needs you today', needs, function(x) { return x.chip + ' · ' + x.text + (x.area ? ' · ' + x.area : ''); });

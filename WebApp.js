@@ -611,6 +611,7 @@ function doGet(e) {
       case 'trip_list_due':        return jsonOut_(webTripListDue_());
       case 'lists':                return jsonOut_(webLists_());   // Lists.js (#281): owner-only inside
       case 'mylists':              return jsonOut_(webMyLists_());   // MyLists.js (#284, #292): what this person sees
+      case 'ramadan':              return jsonOut_(webRamadan_());           // Ramadan.js (#302): the Home card
       case 'movement':             return jsonOut_(webMovement_());          // Movement.js (#307): every plan (Victoria: Ahmed's view only)
       case 'movement_import':      return jsonOut_(webMovementImport_());    // Movement.js: the repeating workouts as a draft plan
       case 'trip_list_save_rec':   return jsonOut_(webTripListSaveRec_(e));
@@ -779,6 +780,8 @@ function doPost(e) {
       case 'vehicle_upkeep_delete':      return jsonOut_(webVehicleUpkeepDelete_(body));
       case 'vehicle_upkeep_log':         return jsonOut_(webVehicleUpkeepLog_(body));
       case 'vehicle_upkeep_undo':        return jsonOut_(webVehicleUpkeepUndo_(body));
+      case 'ramadan_shift':              return jsonOut_(webRamadanShift_(body));     // Ramadan.js (#302): moon sighting
+      case 'ramadan_zakat_paid':         return jsonOut_(webRamadanZakatPaid_());
       case 'movement_save':              return jsonOut_(webMovementSave_(body));     // Movement.js (#307)
       case 'movement_pause':             return jsonOut_(webMovementPause_(body));
       case 'movement_delete':            return jsonOut_(webMovementDelete_(body));
@@ -4040,7 +4043,9 @@ function webGetMealPlan_(e) {
     weeks.push({ weekStart: ws, days: getMealPlanWeek_(ws) });
   }
 
-  if (typeof mbEnrichWeeks_ === 'function') mbEnrichWeeks_(weeks);   // MealBoard.js: recipe photo, prep time, "on list 4/6"
+  if (typeof mbEnrichWeeks_ === 'function') mbEnrichWeeks_(weeks);
+  // Ramadan.js (#302): each Ramadan day's suhoor and iftar times; dinner is iftar.
+  if (typeof rmWeekTimes_ === 'function') weeks.forEach(function(w) { try { w.ramadan = rmWeekTimes_(w.weekStart); if (Object.keys(w.ramadan).length) w.suhoorNote = rmSettings_(rmCfg_()).suhoorNote; } catch (err) { w.ramadan = {}; } });   // MealBoard.js: recipe photo, prep time, "on list 4/6"
   // This week's on hand rides along (synced from Shopping first). A failure there never
   // costs the planner: it comes back as onHandError and the dinners still show.
   var res = { ok: true, weekStart: weekStart, days: weeks[0].days, weeks: weeks };

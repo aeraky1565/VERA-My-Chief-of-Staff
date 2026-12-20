@@ -416,6 +416,27 @@
     .mv-settings { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
     .mv-check { font-size: 13px; color: #c9cfe3; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
     .mv-note { font-size: 12.5px; color: #b9c8e8; line-height: 1.45; background: #0f182e; border: 1px solid #1f2c4a; border-radius: 10px; padding: 8px 10px; }
+    /* Ramadan mode (#302): the Home card and the meal board's line */
+    .rm-card { display: flex; flex-direction: column; gap: 10px; background: linear-gradient(160deg, #1b1640 0%, #10284a 100%); border: 1px solid #4a3f8a; border-radius: 16px; padding: 14px; margin: 0 0 12px; }
+    .rm-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .rm-h b { font-size: 15px; color: #fff; }
+    .rm-dim { font-size: 12px; color: #b9c8e8; }
+    .rm-err { font-size: 12.5px; color: #f28b82; }
+    .rm-msg { font-size: 12.5px; color: #81c995; }
+    .rm-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .rm-time { display: flex; flex-direction: column; gap: 2px; background: #0a1430; border: 1px solid #2f2a66; border-radius: 12px; padding: 10px; }
+    .rm-iftar { border-color: #6a4f1a; }
+    .rm-time span { font-size: 11.5px; color: #b8aef0; }
+    .rm-iftar span { color: #f5d68a; }
+    .rm-time b { font-size: 22px; color: #fff; }
+    .rm-time small { font-size: 11.5px; color: #8a9abf; }
+    .rm-line { font-size: 13.5px; color: #e8eaf6; }
+    .rm-zakat { display: flex; flex-direction: column; gap: 6px; background: #2a2210; border: 1px solid #6a4f1a; border-radius: 12px; padding: 10px; }
+    .rm-zakat b { color: #f5d68a; font-size: 14px; }
+    .rm-paid { align-self: flex-start; min-height: 38px; }
+    .rm-shift { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .rm-link { font: inherit; font-size: 12.5px; color: #8ab4f8; background: none; border: 0; padding: 4px 0; cursor: pointer; min-height: 34px; }
+    .mb-ram { font-size: 12px; color: #b8aef0; padding: 0 2px 4px; }
   </style>
 </head>
 <body>
@@ -5087,7 +5108,8 @@ function MealBoard(props){var h=React.createElement,call=props.call,post=props.p
       shown.map(function(day){var m=mbDay_(days,day),iso=mbDateFor_(wk.weekStart,day);
         return h('div',{key:wk.weekStart+day,id:'mb-d-'+day,className:'mb-day'+(iso<today?' mb-past':'')},
           h('div',{className:'mb-dayh'},h('b',null,MB_LONG_[day]),h('span',null,mbShort_(iso)),iso===today?h('span',{className:'mb-tag'},'Today'):null),
-          h('div',{className:'mb-slot','data-mb-day':day},m?mealCard(m,day):h('button',{type:'button',className:'mb-empty',onClick:function(){openAdd(wk.weekStart,day);}},h('b',null,'+ Add dinner'),h('span',null,'or drop one here'))));})));
+          wk.ramadan&&wk.ramadan[iso]?h('div',{className:'mb-ram'},'🌙 Suhoor by '+(rmNiceTimeUI_(wk.ramadan[iso].suhoor)||'—')+' · Iftar '+(rmNiceTimeUI_(wk.ramadan[iso].iftar)||'—')+(wk.suhoorNote&&iso===Object.keys(wk.ramadan).sort()[0]?' · Suhoor: '+wk.suhoorNote:'')):null,
+          h('div',{className:'mb-slot','data-mb-day':day},m?mealCard(m,day):h('button',{type:'button',className:'mb-empty',onClick:function(){openAdd(wk.weekStart,day);}},h('b',null,wk.ramadan&&wk.ramadan[iso]?'+ Add iftar':'+ Add dinner'),h('span',null,'or drop one here'))));})));
   return h('div',{className:'mb-root',ref:root},style,
     h('div',{className:'mb-seg',role:'group','aria-label':'Meal Plan'},
       h('button',{type:'button',className:'mb-tab-plan','aria-pressed':tab==='plan',onClick:function(){setTab('plan');}},'🗓️ Plan'),
@@ -18246,6 +18268,36 @@ function MovementView(p){var h=React.createElement;
       pl.canEdit&&h('div',{className:'mv-row'},h('button',{type:'button',className:'btn mv-open',onClick:function(){setMsg('');setForm({id:pl.id,name:pl.name,type:pl.type,who:pl.who,start:pl.start,end:pl.end,paused:pl.paused,skip:pl.skip,sessions:(pl.sessions||[]).map(function(s){return Object.assign({},s);})});}},'Edit'),
         h('button',{type:'button',className:'btn mv-pause',disabled:busy,onClick:function(){post({action:'movement_pause',id:pl.id,paused:!pl.paused});}},pl.paused?'Resume':'Pause')));}));}
 // ---- /Movement ----
+// ---- RamadanCard (#302) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Home, during Ramadan only (Ramadan.js decides): the day, suhoor ends and iftar (home, or the trip
+// city), a countdown to iftar, tonight's iftar from the meal plan, who's fasting. Ahmed's only: the
+// quiet window, Zakat al-Fitr's "Paid it" (a week before Eid), and the moon-sighting day shift.
+function rmNiceTimeUI_(t){var m=String(t||'').match(/^(\d{2}):(\d{2})$/);if(!m)return '';var hh=+m[1],ap=hh>=12?'PM':'AM';hh=hh%12||12;return hh+':'+m[2]+' '+ap;}
+function rmDayUI_(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(iso||'')))return '';return new Date(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10)).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}
+// Pure: "in 3 h 14 min" until a time today, or '' once it's passed.
+function rmUntil_(t,now){var m=String(t||'').match(/^(\d{2}):(\d{2})$/);if(!m)return '';var left=(+m[1]*60+ +m[2])-(now.getHours()*60+now.getMinutes());if(left<=0)return '';var h=Math.floor(left/60),mi=left%60;return 'in '+(h?h+' h ':'')+mi+' min';}
+function RamadanCard(p){var h=React.createElement;
+  var _d=React.useState(null),d=_d[0],setD=_d[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
+  function load(){return apiGet(p.apiUrl,p.apiToken,{action:'ramadan'}).then(function(r){setD(r||{});}).catch(function(){setD({});});}
+  React.useEffect(function(){load();},[]);
+  function post(body){setBusy(true);setErr('');apiPost(p.apiUrl,p.apiToken,body).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'not saved');setMsg((r&&r.message)||'Saved.');return load();}).catch(function(e){setErr(e.message);}).then(function(){setBusy(false);});}
+  if(!d||!d.on)return null;
+  var until=rmUntil_(d.iftar,new Date()),others=(d.fasting||[]).filter(function(n){return n!==d.who;});
+  return h('section',{className:'rm-card','aria-label':'Ramadan'},
+    h('div',{className:'rm-h'},h('b',null,'🌙 Ramadan · day '+d.day+' of '+d.of),h('span',{className:'rm-dim'},'Eid ≈ '+rmDayUI_(d.eid))),
+    h('div',{className:'rm-times'},
+      h('div',{className:'rm-time rm-suhoor'},h('span',null,'Suhoor ends · Fajr'),h('b',null,rmNiceTimeUI_(d.suhoor)||'—'),d.suhoorTomorrow&&h('small',null,'tomorrow '+rmNiceTimeUI_(d.suhoorTomorrow).replace(/ AM$/,''))),
+      h('div',{className:'rm-time rm-iftar'},h('span',null,'Iftar · Maghrib'),h('b',null,rmNiceTimeUI_(d.iftar)||'—'),until&&h('small',null,until))),
+    d.iftarMeal&&h('div',{className:'rm-line rm-meal'},'🍽️ Iftar tonight · '+d.iftarMeal),
+    h('div',{className:'rm-dim rm-where'},(d.home?'Home':'In '+String(d.place||'').split(',')[0])+' · ISNA times.'+(others.length&&!d.iFast?' '+others.join(' and ')+(others.length===1?' is':' are')+' fasting.':'')),
+    d.owner&&d.quiet&&h('div',{className:'rm-dim'},'Slack stays quiet from '+rmNiceTimeUI_(d.quiet.from)+' to '+rmNiceTimeUI_(d.quiet.to)+'. Gym and walks move to '+d.gymAfter+' min after iftar.'),
+    d.zakat&&!d.zakat.paid&&h('div',{className:'rm-zakat'},h('b',null,'🤲 Zakat al-Fitr · $'+d.zakat.amount),h('span',{className:'rm-dim'},d.zakat.people+' people × $'+d.zakat.per+', before Eid prayer (by '+rmDayUI_(d.zakat.due)+').'),
+      h('button',{type:'button',className:'btn btn-primary rm-paid',disabled:busy,onClick:function(){post({action:'ramadan_zakat_paid'});}},'Paid it')),
+    d.owner&&h('div',{className:'rm-shift'},h('span',{className:'rm-dim'},'Moon sighting moved it?'),
+      h('button',{type:'button',className:'rm-link rm-later',disabled:busy,onClick:function(){post({action:'ramadan_shift',dir:1});}},'A day later'),
+      h('button',{type:'button',className:'rm-link rm-earlier',disabled:busy,onClick:function(){post({action:'ramadan_shift',dir:-1});}},'A day earlier')),
+    err&&h('div',{className:'rm-err',role:'alert'},err),msg&&h('div',{className:'rm-msg',role:'status'},msg));}
+// ---- /RamadanCard ----
 // ---- MyLists (#284, #292) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // Life › Lists (full) and Shopping › Our lists (lite): every list you can see, "Just me" or "Shared";
 // open one to tick, add (several at once: lines or commas), edit an item's note, day, time and who it's
@@ -18850,6 +18902,7 @@ function App() {
           </div>
         )}
 
+        {activeTab === 'overview' && <RamadanCard apiUrl={apiUrl} apiToken={apiToken} />}
         {activeTab === 'overview' && (
           <OverviewLiteTab
             apiUrl={apiUrl}

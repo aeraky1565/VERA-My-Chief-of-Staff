@@ -76,7 +76,7 @@ console.log('\nevery writer goes through it');
   check('tasks on Joint Chaos', uses('TaskCalendar.js', 'tasks'));
   const direct = [];
   fs.readdirSync(ROOT).filter(f => f.endsWith('.js')).forEach(f => read(f).split('\n').forEach((l, i) => {
-    if (/\.(createEvent|createAllDayEvent)\(/.test(l) && f !== 'PTO.js' && f !== 'PTOStrategy.js' && !(f === 'Neighborhood.js' && /var ev = o\.day \? cal\.createAllDayEvent\(title, o\.day, opts\) : cal\.createEvent\(title, o\.start, o\.end, opts\);/.test(l))) direct.push(f + ':' + (i + 1));
+    if (/\.(createEvent|createAllDayEvent)\(/.test(l) && f !== 'PTO.js' && f !== 'PTOStrategy.js' && !(f === 'Neighborhood.js' && /var ev = o\.day \? \(o\.endDay \? cal\.createAllDayEvent\(title, o\.day, o\.endDay, opts\) : cal\.createAllDayEvent\(title, o\.day, opts\)\) : cal\.createEvent\(title, o\.start, o\.end, opts\);/.test(l))) direct.push(f + ':' + (i + 1));
   }));
   check('perks, important dates and scheduled photos go through it too', /veraCreateEvent_\('perks', \{ cal: sharedCal,/.test(read('Co'+'de.js')) && /veraCreateEvent_\('dates', \{ cal: cal,/.test(read('ImportantDates.js')) && /veraCreateEvent_\('chat', \{ cal: cal, title: ev\.title/.test(read('Scheduler.js')));
   check('nothing else makes events directly (PTO on the VERA calendar aside)', !direct.length, J(direct));

@@ -30,7 +30,7 @@
 var MV_TAB_ = 'Movement Plans';
 var MV_HEADERS_ = ['Session ID', 'Plan ID', 'Plan', 'Type', 'Who', 'Day', 'Time', 'Minutes', 'Title', 'Exercises', 'Start', 'End', 'Paused', 'Skip Days Off', 'Added'];
 var MVE_TAB_ = 'Movement Events';
-var MVE_HEADERS_ = ['Key', 'Plan ID', 'Session ID', 'Date', 'Event ID', 'Clash', 'Added'];
+var MVE_HEADERS_ = ['Key', 'Plan ID', 'Session ID', 'Date', 'Event ID', 'Clash', 'Added', 'Time'];
 var MV_WINDOW_DAYS_ = 35;
 var MV_FLAG_PREFIX_ = 'MOVE-';
 var MV_TYPES_ = { Gym: '🏋️', Walk: '🚶', Yoga: '🧘', Wellness: '🌿', Special: '⭐' };
@@ -92,7 +92,9 @@ function mvWanted_(plan, from, to, off) {
     plan.sessions.forEach(function(s) {
       if (s.day !== dow || !s.time) return;
       if (mvSkip_(plan, d, off)) return;
-      out.push({ key: plan.id + '|' + s.id + '|' + d, plan: plan, session: s, date: d });
+      // Ramadan (#302): a plan for someone fasting moves to after iftar that day, same length.
+      var rt = off && off.ramadan && off.ramadan[d] && off.fasts && off.fasts(plan.who) ? off.ramadan[d] : '';
+      out.push({ key: plan.id + '|' + s.id + '|' + d, plan: plan, session: s, date: d, time: rt || s.time, ramadan: !!rt });
     });
   }
   return out;
@@ -190,6 +192,9 @@ function mvOff_(from, to) {
     });
     off.pto = (getPTOEvents_(cfg) || {}).events || [];
   } catch (e) { Logger.log('mvOff_: ' + e.message); }
+  try {   // Ramadan (#302): the session time on each Ramadan day, and whose plans follow it
+    if (typeof rmSessionTimes_ === 'function') { off.ramadan = rmSessionTimes_(from, to); var rs = rmSettings_(rmCfg_()); off.fasts = function(who) { return rmPlanFasts_(who, rs); }; }
+  } catch (e) { Logger.log('mvOff_ ramadan: ' + e.message); }
   try { if (typeof ptsVerizonHolidays_ === 'function') [+from.slice(0, 4), +to.slice(0, 4)].forEach(function(y) { var h = ptsVerizonHolidays_(y) || {}; Object.keys(h).forEach(function(k) { off.holidays[k] = true; }); }); } catch (e) {}
   return off;
 }
@@ -229,7 +234,7 @@ function mvFill_(onlyId, opts) {
     var r = rows[i], key = mvText_(r.Key), pid = mvText_(r['Plan ID']), date = mvYmd_(r.Date);
     if (onlyId && pid !== onlyId) { have[key] = true; continue; }
     if (date < today) continue;
-    if (!opts.rewrite && wanted[key]) { have[key] = true; continue; }
+    if (!opts.rewrite && wanted[key] && (mvTime_(r.Time) || wanted[key].session.time) === wanted[key].time) { have[key] = true; continue; }   // a moved time (Ramadan) is redone
     try { var ev = cal.getEventById(mvText_(r['Event ID'])); if (ev) ev.deleteEvent(); } catch (e) { Logger.log('mvFill_ delete: ' + e.message); }
     esh.deleteRow(r._row); out.removed++;
   }
@@ -237,11 +242,12 @@ function mvFill_(onlyId, opts) {
   var cals = [cal]; try { var own = CalendarApp.getDefaultCalendar(); if (own && own.getId() !== cal.getId()) cals.push(own); } catch (e) {}
   Object.keys(wanted).sort().forEach(function(k) {
     if (have[k]) return;
-    var w = wanted[k], start = mvStartOf_(w.date, w.session.time), end = new Date(start.getTime() + w.session.minutes * 60000);
+    var w = wanted[k], start = mvStartOf_(w.date, w.time), end = new Date(start.getTime() + w.session.minutes * 60000);
     var clash = mvClashWith_(cals, start, end, mine);
-    var made = veraCreateEvent_('movement', { cal: cal, title: mvTitle_(w.plan, w.session), start: start, end: end, description: mvDesc_(w.plan, w.session) });
+    var made = veraCreateEvent_('movement', { cal: cal, title: mvTitle_(w.plan, w.session), start: start, end: end,
+      description: mvDesc_(w.plan, w.session) + (w.ramadan ? '\nMoved for Ramadan: after iftar (usually ' + mvNiceTime_(w.session.time) + ').' : '') });
     mine[made.id] = true;
-    esh.appendRow([k, w.plan.id, w.session.id, w.date, made.id, clash, today]);
+    esh.appendRow([k, w.plan.id, w.session.id, w.date, made.id, clash, today, "'" + w.time]);
     out.added++; out.byWho[w.plan.who]++; if (clash) out.clashes++;
   });
   Object.keys(wanted).forEach(function(k) { if (wanted[k].date > out.through) out.through = wanted[k].date; });

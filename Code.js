@@ -4183,6 +4183,7 @@ function morningNudge() {
       lead: meLead, clashes: meFlags.clashes, priorities: meAhead.priorities, glance: meAhead.glance,
       tripLine: meTrip && !meTrip.leaving ? 'Day ' + meTrip.day + ' of ' + meTrip.of + ' in ' + meTrip.city + ', back ' + meTrip.back + '.' : '',
       leaving: meTrip && meTrip.leaving ? { city: meTrip.city, back: meTrip.back } : null,
+      ramadan: (function() { try { return typeof rmEmailBox_ === 'function' ? rmEmailBox_(todayStr) : null; } catch (e) { return null; } })(),   // Ramadan.js (#302)
       needs: meNeeds, dayPlanHtml: meOut.dayPlanHtml || '',
       todayEvents: todayEvents.map(function(e) { return { time: e.isAllDay ? 'All day' : (e.start.split(' ')[1] || ''), title: e.title }; }),
       week: meOut.week.concat(meFlags.week), overnight: meHeld.overnight.map(meMap), also: meHeld.also.map(meMap),

@@ -67,6 +67,7 @@ function nightlySteps_() {
     S('tkCalSyncAll_', 1, function() { return tkCalSyncAll_(); }),         // TaskCalendar.js (#297): tasks on Joint Chaos
     S('gtSyncDone_', 1, function() { return gtSyncDone_(); }),             // GoogleTasks.js (#313): ticked in Google
     S('vuSyncTasks_', 1, function() { return vuSyncTasks_(); }),           // VehicleUpkeep.js (#290): car upkeep Tasks
+    S('rmNightly_', 1, function() { return rmNightly_(); }),             // Ramadan.js (#302): Ramadan and Eid on Joint Chaos, Zakat al-Fitr
     S('mvNightly_', 2, function() { return mvNightly_(); }),             // Movement.js (#307): the next 5 weeks of sessions on Joint Chaos
 
     // ---- 2 · Data, and the flags call --------------------------------------------------

@@ -104,7 +104,7 @@ console.log('\nAdding to the lists');
 
 console.log('\nWired in');
 {
-  check('meal_plan adds the photos and counts, before on hand rides along', /mbEnrichWeeks_\(weeks\);[\s\S]{0,400}weeks\[0\]\.onHand = ohWeek_/.test(fnSrc(WEB, 'webGetMealPlan_')));
+  check('meal_plan adds the photos and counts, before on hand rides along', /mbEnrichWeeks_\(weeks\);[\s\S]{0,800}weeks\[0\]\.onHand = ohWeek_/.test(fnSrc(WEB, 'webGetMealPlan_')));
   check('…and never fails the planner for it', /function mbEnrichWeeks_\(weeks\) \{\n  try \{/.test(MB));
   check('meal_ingredients is a GET route', /case 'meal_ingredients':\s+return jsonOut_\(webMealIngredients_\(e\)\);/.test(WEB));
   check('meal_ingredients_add is a POST route', /case 'meal_ingredients_add':\s+return jsonOut_\(webMealIngredientsAdd_\(body\)\);/.test(WEB));

@@ -192,7 +192,7 @@ console.log('\nthe month’s note');
 console.log('\nroutes, the nightly step, the screens');
 check('the routes', /case 'movement':\s+return jsonOut_\(webMovement_\(\)\);/.test(WEB) && /case 'movement_import':\s+return jsonOut_\(webMovementImport_\(\)\);/.test(WEB)
   && ['save', 'pause', 'delete', 'end_old'].every(a => new RegExp("case 'movement_" + a + "':\\s+return jsonOut_\\(webMovement\\w+_\\(body\\)\\);").test(WEB)));
-check('the nightly step runs after the car upkeep Tasks', /S\('vuSyncTasks_', 1, function\(\) \{ return vuSyncTasks_\(\); \}\),[^\n]*\n\s*S\('mvNightly_', 2, function\(\) \{ return mvNightly_\(\); \}\),/.test(NR));
+check('the nightly step runs after the car upkeep Tasks and Ramadan’s', /S\('rmNightly_', 1, function\(\) \{ return rmNightly_\(\); \}\),[^\n]*\n\s*S\('mvNightly_', 2, function\(\) \{ return mvNightly_\(\); \}\),/.test(NR) && NR.indexOf("S('vuSyncTasks_'") < NR.indexOf("S('rmNightly_'"));
 const A = blockOf(APP, '// ---- Movement (#307)', '// ---- /Movement ----'), L = blockOf(LITE, '// ---- Movement (#307)', '// ---- /Movement ----');
 check('the Movement block is the same word for word in both dashboards', A.length > 3000 && A === L);
 check('full: Health › Body › Movement', /\{id:'movement',label:'🏋️ Movement',featureKey:'fitness'\}/.test(APP) && /sub==='movement'&&React\.createElement\(MovementView,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP) && /health:\[\{id:'body',label:'Body',icon:'💪',items:\['movement','fitness','morning_routine'\]/.test(APP));

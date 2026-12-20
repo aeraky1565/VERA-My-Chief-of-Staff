@@ -124,7 +124,8 @@ function veraCreateEvent_(feature, o) {
   var title = veraTitle_(o.title);
   var opts = { description: veraDesc_(o.description || '') };
   if (o.location) opts.location = String(o.location);
-  var ev = o.day ? cal.createAllDayEvent(title, o.day, opts) : cal.createEvent(title, o.start, o.end, opts);
+  // o.endDay (the day after the last, as Google counts it) makes a multi-day all-day event (Ramadan.js).
+  var ev = o.day ? (o.endDay ? cal.createAllDayEvent(title, o.day, o.endDay, opts) : cal.createAllDayEvent(title, o.day, opts)) : cal.createEvent(title, o.start, o.end, opts);
   var color = veraEventColor_(feature);
   if (color) { try { ev.setColor(color); } catch (err) { Logger.log('veraCreateEvent_ color (' + feature + '): ' + err.message); color = ''; } }
   return { event: ev, id: ev.getId(), calendarName: cal.getName(), title: title, color: color };
