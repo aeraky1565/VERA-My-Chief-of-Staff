@@ -344,6 +344,42 @@
     .lite-app { display: flex; flex-direction: column; align-items: center; gap: 5px; background: none; border: 0; color: #8a9abf; font: inherit; font-size: 11.5px;
                 text-align: center; line-height: 1.2; cursor: pointer; padding: 2px; min-width: 0; }
     .lite-app .ic { width: 52px; height: 52px; border-radius: 16px; background: #0d1b3e; border: 1px solid #1e3060; display: grid; place-items: center; font-size: 23px; }
+    /* Body › My routine (#310), the same rules as the full dashboard */
+    .mr { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+    .mr-dim { font-size: 12px; color: #9aa6c4; }
+    .mr-err { font-size: 12.5px; color: #f28b82; }
+    .mr-switch { display: flex; gap: 6px; }
+    .mr-chip { font: inherit; font-size: 12.5px; border-radius: 999px; padding: 5px 13px; min-height: 34px; border: 1px solid #2a3a5e; background: #141f38; color: #c9cfe3; cursor: pointer; }
+    .mr-chip.on { background: #1e2a4a; color: #8ab4f8; border-color: #3a5590; }
+    .mr-top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .mr-ring { width: 60px; height: 60px; border-radius: 50%; background: conic-gradient(#fcd34d var(--p), #1f2c4a 0); display: grid; place-items: center; flex-shrink: 0; }
+    .mr-ring b { width: 46px; height: 46px; border-radius: 50%; background: #0b1020; display: grid; place-items: center; font-size: 13px; color: #e8eaf6; }
+    .mr-sum { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 140px; }
+    .mr-sum b { font-size: 15px; color: #e8eaf6; }
+    .mr-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .mr-gen { font-size: 12px; min-height: 34px; }
+    .mr-reorder { font: inherit; font-size: 12.5px; color: #8ab4f8; background: none; border: 1px solid #2a3a5e; border-radius: 8px; padding: 5px 10px; cursor: pointer; min-height: 34px; }
+    .mr-reorder.on { background: #1e2a4a; }
+    .mr-list { display: flex; flex-direction: column; gap: 6px; }
+    .mr-row { display: flex; align-items: center; gap: 10px; background: #141f38; border: 1px solid #1f2c4a; border-radius: 10px; padding: 6px 10px; min-height: 44px; }
+    .mr-row.done .mr-text { text-decoration: line-through; color: #6b7590; }
+    .mr-check { width: 20px; height: 20px; flex-shrink: 0; }
+    .mr-text { flex: 1; min-width: 0; font-size: 14px; color: #e8eaf6; cursor: pointer; overflow-wrap: anywhere; }
+    .mr-text small { font-size: 11px; color: #6b7590; }
+    .mr-moves { display: inline-flex; gap: 4px; }
+    .mr-moves button, .mr-del { font: inherit; width: 34px; height: 34px; border-radius: 8px; border: 1px solid #2a3a5e; background: #0b1020; color: #c9cfe3; cursor: pointer; }
+    .mr-moves button:disabled { opacity: .3; cursor: default; }
+    .mr-del { color: #f28b82; border-color: #4a2020; }
+    .mr-add { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .mr-add-in { flex: 1; min-width: 160px; background: #141f38; border: 1px solid #2a3a5e; border-radius: 8px; padding: 8px 10px; color: #e8eaf6; font: inherit; font-size: 14px; }
+    .mr-both { font-size: 12px; color: #9aa6c4; display: inline-flex; align-items: center; gap: 4px; }
+    .mr-switch { flex-wrap: wrap; }
+    .mr-msg { font-size: 12.5px; color: #81c995; }
+    .mr-start { font-size: 12.5px; color: #9aa6c4; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #141f38; border: 1px solid #1f2c4a; border-radius: 10px; padding: 6px 10px; }
+    .mr-start-in { background: #0b1020; border: 1px solid #2a3a5e; border-radius: 8px; color: #e8eaf6; font: inherit; padding: 5px 8px; min-height: 34px; }
+    .mr-also { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+    .mr-also-h { font-size: 11px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: #9aa6c4; }
+    .mr-also-row { background: #0f182e; }
   </style>
 </head>
 <body>
@@ -16371,7 +16407,7 @@ var VN_GROUPS={
   lite_travel:[{id:'trips',label:'My Trips',icon:'✈️',items:['trips']},{id:'bucketlist',label:'Bucket List',icon:'🪣',items:['bucketlist']},{id:'travelers',label:'Travelers',icon:'🎒',items:['profiles','bags']},{id:'gifts',label:'Gifts',icon:'🎁',items:['gifts']}],
   lite_family:[{id:'planning',label:'Planning',icon:'👶',items:['planning']},
     {id:'gifts',label:'Gifts',icon:'🎄',items:['wishlists']},{id:'contacts',label:'Contacts',icon:'📒',items:['contacts']}],
-  lite_health:[{id:'care',label:'Care',icon:'🩺',items:['prescriptions','coverage','eyes']}]};
+  lite_health:[{id:'care',label:'Care',icon:'🩺',items:['prescriptions','coverage','eyes']},{id:'body',label:'Body',icon:'💪',items:['routine']}]};
 // PTO Planner's subtabs, for the Access tab (PTOTab draws its own buttons).
 var VERA_PTO_GROUPS=[{id:'pto',label:'PTO',icon:'🌴',items:['ahmed','victoria','nextyear']}];
 // A row that moved: its new Access id ← the old one, so its ticks follow it (Prescriptions left Family for Health).
@@ -16510,7 +16546,7 @@ const LITE_OLD_TABS = { cards: ['finances', 'fin_cards'], coupons: ['shopping', 
 const LITE_SHOP_TABS = [{ id: 'lists', label: '🛒 Lists' }, { id: 'ourlists', label: '✅ Our lists' }, { id: 'cheat', label: '🥇 Which card' }, { id: 'coupons', label: '🎟️ Coupons' }];
 const LITE_FAMILY_TABS = [{ id: 'planning', label: '👶 Family Planning' }, { id: 'wishlists', label: '🎄 Wish Lists' }, { id: 'contacts', label: '📒 Address Book' }];
 // Health: prescriptions, insurance coverage and eyes, together (they were under Family).
-const LITE_HEALTH_TABS = [{ id: 'prescriptions', label: '💊 Prescriptions' }, { id: 'coverage', label: '🩺 Coverage' }, { id: 'eyes', label: '👓 Eyes' }];
+const LITE_HEALTH_TABS = [{ id: 'prescriptions', label: '💊 Prescriptions' }, { id: 'coverage', label: '🩺 Coverage' }, { id: 'eyes', label: '👓 Eyes' }, { id: 'routine', label: '☀️ My routine' }];
 const LITE_TRAVEL_TABS = [{ id: 'trips', label: '✈️ My Trips' }, { id: 'bucketlist', label: '🪣 Bucket List' }, { id: 'profiles', label: '👤 Profiles' }, { id: 'bags', label: '🧳 Our bags' }, { id: 'gifts', label: '🎁 Gifts' }];
 // Home Front, her way: Kitchen first; Coupons lives in Shopping, so Resell joins Hosting.
 // HF_GROUPS_LITE and FIN_GROUPS_LITE live in the shared HfNav and FinNav blocks (the full dashboard lists them in Access · Lite).
@@ -18046,6 +18082,63 @@ function LiteAllView({ onOpen, status, plan }) {
 }
 // ---- /Lite shell ----
 
+// ---- Routines (#310) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Health › Body › Routines (full, Ahmed's) and Body › My routine (lite, Victoria's): Weekday morning,
+// Weekend morning and Evening, opening on today's (the server counts holidays, PTO and Away as weekend);
+// a ring of what's done; tick, add, delete; ✨ VERA makes any set; a Reorder mode with ↑ ↓; one start
+// time per set; and "Also today": Ahmed's due Tasks or Victoria's chores due now, ticked through their
+// own routes. Each person sees only their own items (the server decides who). No minutes.
+var MR_SETS_UI_=['Weekday','Weekend','Evening'];
+function mrTodayListUI_(d){var w=(d||new Date()).getDay();return w===0||w===6?'Weekend':'Weekday';}
+// Pure: the items shown on a set (theirs, and the no-set ones on the two mornings), in order.
+function mrShown_(items,list){return (items||[]).filter(function(i){return i.list?i.list===list:list!=='Evening';}).slice().sort(function(a,b){return (a.sort||0)-(b.sort||0);});}
+function mrSetName_(list){return list==='Evening'?'Evening':list+' morning';}
+function mrNiceTime_(t){var m=String(t||'').match(/^(\d{2}):(\d{2})$/);if(!m)return '';var hh=+m[1],ap=hh>=12?'PM':'AM';hh=hh%12||12;return hh+':'+m[2]+' '+ap;}
+function MorningRoutineTab({apiUrl,apiToken}){var h=React.createElement;
+  var _i=React.useState(null),items=_i[0],setItems=_i[1];var _l=React.useState(mrTodayListUI_(new Date())),list=_l[0],setList=_l[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];
+  var _n=React.useState(''),text=_n[0],setText=_n[1];var _g=React.useState(false),gen=_g[0],setGen=_g[1];var _r=React.useState(false),reorder=_r[0],setReorder=_r[1];var _b=React.useState(false),both=_b[0],setBoth=_b[1];
+  var _t=React.useState(mrTodayListUI_(new Date())),today=_t[0],setToday=_t[1];var _s=React.useState({}),starts=_s[0],setStarts=_s[1];var _a=React.useState([]),also=_a[0],setAlso=_a[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];
+  var first=React.useRef(true);
+  var load=function(){return apiGet(apiUrl,apiToken,{action:'morning_routine'}).then(function(d){setItems((d&&d.items)||[]);setStarts((d&&d.starts)||{});setAlso((d&&d.alsoToday)||[]);
+    if(d&&d.today){setToday(d.today);if(first.current)setList(d.today);}first.current=false;}).catch(function(e){setErr('Could not load the routine: '+((e&&e.message)||e));setItems([]);});};
+  React.useEffect(function(){load();},[]);
+  if(items===null)return h('div',{className:'mr-dim'},'Loading your routine…');
+  var shown=mrShown_(items,list),done=shown.filter(function(i){return i.checked;}).length,pct=shown.length?Math.round(done/shown.length*100):0,start=starts[list]||'';
+  var toggle=function(it){setItems(function(l){return l.map(function(x){return x.id===it.id?Object.assign({},x,{checked:!x.checked}):x;});});
+    apiGet(apiUrl,apiToken,{action:'morning_routine_toggle',id:it.id}).catch(function(e){setItems(function(l){return l.map(function(x){return x.id===it.id?Object.assign({},x,{checked:it.checked}):x;});});setErr('Couldn’t save it: '+((e&&e.message)||e));});};
+  var add=function(){var t=text.trim();if(!t)return;setText('');apiGet(apiUrl,apiToken,{action:'morning_routine_add',text:t,source:'manual',list:both&&list!=='Evening'?'':list}).then(function(){setMsg('Added “'+t+'” to '+(both&&list!=='Evening'?'both mornings':mrSetName_(list))+'.');return load();}).catch(function(e){setErr('Couldn’t add it: '+((e&&e.message)||e));});};
+  var del=function(it){if(!window.confirm('Remove “'+it.text+'”?'))return;setItems(function(l){return l.filter(function(x){return x.id!==it.id;});});apiGet(apiUrl,apiToken,{action:'morning_routine_delete',id:it.id}).then(function(){setMsg('Removed “'+it.text+'”.');}).catch(function(){load();});};
+  var move=function(idx,dir){var a=shown[idx],b=shown[idx+dir];if(!a||!b)return;setItems(function(l){return l.map(function(x){return x.id===a.id?Object.assign({},x,{sort:b.sort}):x.id===b.id?Object.assign({},x,{sort:a.sort}):x;});});
+    apiGet(apiUrl,apiToken,{action:'morning_routine_move',id:a.id,dir:dir,list:list}).catch(function(){load();});};
+  var generate=function(){if(shown.some(function(i){return i.source==='vera';})&&!window.confirm('Replace VERA’s '+mrSetName_(list).toLowerCase()+' items? Yours stay.'))return;setGen(true);setErr('');
+    apiGet(apiUrl,apiToken,{action:'generate_morning_routine',list:list}).then(function(d){if(d&&d.ok&&Array.isArray(d.items)){setItems(d.items);setMsg('VERA made your '+mrSetName_(list).toLowerCase()+'. Yours stayed.');}else throw new Error((d&&d.error)||'nothing came back');}).catch(function(e){setErr('Couldn’t make a routine: '+((e&&e.message)||e));}).then(function(){setGen(false);});};
+  var saveStart=function(v){if(v===start)return;setStarts(function(o){var n=Object.assign({},o);n[list]=v;return n;});apiGet(apiUrl,apiToken,{action:'morning_routine_start',list:list,time:v}).then(function(r){if(r&&r.ok===false)throw new Error(r.error);setMsg((r&&r.message)||'Saved.');}).catch(function(e){setErr('Couldn’t save the time: '+((e&&e.message)||e));load();});};
+  var tickAlso=function(x){setAlso(function(l){return l.filter(function(y){return y.id!==x.id;});});
+    (x.kind==='chore'?apiGet(apiUrl,apiToken,{action:'toggle_chore',id:x.id,checked:'true'}):apiGet(apiUrl,apiToken,{action:'complete_task',id:x.id}))
+      .then(function(r){if(r&&r.ok===false)throw new Error(r.error);setMsg('Done: '+x.text+(x.kind==='chore'?', on Chores too.':', in Tasks too.'));}).catch(function(e){setErr('Couldn’t tick it: '+((e&&e.message)||e));load();});};
+  var alsoChores=also.length&&also[0].kind==='chore';
+  return h('div',{className:'mr'},
+    h('div',{className:'mr-switch',role:'group','aria-label':'Which routine'},MR_SETS_UI_.map(function(x){return h('button',{key:x,type:'button',className:'mr-chip'+(list===x?' on':''),'aria-pressed':list===x,onClick:function(){setList(x);setReorder(false);}},x+(x===today?' · today':''));})),
+    h('div',{className:'mr-top'},h('div',{className:'mr-ring',style:{'--p':pct+'%'},'aria-label':done+' of '+shown.length+' done'},h('b',null,done+'/'+shown.length)),
+      h('div',{className:'mr-sum'},h('b',null,shown.length&&done===shown.length?(list==='Evening'?'All done. Good night.':'All done. Good morning.'):mrSetName_(list)+(start?' · starts '+mrNiceTime_(start):'')),h('span',{className:'mr-dim'},shown.length?(shown.length-done)+' left · ticks clear every night':'Nothing on this routine yet.')),
+      h('div',{className:'mr-tools'},h('button',{type:'button',className:'btn mr-gen',disabled:gen,onClick:generate},gen?'Making…':'✨ VERA makes my '+(list==='Evening'?'evening':list.toLowerCase())),
+        shown.length>1&&h('button',{type:'button',className:'mr-reorder'+(reorder?' on':''),'aria-pressed':reorder,onClick:function(){setReorder(!reorder);}},reorder?'Done':'Reorder'))),
+    err&&h('div',{className:'mr-err',role:'alert'},err),
+    msg&&h('div',{className:'mr-msg',role:'status'},msg),
+    h('div',{className:'mr-list'},shown.map(function(it,idx){return h('div',{key:it.id,className:'mr-row'+(it.checked?' done':''),'data-item':it.id},
+      reorder?h('span',{className:'mr-moves'},h('button',{type:'button',className:'mr-up','aria-label':'Move up: '+it.text,disabled:idx===0,onClick:function(){move(idx,-1);}},'↑'),h('button',{type:'button',className:'mr-down','aria-label':'Move down: '+it.text,disabled:idx===shown.length-1,onClick:function(){move(idx,1);}},'↓'))
+        :h('input',{type:'checkbox',className:'mr-check',checked:!!it.checked,'aria-label':it.text,onChange:function(){toggle(it);}}),
+      h('span',{className:'mr-text',onClick:reorder?null:function(){toggle(it);}},it.text,!it.list&&h('small',null,' · both mornings'),it.source==='vera'&&h('small',{className:'mr-vera'},' ✨')),
+      reorder&&h('button',{type:'button',className:'mr-del','aria-label':'Remove '+it.text,onClick:function(){del(it);}},'×'));})),
+    h('form',{className:'mr-add',onSubmit:function(e){e.preventDefault();add();}},h('input',{className:'mr-add-in',value:text,placeholder:'Add to '+mrSetName_(list).toLowerCase()+'…','aria-label':'Add a step',onChange:function(e){setText(e.target.value);}}),
+      list!=='Evening'&&h('label',{className:'mr-both'},h('input',{type:'checkbox',checked:both,onChange:function(){setBoth(!both);}}),' both mornings'),
+      h('button',{type:'submit',className:'btn btn-primary mr-add-btn',disabled:!text.trim()},'＋ Add')),
+    h('label',{className:'mr-start'},mrSetName_(list)+' starts at ',h('input',{type:'time',className:'mr-start-in',key:list,defaultValue:start,'aria-label':mrSetName_(list)+' start time',onBlur:function(e){saveStart(e.target.value);}})),
+    also.length>0&&h('div',{className:'mr-also'},h('div',{className:'mr-also-h'},alsoChores?'Also today · your chores':'Also today · from Tasks'),
+      also.map(function(x){return h('label',{key:x.kind+x.id,className:'mr-row mr-also-row','data-also':x.id},h('input',{type:'checkbox',className:'mr-check',checked:false,onChange:function(){tickAlso(x);}}),
+        h('span',{className:'mr-text'},x.text),h('small',{className:'mr-dim'},x.overdue?'overdue':'due today'));}),
+      h('span',{className:'mr-dim'},alsoChores?'Ticking one here ticks it on Chores too. Your routine items never become chores.':'Ticking one here completes the Task. Routine items never become Tasks.')));}
+// ---- /Routines ----
 // ---- MyLists (#284, #292) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // Life › Lists (full) and Shopping › Our lists (lite): every list you can see, "Just me" or "Shared";
 // open one to tick, add (several at once: lines or commas), edit an item's note, day, time and who it's
@@ -18580,7 +18673,7 @@ function App() {
       case 'home_front': return <HomeFrontLiteTab apiUrl={apiUrl} apiToken={apiToken} features={status && status.features} onOpenProjects={() => setActiveTab('projects')} openSub={at} bare={true} />;
       case 'travel': return <TravelLiteTab apiUrl={apiUrl} apiToken={apiToken} openSub={at} bare={true} />;
       case 'family': return sub === 'planning' ? <FamilyPlanningPanel apiUrl={apiUrl} apiToken={apiToken} who="Victoria" /> : sub === 'wishlists' ? <WishListsView apiUrl={apiUrl} apiToken={apiToken} /> : <AddressBookView apiUrl={apiUrl} apiToken={apiToken} />;
-      case 'health': return sub === 'prescriptions' ? <PrescriptionsTab apiUrl={apiUrl} apiToken={apiToken} /> : sub === 'coverage' ? <CoverageTab apiUrl={apiUrl} apiToken={apiToken} /> : <EyesTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'health': return sub === 'routine' ? <MorningRoutineTab apiUrl={apiUrl} apiToken={apiToken} /> : sub === 'prescriptions' ? <PrescriptionsTab apiUrl={apiUrl} apiToken={apiToken} /> : sub === 'coverage' ? <CoverageTab apiUrl={apiUrl} apiToken={apiToken} /> : <EyesTab apiUrl={apiUrl} apiToken={apiToken} />;
       default: return null;
     }
   };

@@ -10,17 +10,17 @@ const swapIn = (files, from, to) => b => { const out = {}; files.forEach(f => { 
   if (!Object.keys(out).length) throw new Error('anchor moved: ' + from.slice(0, 70)); return out; };
 const S = ['Routine.js'], FULL = ['docs/app.js', 'docs/index.html'];
 const CONTROLS = [
-  ['no-list items hidden', swapIn(S, "var l = mrList_(itemList); return !l || !mrList_(list) || l === mrList_(list); }", "var l = mrList_(itemList); return l === mrList_(list); }")],
+  ['no-list items hidden', swapIn(S, "return !L || (l ? l === L : L !== 'Evening'); }", "return !L || l === L; }")],
   ['Saturday is a weekday', swapIn(S, "return w === 0 || w === 6 ? 'Weekend' : 'Weekday'; }", "return w === 0 ? 'Weekend' : 'Weekday'; }")],
   ['one prompt for both', swapIn(S, "var weekend = mrList_(list) === 'Weekend';", "var weekend = false;")],
   ['the column isn’t named', swapIn(S, ".setValue('List');", ".setValue('');")],
-  ['generating wipes both lists', swapIn(['WebApp.js'], "if (String(allRows[i][2] || '') === 'vera' && (mrList_(allRows[i][MR_LIST_COL_ - 1]) || 'Weekday') === list) sheet.deleteRow(i + 2);", "if (String(allRows[i][2] || '') === 'vera') sheet.deleteRow(i + 2);")],
-  ['adding drops the list', swapIn(['WebApp.js'], ".setValues([[itemId, text, source, maxSort + 1, false, '', addedDate, list]]);", ".setValues([[itemId, text, source, maxSort + 1, false, '', addedDate, '']]);")],
+  ['generating wipes both lists', swapIn(['WebApp.js'], "if (String(allRows[i][2] || '') === 'vera' && (mrList_(allRows[i][MR_LIST_COL_ - 1]) || 'Weekday') === list && mrOwnerOf_(allRows[i][MR_OWNER_COL_ - 1]) === who) sheet.deleteRow(i + 2);", "if (String(allRows[i][2] || '') === 'vera' && mrOwnerOf_(allRows[i][MR_OWNER_COL_ - 1]) === who) sheet.deleteRow(i + 2);")],
+  ['adding drops the list', swapIn(['WebApp.js'], ".setValues([[itemId, text, source, maxSort + 1, false, '', addedDate, list, mrIsOwner_() ? '' : mrWho_()]]);", ".setValues([[itemId, text, source, maxSort + 1, false, '', addedDate, '', mrIsOwner_() ? '' : mrWho_()]]);")],
   ['moving ignores the list', swapIn(['WebApp.js'], "  if (onList) data = data.filter(function(r) { return mrInList_(r[MR_LIST_COL_ - 1], onList); });\n", "")],
-  ['the screen ignores the list', swapIn(FULL, "return (items||[]).filter(function(i){return !i.list||i.list===list;}).slice()", "return (items||[]).slice()")],
+  ['the screen ignores the list', swapIn(FULL, "return (items||[]).filter(function(i){return i.list?i.list===list:list!=='Evening';}).slice()", "return (items||[]).slice()")],
   ['opens on Weekday always', swapIn(FULL, "var _l=React.useState(mrTodayListUI_(new Date())),list=", "var _l=React.useState('Weekday'),list=")],
   ['generate ignores the list', swapIn(FULL, "{action:'generate_morning_routine',list:list}", "{action:'generate_morning_routine'}")],
-  ['both lists ignored', swapIn(FULL, "list:both?'':list}", "list:list}")],
+  ['both lists ignored', swapIn(FULL, "list:both&&list!=='Evening'?'':list}", "list:list}")],
 ];
 const T = 'test_routine.js';
 let allBit = true;

@@ -308,6 +308,7 @@ function doGet(e) {
       case 'morning_routine_add':      return jsonOut_(webAddMorningRoutineItem_(e));
       case 'morning_routine_delete':   return jsonOut_(webDeleteMorningRoutineItem_(e));
       case 'morning_routine_move':     return jsonOut_(webMoveMorningRoutineItem_(e));
+      case 'morning_routine_start':    return jsonOut_(webMorningRoutineStart_(e));   // Routine.js (#310): a set's start time
       case 'gym_log':                  return jsonOut_(webGetGymLog_());
       case 'run_log':                  return jsonOut_(webRunLog_());   // RunLog.js: the last 20 scheduled runs, owner only
       case 'gym_attend':               return jsonOut_(webLogGymAttend_(e, 'Yes'));
@@ -7878,9 +7879,9 @@ function webGenerateMorningRoutine_(e) {
   // Delete VERA's earlier rows on this list (an old VERA row with no list counts as Weekday),
   // bottom-to-top to keep row indices valid.
   if (sheet.getLastRow() > 1) {
-    var allRows = sheet.getRange(2, 1, sheet.getLastRow() - 1, MR_LIST_COL_).getValues();
+    var allRows = sheet.getRange(2, 1, sheet.getLastRow() - 1, MR_OWNER_COL_).getValues(), who = mrWho_();
     for (var i = allRows.length - 1; i >= 0; i--) {
-      if (String(allRows[i][2] || '') === 'vera' && (mrList_(allRows[i][MR_LIST_COL_ - 1]) || 'Weekday') === list) sheet.deleteRow(i + 2);
+      if (String(allRows[i][2] || '') === 'vera' && (mrList_(allRows[i][MR_LIST_COL_ - 1]) || 'Weekday') === list && mrOwnerOf_(allRows[i][MR_OWNER_COL_ - 1]) === who) sheet.deleteRow(i + 2);
     }
   }
 
@@ -7899,9 +7900,9 @@ function webGenerateMorningRoutine_(e) {
   var dateStr   = Utilities.formatDate(new Date(), tz, 'yyyyMMdd');
   var addedDate = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   generatedTexts.forEach(function(text, idx) {
-    var itemId = 'ROUTINE-' + dateStr + (list === 'Weekend' ? 'W' : 'V') + '-' + String(idx).padStart(2, '0');
-    sheet.getRange(sheet.getLastRow() + 1, 1, 1, MR_LIST_COL_)
-         .setValues([[itemId, text, 'vera', idx + 1, false, '', addedDate, list]]);
+    var itemId = 'ROUTINE-' + dateStr + (list === 'Weekend' ? 'W' : list === 'Evening' ? 'E' : 'V') + (mrIsOwner_() ? '' : 'X') + '-' + String(idx).padStart(2, '0');
+    sheet.getRange(sheet.getLastRow() + 1, 1, 1, MR_OWNER_COL_)
+         .setValues([[itemId, text, 'vera', idx + 1, false, '', addedDate, list, mrIsOwner_() ? '' : mrWho_()]]);
   });
 
   return webGetMorningRoutine_(); // Return full updated list sorted by Sort
@@ -7916,11 +7917,16 @@ function webGenerateMorningRoutine_(e) {
  * GET ?action=morning_routine
  */
 function webGetMorningRoutine_() {
+  // Routine.js (#310): only the viewer's own items, plus today's set, the start times and "Also today".
+  var who = mrWho_(), tz = Session.getScriptTimeZone(), todayIso = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var cfg = {}; try { cfg = getConfigValues(); } catch (err) {}
+  var extra = { who: who, today: mrTodayFor_(new Date()), starts: mrStarts_(cfg, who), alsoToday: [] };
+  try { extra.alsoToday = mrAlsoToday_(who, mrIsOwner_(), todayIso); } catch (err) { Logger.log('mrAlsoToday_: ' + err.message); }
   var sheet = getSpreadsheet().getSheetByName(TABS.MORNING_ROUTINE);
-  if (!sheet || sheet.getLastRow() < 2) return { ok: true, items: [] };
-  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.min(MR_LIST_COL_, sheet.getMaxColumns())).getValues();   // + List (Routine.js)
+  if (!sheet || sheet.getLastRow() < 2) return Object.assign({ ok: true, items: [] }, extra);
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.min(MR_OWNER_COL_, sheet.getMaxColumns())).getValues();   // + List, Owner (Routine.js)
   var items = rows
-    .filter(function(r) { return String(r[0] || '').trim() !== ''; })
+    .filter(function(r) { return String(r[0] || '').trim() !== '' && mrOwnerOf_(r[MR_OWNER_COL_ - 1]) === who; })
     .map(function(r) {
       return {
         id:        String(r[0]),
@@ -7934,7 +7940,7 @@ function webGetMorningRoutine_() {
       };
     })
     .sort(function(a, b) { return a.sort - b.sort; });
-  return { ok: true, items: items };
+  return Object.assign({ ok: true, items: items }, extra);
 }
 
 /**
@@ -7944,6 +7950,7 @@ function webGetMorningRoutine_() {
 function webToggleMorningRoutineItem_(e) {
   var id    = (e.parameter && e.parameter.id) || '';
   var found = findMorningRoutineRow_(id);
+  if (!mrMine_(found)) return { ok: false, error: 'That isn’t on your routine.' };
   var curr  = found.sheet.getRange(found.rowNum, 5).getValue();
   var nowOn = !(curr === true || String(curr).toLowerCase() === 'true');
   var ts    = nowOn
@@ -7982,8 +7989,8 @@ function webAddMorningRoutineItem_(e) {
   }
   var addedDate = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   mrEnsureListCol_(sheet);
-  sheet.getRange(sheet.getLastRow() + 1, 1, 1, MR_LIST_COL_)
-       .setValues([[itemId, text, source, maxSort + 1, false, '', addedDate, list]]);
+  sheet.getRange(sheet.getLastRow() + 1, 1, 1, MR_OWNER_COL_)
+       .setValues([[itemId, text, source, maxSort + 1, false, '', addedDate, list, mrIsOwner_() ? '' : mrWho_()]]);
   return { ok: true, id: itemId, action: 'added', list: list };
 }
 
@@ -7993,6 +8000,7 @@ function webAddMorningRoutineItem_(e) {
  */
 function webDeleteMorningRoutineItem_(e) {
   var found = findMorningRoutineRow_((e.parameter && e.parameter.id) || '');
+  if (!mrMine_(found)) return { ok: false, error: 'That isn’t on your routine.' };
   found.sheet.deleteRow(found.rowNum);
   return { ok: true, action: 'deleted' };
 }
@@ -8008,7 +8016,9 @@ function webMoveMorningRoutineItem_(e) {
   var sheet = getSpreadsheet().getSheetByName(TABS.MORNING_ROUTINE);
   if (!sheet || sheet.getLastRow() < 2) return { ok: true, action: 'no_change' };
   var numRows = sheet.getLastRow() - 1;
-  var data    = sheet.getRange(2, 1, numRows, Math.min(MR_LIST_COL_, sheet.getMaxColumns())).getValues(); // [ID, Item, Source, Sort, …, List]
+  var data    = sheet.getRange(2, 1, numRows, Math.min(MR_OWNER_COL_, sheet.getMaxColumns())).getValues(); // [ID, Item, Source, Sort, …, List, Owner]
+  var mover   = mrWho_();
+  data = data.filter(function(r) { return mrOwnerOf_(r[MR_OWNER_COL_ - 1]) === mover; });   // #310: only your own items swap
   // Routine.js: moving within a list swaps with the next item shown on that list.
   var onList = (e.parameter && e.parameter.list) || '';
   if (onList) data = data.filter(function(r) { return mrInList_(r[MR_LIST_COL_ - 1], onList); });
@@ -8032,6 +8042,12 @@ function webMoveMorningRoutineItem_(e) {
  * Finds the sheet row number for a morning routine item by ID.
  * @returns {{ sheet: Sheet, rowNum: number }}
  */
+/** Routine.js (#310): is a found row the viewer's own item? */
+function mrMine_(found) {
+  var cell = found.sheet.getMaxColumns() >= MR_OWNER_COL_ ? found.sheet.getRange(found.rowNum, MR_OWNER_COL_).getValue() : '';
+  return mrOwnerOf_(cell) === mrWho_();
+}
+
 function findMorningRoutineRow_(id) {
   if (!id) throw new Error('Missing routine item ID');
   var sheet = getSpreadsheet().getSheetByName(TABS.MORNING_ROUTINE);
