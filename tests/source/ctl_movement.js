@@ -35,6 +35,9 @@ const CONTROLS = [
   ["no offer to end the old repeats", swapIn(BOTH, "if(series&&series.length&&!f.id)setEndOld(series);", "")],
   ["no import on the full dashboard", swapIn(BOTH, "owner&&!form&&h('div',{className:'mv-card mv-import-card'}", "false&&h('div',{className:'mv-card mv-import-card'}")],
   ["lite’s block drifts", swapIn(LT, "'+ Add a day'", "'+ Add day'")],
+  ["Movement follows the Fitness switch", swapIn(BOTH, "{id:'movement',label:'🏋️ Movement',featureKey:'movement'}", "{id:'movement',label:'🏋️ Movement',featureKey:'fitness'}")],
+  ["Movement needs Fitness", swapIn(['Features.js'], "steps: ['mvNightly_'], screens: ['health/movement'] },", "steps: ['mvNightly_'], screens: ['health/movement'], needs: 'fitness' },")],
+  ["Movement's switch doesn't stop the nightly step", swapIn(['Features.js'], "steps: ['mvNightly_'], screens: ['health/movement'] },", "screens: ['health/movement'] },")],
   ["no Movement on lite", swapIn(LT, "sub === 'movement' ? <MovementView", "sub === 'movementx' ? <MovementView")],
 ];
 const T = 'test_movement.js';

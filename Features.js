@@ -58,6 +58,8 @@ var FEATURES_ = [
     cfg: [{ c: 'fitness_weekly_target', l: 'Weekly target', type: 'num', def: '4', u: 'workouts' }, schedOpt_('fitness_low_flag_day', 'Flag a slow week on', 'weekday', '4'), schedOpt_('health_insight_day', 'Monthly health insight on the', 'dom', '1')] },
   { k: 'gym_tracker', n: 'Gym check-ins', e: '🏋️', a: 'Health', kind: 'Background checks', d: 'After a calendar workout ends, VERA asks “Did you go?”.', t: ['Hourly', 'Slack'], v: 'na', needs: 'fitness',
     steps: ['checkGymSessions_'], notif: ['gym_checkin'], cfg: [{ c: 'gym_tracker_lookback_hours', l: 'Look back', type: 'num', def: '48', u: 'hours' }, { c: 'gym_checkin_hours', l: 'Ask between', type: 'text', def: '18-23', u: '24 h, e.g. 18-23' }] },
+  { k: 'movement', n: 'Movement plans', e: '🏋️', a: 'Health', kind: 'Screens', d: 'Your workout and class plans, kept on Joint Chaos five weeks ahead. Its own switch, so pausing Fitness leaves it on.', t: ['Screen', 'Nightly step', 'Calendar'], v: 'sees',
+    steps: ['mvNightly_'], screens: ['health/movement'] },
   { k: 'morning_routine', n: 'Morning Routine', e: '☀️', a: 'Health', kind: 'Screens', d: 'Weekday and weekend checklists that reset each night.', t: ['Screen', 'Nightly step'], v: 'sees',
     steps: ['morningRoutineReset'], screens: ['health/morning_routine'] },
   { k: 'wellness_log', n: 'Wellness log', e: '🫀', a: 'Health', kind: 'Background checks', d: 'Keeps sleep and energy from the morning check-in.', t: ['Sheet', 'Slack'], v: 'na' },

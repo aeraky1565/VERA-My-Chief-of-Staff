@@ -195,7 +195,15 @@ check('the routes', /case 'movement':\s+return jsonOut_\(webMovement_\(\)\);/.te
 check('the nightly step runs after the car upkeep Tasks and Ramadan’s', /S\('rmNightly_', 1, function\(\) \{ return rmNightly_\(\); \}\),[^\n]*\n\s*S\('mvNightly_', 2, function\(\) \{ return mvNightly_\(\); \}\),/.test(NR) && NR.indexOf("S('vuSyncTasks_'") < NR.indexOf("S('rmNightly_'"));
 const A = blockOf(APP, '// ---- Movement (#307)', '// ---- /Movement ----'), L = blockOf(LITE, '// ---- Movement (#307)', '// ---- /Movement ----');
 check('the Movement block is the same word for word in both dashboards', A.length > 3000 && A === L);
-check('full: Health › Body › Movement', /\{id:'movement',label:'🏋️ Movement',featureKey:'fitness'\}/.test(APP) && /sub==='movement'&&React\.createElement\(MovementView,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP) && /health:\[\{id:'body',label:'Body',icon:'💪',items:\['movement','fitness','morning_routine'\]/.test(APP));
+check('full: Health › Body › Movement', /\{id:'movement',label:'🏋️ Movement',featureKey:'movement'\}/.test(APP) && /sub==='movement'&&React\.createElement\(MovementView,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP) && /health:\[\{id:'body',label:'Body',icon:'💪',items:\['movement','fitness','morning_routine'\]/.test(APP));
+{ // Movement has its own switch: pausing Fitness (the gym tracker) leaves Movement plans on.
+  const fx = vm.createContext({ console, getConfigValues: () => ({}), Utilities: { formatDate: () => '2026-12-21' }, Session: { getScriptTimeZone: () => 'America/New_York' }, Logger: { log() {} } });
+  vm.runInContext(read('Features.js'), fx);
+  const today = '2026-12-21', fitPaused = { fitness_enabled: 'FALSE', fitness_paused_until: '2026-12-31' };
+  check('Movement plans has its own switch, with its screen and nightly step', fx.featureStateFrom_('movement', {}, today) === 'on' && J(fx.featureByKey_('movement').screens) === '["health/movement"]' && J(fx.featureByKey_('movement').steps) === '["mvNightly_"]' && !fx.featureByKey_('movement').needs);
+  check('pausing Fitness leaves Movement shown and filling', fx.featureStateFrom_('fitness', fitPaused, today) === 'paused' && fx.featureStateFrom_('movement', fitPaused, today) === 'on' && fx.featureHiddenScreens_(fitPaused, today).indexOf('health/movement') === -1);
+  check('turning Movement off hides its screen and stops its nightly step', fx.featureHiddenScreens_({ movement_enabled: 'FALSE' }, today).indexOf('health/movement') !== -1 && fx.featureStateFrom_('movement', { movement_enabled: 'FALSE' }, today) === 'off');
+}
 check('lite: Health › Body › Movement', /\{id:'body',label:'Body',icon:'💪',items:\['routine','movement'\]\}/.test(LITE) && /\{ id: 'movement', label: '🏋️ Movement' \}/.test(LITE) && /sub === 'movement' \? <MovementView apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
 check('no real names or addresses in Movement.js', !/Eraky|Little River|@[a-z0-9-]+\./i.test(MV));
 
