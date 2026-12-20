@@ -611,6 +611,8 @@ function doGet(e) {
       case 'trip_list_due':        return jsonOut_(webTripListDue_());
       case 'lists':                return jsonOut_(webLists_());   // Lists.js (#281): owner-only inside
       case 'mylists':              return jsonOut_(webMyLists_());   // MyLists.js (#284, #292): what this person sees
+      case 'movement':             return jsonOut_(webMovement_());          // Movement.js (#307): every plan (Victoria: Ahmed's view only)
+      case 'movement_import':      return jsonOut_(webMovementImport_());    // Movement.js: the repeating workouts as a draft plan
       case 'trip_list_save_rec':   return jsonOut_(webTripListSaveRec_(e));
       // Notification Map (Issue #188)
       // Settings is the owner's (#254): Victoria's sign-in can't read or change it.
@@ -777,6 +779,10 @@ function doPost(e) {
       case 'vehicle_upkeep_delete':      return jsonOut_(webVehicleUpkeepDelete_(body));
       case 'vehicle_upkeep_log':         return jsonOut_(webVehicleUpkeepLog_(body));
       case 'vehicle_upkeep_undo':        return jsonOut_(webVehicleUpkeepUndo_(body));
+      case 'movement_save':              return jsonOut_(webMovementSave_(body));     // Movement.js (#307)
+      case 'movement_pause':             return jsonOut_(webMovementPause_(body));
+      case 'movement_delete':            return jsonOut_(webMovementDelete_(body));
+      case 'movement_end_old':           return jsonOut_(webMovementEndOld_(body));
       case 'mylist_save':                return jsonOut_(webMyListSave_(body));
       case 'mylist_delete':              return jsonOut_(webMyListDelete_(body));
       case 'mylist_add':                 return jsonOut_(webMyListAdd_(body));

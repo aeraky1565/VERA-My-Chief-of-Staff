@@ -87,8 +87,8 @@ const noSideScroll = page => page.evaluate(() => document.documentElement.scroll
     check('the standard bar', J(await page.$$eval('.lite-bar-btn', ns => ns.map(n => n.dataset.bar))) === J(['overview', 'shopping', 'chat', 'travel', 'all']));
     await go(page, '.lite-bar-btn[data-bar="all"]');
     await go(page, '.lite-app[data-open="health/coverage"]');
-    check('Health is a main tab: Prescriptions, Coverage and Eyes', (await page.$('.vn-lite_health')) !== null
-      && J(await page.$$eval('.vn-lite_health .vn-tile', ns => ns.length)) === '1' && J(await txt(page, '.vn-lite_health .vn-chips .subtab-btn')) === J(['💊 Prescriptions', '🩺 Coverage', '👓 Eyes']), J(await txt(page, '.vn-lite_health .subtab-btn')));
+    check('Health is a main tab: Care (Prescriptions, Coverage, Eyes) and Body (My routine, Movement, #310 #307)', (await page.$('.vn-lite_health')) !== null
+      && J(await page.$$eval('.vn-lite_health .vn-tile', ns => ns.length)) === '2' && J(await txt(page, '.vn-lite_health .vn-chips .subtab-btn')) === J(['💊 Prescriptions', '🩺 Coverage', '👓 Eyes']), J(await txt(page, '.vn-lite_health .subtab-btn')));
     check('…and Coverage is open', await page.$eval('.vn-lite_health .subtab-btn[aria-selected="true"]', n => n.textContent).catch(() => '') === '🩺 Coverage');
     const fam = await page.evaluate(() => vnGroupsFor_('lite_family', LITE_FAMILY_TABS).map(g => g.label));
     check('Family is Planning, Gifts and Contacts (Health moved out)', J(fam) === J(['Planning', 'Gifts', 'Contacts']), J(fam));
@@ -164,7 +164,7 @@ const noSideScroll = page => page.evaluate(() => document.documentElement.scroll
         keyOf: [liteScreenKey_('finances', 'fin_budget'), liteScreenKey_('finances', 'tax'), liteScreenKey_('shopping', ''), liteScreenKey_('health', 'eyes')],
       };
     }, LAYOUT);
-    check('every Lite screen is listed once (Our lists, #292, is the 43rd)', r.n === r.keys && r.n === 43, r.n + ' / ' + r.keys);
+    check('every Lite screen is listed once (My routine and Movement, #310 #307, make 45)', r.n === r.keys && r.n === 45, r.n + ' / ' + r.keys);
     check('no layout, or an empty one: the standard Lite', r.none === null && r.empty === null);
     check('Which card moved to Money › Cards, after Card perks', J(r.money[r.money.length - 2]) === J(['Cards', ['finances/cards', 'shopping/cheat']]) || J(r.money.find(g => g[0] === 'Cards')) === J(['Cards', ['finances/cards', 'shopping/cheat']]), J(r.money));
     check('…and left Shopping', J(r.shop) === J([['shopping/lists'], ['shopping/ourlists'], ['shopping/coupons']]), J(r.shop));

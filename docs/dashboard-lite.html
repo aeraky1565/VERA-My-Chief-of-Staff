@@ -380,6 +380,42 @@
     .mr-also { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
     .mr-also-h { font-size: 11px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: #9aa6c4; }
     .mr-also-row { background: #0f182e; }
+    /* Health › Body › Movement (#307) */
+    .mv { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+    .mv-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .mv-h b { font-size: 17px; color: #e8eaf6; }
+    .mv-dim { font-size: 12px; color: #9aa6c4; }
+    .mv-err { font-size: 12.5px; color: #f28b82; }
+    .mv-msg { font-size: 12.5px; color: #81c995; }
+    .mv-card { display: flex; flex-direction: column; gap: 6px; background: #141f38; border: 1px solid #1f2c4a; border-radius: 12px; padding: 10px 12px; }
+    .mv-card b { font-size: 14.5px; color: #e8eaf6; }
+    .mv-plan.paused { opacity: .75; border-style: dashed; }
+    .mv-import-card { background: #10284a; border-color: #2f5a9a; }
+    .mv-endold { background: #0f2a22; border-color: #2f7a5c; }
+    .mv-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .mv-plan-h b { flex: 1; min-width: 0; }
+    .mv-who-chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #1a2f5c; color: #b9c8e8; }
+    .mv-who-chip.who-both { background: #3a2a52; color: #e0cdf5; }
+    .mv-who-chip.who-victoria { background: #4a2236; color: #f5cde0; }
+    .mv-days { display: flex; gap: 4px; flex-wrap: wrap; }
+    .mv-daychip { font-size: 11.5px; padding: 3px 7px; border-radius: 7px; background: #0b1020; color: #6b7590; }
+    .mv-daychip.on { background: #1d3f2c; color: #bfe8cd; font-weight: 700; }
+    .mv-next { font-size: 12.5px; color: #c9cfe3; }
+    .mv-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .mv-chip { font: inherit; font-size: 12.5px; border-radius: 999px; padding: 5px 12px; min-height: 34px; border: 1px solid #2a3a5e; background: #141f38; color: #c9cfe3; cursor: pointer; }
+    .mv-chip.on { background: #1e2a4a; color: #8ab4f8; border-color: #3a5590; }
+    .mv-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9aa6c4; }
+    .mv-field input, .mv-field textarea, .mv-day-card input, .mv-day-card select { background: #0b1020; border: 1px solid #2a3a5e; border-radius: 8px; padding: 7px 9px; color: #e8eaf6; font: inherit; font-size: 14px; min-height: 36px; box-sizing: border-box; }
+    .mv-ex { font-family: ui-monospace, Menlo, monospace; font-size: 13px; resize: vertical; }
+    .mv-min { width: 72px; }
+    .mv-title { width: 100%; }
+    .mv-day-card { display: flex; flex-direction: column; gap: 8px; background: #141f38; border: 1px solid #2a3a5e; border-radius: 12px; padding: 10px 12px; }
+    .mv-preview { margin: 0; padding: 0 0 0 18px; font-size: 13px; color: #c9cfe3; display: flex; flex-direction: column; gap: 2px; }
+    .mv-link { font: inherit; font-size: 12.5px; color: #8ab4f8; background: none; border: 0; padding: 4px 0; cursor: pointer; align-self: flex-start; min-height: 34px; }
+    .mv-add-day { font: inherit; font-size: 13px; min-height: 42px; border-radius: 10px; border: 1px dashed #2a3a5e; background: transparent; color: #9aa6c4; cursor: pointer; }
+    .mv-settings { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+    .mv-check { font-size: 13px; color: #c9cfe3; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+    .mv-note { font-size: 12.5px; color: #b9c8e8; line-height: 1.45; background: #0f182e; border: 1px solid #1f2c4a; border-radius: 10px; padding: 8px 10px; }
   </style>
 </head>
 <body>
@@ -16394,7 +16430,7 @@ var VN_GROUPS={
     {id:'places',label:'Places',icon:'🌍',items:['countries','bucketlist']},{id:'travelers',label:'Travelers',icon:'🎒',items:['profiles','bags','gifts']}],
   career:[{id:'direction',label:'Direction',icon:'🧭',items:['northstar','readiness']},{id:'proof',label:'Proof',icon:'📎',items:['evidence','credentials']},
     {id:'search',label:'Search',icon:'🔍',items:['brand','market']},{id:'agents',label:'Agents',icon:'🔁',items:['pipeline','exchange']},{id:'network',label:'Network',icon:'🤝',items:['network']}],
-  health:[{id:'body',label:'Body',icon:'💪',items:['fitness','morning_routine']},{id:'care',label:'Care',icon:'🩺',items:['coverage','eyes','prescriptions','appointments']},
+  health:[{id:'body',label:'Body',icon:'💪',items:['movement','fitness','morning_routine']},{id:'care',label:'Care',icon:'🩺',items:['coverage','eyes','prescriptions','appointments']},
     {id:'family',label:'Family',icon:'👶',items:['family_planning']}],
   people:[{id:'people',label:'People',icon:'👤',items:['people']},{id:'dates',label:'Dates',icon:'📅',items:['dates']},
     {id:'gifts',label:'Gifts',icon:'🎁',items:['gifts']},{id:'wishlists',label:'Wish Lists',icon:'🎄',items:['wishlists']}],
@@ -16407,7 +16443,7 @@ var VN_GROUPS={
   lite_travel:[{id:'trips',label:'My Trips',icon:'✈️',items:['trips']},{id:'bucketlist',label:'Bucket List',icon:'🪣',items:['bucketlist']},{id:'travelers',label:'Travelers',icon:'🎒',items:['profiles','bags']},{id:'gifts',label:'Gifts',icon:'🎁',items:['gifts']}],
   lite_family:[{id:'planning',label:'Planning',icon:'👶',items:['planning']},
     {id:'gifts',label:'Gifts',icon:'🎄',items:['wishlists']},{id:'contacts',label:'Contacts',icon:'📒',items:['contacts']}],
-  lite_health:[{id:'care',label:'Care',icon:'🩺',items:['prescriptions','coverage','eyes']},{id:'body',label:'Body',icon:'💪',items:['routine']}]};
+  lite_health:[{id:'care',label:'Care',icon:'🩺',items:['prescriptions','coverage','eyes']},{id:'body',label:'Body',icon:'💪',items:['routine','movement']}]};
 // PTO Planner's subtabs, for the Access tab (PTOTab draws its own buttons).
 var VERA_PTO_GROUPS=[{id:'pto',label:'PTO',icon:'🌴',items:['ahmed','victoria','nextyear']}];
 // A row that moved: its new Access id ← the old one, so its ticks follow it (Prescriptions left Family for Health).
@@ -16546,7 +16582,7 @@ const LITE_OLD_TABS = { cards: ['finances', 'fin_cards'], coupons: ['shopping', 
 const LITE_SHOP_TABS = [{ id: 'lists', label: '🛒 Lists' }, { id: 'ourlists', label: '✅ Our lists' }, { id: 'cheat', label: '🥇 Which card' }, { id: 'coupons', label: '🎟️ Coupons' }];
 const LITE_FAMILY_TABS = [{ id: 'planning', label: '👶 Family Planning' }, { id: 'wishlists', label: '🎄 Wish Lists' }, { id: 'contacts', label: '📒 Address Book' }];
 // Health: prescriptions, insurance coverage and eyes, together (they were under Family).
-const LITE_HEALTH_TABS = [{ id: 'prescriptions', label: '💊 Prescriptions' }, { id: 'coverage', label: '🩺 Coverage' }, { id: 'eyes', label: '👓 Eyes' }, { id: 'routine', label: '☀️ My routine' }];
+const LITE_HEALTH_TABS = [{ id: 'prescriptions', label: '💊 Prescriptions' }, { id: 'coverage', label: '🩺 Coverage' }, { id: 'eyes', label: '👓 Eyes' }, { id: 'routine', label: '☀️ My routine' }, { id: 'movement', label: '🏋️ Movement' }];
 const LITE_TRAVEL_TABS = [{ id: 'trips', label: '✈️ My Trips' }, { id: 'bucketlist', label: '🪣 Bucket List' }, { id: 'profiles', label: '👤 Profiles' }, { id: 'bags', label: '🧳 Our bags' }, { id: 'gifts', label: '🎁 Gifts' }];
 // Home Front, her way: Kitchen first; Coupons lives in Shopping, so Resell joins Hosting.
 // HF_GROUPS_LITE and FIN_GROUPS_LITE live in the shared HfNav and FinNav blocks (the full dashboard lists them in Access · Lite).
@@ -18139,6 +18175,77 @@ function MorningRoutineTab({apiUrl,apiToken}){var h=React.createElement;
         h('span',{className:'mr-text'},x.text),h('small',{className:'mr-dim'},x.overdue?'overdue':'due today'));}),
       h('span',{className:'mr-dim'},alsoChores?'Ticking one here ticks it on Chores too. Your routine items never become chores.':'Ticking one here completes the Task. Routine items never become Tasks.')));}
 // ---- /Routines ----
+// ---- Movement (#307) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Health › Body › Movement (both dashboards): plans for Ahmed, Victoria or Both that VERA keeps on Joint
+// Chaos for the next 5 weeks. A plan has one session per weekday: a time, minutes, a title and the
+// exercises (free text, one per line). Full only: start from the calendar's repeating workouts, then
+// end the old repeats. Victoria edits her plans and Both ones; Ahmed's are view only. Garmin keeps the record.
+var MV_DAYS_UI_=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+var MV_TYPES_UI_=[['Gym','🏋️'],['Walk','🚶'],['Yoga','🧘'],['Wellness','🌿'],['Special','⭐']];
+function mvIcon_(t){var x=MV_TYPES_UI_.filter(function(p){return p[0]===t;})[0];return x?x[1]:'💪';}
+function mvLinesUI_(t){return String(t||'').split(/\r?\n/).map(function(l){return l.replace(/^\s*[-•*]\s*/,'').trim();}).filter(Boolean);}
+function mvNiceDay_(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(iso||'')))return '';var d=new Date(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10));return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}
+function mvNiceTimeUI_(t){var m=String(t||'').match(/^(\d{2}):(\d{2})$/);if(!m)return '';var hh=+m[1],ap=hh>=12?'PM':'AM';hh=hh%12||12;return hh+':'+m[2]+' '+ap;}
+function mvBlankSession_(day){return {id:'',day:day||'Tue',time:'18:30',minutes:45,title:'',exercises:''};}
+function MovementView(p){var h=React.createElement;
+  var _d=React.useState(null),data=_d[0],setData=_d[1];var _f=React.useState(null),form=_f[0],setForm=_f[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];
+  var _e=React.useState(''),err=_e[0],setErr=_e[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _s=React.useState(null),series=_s[0],setSeries=_s[1];var _o=React.useState(null),endOld=_o[0],setEndOld=_o[1];
+  function load(){return apiGet(p.apiUrl,p.apiToken,{action:'movement'}).then(function(r){setData(r);}).catch(function(e){setErr('Couldn’t load the plans: '+e.message);setData({plans:[]});});}
+  React.useEffect(function(){load();},[]);
+  function post(body,then){setBusy(true);setErr('');return apiPost(p.apiUrl,p.apiToken,body).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'not saved');setMsg((r&&r.message)||'Saved.');if(then)then(r);return load();})
+    .catch(function(e){setErr(e.message);}).then(function(){setBusy(false);});}
+  if(!data)return h('div',{className:'mv-dim'},'Loading your plans…');
+  var owner=!!data.owner,plans=data.plans||[];
+  var importIt=function(){setBusy(true);setErr('');apiGet(p.apiUrl,p.apiToken,{action:'movement_import'}).then(function(r){if(r&&r.ok===false)throw new Error(r.error);setMsg(r.message||'');
+      if(r.sessions&&r.sessions.length){setSeries(r.series||[]);setForm({id:'',name:'Strength',type:'Gym',who:'Ahmed',start:'',end:'',paused:false,skip:true,sessions:r.sessions});}})
+    .catch(function(e){setErr('Couldn’t read the calendar: '+e.message);}).then(function(){setBusy(false);});};
+  var save=function(){var f=form;post({action:'movement_save',plan:f},function(){setForm(null);if(series&&series.length&&!f.id)setEndOld(series);setSeries(null);});};
+  if(form){var f=form;var set=function(k,v){var o={};o[k]=v;setForm(Object.assign({},f,o));};
+    var setS=function(i,k,v){var ss=f.sessions.map(function(s,j){if(j!==i)return s;var o={};o[k]=v;return Object.assign({},s,o);});setForm(Object.assign({},f,{sessions:ss}));};
+    var free=MV_DAYS_UI_.filter(function(d){return !f.sessions.some(function(s){return s.day===d;});});
+    var first=f.sessions[0],example=first?mvIcon_(f.type)+' '+(f.who||'Ahmed')+': '+(first.title||f.name||'Session'):'';
+    return h('div',{className:'mv mv-form'},
+      h('div',{className:'mv-h'},h('b',null,f.id?'Edit “'+f.name+'”':'New plan')),
+      err&&h('div',{className:'mv-err',role:'alert'},err),msg&&h('div',{className:'mv-msg',role:'status'},msg),
+      h('label',{className:'mv-field'},'Name',h('input',{className:'mv-name',value:f.name,onChange:function(e){set('name',e.target.value);}})),
+      h('div',{className:'mv-chips',role:'group','aria-label':'Kind'},MV_TYPES_UI_.map(function(t){return h('button',{key:t[0],type:'button',className:'mv-chip mv-type'+(f.type===t[0]?' on':''),'aria-pressed':f.type===t[0],onClick:function(){set('type',t[0]);}},t[1]+' '+t[0]);})),
+      h('div',{className:'mv-chips',role:'group','aria-label':'For'},h('span',{className:'mv-dim'},'For'),(owner?['Ahmed','Victoria','Both']:[data.who||'Victoria','Both']).map(function(w){return h('button',{key:w,type:'button',className:'mv-chip mv-who'+(f.who===w?' on':''),'aria-pressed':f.who===w,onClick:function(){set('who',w);}},w);})),
+      f.sessions.map(function(s,i){var lines=mvLinesUI_(s.exercises);return h('div',{key:i,className:'mv-day-card','data-day':s.day},
+        h('div',{className:'mv-row'},h('select',{className:'mv-day','aria-label':'Day',value:s.day,onChange:function(e){setS(i,'day',e.target.value);}},MV_DAYS_UI_.map(function(d){return h('option',{key:d,value:d,disabled:d!==s.day&&free.indexOf(d)===-1},d);})),
+          h('input',{type:'time',className:'mv-time','aria-label':'Time',value:s.time,onChange:function(e){setS(i,'time',e.target.value);}}),
+          h('input',{type:'number',className:'mv-min','aria-label':'Minutes',min:5,max:300,value:s.minutes,onChange:function(e){setS(i,'minutes',e.target.value);}}),h('span',{className:'mv-dim'},'min')),
+        h('input',{className:'mv-title',placeholder:'Title, e.g. Gym Day A',value:s.title,onChange:function(e){setS(i,'title',e.target.value);}}),
+        h('label',{className:'mv-field'},'Exercises · one per line',h('textarea',{className:'mv-ex',rows:4,value:s.exercises,onChange:function(e){setS(i,'exercises',e.target.value);}})),
+        lines.length>0&&h('ul',{className:'mv-preview','aria-label':'Shows as'},lines.map(function(l,j){return h('li',{key:j},l);})),
+        h('button',{type:'button',className:'mv-link mv-remove-day',onClick:function(){setForm(Object.assign({},f,{sessions:f.sessions.filter(function(x,j){return j!==i;})}));}},'Remove '+s.day));}),
+      free.length>0&&h('button',{type:'button',className:'mv-add-day',onClick:function(){setForm(Object.assign({},f,{sessions:f.sessions.concat([mvBlankSession_(free[0])])}));}},'+ Add a day'),
+      h('div',{className:'mv-settings'},
+        h('label',{className:'mv-field'},'Starts',h('input',{type:'date',className:'mv-start',value:f.start||'',onChange:function(e){set('start',e.target.value);}})),
+        h('label',{className:'mv-field'},'Ends (optional)',h('input',{type:'date',className:'mv-end',value:f.end||'',onChange:function(e){set('end',e.target.value);}})),
+        h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-skip',checked:f.skip!==false,onChange:function(){set('skip',f.skip===false);}}),' Skip trips, PTO and holidays')),
+      example&&h('div',{className:'mv-note'},'On Joint Chaos as ',h('b',null,'✦ '+example),'. The day’s exercises go in the event. VERA keeps the next 5 weeks filled; a clash is still added and flagged.'+(f.who==='Both'?' A Both plan makes one event.':'')),
+      h('div',{className:'mv-row'},h('button',{type:'button',className:'btn btn-primary mv-save',disabled:busy||!String(f.name||'').trim()||!f.sessions.length,onClick:save},busy?'Saving…':'Save plan'),
+        h('button',{type:'button',className:'btn mv-cancel',onClick:function(){setForm(null);setSeries(null);setErr('');}},'Cancel'),
+        f.id&&h('button',{type:'button',className:'btn mv-delete',disabled:busy,onClick:function(){if(window.confirm('Remove “'+f.name+'”? Its upcoming sessions come off Joint Chaos; past ones stay.'))post({action:'movement_delete',id:f.id},function(){setForm(null);});}},'Remove')));}
+  var mineFirst=plans.filter(function(x){return x.canEdit;}).concat(plans.filter(function(x){return !x.canEdit;}));
+  return h('div',{className:'mv'},
+    h('div',{className:'mv-h'},h('b',null,'Movement plans'),h('button',{type:'button',className:'btn btn-primary mv-new',onClick:function(){setMsg('');setForm({id:'',name:'',type:'Gym',who:owner?'Ahmed':(data.who||'Victoria'),start:'',end:'',paused:false,skip:true,sessions:[mvBlankSession_('Tue')]});}},'+ New plan')),
+    err&&h('div',{className:'mv-err',role:'alert'},err),msg&&h('div',{className:'mv-msg',role:'status'},msg),
+    endOld&&h('div',{className:'mv-card mv-endold'},h('b',null,'End the '+endOld.length+' old repeating event'+(endOld.length===1?'':'s')+' from today on, so nothing shows twice?'),h('span',{className:'mv-dim'},'Past ones stay on your calendar.'),
+      h('div',{className:'mv-row'},h('button',{type:'button',className:'btn btn-primary mv-end-old',disabled:busy,onClick:function(){post({action:'movement_end_old',series:endOld},function(){setEndOld(null);});}},'End the old ones'),
+        h('button',{type:'button',className:'btn mv-keep-old',onClick:function(){setEndOld(null);setMsg('Kept the old repeats. You can end them in Google Calendar any time.');}},'Keep them for now'))),
+    owner&&!form&&h('div',{className:'mv-card mv-import-card'},h('b',null,'Start from your calendar'),h('span',{className:'mv-dim'},'VERA reads your repeating workouts (Gym Day A, B, the Saturday one…) with their workout text into a plan.'),
+      h('button',{type:'button',className:'btn mv-import',disabled:busy,onClick:importIt},busy?'Reading…':'Make a plan from them')),
+    plans.length===0&&h('div',{className:'mv-dim'},'No plans yet. Garmin keeps the record of what you did; plans only put sessions on the calendar and remind you.'),
+    mineFirst.map(function(pl){return h('div',{key:pl.id,className:'mv-card mv-plan'+(pl.paused?' paused':''),'data-plan':pl.id},
+      h('div',{className:'mv-row mv-plan-h'},h('b',null,(pl.icon||mvIcon_(pl.type))+' '+pl.name),h('span',{className:'mv-who-chip who-'+String(pl.who).toLowerCase()},pl.who),!pl.canEdit&&h('span',{className:'mv-dim mv-lock'},'🔒 view only')),
+      h('div',{className:'mv-days'},MV_DAYS_UI_.map(function(d){var on=(pl.sessions||[]).some(function(s){return s.day===d;});return h('span',{key:d,className:'mv-daychip'+(on?' on':'')},d);})),
+      pl.paused?h('span',{className:'mv-dim'},'Paused · nothing on the calendar')
+        :pl.next?h('span',{className:'mv-next'},'Next: '+mvNiceDay_(pl.next.date)+' · '+pl.next.title+', '+mvNiceTimeUI_(pl.next.time)+' · '+pl.next.minutes+' min'):h('span',{className:'mv-dim'},'Nothing in the next 5 weeks'),
+      !pl.paused&&pl.through&&h('span',{className:'mv-dim'},'On Joint Chaos through '+mvNiceDay_(pl.through)),
+      pl.canEdit&&h('div',{className:'mv-row'},h('button',{type:'button',className:'btn mv-open',onClick:function(){setMsg('');setForm({id:pl.id,name:pl.name,type:pl.type,who:pl.who,start:pl.start,end:pl.end,paused:pl.paused,skip:pl.skip,sessions:(pl.sessions||[]).map(function(s){return Object.assign({},s);})});}},'Edit'),
+        h('button',{type:'button',className:'btn mv-pause',disabled:busy,onClick:function(){post({action:'movement_pause',id:pl.id,paused:!pl.paused});}},pl.paused?'Resume':'Pause')));}));}
+// ---- /Movement ----
 // ---- MyLists (#284, #292) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // Life › Lists (full) and Shopping › Our lists (lite): every list you can see, "Just me" or "Shared";
 // open one to tick, add (several at once: lines or commas), edit an item's note, day, time and who it's
@@ -18673,7 +18780,7 @@ function App() {
       case 'home_front': return <HomeFrontLiteTab apiUrl={apiUrl} apiToken={apiToken} features={status && status.features} onOpenProjects={() => setActiveTab('projects')} openSub={at} bare={true} />;
       case 'travel': return <TravelLiteTab apiUrl={apiUrl} apiToken={apiToken} openSub={at} bare={true} />;
       case 'family': return sub === 'planning' ? <FamilyPlanningPanel apiUrl={apiUrl} apiToken={apiToken} who="Victoria" /> : sub === 'wishlists' ? <WishListsView apiUrl={apiUrl} apiToken={apiToken} /> : <AddressBookView apiUrl={apiUrl} apiToken={apiToken} />;
-      case 'health': return sub === 'routine' ? <MorningRoutineTab apiUrl={apiUrl} apiToken={apiToken} /> : sub === 'prescriptions' ? <PrescriptionsTab apiUrl={apiUrl} apiToken={apiToken} /> : sub === 'coverage' ? <CoverageTab apiUrl={apiUrl} apiToken={apiToken} /> : <EyesTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'health': return sub === 'routine' ? <MorningRoutineTab apiUrl={apiUrl} apiToken={apiToken} /> : sub === 'movement' ? <MovementView apiUrl={apiUrl} apiToken={apiToken} /> : sub === 'prescriptions' ? <PrescriptionsTab apiUrl={apiUrl} apiToken={apiToken} /> : sub === 'coverage' ? <CoverageTab apiUrl={apiUrl} apiToken={apiToken} /> : <EyesTab apiUrl={apiUrl} apiToken={apiToken} />;
       default: return null;
     }
   };
