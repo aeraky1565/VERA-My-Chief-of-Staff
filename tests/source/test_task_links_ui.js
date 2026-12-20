@@ -17,7 +17,7 @@ const J = JSON.stringify;
 
 console.log('\nwiring');
 check('the task form gets the Google lists route, and the save sends both links', /loadGtLists:\(\)=>apiGet\(apiUrl,apiToken,\{action:'google_task_lists'\}\)/.test(APP) && /onCalendar:onCalendar\?'true':'',gtList:gtList\|\|''/.test(APP) && /if\(r&&r\.warning\)setError\(r\.warning\);/.test(APP));
-check('the chores view gets Tie to Tasks', /onUpdateTie:handleUpdateChoreTie\}/.test(APP) && /action:'update_chore',id,tie\}/.test(APP));
+check('the chores view gets Tie to Tasks', /onUpdateTie:onUpdateChoreTie\}/.test(APP) && /onUpdateChoreTie:handleUpdateChoreTie,/.test(APP) && /action:'update_chore',id,tie\}/.test(APP));
 check('ticking a chore shows "Done in both" when it closed a Task', /if\(r&&r\.message\)showToast\('✓ '\+r\.message\);/.test(APP));
 for (const [name, src] of [['full', APP], ['lite', LITE]]) {
   check(name + ': the upkeep job form has the Joint Chaos chip and sends it', /chip\(!!f\.onCalendar,'hm-up-oncal','📅 Show on Joint Chaos \(Victoria sees it\)'/.test(src) && /onCalendar:!!f\.onCalendar,lastDone/.test(src));
