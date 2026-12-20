@@ -1,0 +1,37 @@
+# VERA: how we work in this repo
+
+## Rule: design before building (every new feature or new behavior)
+
+Ahmed set this rule for everything in this workspace. Before writing code for any new feature, new functionality, or a change to how something works:
+
+1. **Ask clarifying questions first.** Ask the questions that shape the design: who it's for (Ahmed, Victoria, both), where it lives (full and/or lite dashboard), what it reads and writes, edge cases, what "done" looks like. Ask them together, not one by one.
+2. **Fit it into the code that exists.** Look for the existing pattern to reuse before inventing one, for example:
+   - `veraCreateEvent_` for calendar events;
+   - the Tasks tagging pattern (`hsSyncTask_`, `huSyncTasks_`);
+   - the blocks shared word for word between `docs/app.js` and `docs/dashboard-lite.html`;
+   - `tiSchema_` / `ensureSheet` for tabs.
+
+   Say which existing pieces it uses and which files change.
+3. **Keep it simple.** Push back on anything overcomplicated, unrealistic or not worth the effort, and offer the smaller version.
+4. **Always make a mockup**, so Ahmed and Claude agree on what was understood before any code is built. Add boards to the mockups canvas (https://claude.ai/artifact/Na2HqFHSzJvJNXBK5gr19Y) in the same style, with notes for pushback and open questions.
+5. **Build only after Ahmed confirms** the answers and the mockup.
+
+**The only exception is quick fixes:**
+- bugs;
+- something implemented wrong;
+- a small tweak to how an existing feature behaves.
+
+These go straight to a fix, with no mockup. Still ask if the intent is unclear.
+
+**When unsure which way to go, ask.** For example: is this a quick fix or a new behavior, a large fix, or something that might have been misunderstood? Ask Ahmed: "mockup first, or fix it directly?"
+
+## Standing constraints
+- Push only to the dev branch. Never release or push to main unless Ahmed says so.
+- No PRs. No model IDs in commits.
+- Every save, change or export tells the user what happened (#293).
+- Test data is always invented.
+- Writing to Ahmed's sheets needs his OK first.
+- Gate: `env -u CHROMIUM_PATH PLAYWRIGHT_BROWSERS_PATH=/nonexistent node tests/run.js --node --controls`.
+- Browser tests: `CHROMIUM_PATH=/opt/pw-browsers/chromium node tests/source/<test>.js`.
+- Each new test gets a `ctl_*.js` control runner (with its own OUT folder), and every control must bite.
+- Rebuild `docs/index.html` with `node docs/build.js` after editing `docs/app.js`.
