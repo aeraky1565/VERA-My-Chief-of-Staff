@@ -28,7 +28,7 @@ var LS_PILES_ = ['buy', 'errand', 'trip', 'pack', 'keep'];
 // or an existing one picked on the sort screen.
 var LS_HOMES_ = { buy: ['shopping', 'note', 'loose'], errand: ['tasks', 'project', 'note', 'loose'], trip: ['triplist', 'tasks', 'note'],
   pack: ['packing', 'note'], keep: ['note', 'loose'] };
-var LS_HOME_NAMES_ = { shopping: 'Shopping', tasks: 'My Tasks', project: 'a project', triplist: 'the trip list', packing: 'packing', note: 'Notes', loose: 'a loose list' };
+var LS_HOME_NAMES_ = { shopping: 'Shopping', tasks: 'My Tasks', project: 'a project', triplist: 'the trip list', packing: 'packing', note: 'Notes', loose: 'Lists', mylist: 'Lists' };
 var LS_DAYS_ = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 var LS_DAY_WORDS_ = ['sun', 'sunday', 'mon', 'monday', 'tue', 'tues', 'tuesday', 'wed', 'wednesday', 'thu', 'thur', 'thurs', 'thursday', 'fri', 'friday', 'sat', 'saturday'];
 function lsIsoAdd_(iso, n) { var d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -235,6 +235,14 @@ function webListFile_(body) {
       var nid = ntAdd_({ title: title + (Object.keys(notes).length > 1 ? ' · ' + lsPileName_(p, '') : ''), content: notes[p].lines.join('\n'), tags: 'list' });
       notes[p].rows.forEach(function(r) { r.homeId = nid; });
     });
+    // The loose pile becomes a Just me list in Life › Lists (MyLists.js, #284): no more lists on Home.
+    var loose = rows.filter(function(r) { return r.home === 'loose'; });
+    if (loose.length && typeof mlFromQuickList_ === 'function') {
+      try {
+        var ml = mlFromQuickList_(title, loose.map(function(r) { return { text: r.text, note: r.note, date: r.date }; }));
+        loose.forEach(function(r, i) { r.home = 'mylist'; r.status = 'filed'; r.homeId = ml.ids[i] || ''; r.filedTo = 'Lists · ' + title; });
+      } catch (e) { Logger.log('list_file mylist: ' + e.message); }
+    }
     if (project && project.lines.length) {
       if (project.isNew) { var made = createProject_(project.name, project.lines, 'Ahmed', 'From the list “' + title + '”'); project.id = made.projectId; rows.forEach(function(r) { if (r.home === 'project') r.homeId = made.projectId + '|' + r.text + '|new'; }); }
       else webAppendProjectTasks_({ projectId: project.id, tasks: project.lines.map(function(l) { return { task: l }; }) });
@@ -294,6 +302,7 @@ function webListUndo_(body) {
       try {
         if (r.home === 'shopping' && r.homeId && !/^dup\|/.test(r.homeId)) { var f = lsShopFind_(r.homeId); if (f) deleteShoppingItem_(f.tabId, f.index); }
         else if (r.home === 'tasks' && r.homeId) webDeleteTask_(r.homeId);
+        else if (r.home === 'mylist' && r.homeId && typeof webMyListRemove_ === 'function') webMyListRemove_({ id: r.homeId });
         else if (r.home === 'triplist' && r.homeId) tlRemove_(r.homeId);
         else if (r.home === 'packing' && r.homeId) webDeletePackingItem_({ parameter: { id: r.homeId } });
         else if (r.home === 'note' && r.homeId && !gone[r.homeId]) { gone[r.homeId] = 1; var n = ntFind_(r.homeId); n.table.removeRow(n.note.rowIndex); }
@@ -323,6 +332,7 @@ function webListTick_(body) {
     if (done && r.status !== 'done') {
       if (r.home === 'shopping' && r.homeId) { var f = lsShopFind_(r.homeId); if (f && !f.done) toggleShoppingItem_(f.tabId, f.index); }
       else if (r.home === 'tasks' && r.homeId) webCompleteTask_(r.homeId);
+      else if (r.home === 'mylist' && r.homeId && typeof webMyListTick_ === 'function') webMyListTick_({ id: r.homeId, done: true });
       else if (r.home === 'triplist' && r.homeId) webTripListUpdate_({ parameter: { id: r.homeId, done: 'true' } });
       else if (r.home === 'packing' && r.homeId) webPkStatus_({ id: r.homeId, status: 'bag', by: 'Ahmed' });
       else if (r.home === 'project' && r.homeId) { var p = r.homeId.split('|'), pr = lsProjectRows_(p[0], p[1]); if (pr.rows[0]) setProjectTaskStatus_(pr.sheet, pr.rows[0], 'Done'); }

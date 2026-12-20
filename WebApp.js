@@ -609,6 +609,7 @@ function doGet(e) {
       case 'trip_list_to_packing': return jsonOut_(webTripListToPacking_(e));
       case 'trip_list_due':        return jsonOut_(webTripListDue_());
       case 'lists':                return jsonOut_(webLists_());   // Lists.js (#281): owner-only inside
+      case 'mylists':              return jsonOut_(webMyLists_());   // MyLists.js (#284, #292): what this person sees
       case 'trip_list_save_rec':   return jsonOut_(webTripListSaveRec_(e));
       // Notification Map (Issue #188)
       // Settings is the owner's (#254): Victoria's sign-in can't read or change it.
@@ -769,6 +770,15 @@ function doPost(e) {
       // Notes (#252, Notes.js): each one owner-only inside
       // Quick list (#281, Lists.js): each one owner-only inside
       case 'list_file':                  return jsonOut_(webListFile_(body));
+      // Lists (#284, #292; MyLists.js): each checks who may see the list.
+      case 'mylist_save':                return jsonOut_(webMyListSave_(body));
+      case 'mylist_delete':              return jsonOut_(webMyListDelete_(body));
+      case 'mylist_add':                 return jsonOut_(webMyListAdd_(body));
+      case 'mylist_item':                return jsonOut_(webMyListItem_(body));
+      case 'mylist_tick':                return jsonOut_(webMyListTick_(body));
+      case 'mylist_remove':              return jsonOut_(webMyListRemove_(body));
+      case 'mylist_take':                return jsonOut_(webMyListTake_(body));
+      case 'mylist_export':              return jsonOut_(webMyListExport_(body));
       case 'list_undo':                  return jsonOut_(webListUndo_(body));
       case 'list_tick':                  return jsonOut_(webListTick_(body));
       case 'list_clear':                 return jsonOut_(webListClear_(body));

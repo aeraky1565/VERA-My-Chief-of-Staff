@@ -16319,9 +16319,9 @@ var VN_GROUPS={
   system:[{id:'reference',label:'Reference',icon:'📖',items:['assistants','documents','guides']},{id:'checks',label:'Checks',icon:'🧪',items:['test','api_health','agent_health','learned','run_log','trip_ids','id_check','script_props']},
     {id:'settings',label:'Settings',icon:'⚙️',items:['notifications','trip_emails','config','ai','flags','feature_map','people']}],
   life:[{id:'grow',label:'Grow',icon:'🌱',items:['now','goals','habits']},{id:'learn',label:'Learn',icon:'🧪',items:['lounge','learning','trials','review']},
-    {id:'explore',label:'Explore',icon:'🔭',items:['places','lessons','things']},{id:'keep',label:'Keep',icon:'💡',items:['ideas','giving','notes']}],
+    {id:'explore',label:'Explore',icon:'🔭',items:['places','lessons','things']},{id:'keep',label:'Keep',icon:'💡',items:['lists','ideas','giving','notes']}],
   // dashboard-lite (Victoria): only what she uses, one tap down
-  lite_shopping:[{id:'lists',label:'Lists',icon:'🛒',items:['lists']},{id:'cheat',label:'Which card',icon:'💳',items:['cheat']},{id:'coupons',label:'Coupons',icon:'🎟️',items:['coupons']}],
+  lite_shopping:[{id:'lists',label:'Lists',icon:'🛒',items:['lists']},{id:'ourlists',label:'Our lists',icon:'✅',items:['ourlists']},{id:'cheat',label:'Which card',icon:'💳',items:['cheat']},{id:'coupons',label:'Coupons',icon:'🎟️',items:['coupons']}],
   lite_travel:[{id:'trips',label:'My Trips',icon:'✈️',items:['trips']},{id:'bucketlist',label:'Bucket List',icon:'🪣',items:['bucketlist']},{id:'travelers',label:'Travelers',icon:'🎒',items:['profiles','bags']},{id:'gifts',label:'Gifts',icon:'🎁',items:['gifts']}],
   lite_family:[{id:'planning',label:'Planning',icon:'👶',items:['planning']},
     {id:'gifts',label:'Gifts',icon:'🎄',items:['wishlists']},{id:'contacts',label:'Contacts',icon:'📒',items:['contacts']}],
@@ -16461,7 +16461,7 @@ const TOP_TABS = [
 ];
 const LITE_OLD_TABS = { cards: ['finances', 'fin_cards'], coupons: ['shopping', 'coupons'], prescriptions: ['health', 'prescriptions'],
   wishlists: ['family', 'wishlists'], people: ['family', 'contacts'], household: ['home_front', ''] };
-const LITE_SHOP_TABS = [{ id: 'lists', label: '🛒 Lists' }, { id: 'cheat', label: '🥇 Which card' }, { id: 'coupons', label: '🎟️ Coupons' }];
+const LITE_SHOP_TABS = [{ id: 'lists', label: '🛒 Lists' }, { id: 'ourlists', label: '✅ Our lists' }, { id: 'cheat', label: '🥇 Which card' }, { id: 'coupons', label: '🎟️ Coupons' }];
 const LITE_FAMILY_TABS = [{ id: 'planning', label: '👶 Family Planning' }, { id: 'wishlists', label: '🎄 Wish Lists' }, { id: 'contacts', label: '📒 Address Book' }];
 // Health: prescriptions, insurance coverage and eyes, together (they were under Family).
 const LITE_HEALTH_TABS = [{ id: 'prescriptions', label: '💊 Prescriptions' }, { id: 'coverage', label: '🩺 Coverage' }, { id: 'eyes', label: '👓 Eyes' }];
@@ -18000,6 +18000,82 @@ function LiteAllView({ onOpen, status, plan }) {
 }
 // ---- /Lite shell ----
 
+// ---- MyLists (#284, #292) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Life › Lists (full) and Shopping › Our lists (lite): every list you can see, "Just me" or "Shared";
+// open one to tick, add (several at once: lines or commas), edit an item's note, day, time and who it's
+// for. Full only: Sort this list (Quick list's sheet) and Export to Google Tasks (a one-time copy).
+var ML_FOR_UI_=['','Ahmed','Victoria','Both'];
+function mlNiceDay_(iso){if(!/^\d{4}-\d{2}-\d{2}/.test(String(iso||'')))return '';var d=new Date(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10)),t=new Date();t.setHours(0,0,0,0);var n=Math.round((d-t)/864e5);
+  return n===0?'Today':n===1?'Tomorrow':n>1&&n<7?d.toLocaleDateString('en-US',{weekday:'short'}):d.toLocaleDateString('en-US',{month:'short',day:'numeric'});}
+function mlNiceTime_(t){var m=String(t||'').match(/^(\d{2}):(\d{2})$/);if(!m)return '';var hh=+m[1],ap=hh>=12?'PM':'AM';hh=hh%12||12;return hh+(m[2]==='00'?'':':'+m[2])+' '+ap;}
+// Pure: the items a filter shows. me: who's looking; 'mine' = for me or both; 'theirs' = for the other one or both.
+function mlShown_(items,filter,me){return (items||[]).filter(function(i){if(filter==='mine')return i.who===me||i.who==='Both';if(filter==='theirs')return i.who&&i.who!==me;return true;});}
+function mlChip_(who){return who==='Ahmed'?'A':who==='Victoria'?'V':who==='Both'?'Both':'';}
+function MyListsView(p){var h=React.createElement;
+  var _d=React.useState(null),data=_d[0],setData=_d[1];var _o=React.useState(''),openId=_o[0],setOpenId=_o[1];var _f=React.useState('all'),filter=_f[0],setFilter=_f[1];
+  var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _e=React.useState(''),err=_e[0],setErr=_e[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
+  var _n=React.useState(null),form=_n[0],setForm=_n[1];var _a=React.useState(''),add=_a[0],setAdd=_a[1];var _af=React.useState(''),addFor=_af[0],setAddFor=_af[1];
+  var _ed=React.useState(''),editId=_ed[0],setEditId=_ed[1];var _x=React.useState(null),gt=_x[0],setGt=_x[1];var _mn=React.useState(false),menu=_mn[0],setMenu=_mn[1];
+  function load(){return apiGet(p.apiUrl,p.apiToken,{action:'mylists'}).then(function(r){setData(r);}).catch(function(e){setErr(e.message);});}
+  React.useEffect(function(){load();var f=function(){load();};window.addEventListener('vera-lists-changed',f);return function(){window.removeEventListener('vera-lists-changed',f);};},[]);
+  function post(body,after){setBusy(true);setErr('');return apiPost(p.apiUrl,p.apiToken,body).then(function(r){if(r&&r.message)setMsg(r.message);if(r&&r.warning)setErr(r.warning);if(after)after(r);return load();})
+    .catch(function(e){setErr(e.message);}).finally(function(){setBusy(false);});}
+  var C={card:{background:'#0d1b3e',border:'1px solid #1e3060',borderRadius:14,padding:'12px 14px'},dim:{fontSize:12.5,color:'#9fb0d4'},btn:{minHeight:40,padding:'6px 12px',borderRadius:9,border:'1px solid #2a4080',background:'transparent',color:'#dde1f0',font:'inherit',fontSize:13,cursor:'pointer'},
+    pri:{minHeight:40,padding:'6px 14px',borderRadius:9,border:0,background:'#8ab4f8',color:'#060e24',font:'inherit',fontWeight:700,cursor:'pointer'},inp:{minHeight:40,boxSizing:'border-box',padding:'8px 10px',borderRadius:8,border:'1px solid #1e3060',background:'#060e24',color:'#dde1f0',font:'inherit',fontSize:14},
+    pill:function(on){return {minHeight:34,padding:'5px 12px',borderRadius:999,border:'1px solid '+(on?'#8ab4f8':'#2a4080'),background:on?'#13234a':'#0a1220',color:on?'#dde1f0':'#9fb0d4',font:'inherit',fontSize:12.5,cursor:'pointer'};}};
+  if(!data)return h('div',{className:'ml-loading',style:C.dim},err||'Loading lists…');
+  var me=data.who||'Ahmed',other=me==='Victoria'?'Ahmed':'Victoria',lists=data.lists||[],cur=lists.filter(function(l){return l.id===openId;})[0];
+  var toast=(msg||err)&&h('div',{className:err?'ml-err':'ml-msg',role:err?'alert':'status',style:{fontSize:13,padding:'8px 12px',borderRadius:10,background:err?'#2a1414':'#0f2a1c',color:err?'#f8a5a5':'#a7e3bd',display:'flex',gap:8,alignItems:'center'}},
+    h('span',{style:{flex:1}},err||msg),h('button',{type:'button','aria-label':'Dismiss',onClick:function(){setMsg('');setErr('');},style:{background:'none',border:0,color:'inherit',fontSize:16,cursor:'pointer'}},'×'));
+  var newForm=form&&h('div',{className:'ml-form',style:Object.assign({},C.card,{display:'flex',flexDirection:'column',gap:8})},
+    h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:12.5,color:'#9fb0d4'}},form.id?'Rename the list':'Name the list',h('input',{className:'ml-name',style:C.inp,value:form.title,maxLength:80,autoFocus:true,onChange:function(e){setForm(Object.assign({},form,{title:e.target.value}));}})),
+    h('div',{role:'group','aria-label':'Who sees it',style:{display:'flex',gap:6}},h('button',{type:'button',className:'ml-just',style:C.pill(!form.shared),'aria-pressed':!form.shared,onClick:function(){setForm(Object.assign({},form,{shared:false}));}},'Just me'),
+      h('button',{type:'button',className:'ml-shared',style:C.pill(form.shared),'aria-pressed':form.shared,onClick:function(){setForm(Object.assign({},form,{shared:true}));}},'Shared with '+other)),
+    h('div',{style:{display:'flex',gap:8}},h('button',{type:'button',className:'ml-save',style:C.pri,disabled:busy||!String(form.title||'').trim(),onClick:function(){post({action:'mylist_save',id:form.id||'',title:form.title,shared:form.shared},function(r){setForm(null);if(r&&r.id&&!form.id)setOpenId(r.id);});}},form.id?'Save':'Make the list'),
+      h('button',{type:'button',style:C.btn,onClick:function(){setForm(null);}},'Cancel')));
+  if(!cur)return h('div',{className:'ml',style:{display:'flex',flexDirection:'column',gap:12}},
+    h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}},h('b',{style:{fontSize:17}},'Your lists'),h('button',{type:'button',className:'ml-new',style:C.pri,onClick:function(){setForm({title:'',shared:false});}},'+ New list')),
+    toast,newForm,
+    !lists.length&&!form&&h('div',{className:'ml-empty',style:C.dim},'No lists yet. Make one for errands, the house, gift ideas… Shared ones show on '+other+'’s dashboard too.'),
+    lists.map(function(l){return h('button',{key:l.id,type:'button',className:'ml-card','data-list':l.id,onClick:function(){setOpenId(l.id);setFilter('all');setEditId('');setGt(null);setMenu(false);},style:Object.assign({},C.card,{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,textAlign:'left',color:'#dde1f0',font:'inherit',cursor:'pointer'})},
+      h('span',{style:{display:'flex',flexDirection:'column',gap:2,minWidth:0}},h('b',{style:{fontSize:15}},l.title),h('span',{style:C.dim},(l.shared?'Shared':'Just me')+' · '+l.open+' open'+(l.shared&&!l.mine?' · '+l.owner+'’s':''))),h('span',{'aria-hidden':'true',style:{color:'#6b7fa8'}},'›'));}));
+  var items=mlShown_(cur.items,filter,me);
+  function addItems(){var t=add.trim();if(!t)return;post({action:'mylist_add',listId:cur.id,text:t,'for':addFor},function(r){if(r&&r.ok!==false){setAdd('');}});}
+  function exportIt(){if(!gt||!gt.list)return;post({action:'mylist_export',listId:cur.id,gtList:gt.list},function(){setGt(null);});}
+  function openGt(){setGt({loading:true});Promise.resolve(p.loadGtLists()).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'Couldn’t read your Google Tasks lists.');var ls=r.lists||[];setGt({lists:ls,list:r.defaultList||(ls[0]&&ls[0].id)||''});}).catch(function(e){setGt(null);setErr(e.message);});}
+  return h('div',{className:'ml ml-open',style:{display:'flex',flexDirection:'column',gap:12}},
+    h('div',{style:{display:'flex',alignItems:'center',gap:8}},h('button',{type:'button',className:'ml-back','aria-label':'All lists',onClick:function(){setOpenId('');setMenu(false);},style:Object.assign({},C.btn,{padding:'6px 10px'})},'‹'),
+      h('div',{style:{display:'flex',flexDirection:'column',flex:1,minWidth:0}},h('b',{className:'ml-title',style:{fontSize:17}},cur.title),h('span',{className:'ml-sub',style:C.dim},(cur.shared?'Shared with '+(cur.mine?other:'you')+' · ':'Just you · ')+mlCounts_(cur))),
+      h('button',{type:'button',className:'ml-menu','aria-label':'List options','aria-expanded':menu,onClick:function(){setMenu(!menu);},style:Object.assign({},C.btn,{padding:'6px 12px'})},'⋯')),
+    menu&&h('div',{className:'ml-menu-box',style:Object.assign({},C.card,{display:'flex',gap:8,flexWrap:'wrap'})},h('button',{type:'button',className:'ml-rename',style:C.btn,onClick:function(){setForm({id:cur.id,title:cur.title,shared:cur.shared});setMenu(false);}},'Rename or share'),
+      cur.mine&&h('button',{type:'button',className:'ml-delete',style:Object.assign({},C.btn,{color:'#f87171',borderColor:'#7f2a2a'}),onClick:function(){if(window.confirm('Delete “'+cur.title+'”?'))post({action:'mylist_delete',id:cur.id},function(){setOpenId('');});}},'Delete list')),
+    toast,newForm,
+    h('div',{role:'group','aria-label':'Whose items',style:{display:'flex',gap:6,flexWrap:'wrap'}},[['all','Everyone'],['mine','Mine'],['theirs',other+'’s']].map(function(x){return h('button',{key:x[0],type:'button',className:'ml-filter','aria-pressed':filter===x[0],style:C.pill(filter===x[0]),onClick:function(){setFilter(x[0]);}},x[1]);})),
+    h('div',{className:'ml-items',style:Object.assign({},C.card,{padding:'2px 14px'})},!items.length&&h('div',{style:Object.assign({},C.dim,{padding:'12px 0'})},filter==='all'?'Nothing on this list yet.':'Nothing here for that filter.'),
+      items.map(function(it,n){var editing=editId===it.id,sub=[mlNiceDay_(it.due),mlNiceTime_(it.time),it.note?'note: '+it.note:'',it.done&&it.doneBy?'done by '+it.doneBy:''].filter(Boolean).join(' · ');
+        return h('div',{key:it.id,className:'ml-item'+(it.done?' done':''),'data-item':it.id,style:{borderTop:n?'1px solid #1a2a50':'none',padding:'8px 0',display:'flex',flexDirection:'column',gap:6}},
+          h('div',{style:{display:'flex',alignItems:'center',gap:10}},h('input',{type:'checkbox',className:'ml-tick',checked:it.done,disabled:busy,'aria-label':'Done: '+it.text,onChange:function(){post({action:'mylist_tick',id:it.id,done:!it.done});},style:{width:20,height:20}}),
+            h('button',{type:'button',className:'ml-text',onClick:function(){setEditId(editing?'':it.id);},style:{flex:1,minWidth:0,background:'none',border:0,padding:0,textAlign:'left',color:it.done?'#6b7fa8':'#dde1f0',textDecoration:it.done?'line-through':'none',font:'inherit',fontSize:14.5,cursor:'pointer'}},
+              h('span',null,it.text),sub&&h('span',{style:{display:'block',fontSize:12,color:'#8a9abf',marginTop:2}},sub)),
+            it.who&&h('span',{className:'ml-who',title:'For '+it.who,style:{fontSize:11.5,padding:'3px 8px',borderRadius:999,background:it.who==='Victoria'?'#4a2236':it.who==='Both'?'#3a2a52':'#1a2f5c',color:'#e6eeff'}},mlChip_(it.who))),
+          editing&&h('div',{className:'ml-edit',style:{display:'flex',flexWrap:'wrap',gap:8,paddingLeft:30}},
+            h('input',{className:'ml-e-note',style:Object.assign({},C.inp,{flex:'1 1 180px'}),placeholder:'Note',defaultValue:it.note,'aria-label':'Note',onBlur:function(e){if(e.target.value!==it.note)post({action:'mylist_item',id:it.id,note:e.target.value});}}),
+            h('input',{className:'ml-e-due',type:'date',style:C.inp,defaultValue:it.due,'aria-label':'Day',onChange:function(e){post({action:'mylist_item',id:it.id,due:e.target.value});}}),
+            h('input',{className:'ml-e-time',type:'time',style:C.inp,defaultValue:it.time,'aria-label':'Time',onChange:function(e){post({action:'mylist_item',id:it.id,time:e.target.value});}}),
+            h('select',{className:'ml-e-for',style:C.inp,value:it.who,'aria-label':'For',onChange:function(e){post({action:'mylist_item',id:it.id,'for':e.target.value});}},ML_FOR_UI_.map(function(w){return h('option',{key:w,value:w},w||'Anyone');})),
+            h('button',{type:'button',className:'ml-e-remove',style:Object.assign({},C.btn,{color:'#f87171',borderColor:'#7f2a2a'}),onClick:function(){post({action:'mylist_remove',id:it.id},function(){setEditId('');});}},'Remove')));})),
+    h('div',{className:'ml-add',style:{display:'flex',gap:8,flexWrap:'wrap'}},h('input',{className:'ml-add-in',style:Object.assign({},C.inp,{flex:'1 1 200px'}),value:add,placeholder:'Add an item (or several: commas)','aria-label':'Add an item',onChange:function(e){setAdd(e.target.value);},onKeyDown:function(e){if(e.key==='Enter')addItems();}}),
+      h('select',{className:'ml-add-for',style:C.inp,value:addFor,'aria-label':'For',onChange:function(e){setAddFor(e.target.value);}},ML_FOR_UI_.map(function(w){return h('option',{key:w,value:w},w?'For '+w:'For anyone');})),
+      h('button',{type:'button',className:'ml-add-btn',style:C.pri,disabled:busy||!add.trim(),onClick:addItems},'Add')),
+    (p.onSort||p.loadGtLists)&&h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},
+      p.onSort&&cur.open>0&&h('button',{type:'button',className:'ml-sort',style:C.btn,onClick:function(){p.onSort(cur);}},'Sort this list'),
+      p.loadGtLists&&data.owner&&cur.open>0&&!gt&&h('button',{type:'button',className:'ml-export',style:C.btn,onClick:openGt},'Export to Google Tasks')),
+    gt&&h('div',{className:'ml-gt',style:Object.assign({},C.card,{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'})},gt.loading?h('span',{style:C.dim},'Loading your Google lists…'):h(React.Fragment,null,
+      h('span',{style:C.dim},'Copy '+cur.open+' open item'+(cur.open===1?'':'s')+' into'),h('select',{className:'ml-gt-list',style:C.inp,value:gt.list,'aria-label':'Google Tasks list',onChange:function(e){setGt(Object.assign({},gt,{list:e.target.value}));}},(gt.lists||[]).map(function(l){return h('option',{key:l.id,value:l.id},l.title);})),
+      h('button',{type:'button',className:'ml-gt-go',style:C.pri,disabled:busy||!gt.list,onClick:exportIt},'Export'),h('button',{type:'button',style:C.btn,onClick:function(){setGt(null);}},'Cancel'),
+      h('span',{style:Object.assign({},C.dim,{flexBasis:'100%'})},'It’s a copy: changes here won’t update it.'))));}
+function mlCounts_(l){return l.open+' open'+(l.done?', '+l.done+' done':'');}
+// ---- /MyLists ----
 // ---- VeSearch (Search everything, #282) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // Pure: what a search on Home finds, grouped by where it lives. sources: {tasks, lists, shopping, projects,
 // trips, notes}: rows of {t, sub, go}; a row marked pre was already matched (Notes, by their own search).
@@ -18453,7 +18529,7 @@ function App() {
     if (!sc) return null;
     const sub = sc.sub, at = { id: sub, at: sub };
     switch (sc.tab) {
-      case 'shopping': return sub === 'lists' ? shopListsEl : sub === 'cheat' ? <CardsTab apiUrl={apiUrl} apiToken={apiToken} part="cheat" /> : <CouponsLiteTab apiUrl={apiUrl} apiToken={apiToken} />;
+      case 'shopping': return sub === 'lists' ? shopListsEl : sub === 'ourlists' ? <MyListsView apiUrl={apiUrl} apiToken={apiToken} /> : sub === 'cheat' ? <CardsTab apiUrl={apiUrl} apiToken={apiToken} part="cheat" /> : <CouponsLiteTab apiUrl={apiUrl} apiToken={apiToken} />;
       case 'finances': return finEl(sub, k => setActiveTab('finances', k));
       case 'home_front': return <HomeFrontLiteTab apiUrl={apiUrl} apiToken={apiToken} features={status && status.features} onOpenProjects={() => setActiveTab('projects')} openSub={at} bare={true} />;
       case 'travel': return <TravelLiteTab apiUrl={apiUrl} apiToken={apiToken} openSub={at} bare={true} />;

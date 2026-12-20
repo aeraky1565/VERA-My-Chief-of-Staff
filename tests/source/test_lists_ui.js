@@ -17,8 +17,8 @@ const SRC = a === -1 || b === -1 ? '' : APP.slice(a, b);
 const CSS = (HTML.match(/<style[^>]*>[\s\S]*?<\/style>/g) || []).join('\n');
 console.log('\nthe source');
 check('the Quick list code and its styles are found', SRC.indexOf('function QuickList(') !== -1 && SRC.indexOf('function QlCard(') !== -1 && /\.ql-sheet \{/.test(CSS));
-check('Home: Write a list sits between Jot a note and Away mode, the card after the search', /React\.createElement\(JotNoteTile,\{apiUrl:apiUrl,apiToken:apiToken\}\),React\.createElement\(QuickList,\{apiUrl:apiUrl,apiToken:apiToken,ql:ql,shopping:shopping,projects:projects,trips:qlTrips\}\),React\.createElement\(AwayBanner,/.test(APP)
-  && APP.indexOf("onOpenList:id=>{try{window.dispatchEvent(new CustomEvent('vera-list-show',{detail:id}));}catch(e){}}}),React.createElement(QlCard,{apiUrl:apiUrl,apiToken:apiToken,ql:ql}),") !== -1);
+check('Home: Write a list sits between Jot a note and Away mode; Your lists is a link under the tiles (#284)', /React\.createElement\(JotNoteTile,\{apiUrl:apiUrl,apiToken:apiToken\}\),React\.createElement\(QuickList,\{apiUrl:apiUrl,apiToken:apiToken,ql:ql,shopping:shopping,projects:projects,trips:qlTrips\}\),React\.createElement\(AwayBanner,/.test(APP)
+  && /variant:'tile',slot:'tile'\}\)\),React\.createElement\('button',\{type:'button',className:'ml-home-link'/.test(APP) && APP.indexOf('React.createElement(QlCard,{apiUrl:apiUrl,apiToken:apiToken,ql:ql}),showPacing') === -1);
 check('Home loads the lists, and again whenever they change', /apiGet\(apiUrl,apiToken,\{action:'lists'\}/.test(APP) && /window\.addEventListener\('vera-lists-changed',load\)/.test(APP));
 check('four equal quick actions; two by two on a phone', /\.fh-acts \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/.test(CSS) && /\.fh-acts \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(CSS));
 

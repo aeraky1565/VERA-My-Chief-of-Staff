@@ -164,10 +164,10 @@ const noSideScroll = page => page.evaluate(() => document.documentElement.scroll
         keyOf: [liteScreenKey_('finances', 'fin_budget'), liteScreenKey_('finances', 'tax'), liteScreenKey_('shopping', ''), liteScreenKey_('health', 'eyes')],
       };
     }, LAYOUT);
-    check('every Lite screen is listed once', r.n === r.keys && r.n === 42, r.n + ' / ' + r.keys);
+    check('every Lite screen is listed once (Our lists, #292, is the 43rd)', r.n === r.keys && r.n === 43, r.n + ' / ' + r.keys);
     check('no layout, or an empty one: the standard Lite', r.none === null && r.empty === null);
     check('Which card moved to Money › Cards, after Card perks', J(r.money[r.money.length - 2]) === J(['Cards', ['finances/cards', 'shopping/cheat']]) || J(r.money.find(g => g[0] === 'Cards')) === J(['Cards', ['finances/cards', 'shopping/cheat']]), J(r.money));
-    check('…and left Shopping', J(r.shop) === J([['shopping/lists'], ['shopping/coupons']]), J(r.shop));
+    check('…and left Shopping', J(r.shop) === J([['shopping/lists'], ['shopping/ourlists'], ['shopping/coupons']]), J(r.shop));
     check('both tabs are re-arranged; the others aren’t', J(r.changed) === J(['shopping', 'finances']), J(r.changed));
     check('it sits under Money; Card perks is renamed, keeping its icon', r.where === 'finances' && r.label === '📇 Card perks', r.where + ' ' + r.label);
     check('the top row in order, with its own labels', J(r.top) === J(['Today', 'Chat', 'Shopping', 'Money', 'Health']), J(r.top));
@@ -195,7 +195,7 @@ const noSideScroll = page => page.evaluate(() => document.documentElement.scroll
     await go(page, '.vn-lay_finances .subtab-btn:has-text("Which card")');
     check('Which card opens under Money', (await page.$('.lay-finances .ch-which')) !== null && calls.includes('cards'));
     await go(page, '.lite-top-btn[data-top="shopping"]');
-    check('Shopping lost Which card: Lists and Coupons', J(await txt(page, '.vn-lay_shopping .vn-tile')) === J(['🛒Lists', '🎟️Coupons']), J(await txt(page, '.vn-lay_shopping .vn-tile')));
+    check('Shopping lost Which card: Lists, Our lists and Coupons', J(await txt(page, '.vn-lay_shopping .vn-tile')) === J(['🛒Lists', '✅Our lists', '🎟️Coupons']), J(await txt(page, '.vn-lay_shopping .vn-tile')));
     check('…and Lists still works (the grocery run, the stores)', /grocery run/i.test(await page.textContent('.lay-shopping')) && /Costco/.test(await page.textContent('.lay-shopping')));
     await go(page, '.lite-bar-btn[data-bar="all"]');
     const sects = await txt(page, '.lite-all .lite-sect');
