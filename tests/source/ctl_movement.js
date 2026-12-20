@@ -15,7 +15,7 @@ const CONTROLS = [
   ["Ahmed’s PTO skips Victoria’s sessions", swapIn(M, "if (plan.who !== 'Victoria' && (off.pto", "if ((off.pto")],
   ["holidays don’t skip", swapIn(M, "  if ((off.holidays || {})[iso]) return 'holiday';\n", "")],
   ["anyone’s trip skips everyone", swapIn(M, "return plan.who === 'Both' || !w || w === 'both' || w === plan.who.toLowerCase();", "return true;")],
-  ["the nightly re-adds what’s there", swapIn(M, "if (!opts.rewrite && wanted[key]) { have[key] = true; continue; }", "if (!opts.rewrite && wanted[key]) { continue; }")],
+  ["the nightly re-adds what’s there", swapIn(M, "(mvTime_(r.Time) || wanted[key].session.time) === wanted[key].time) { have[key] = true; continue; }", "(mvTime_(r.Time) || wanted[key].session.time) === wanted[key].time) { continue; }")],
   ["the past is deleted too", swapIn(M, "    if (date < today) continue;\n", "")],
   ["an overlap isn’t flagged", swapIn(M, "    var clash = mvClashWith_(cals, start, end, mine);", "    var clash = '';")],
   ["an all-day event counts as an overlap", swapIn(M, "if (ev.isAllDayEvent() || mine[ev.getId()]) continue;", "if (mine[ev.getId()]) continue;")],
