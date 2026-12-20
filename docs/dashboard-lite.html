@@ -9757,10 +9757,16 @@ function tsDayHeadStyle_(summary,date){var d=((summary&&summary.days)||[]).filte
     hl==='red'?{background:'#3a1218',boxShadow:'inset 0 0 0 1px #e05a5a'}:hl==='amber'?{background:'#33280f',boxShadow:'inset 0 0 0 1px #e2b54a'}:{});}
 function TsAgendaToolbar(props){var h=React.createElement;var _o=React.useState(false),open=_o[0],setOpen=_o[1];
   return h('div',{className:'ts-agenda-toolbar',style:{display:'flex',justifyContent:'flex-end',gap:8,flexWrap:'wrap',margin:'8px 0 12px'}},
-    props.trip&&props.apiUrl&&h('button',{type:'button',className:'ts-share-open',onClick:function(){setOpen(true);},
-      style:{minHeight:40,padding:'0 14px',borderRadius:8,border:'1px solid #24386a',background:'#0d1b3e',color:'#cfe0ff',fontWeight:600,fontSize:13,cursor:'pointer'}},'Share or export'),
     h('button',{type:'button',className:'ts-add-item',onClick:function(){props.onAdd();},disabled:props.busy,
       style:{minHeight:40,padding:'0 16px',borderRadius:8,border:'none',background:'#8ab4f8',color:'#0a1428',fontWeight:700,fontSize:13,cursor:'pointer'}},'+ Add item'),
+    null);}
+// #289: Share lives on the trip card itself (both dashboards), not inside the Agenda. The tap stays on the
+// card's header: it opens the share window without opening or closing the trip.
+function TsCardShare(props){var h=React.createElement;var _o=React.useState(false),open=_o[0],setOpen=_o[1];
+  if(!props.trip||!props.apiUrl)return null;
+  return h('span',{className:'ts-card-share-wrap',onClick:function(e){e.stopPropagation();}},
+    h('button',{type:'button',className:'ts-share-open ts-card-share','aria-label':'Share or export '+(props.trip.label||'this trip'),onClick:function(e){e.stopPropagation();setOpen(true);},
+      style:{minHeight:36,padding:'0 12px',borderRadius:8,border:'1px solid #24386a',background:'#0d1b3e',color:'#cfe0ff',fontWeight:600,fontSize:12.5,cursor:'pointer',whiteSpace:'nowrap'}},'↗ Share'),
     open&&h(TsShareModal,{trip:props.trip,who:props.who,apiUrl:props.apiUrl,apiToken:props.apiToken,onClose:function(){setOpen(false);}}));}
 // ── Share or export (stage 5) ──
 // Email a clean copy, download a calendar file, print a trip sheet, or keep a
@@ -13991,6 +13997,7 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
                 {myTripsTentative(t.label) && <span className="mt-tentative-chip" style={{display:'inline-block',marginTop:4,fontSize:10,fontWeight:600,letterSpacing:'0.04em',textTransform:'uppercase',color:'#8ab4f8',border:'1px solid rgba(92,158,255,0.5)',borderRadius:3,padding:'2px 6px'}}>Tentative</span>}
                 <div style={{fontSize:12,color:'#6b7fa8',marginTop:2}}>{fmtDate(t.startDate)} – {fmtDate(t.endDate)}</div>
               </div>
+              <TsCardShare trip={{...t,tripKey}} who={traveler} apiUrl={apiUrl} apiToken={apiToken} />
               <DaysAwayChip daysAway={t.daysAway} />
               <div style={{fontSize:16,color:'#8ab4f8',lineHeight:1,
                 transform:isOpen?'rotate(180deg)':'rotate(0deg)',transition:'transform .2s'}}>▾</div>

@@ -256,11 +256,12 @@ async function assertShare(page, lite) {
     const host = document.createElement('div'); host.id = 'shprobe'; document.body.appendChild(host); const noop = () => {};
     const el = lite ? React.createElement(ItineraryDayView, { trip: fx.trip, itinerary: { items: fx.items }, legs: [], meta: fx.meta, who: 'Both', apiUrl: 'https://vera.test/exec', apiToken: 't', busy: false, onAdd: noop, onEdit: noop, onDelete: noop, onDecide: noop, onReopen: noop })
       : React.createElement(ItineraryView, { trip: fx.trip, itinerary: { items: fx.items }, loading: false, busy: false, tripContext: fx.meta, onAdd: noop, onEdit: noop, onDelete: noop, onSetContext: noop, onSetBriefing: noop, onSetTraveler: noop, onSetMode: noop, onLoadContext: noop, onGoToPacking: noop, apiUrl: 'https://vera.test/exec', apiToken: 't' });
-    ReactDOM.createRoot(host).render(el);
+    // #289: Share is on the trip card now; the card's button is rendered beside the trip's Agenda.
+    ReactDOM.createRoot(host).render(React.createElement(React.Fragment, null, React.createElement('div', { id: 'shcard' }, React.createElement(TsCardShare, { trip: fx.trip, who: 'Both', apiUrl: 'https://vera.test/exec', apiToken: 't' })), el));
     setTimeout(() => { if (!lite) Array.from(host.querySelectorAll('button')).find(b => /Agenda/.test(b.innerText)).click(); setTimeout(done, 200); }, 300);
   }), [FX, lite]);
-  check('Agenda\'s toolbar has Share or export', !!(await page.$('#shprobe .ts-share-open')));
-  await tap(page, '#shprobe .ts-share-open');
+  check('Share is on the trip card (↗ Share), not in the Agenda toolbar any more', !!(await page.$('#shprobe #shcard .ts-card-share')) && /Share/.test(await page.$eval('#shprobe #shcard .ts-card-share', n => n.innerText)) && !(await page.$('#shprobe .ts-agenda-toolbar .ts-share-open')));
+  await tap(page, '#shprobe .ts-card-share');
   await new Promise(r => setTimeout(r, 100));
   check('it opens the share window on Email', !!(await page.$('#shprobe .ts-share')) && /Send to/.test(await page.$eval('#shprobe .ts-share', n => n.innerText)));
   check('no sideways scroll with it open', await noScroll(page));
