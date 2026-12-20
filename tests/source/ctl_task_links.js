@@ -10,6 +10,8 @@ const swapIn = (files, from, to) => b => { const out = {}; files.forEach(f => { 
   if (!Object.keys(out).length) throw new Error('anchor moved: ' + from.slice(0, 70)); return out; };
 const S = ['Neighborhood.js'], FULL = ['docs/app.js', 'docs/index.html'], ALL = FULL.concat(['docs/dashboard-lite.html']);
 const CONTROLS = [
+  ["Edit can't send a task to Google", swapIn(["WebApp.js"], "if (!gtRef && e.parameter.gtList && typeof gtMirror_ === 'function') {", "if (false) {")],
+  ["Edit sends it twice", swapIn(["WebApp.js"], "if (!gtRef && e.parameter.gtList && typeof gtMirror_ === 'function') {", "if (e.parameter.gtList && typeof gtMirror_ === 'function') {")],
   ["the Google copy has no due date", swapIn(["GoogleTasks.js"], "  if (due) body.due = due;", "")],
   ["the Google copy doesn’t say it’s VERA’s", swapIn(["GoogleTasks.js"], "notes: 'From VERA · ' + GT_MARK_ + taskId", "notes: 'From VERA'")],
   ["a Google failure loses the reply", swapIn(["GoogleTasks.js"], "    return { warning: 'Saved in VERA; Google Tasks said: ' + err.message };", "    return {};")],

@@ -1872,6 +1872,13 @@ function webUpdateTask_(e) {
   // Linked copies follow the edit (#313, #297).
   const out = { ok: true, id: id, action: 'updated', message: 'Task updated.' }, warns = [], said = [];
   const gtRef = typeof gtRef_ === 'function' ? gtRef_(gtCell_(found.sheet, found.rowNum)) : null;
+  // An existing task sent to Google Tasks from Edit (#313): the same copy Add makes, once.
+  if (!gtRef && e.parameter.gtList && typeof gtMirror_ === 'function') {
+    const row = found.sheet.getRange(found.rowNum, 1, 1, 4).getValues()[0];
+    const due = row[3] instanceof Date ? Utilities.formatDate(row[3], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(row[3] || '').slice(0, 10);
+    const gm = gtMirror_(found.sheet, found.rowNum, id, String(row[1] || ''), due, String(e.parameter.gtList));
+    if (gm.list) said.push('Google Tasks › ' + gm.list); if (gm.warning) warns.push(gm.warning);
+  }
   if (gtRef && (e.parameter.task != null || e.parameter.dueDate != null)) { const gp = gtPatchRef_(gtRef, e.parameter.task, e.parameter.dueDate); if (gp) warns.push('Google Tasks said: ' + gp); else said.push('Google Tasks updated'); }
   if (typeof tkCalSet_ === 'function') {
     const cr = e.parameter.onCalendar != null ? tkCalSet_(found.sheet, found.rowNum, tkOn_(e.parameter.onCalendar)) : tkCalSync_(found.sheet, found.rowNum);

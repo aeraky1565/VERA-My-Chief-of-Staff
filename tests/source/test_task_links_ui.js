@@ -60,9 +60,15 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.click('.tk-gt-on'); await page.waitForTimeout(120);
     check('a list-reading failure shows why', /no access/.test(await page.$eval('.tk-gt-err', n => n.innerText).catch(() => '')));
     await mount({ id: 'T1', task: 'Pay HOA', dueDate: '2027-01-01', notes: '', recurring: '', onCalendar: true }); await page.waitForTimeout(150);
-    check('an edit opens with its Joint Chaos switch, and no Google option', (await page.$eval('.tk-oncal input', n => n.checked)) === true && !(await page.$('.tk-gt-on')));
+    check('an edit opens with its Joint Chaos switch, and offers Google Tasks when it isn’t there yet', (await page.$eval('.tk-oncal input', n => n.checked)) === true && !!(await page.$('.tk-gt-on')));
     await page.click('.tk-oncal input'); await page.click('.modal .btn-primary'); await page.waitForTimeout(60);
-    check('…switching it off saves onCalendar false', (await saved()).onCalendar === false);
+    check('…switching it off saves onCalendar false (and no Google unless ticked)', (await saved()).onCalendar === false && (await saved()).gtList === '');
+    await mount({ id: 'T1', task: 'Pay HOA', dueDate: '2027-01-01', notes: '', recurring: '', onCalendar: false }); await page.waitForTimeout(150);
+    await page.click('.tk-gt-on'); await page.waitForTimeout(150);
+    await page.click('.modal .btn-primary'); await page.waitForTimeout(60);
+    check('…ticking it on an edit sends the list', (await saved()).id === 'T1' && !!(await saved()).gtList, J(await saved()));
+    await mount({ id: 'T2', task: 'Pay rent', dueDate: '2027-01-01', notes: '', recurring: '', onCalendar: false, google: true }); await page.waitForTimeout(150);
+    check('an edit of a task already in Google Tasks says so, with no box to tick', /In your Google Tasks/.test(await page.$eval('.tk-gt-linked', n => n.innerText).catch(() => '')) && !(await page.$('.tk-gt-on')));
     check('no sideways scroll, no page errors', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1) && !errs.length, errs.join(' | '));
     await page.close();
 

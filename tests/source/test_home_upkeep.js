@@ -135,7 +135,7 @@ r = run('webUpkeepDone_({ parameter: { id: P } })', { P: plantsId });
 check('…the same from Chores (chore_upkeep_done), which sends the job back as Chores shows it', r.ok && r.chore && r.chore.upkeep && r.chore.upkeep.pace === 'Weekly' && openPlants().length === 1, J(r));
 r = run('webHomeUpkeepSave_(B)', { B: { home: 'H1', chore: 'Empty the dehumidifier', cadence: 'Biweekly', busyCadence: 'Weekly', busyMonths: '4-10', months: '', landlord: false, lastDone: '2026-12-03' } });
 const dh = () => homeJobs().find(c => c.Chore === 'Empty the dehumidifier');
-check('a new job: saved with its other pace, and its Task made', r.ok && r.made === 1 && dh()['Busy Cadence'] === 'Weekly' && dh()['Busy Months'] === '4-10' && tasks().some(t => t[1] === 'Empty the dehumidifier' && t[3] === '2026-12-17' && t[4] === 'Open'));
+check('a new job: saved with its other pace (as text, so Sheets keeps "4-10"), and its Task made', r.ok && r.made === 1 && dh()['Busy Cadence'] === 'Weekly' && dh()['Busy Months'] === "'4-10" && tasks().some(t => t[1] === 'Empty the dehumidifier' && t[3] === '2026-12-17' && t[4] === 'Open'));
 check('…bad input is refused: no name, no pace, other pace with no months, a formula, a future last-done, a gone home', [
   { home: 'H1', chore: '', cadence: 'Weekly' }, { home: 'H1', chore: 'X', cadence: '' }, { home: 'H1', chore: 'X', cadence: 'Weekly', busyCadence: 'Monthly', busyMonths: '' },
   { home: 'H1', chore: '=SUM(A1)', cadence: 'Weekly' }, { home: 'H1', chore: 'X', cadence: 'Weekly', lastDone: '2027-01-01' }, { home: 'H9', chore: 'X', cadence: 'Weekly' }].every(b => run('webHomeUpkeepSave_(B).ok', { B: b }) === false));
@@ -165,6 +165,10 @@ check('a Seasonal job keeps its day each year (it rolls on, not cleared)', /if \
 const APPJ = read('docs/app.js'), LITE = read('docs/dashboard-lite.html');
 check('both dashboards: the job form has a Next date and Save sends it', [APPJ, LITE].every(s => /input\('Next date \(optional\)',f\.dueBy\|\|'',function\(v\)\{set\('dueBy',v\);\},\{type:'date',className:'hm-up-next',min:d\.today\}\)/.test(s) && /lastDone:f\.lastDone\|\|'',dueBy:f\.dueBy\|\|''\},function\(r\)\{setUf\(null\)/.test(s)));
 TODAY = '2026-12-16';
+
+console.log('\nmonths Sheets turned into a date');
+check('a Busy Months cell that became Nov 1 reads back as 11-1, and the other pace works', run('huMonthsText_(D)', { D: new Date(2026, 10, 1) }) === '11-1' && run('huMonthsText_(\"4-10\")') === '4-10'
+  && run('huState_(R, T).pace', { R: job({ Cadence: 'Monthly', 'Busy Cadence': 'Bimonthly', 'Busy Months': new Date(2026, 10, 1), 'Last Done': '2026-11-18' }), T: '2026-12-20' }) === 'Bimonthly');
 
 console.log('\nstarter lists');
 r = run('webHomeUpkeepStarter_({ home: "H2" })');

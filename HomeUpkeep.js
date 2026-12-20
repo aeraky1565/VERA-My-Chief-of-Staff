@@ -78,8 +78,11 @@ function huCadence_(v) {
 }
 
 /** Pure: a months cell ("4-10", "Nov–Mar", "4,5,6") → 12 booleans (Jan first), or null for all year. */
+/** The months cell as typed: Sheets turns "4-10" or "11-1" into a date (Apr 10, Nov 1); that date reads back as "4-10". */
+function huMonthsText_(v) { return Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime()) ? (v.getMonth() + 1) + '-' + v.getDate() : huText_(v); }
+
 function huMonths_(spec) {
-  var s = huText_(spec).toLowerCase();
+  var s = huMonthsText_(spec).toLowerCase();
   if (!s) return null;
   var num = function(t) { t = t.trim(); var n = Number(t); if (n >= 1 && n <= 12 && Math.floor(n) === n) return n; var i = HU_MON_.indexOf(t.slice(0, 3)); return i === -1 ? 0 : i + 1; };
   var on = [false, false, false, false, false, false, false, false, false, false, false, false], any = false;
@@ -264,7 +267,7 @@ function huForHome_(homeId, chores, rows, today) {
     var st = huState_(c, today), tag = HU_TAG_ + homeId + '|' + huText_(c.ID);
     var t = rows.filter(function(r) { return huText_(r[4]) === 'Open' && huText_(r[6]).indexOf(tag) !== -1; })[0];
     return { id: huText_(c.ID), chore: huText_(c.Chore), cadence: huCadence_(c.Cadence) || 'Annually', busyCadence: huCadence_(c['Busy Cadence']),
-      busyMonths: huText_(c['Busy Months']), months: huText_(c.Months), landlord: hmYes_(c.Landlord), onCalendar: typeof tkOn_ === 'function' ? tkOn_(c['On Calendar']) : false, dueBy: hfYmd_(c['Due By']),
+      busyMonths: huMonthsText_(c['Busy Months']), months: huMonthsText_(c.Months), landlord: hmYes_(c.Landlord), onCalendar: typeof tkOn_ === 'function' ? tkOn_(c['On Calendar']) : false, dueBy: hfYmd_(c['Due By']),
       last: st.last, next: st.next, days: st.days, status: st.status, pace: st.pace, task: t ? { id: huText_(t[0]), due: hmYmd_(t[3]) } : null };
   }).sort(function(a, b) { return a.next < b.next ? -1 : a.next > b.next ? 1 : a.chore.localeCompare(b.chore); });
 }
@@ -362,7 +365,7 @@ function webHomeUpkeepSave_(body) {
       row = sheet.getLastRow();
     }
     var set = function(h, v) { sheet.getRange(row, (CHORES_HEADERS.indexOf(h) !== -1 ? CHORES_HEADERS.indexOf(h) : ch.col(h)) + 1).setValue(v); };
-    set('Chore', chore); set('Cadence', cad); set('Home', home.id); set('Busy Cadence', busy); set('Busy Months', busy ? busyMonths : ''); set('Months', months);
+    set('Chore', chore); set('Cadence', cad); set('Home', home.id); set('Busy Cadence', busy); set('Busy Months', busy && busyMonths ? "'" + busyMonths : ''); set('Months', months ? "'" + months : '');   // as text: a bare "4-10" becomes a date
     set('Landlord', b.landlord === true || String(b.landlord) === 'true' ? 'Yes' : '');
     if ('onCalendar' in b) set('On Calendar', b.onCalendar === true || String(b.onCalendar) === 'true');   // #297: its Task shows on Joint Chaos
     if ('lastDone' in b) set('Last Done', last);

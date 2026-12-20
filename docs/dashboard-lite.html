@@ -6631,7 +6631,7 @@ function HomesView(props){var h=React.createElement,C=EYC;
   // ---- the first home, from what VERA knows ----
   if(!homes.length){var s=d.suggest||{};
     var sf=form||{name:'Our home',nickname:'',how:'Renting',address:s.address||'',since:s.lease?s.lease.start:'',link:true};
-    return h('div',{className:'hm-tab',style:{display:'flex',flexDirection:'column',gap:14,color:C.txt}},msg?h('div',{role:'status',className:'hm-msg',style:{fontSize:13,color:C.ok}},msg):null,
+    return h('div',{className:'hm-tab',style:{display:'flex',flexDirection:'column',gap:14,color:C.txt}},msg?h('div',{role:'status',className:'hm-msg',style:{fontSize:13.5,color:'#c8f2d6',position:'fixed',left:16,right:16,bottom:96,zIndex:60,maxWidth:560,margin:'0 auto',background:'#0f2a1c',border:'1px solid #2f7a4e',borderRadius:10,padding:'10px 12px',boxShadow:'0 6px 20px rgba(0,0,0,.45)'}},msg):null,
       card('hm-setup',[title('Set up where you live'),h('span',{key:'i',style:{fontSize:14,color:C.soft}},'Each home gets a profile; the main residence is the one everything automatic follows. VERA found:'),
         h('div',{key:'g',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:8}},input('Name',sf.name,function(v){setForm(Object.assign({},sf,{name:v}));}),input('Nickname (optional)',sf.nickname,function(v){setForm(Object.assign({},sf,{nickname:v}));}),
           input('Address',sf.address,function(v){setForm(Object.assign({},sf,{address:v}));}),input('How it’s yours',sf.how,function(v){setForm(Object.assign({},sf,{how:v}));}),input('Since',sf.since,function(v){setForm(Object.assign({},sf,{since:v}));},{type:'date'})),
@@ -6781,7 +6781,7 @@ function HomesView(props){var h=React.createElement,C=EYC;
             [['Runs until',hm.lease?hmDay_(hm.lease.end)+' · the end of the '+hm.lease.name+' (Contracts)':'no lease linked: until you move'],['Renewed','Extend the end date in Contracts: the same Tasks keep going.'],['Lease ends, nothing logged','They keep going, and VERA adds one Task: renewed, month to month, or moving?']].reduce(function(a,r,i){a.push(h('dt',{key:'k'+i,style:{color:C.mute}},r[0]),h('dd',{key:'v'+i,style:{margin:0,color:C.soft}},r[1]));return a;},[]))]):null];}
   }
   return h('div',{className:'hm-tab',style:{display:'flex',flexDirection:'column',gap:14,color:C.txt}},
-    msg?h('div',{role:'status',className:'hm-msg',style:{fontSize:13,color:C.ok}},msg):null,
+    msg?h('div',{role:'status',className:'hm-msg',style:{fontSize:13.5,color:'#c8f2d6',position:'fixed',left:16,right:16,bottom:96,zIndex:60,maxWidth:560,margin:'0 auto',background:'#0f2a1c',border:'1px solid #2f7a4e',borderRadius:10,padding:'10px 12px',boxShadow:'0 6px 20px rgba(0,0,0,.45)'}},msg):null,
     body?[h('button',{key:'back',type:'button',className:'hm-back',onClick:function(){setCur('');setForm(null);setTf(null);setPick(null);},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'← All homes')].concat(body):[list,pastEl]);}
 // The Household screen: the cheat sheet as today, and Homes beside it.
 function HouseholdHomes(props){var h=React.createElement,C=EYC;var _v=React.useState('sheet'),v=_v[0],setV=_v[1];
