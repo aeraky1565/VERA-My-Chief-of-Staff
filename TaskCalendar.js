@@ -52,14 +52,20 @@ function tkCalSync_(sheet, row) {
       return { calendar: 'removed', calendarName: cal.getName() };
     }
     var day = new Date(want.date + 'T12:00:00');
+    // A home upkeep job with a time (HomeUpkeep.js) gets a timed event; everything else is all day.
+    var slot = typeof huSlotOfNotes_ === 'function' ? huSlotOfNotes_(vals[6]) : null;
+    var start = slot ? new Date(want.date + 'T' + slot.time + ':00') : null, end = slot ? new Date(start.getTime() + slot.minutes * 60000) : null;
     if (ev) {
-      var same = ev.getTitle() === want.title && fmt(ev.getAllDayStartDate ? ev.getAllDayStartDate() : ev.getStartTime()) === want.date;
-      if (same) { tkCalRecolor_(ev); return { calendar: 'kept', calendarName: cal.getName() }; }
+      var allDay = ev.isAllDayEvent ? ev.isAllDayEvent() : true;
+      var when = slot ? !allDay && ev.getStartTime().getTime() === start.getTime() && ev.getEndTime().getTime() === end.getTime()
+                      : allDay && fmt(ev.getAllDayStartDate ? ev.getAllDayStartDate() : ev.getStartTime()) === want.date;
+      if (ev.getTitle() === want.title && when) { tkCalRecolor_(ev); return { calendar: 'kept', calendarName: cal.getName() }; }
       ev.setTitle(want.title);
-      if (ev.setAllDayDate) ev.setAllDayDate(day);
+      if (slot) ev.setTime(start, end); else if (ev.setAllDayDate) ev.setAllDayDate(day);
       return { calendar: 'moved', calendarName: cal.getName() };
     }
-    var made = veraCreateEvent_('tasks', { cal: cal, title: want.title, day: day, description: 'From VERA Tasks.' }).event;   // #309
+    var made = veraCreateEvent_('tasks', slot ? { cal: cal, title: want.title, start: start, end: end, description: 'From VERA Tasks.' }
+                                              : { cal: cal, title: want.title, day: day, description: 'From VERA Tasks.' }).event;   // #309
     sheet.getRange(row, eCol()).setValue(made.getId());
     return { calendar: 'added', calendarName: cal.getName() };
   } catch (err) {

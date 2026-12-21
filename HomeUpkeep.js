@@ -130,6 +130,54 @@ function huState_(row, today) {
 /** Pure: "Jan 9" for 2027-01-09. */
 function huNice_(ymd) { var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p = String(ymd || '').split('-'); return p.length === 3 ? M[+p[1] - 1] + ' ' + (+p[2]) : String(ymd || ''); }
 
+// A job's time slot (optional): Time ("10:00", kept as text) and Length (minutes). With a time, its
+// Joint Chaos event is timed (e.g. the cleaner 10:00–1:00); without one it stays all day.
+var HU_LENGTHS_ = [30, 60, 90, 120, 180, 240];
+var HU_LENGTH_DEFAULT_ = 120;
+
+/** Pure: a Time cell or form value as "HH:mm" (24 h), or '' when there's none. A sheet time (a Date) reads in the script's zone. */
+function huTime_(v) {
+  if (Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime())) {
+    try { return Utilities.formatDate(v, Session.getScriptTimeZone(), 'HH:mm'); } catch (e) { return ''; }
+  }
+  var m = huText_(v).replace(/^'/, '').match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\.?$/i);
+  if (!m) return '';
+  var h = +m[1], min = m[2] ? +m[2] : 0, ap = (m[3] || '').toLowerCase();
+  if (ap === 'p' && h < 12) h += 12;
+  if (ap === 'a' && h === 12) h = 0;
+  return h > 23 || min > 59 ? '' : String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+}
+
+/** Pure: a Length as minutes, one of HU_LENGTHS_ (the default when blank or unknown). */
+function huLen_(v) { var n = Math.round(Number(v)); return HU_LENGTHS_.indexOf(n) !== -1 ? n : HU_LENGTH_DEFAULT_; }
+
+/** Pure: "10:00 AM – 1:00 PM" for a slot. */
+function huSlotText_(time, minutes) {
+  var f = function(m) { var h = Math.floor(m / 60) % 24, mm = m % 60; return (h % 12 || 12) + ':' + String(mm).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
+  var p = time.split(':'), s = +p[0] * 60 + +p[1];
+  return f(s) + ' – ' + f(s + minutes);
+}
+
+var _huSlotCache_ = null;   // tag → {time, minutes}, read once per run
+/**
+ * A Task's time slot from its upkeep job ("VERA home upkeep:<home>|<job>" in its notes) → {time, minutes},
+ * or null (no tag, or the job has no time). For TaskCalendar.js.
+ */
+function huSlotOfNotes_(notes) {
+  var m = huText_(notes).match(/VERA home upkeep:([^|\s]+\|[^\s]+)/);
+  if (!m) return null;
+  if (!_huSlotCache_) {
+    _huSlotCache_ = {};
+    try {
+      huReadChores_(huChores_().sheet).forEach(function(c) {
+        var t = huTime_(c.Time);
+        if (t && huText_(c.Home)) _huSlotCache_[huText_(c.Home) + '|' + huText_(c.ID)] = { time: t, minutes: huLen_(c.Length) };
+      });
+    } catch (e) { Logger.log('huSlotOfNotes_: ' + e.message); }
+  }
+  return _huSlotCache_[m[1]] || null;
+}
+
 /** Pure: a job's Task text. */
 function huTaskText_(c) { return (hmYes_(c.Landlord) ? 'Ask the landlord: ' : '') + huText_(c.Chore); }
 
@@ -268,6 +316,7 @@ function huForHome_(homeId, chores, rows, today) {
     var t = rows.filter(function(r) { return huText_(r[4]) === 'Open' && huText_(r[6]).indexOf(tag) !== -1; })[0];
     return { id: huText_(c.ID), chore: huText_(c.Chore), cadence: huCadence_(c.Cadence) || 'Annually', busyCadence: huCadence_(c['Busy Cadence']),
       busyMonths: huMonthsText_(c['Busy Months']), months: huMonthsText_(c.Months), landlord: hmYes_(c.Landlord), onCalendar: typeof tkOn_ === 'function' ? tkOn_(c['On Calendar']) : false, dueBy: hfYmd_(c['Due By']),
+      time: huTime_(c.Time), length: huTime_(c.Time) ? huLen_(c.Length) : '',
       last: st.last, next: st.next, days: st.days, status: st.status, pace: st.pace, task: t ? { id: huText_(t[0]), due: hmYmd_(t[3]) } : null };
   }).sort(function(a, b) { return a.next < b.next ? -1 : a.next > b.next ? 1 : a.chore.localeCompare(b.chore); });
 }
@@ -354,6 +403,8 @@ function webHomeUpkeepSave_(body) {
   if (last > today) return { ok: false, error: 'Last done can’t be in the future.' };
   var next = hfYmd_(b.dueBy);
   if (next && next < today) return { ok: false, error: 'The next date can’t be in the past.' };
+  var time = huTime_(b.time), mins = huLen_(b.length);
+  if (huText_(b.time) && !time) return { ok: false, error: 'That time doesn’t read as a time (e.g. 10:00 AM).' };
   var out = tiLocked_(function() {
     var ch = huChores_(), sheet = ch.sheet, id = huText_(b.id), c = id ? huReadChores_(sheet).filter(function(x) { return huText_(x.ID) === id; })[0] : null;
     if (id && !c) return { ok: false, error: 'That job is gone.' };
@@ -370,12 +421,16 @@ function webHomeUpkeepSave_(body) {
     if ('onCalendar' in b) set('On Calendar', b.onCalendar === true || String(b.onCalendar) === 'true');   // #297: its Task shows on Joint Chaos
     if ('lastDone' in b) set('Last Done', last);
     if ('dueBy' in b) set('Due By', hfYmd_(b.dueBy));
+    // The time slot, as text (a bare "10:00" becomes a time value); blank = all day.
+    if ('time' in b) { set('Time', time ? "'" + time : ''); set('Length', time ? mins : ''); }
     return { ok: true, id: id };
   });
   if (!out.ok) return out;
+  _huSlotCache_ = null;
   var s = huSyncTasks_();
   var cal = String(b.onCalendar) === 'true' || b.onCalendar === true;
-  return { ok: true, id: out.id, made: s.made, message: 'Saved “' + chore + '”' + (next ? ', next on ' + huNice_(next) + ', then ' + cad.toLowerCase() + ' from that visit' : '') + (cal ? '. Its next Task shows on Joint Chaos.' : '.') };
+  return { ok: true, id: out.id, made: s.made, message: 'Saved “' + chore + '”' + (next ? ', next on ' + huNice_(next) + ', then ' + cad.toLowerCase() + ' from that visit' : '') +
+    (cal ? '. Its next Task shows on Joint Chaos' + (time ? ', ' + huSlotText_(time, mins) : ', all day') + '.' : '.') };
 }
 
 /** POST home_upkeep_done { id } — logs today: its open Task is ticked, the next one made. */

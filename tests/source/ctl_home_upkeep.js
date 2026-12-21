@@ -44,7 +44,7 @@ const CONTROLS = [
   ['a booked date rolls on like a seasonal one', srv(HU, "if (dueBy && (huCadence_(c.Cadence) || 'Annually') === 'Seasonal') {", "if (dueBy) {")],
   ['a next date in the past is saved', srv(HU, "  if (next && next < today) return { ok: false, error: 'The next date can’t be in the past.' };\n", "")],
   ['the save doesn’t say the next date', srv(HU, "(next ? ', next on ' + huNice_(next) + ', then ' + cad.toLowerCase() + ' from that visit' : '')", "''")],
-  ['Save drops the next date', srv(A, "lastDone:f.lastDone||'',dueBy:f.dueBy||''},function(r){setUf(null)", "lastDone:f.lastDone||''},function(r){setUf(null)")],
+  ['Save drops the next date', srv(A, "lastDone:f.lastDone||'',dueBy:f.dueBy||'',time:", "lastDone:f.lastDone||'',time:")],
   ['lite has no Next date', srv('docs/dashboard-lite.html', "input('Next date (optional)'", "input('Next (optional)'")],
   ['no nightly step',srv('NightlyRunner.js', "    S('huNightly_', 3, function() { huNightly_(); }),\n", "")],
   // the dashboard

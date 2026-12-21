@@ -21,7 +21,7 @@ const CONTROLS = [
   ["Upkeep’s default is Basil", swapIn(["Neighborhood.js"], "{ k: 'upkeep', l: 'Upkeep & service reminders', d: '8' }", "{ k: 'upkeep', l: 'Upkeep & service reminders', d: '10' }")],
   ["Ahead skips the writer", swapIn(["Ahead.js"], "  try { made = veraCreateEvent_('ahead', {", "  try { made = veraCreateEvent_('chat', {")],
   ["Chat writes directly", swapIn(["Chat.js"], "evMade = veraCreateEvent_('chat', { title: evTitle, start: startDT, end: endDT, description: 'From VERA Chat.' });", "evMade = { title: evTitle, calendarName: '' }; CalendarApp.getAllCalendars()[0].createEvent(evTitle, startDT, endDT);")],
-  ["a kept task event never recolors", swapIn(["TaskCalendar.js"], "      if (same) { tkCalRecolor_(ev); return", "      if (same) { return")],
+  ["a kept task event never recolors", swapIn(["TaskCalendar.js"], "      if (ev.getTitle() === want.title && when) { tkCalRecolor_(ev); return", "      if (ev.getTitle() === want.title && when) { return")],
   ["important dates skip the writer", swapIn(["ImportantDates.js"], "veraCreateEvent_('dates', { cal: cal, title: w.label, day: w.date,", "cal.createAllDayEvent(w.label, w.date, {")],
   ["the dashboard’s colors drift", swapIn(["docs/app.js", "docs/index.html"], "['11','Tomato','#d50000']];", "['11','Tomato','#ff0000']];")],
   ["the dashboard reads \"none\" as default", swapIn(["docs/app.js", "docs/index.html"], "if(v==='none')return '';var c=CF_EV_COLORS", "var c=CF_EV_COLORS")],

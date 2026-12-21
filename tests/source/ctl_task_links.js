@@ -23,7 +23,7 @@ const CONTROLS = [
   ["VERA’s copies show twice", swapIn(["WebApp.js"], "      if (String(t.notes || '').indexOf('VERA task:') !== -1) return;   // VERA's own copy (#313): it's already in Tasks\n", "")],
   ["the event isn’t marked ✦", swapIn(["TaskCalendar.js"], "title: veraTitle_('✅ ' + String(t.text || '').trim())", "title: '✅ ' + String(t.text || '').trim()")],
   ["a done task keeps its event", swapIn(["TaskCalendar.js"], "  var open = String(t.status || 'Open').trim() === 'Open';", "  var open = true;")],
-  ["an edit doesn’t move the event", swapIn(["TaskCalendar.js"], "      if (same) { tkCalRecolor_(ev); return { calendar: 'kept', calendarName: cal.getName() }; }", "      { tkCalRecolor_(ev); return { calendar: 'kept', calendarName: cal.getName() }; }")],
+  ["an edit doesn’t move the event", swapIn(["TaskCalendar.js"], "      if (ev.getTitle() === want.title && when) { tkCalRecolor_(ev); return { calendar: 'kept', calendarName: cal.getName() }; }", "      { tkCalRecolor_(ev); return { calendar: 'kept', calendarName: cal.getName() }; }")],
   ["Off leaves the event", swapIn(["TaskCalendar.js"], "      if (ev) { try { ev.deleteEvent(); } catch (e) { Logger.log('tkCalSync_ delete: ' + e.message); } }", "")],
   ["the next repeat isn’t on the calendar", swapIn(["WebApp.js"], "  if (onCal && newRow) { const cr = tkCalSet_(sheet, newRow, true); if (cr.warning) linkWarn = (linkWarn ? linkWarn + ' ' : '') + tkCalWords_(cr); }", "")],
   ["no due date says nothing", swapIn(["WebApp.js"], " else if (!dueDate) warns.push('Show on Joint Chaos is on, but it needs a due date to go on the calendar.');", "")],

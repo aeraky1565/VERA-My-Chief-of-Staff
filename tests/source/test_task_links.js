@@ -177,7 +177,7 @@ console.log('\nShow on Joint Chaos');
 console.log('\nHome upkeep jobs');
 {
   check('a job’s On Calendar carries to its Task', /function huCalFollow_\(tasks, row, c\)/.test(HU) && /var want = tkOn_\(c\['On Calendar'\]\);/.test(HU) && /huCalFollow_\(tasks, i \+ 2, c2\);/.test(HU) && /if \(newRow\) huCalFollow_\(tasks, newRow, c\);/.test(HU));
-  check('the job form saves it, and the reply says so', /if \('onCalendar' in b\) set\('On Calendar'/.test(HU) && /Its next Task shows on Joint Chaos\./.test(HU));
+  check('the job form saves it, and the reply says so', /if \('onCalendar' in b\) set\('On Calendar'/.test(HU) && /'\. Its next Task shows on Joint Chaos' \+ \(time \? ', ' \+ huSlotText_\(time, mins\) : ', all day'\) \+ '\.'/.test(HU));
   const c = ctx();
   add(c, { task: 'Change the air filter', dueDate: '2027-01-03' });
   vm.runInContext(fnSrc(HU, 'huCalFollow_'), c);
