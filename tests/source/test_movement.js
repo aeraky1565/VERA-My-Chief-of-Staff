@@ -46,8 +46,10 @@ function calendar(name, id) {
         deleteEventSeries: () => { ser._deleted = true; events.forEach(e => { if (e._series === sid) e._gone = true; }); },
         setRecurrence: (r, st) => { ser._ended = r._until; events.forEach(e => { if (e._series === sid && e._start > r._until) e._gone = true; }); } };
       series.push(ser);
-      for (let k = 0; k < 18; k++) { const st = new FD(start.getTime() + k * 7 * 86400000), en = new FD(end.getTime() + k * 7 * 86400000);
+      const CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+      for (let k = 0; k < 126; k++) { const st = new FD(start.getTime() + k * 86400000), en = new FD(end.getTime() + k * 86400000);
         if (rec._until && st > rec._until) break;
+        if ((rec._wds || []).indexOf(CODES[st.getDay()]) === -1) continue;
         const ev = mkEv({ title, start: st, end: en, desc: (opts || {}).description || '', series: sid }); ev._id = sid; events.push(ev); }
       return ser; },
     getEventSeriesById: id => series.find(x => x._id === id) || null, series };
@@ -68,7 +70,7 @@ function world(o) {
     ensureSheet: (ss, name, headers) => sheets[name] || (sheets[name] = sheet(headers)), tiSchema_: sh => sh, tiLocked_: fn => fn(),
     veraSharedCal_: () => jc, CalendarApp: { getDefaultCalendar: () => own, getCalendarById: id => id === 'own' ? own : id === 'jc' ? jc : null,
       Weekday: { SUNDAY: 'SU', MONDAY: 'MO', TUESDAY: 'TU', WEDNESDAY: 'WE', THURSDAY: 'TH', FRIDAY: 'FR', SATURDAY: 'SA' },
-      newRecurrence: () => { const r = { addWeeklyRule: () => r, onlyOnWeekday: w => { r._wd = w; return r; }, until: d => { r._until = d; return r; } }; return r; } },
+      newRecurrence: () => { const r = { addWeeklyRule: () => r, onlyOnWeekdays: ws => { r._wds = ws; return r; }, until: d => { r._until = d; return r; } }; return r; } },
     veraCreateSeries_: (feature, x) => { c.made.push(feature); const ser = (x.cal || jc).createEventSeries('✦ ' + x.title, x.start, x.end, x.recurrence, { description: x.description }); return { series: ser, id: ser.getId(), title: '✦ ' + x.title }; },
     veraDesc_: d => d, sendSlackLog_: t => c.logs.push(t),
     rmSessionTimes_: o.ramadan ? () => o.ramadan : undefined, rmSettings_: () => ({}), rmCfg_: () => ({}), rmPlanFasts_: who => who !== 'Victoria',
@@ -132,29 +134,30 @@ const inWin = (cal, from, to) => cal.events.filter(e => !e._gone && e._series &&
   own.add({ title: 'Dentist', start: new FD(2026, 11, 24, 18, 0), end: new FD(2026, 11, 24, 19, 0) });
   own.add({ title: 'Holiday party (all day)', start: new FD(2026, 11, 31), end: new FD(2027, 0, 1), allDay: true });
   let r = c.webMovementSave_({ plan: copy(STRENGTH) });
-  check('saving says what went on the calendar', r.ok && r.message === 'Saved “Strength”: 3 days. 3 repeating sessions on Joint Chaos, no end date, 4 days off kept quiet, 1 overlaps something (flagged).', r.message);
-  check('one repeating event per session (three “new event” notes, not one a night), through the shared writer (movement color)', own.series.length === 3 && c.made.length === 3 && c.made.every(f => f === 'movement'));
-  check('…weekly on its day, with no end date (the plan has none)', own.series.every(x => !x._rec._until) && J(own.series.map(x => x._rec._wd)) === J(['TU', 'TH', 'SA']), J(own.series.map(x => x._rec)));
-  check('…titled for the session, starting on its next day at its time', own.series[0]._title === '✦ 🏋️ Ahmed: Gym Day A' && fmt(own.series[0]._start) === '2026-12-22' && fmt(own.series[0]._start, 'HH:mm') === '18:30');
+  check('saving says what went on the calendar', r.ok && r.message === 'Saved “Strength”: 3 days. 2 repeating events on Ahmed’s calendar, no end date, 4 days off kept quiet, 1 overlaps something (flagged).', r.message);
+  check('days at the same time share one repeating event: Tue + Thu at 6:30, Sat at 9 (two “new event” notes, once), through the shared writer (movement color)', own.series.length === 2 && c.made.length === 2 && c.made.every(f => f === 'movement'));
+  check('…weekly on their days, with no end date (the plan has none)', own.series.every(x => !x._rec._until) && J(own.series.map(x => x._rec._wds)) === J([['TU', 'TH'], ['SA']]), J(own.series.map(x => x._rec)));
+  check('…the shared one takes the plan’s name, a lone day keeps its own; first on the next day at the time', own.series[0]._title === '✦ 🏋️ Ahmed: Strength' && own.series[1]._title === '✦ 🏋️ Ahmed: Gym Day C or long walk' && fmt(own.series[0]._start) === '2026-12-22' && fmt(own.series[0]._start, 'HH:mm') === '18:30');
   const OFFDAYS = ['2026-12-26', '2026-12-29', '2027-01-07', '2027-01-09'];
   check('days off stay on the calendar but go quiet (no reminder): the PTO Tuesday, the holiday Saturday, his trip', inWin(own).length === 15 && inWin(own).filter(e => e._quiet).map(e => fmt(e._start)).sort().join() === OFFDAYS.join(), J(inWin(own).filter(e => e._quiet).map(e => fmt(e._start))));
-  check('…the exercises are in the event, under EXERCISE', /^EXERCISE\nWarm-up: bike 8 min/.test(inWin(own).find(e => /Gym Day A/.test(e._title))._desc));
+  check('…the exercises are in the event under EXERCISE, each day’s under its day', /^EXERCISE\n\nTue · Gym Day A\nWarm-up: bike 8 min\nGoblet squat 3 × 10\nPlank 3 × 40 s\n\nThu · Gym Day B\nDeadlift 3 × 5\n/.test(inWin(own).find(e => /Strength/.test(e._title))._desc), inWin(own).find(e => /Strength/.test(e._title))._desc);
   check('the overlap is flagged (an all-day event isn’t one)', c.flags && c.flags.prefix === 'MOVE-' && c.flags.source === 'Movement' && Object.keys(c.flags.wanted).length === 1
     && /Gym Day B on Thu Dec 24 overlaps “Dentist”/.test(Object.values(c.flags.wanted)[0].flag) && Object.keys(c.flags.wanted)[0].indexOf('MOVE-') === 0, J(c.flags && c.flags.wanted));
   const rowsOf = () => sheets['Movement Events'].rows.slice(1);
-  check('remembered: a row per series and a row per day handled', rowsOf().filter(x => /\|SERIES$/.test(x[0])).length === 3 && rowsOf().filter(x => /\|\d{4}-\d{2}-\d{2}$/.test(x[0])).length === 15
+  check('remembered: a row per series and a row per day handled', rowsOf().filter(x => /\|SERIES$/.test(x[0])).length === 2 && rowsOf().filter(x => /\|\d{4}-\d{2}-\d{2}$/.test(x[0])).length === 15
     && rowsOf().filter(x => /^off:/.test(x[8])).map(x => x[8]).sort().join() === 'off:holiday,off:pto,off:trip,off:trip', J(rowsOf().map(x => x[8])));
   r = c.mvNightly_();
-  check('the nightly adds nothing twice', r.added === 0 && r.removed === 0 && own.series.length === 3 && inWin(own).length === 15 && rowsOf().length === 18);
+  check('the nightly adds nothing twice', r.added === 0 && r.removed === 0 && own.series.length === 2 && inWin(own).length === 15 && rowsOf().length === 17);
   const pid = c.mvPlans_()[0].id;
   r = c.webMovementSave_({ plan: Object.assign(copy(STRENGTH), { id: pid }) });
-  check('saving with nothing changed touches nothing, and says so', r.ok && own.series.length === 3 && /Joint Chaos already matches/.test(r.message), r.message);
+  check('saving with nothing changed touches nothing, and says so', r.ok && own.series.length === 2 && /Joint Chaos already matches/.test(r.message), r.message);
   const edit = copy(STRENGTH); edit.id = pid; edit.sessions[0].time = '07:00';
   r = c.webMovementSave_({ plan: edit });
-  check('editing one session: only its series is replaced (the others stay)', r.ok && own.series.length === 4 && own.series[0]._deleted && !own.series[1]._deleted && /1 repeating session on Joint Chaos, no end date, 1 old one ended/.test(r.message), r.message);
+  check('moving Tuesday to 7 AM: the Tue + Thu event is replaced by one each; Saturday’s stays', r.ok && own.series.length === 4 && own.series[0]._deleted && !own.series[1]._deleted && /2 repeating events on Ahmed’s calendar, no end date, 1 old one ended/.test(r.message)
+    && own.series.slice(2).map(x => x._title).sort().join() === '✦ 🏋️ Ahmed: Gym Day A,✦ 🏋️ Ahmed: Gym Day B', r.message);
   check('…the Tuesdays move to 7 AM, the PTO Tuesday still there and still quiet', inWin(own).filter(e => /Gym Day A/.test(e._title)).every(e => fmt(e._start, 'HH:mm') === '07:00') && inWin(own).filter(e => /Gym Day A/.test(e._title)).length === 5 && inWin(own).find(e => fmt(e._start) === '2026-12-29')._quiet === true);
   // A series that began before today: pausing ends it at yesterday, its past sessions stay.
-  const tue = sheets['Movement Events'].rows.find(x => /-tue\|SERIES$/.test(x[0])), ser = own.getEventSeriesById(tue[4]);
+  const tue = sheets['Movement Events'].rows.find(x => /-at0700-55\|SERIES$/.test(x[0])), ser = own.getEventSeriesById(tue[4]);
   tue[3] = '2026-12-15';
   const pastInst = own.add({ title: ser._title, start: new FD(2026, 11, 15, 7, 0), end: new FD(2026, 11, 15, 7, 55), desc: 'EXERCISE', series: ser._id });
   const pastSingle = jc.add({ title: '✦ 🏋️ Ahmed: Gym Day A', start: new FD(2026, 11, 8, 18, 30), end: new FD(2026, 11, 8, 19, 25), desc: 'EXERCISE' });
@@ -162,15 +165,15 @@ const inWin = (cal, from, to) => cal.events.filter(e => !e._gone && e._series &&
   r = c.webMovementPause_({ id: pid, paused: true });
   check('pausing: a series that began before today ends at yesterday; its past session stays', ser._ended && fmt(ser._ended) === '2026-12-20' && !pastInst._gone && !ser._deleted, J({ ended: ser._ended && fmt(ser._ended), gone: pastInst._gone }));
   check('…the others haven’t begun, so they go; nothing upcoming is left', inWin(own).length === 0 && own.series.filter(x => !x._deleted && !x._ended).length === 0);
-  check('…a past single event stays too, and the message says so', !pastSingle._gone && r.ok && r.message === 'Paused “Strength”: its 3 repeating sessions end today; past ones stay. Resume any time.', r.message);
+  check('…a past single event stays too, and the message says so', !pastSingle._gone && r.ok && r.message === 'Paused “Strength”: its 3 repeating events end today; past ones stay. Resume any time.', r.message);
   check('…the plan shows paused', c.webMovement_().plans[0].paused === true && c.webMovement_().plans[0].next === null && c.webMovement_().plans[0].repeats === '');
   r = c.webMovementPause_({ id: pid, paused: false });
-  check('resuming starts the series again from today', r.ok && inWin(own).length === 15 && /^Resumed “Strength”: 3 repeating sessions on Joint Chaos, no end date/.test(r.message), r.message);
+  check('resuming starts the series again from today', r.ok && inWin(own).length === 15 && /^Resumed “Strength”: 3 repeating events on Ahmed’s calendar, no end date/.test(r.message), r.message);
   const view = c.webMovement_().plans[0];
   check('the screen gets the next session, how far it’s handled, and the repeat line', view.next && view.next.date === '2026-12-22' && view.next.title === 'Gym Day A' && view.through === '2027-01-23' && view.upcoming === 15 && view.icon === '🏋️' && view.canEdit === true
     && view.repeats === 'Repeats Tue 7:00 AM, Thu 6:30 PM, Sat 9:00 AM · no end date · on Ahmed’s calendar', J(view));
   r = c.webMovementDelete_({ id: pid });
-  check('removing a plan ends its series and says the past stays', r.ok && inWin(own).length === 0 && !pastSingle._gone && c.mvPlans_().length === 0 && /Removed “Strength” and ended its 3 repeating sessions\. Past ones stay/.test(r.message), r.message);
+  check('removing a plan ends its series and says the past stays', r.ok && inWin(own).length === 0 && !pastSingle._gone && c.mvPlans_().length === 0 && /Removed “Strength” and ended its 3 repeating events\. Past ones stay/.test(r.message), r.message);
 }
 
 console.log('\nan end date, Ramadan, the switch-over');
@@ -190,10 +193,10 @@ console.log('\nan end date, Ramadan, the switch-over');
   const ev = c.mveSheet_();
   ev.rows.push(['p1|p1-tue|2026-12-22', 'p1', 'p1-tue', '2026-12-22', fut.getId(), '', '2026-12-01', '18:30'], ['p1|p1-tue|2026-12-15', 'p1', 'p1-tue', '2026-12-15', old.getId(), '', '2026-12-01', '18:30']);
   let r = c.mvNightly_();
-  check('the switch-over: the upcoming single events go, the past one stays, the series take over', r.replaced === 1 && fut._gone && !old._gone && own.series.length === 3 && inWin(own).filter(e => fmt(e._start) === '2026-12-22').length === 1);
+  check('the switch-over: the upcoming single events go, the past one stays, the series take over', r.replaced === 1 && fut._gone && !old._gone && own.series.length === 2 && inWin(own).filter(e => fmt(e._start) === '2026-12-22').length === 1);
   check('…said once, in the logs', c.logs.length === 1 && /1 upcoming single event replaced/.test(c.logs[0]));
   r = c.mvNightly_();
-  check('…and only once', r.replaced === 0 && c.logs.length === 1 && own.series.length === 3);
+  check('…and only once', r.replaced === 0 && c.logs.length === 1 && own.series.length === 2);
   const late = jc.add({ title: '✦ 🏋️ Ahmed: Gym Day B', start: new FD(2026, 11, 24, 18, 30), end: new FD(2026, 11, 24, 19, 25), desc: 'EXERCISE' });
   ev.rows.push(['p1|p1-thu|2026-12-24x', 'p1', 'p1-thu', '2026-12-24', late.getId(), '', '2026-12-01', '18:30']);
   r = c.mvNightly_();
@@ -214,13 +217,13 @@ console.log('\nwhich calendar');
 {
   const W = world(), { c, jc, own } = W;
   let r = c.webMovementSave_({ plan: copy(STRENGTH) });
-  check('Ahmed’s plan goes on his own calendar by default', own.series.length === 3 && jc.series.length === 0 && W.sheets['Movement Events'].rows.slice(1).filter(x => /\|SERIES$/.test(x[0])).every(x => x[9] === 'own'));
+  check('Ahmed’s plan goes on his own calendar by default', own.series.length === 2 && jc.series.length === 0 && W.sheets['Movement Events'].rows.slice(1).filter(x => /\|SERIES$/.test(x[0])).every(x => x[9] === 'own'));
   const pid = c.mvPlans_()[0].id;
   r = c.webMovementSave_({ plan: Object.assign(copy(STRENGTH), { id: pid, shared: true }) });
-  check('ticking “show on the shared calendar” moves it to Joint Chaos (the old ones end on his calendar)', jc.series.length === 3 && own.series.every(x => x._deleted) && /3 repeating sessions on Joint Chaos/.test(r.message) && /3 old ones ended/.test(r.message), r.message);
+  check('ticking “show on the shared calendar” moves it to Joint Chaos (the old ones end on his calendar)', jc.series.length === 2 && own.series.every(x => x._deleted) && /2 repeating events on Joint Chaos/.test(r.message) && /2 old ones ended/.test(r.message), r.message);
   check('…the plan remembers it, and says where', c.mvPlans_()[0].shared === true && / · on Joint Chaos$/.test(c.webMovement_().plans[0].repeats));
   c.webMovementSave_({ plan: Object.assign(copy(STRENGTH), { name: 'Walks', type: 'Walk', who: 'Both', sessions: [{ day: 'Mon', time: '19:30', minutes: 30, title: '', exercises: '' }] }) });
-  check('a Both plan goes on Joint Chaos', jc.series.length === 4 && /Both/.test(jc.series[3]._title));
+  check('a Both plan goes on Joint Chaos', jc.series.length === 3 && /Both/.test(jc.series[2]._title));
   check('the form offers the shared tick for Ahmed’s plans only, and says where', /f\.who==='Ahmed'&&h\('label',\{className:'mv-check'\},h\('input',\{type:'checkbox',className:'mv-shared'/.test(APP) && /\(f\.who==='Ahmed'&&!f\.shared\?'On Ahmed’s calendar as ':'On Joint Chaos as '\)/.test(APP));
 }
 
@@ -237,7 +240,7 @@ console.log('\nVictoria');
   const yoga = { name: 'Morning yoga', type: 'Yoga', who: 'Victoria', sessions: [{ day: 'Mon', time: '07:00', minutes: 30, title: '', exercises: 'Sun salutations\nHips' }, { day: 'Wed', time: '07:00', minutes: 30, title: '', exercises: '' }] };
   const r = c.webMovementSave_({ plan: yoga });
   const mine = inWin(jc).filter(x => /Victoria/.test(x._title));
-  check('her own plan: saved, 2 repeating sessions (her own trip quiets a Monday; Ahmed’s trip and PTO don’t), and his plan is untouched', r.ok && mine.length === 10 && mine.filter(x => x._quiet).map(x => fmt(x._start)).join() === '2027-01-18' && /2 repeating sessions on Joint Chaos/.test(r.message) && /1 day off kept quiet/.test(r.message) && !/ended/.test(r.message) && c.mvPlans_().length === 2, r.message);
+  check('her own plan: saved, one repeating event for Mon + Wed (her own trip quiets a Monday; Ahmed’s trip and PTO don’t), and his plan is untouched', r.ok && mine.length === 10 && mine.filter(x => x._quiet).map(x => fmt(x._start)).join() === '2027-01-18' && /1 repeating event on Joint Chaos/.test(r.message) && /1 day off kept quiet/.test(r.message) && !/ended/.test(r.message) && c.mvPlans_().length === 2, r.message);
   check('…titled “✦ 🧘 Victoria: Morning yoga”, and not EXERCISE', mine.every(x => x._title === '✦ 🧘 Victoria: Morning yoga') && mine.every(x => /^Exercises/.test(x._desc)));
   check('…and she can edit it', c.webMovement_().plans.filter(p => p.who === 'Victoria')[0].canEdit === true);
 }
@@ -354,7 +357,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
       await page.click('#mv .mv-import', { timeout: 2000 }).catch(() => {}); await page.waitForTimeout(120);
       check('full: import opens a plan with the calendar’s days and workout text', J(await page.$$eval('#mv .mv-day', ns => ns.map(n => n.value))) === J(['Tue', 'Thu']) && J(await page.$$eval('#mv .mv-title', ns => ns.map(n => n.value))) === J(['GYM DAY A', 'GYM DAY B']) && /Found 2 repeating workouts/.test(await page.$eval('#mv .mv-msg', n => n.innerText)));
       check('full: the exercises show as a list', J(await page.$$eval('#mv .mv-day-card[data-day="Tue"] .mv-preview li', ns => ns.map(n => n.textContent))) === J(['Goblet squat 3 × 10', 'Plank 3 × 40 s']));
-      check('full: it says how it will look (an Ahmed plan: on his calendar)', /On Ahmed’s calendar as ✦ 🏋️ Ahmed: GYM DAY A/.test(await page.$eval('#mv .mv-note', n => n.innerText)));
+      { const note = await page.$eval('#mv .mv-note', n => n.innerText); check('full: it says how it will look (an Ahmed plan: on his calendar; days at the same time share one event)', /On Ahmed’s calendar as ✦ 🏋️ Ahmed: /.test(note) && /days at the same time share one repeating event/.test(note), note); }
       await page.click('#mv .mv-add-day'); await page.waitForTimeout(40);
       check('full: + Add a day picks a free day', J(await page.$$eval('#mv .mv-day', ns => ns.map(n => n.value))) === J(['Tue', 'Thu', 'Mon']));
       await page.click('#mv .mv-day-card[data-day="Mon"] .mv-remove-day'); await page.waitForTimeout(40);

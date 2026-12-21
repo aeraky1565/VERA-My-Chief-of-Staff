@@ -21077,7 +21077,7 @@ function MovementView(p){var h=React.createElement;
   if(form){var f=form;var set=function(k,v){var o={};o[k]=v;setForm(Object.assign({},f,o));};
     var setS=function(i,k,v){var ss=f.sessions.map(function(s,j){if(j!==i)return s;var o={};o[k]=v;return Object.assign({},s,o);});setForm(Object.assign({},f,{sessions:ss}));};
     var free=MV_DAYS_UI_.filter(function(d){return !f.sessions.some(function(s){return s.day===d;});});
-    var first=f.sessions[0],example=first?mvIcon_(f.type)+' '+(f.who||'Ahmed')+': '+(first.title||f.name||'Session'):'';
+    var first=f.sessions[0],together=first?f.sessions.filter(function(x){return x.time===first.time&&String(x.minutes)===String(first.minutes);}).length:0,example=first?mvIcon_(f.type)+' '+(f.who||'Ahmed')+': '+((together>1?f.name:first.title)||f.name||'Session')+(together>1?' (days at the same time share one repeating event)':''):'';
     return h('div',{className:'mv mv-form'},
       h('div',{className:'mv-h'},h('b',null,f.id?'Edit “'+f.name+'”':'New plan')),
       err&&h('div',{className:'mv-err',role:'alert'},err),msg&&h('div',{className:'mv-msg',role:'status'},msg),

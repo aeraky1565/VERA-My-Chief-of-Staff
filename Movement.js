@@ -10,10 +10,12 @@
 // and one session per weekday it runs: a time, minutes, a title and the exercises (free text, one
 // per line). Tab "Movement Plans": one row per session; the plan's own fields repeat on each row.
 //
-// Each session is ONE repeating event (a series), also for Both: "✦ 🏋️ Ahmed: Gym Day A", weekly on
-// its day, with no end date unless the plan has one, through veraCreateSeries_ (Neighborhood.js), so
-// Joint Chaos sends one "new event" note per session, not one a night. Tab "Movement Events" keeps a
-// row per series (Key plan|session|SERIES, Note = what it shows) and, for the next MV_WINDOW_DAYS_,
+// A plan's days that share a time and length are ONE repeating event (a series), also for Both:
+// "✦ 🏋️ Ahmed: Strength" every Tue and Thu at 6:30 PM (its description lists each day's exercises under
+// the day); a day with its own time is its own series, titled for that day ("Gym Day C"). No end date
+// unless the plan has one, through veraCreateSeries_ (Neighborhood.js), so the calendar sends one "new
+// event" note per series, once. Tab "Movement Events" keeps a row per series (Key plan|group|SERIES,
+// Note = what it shows, Calendar = where) and, for the next MV_WINDOW_DAYS_,
 // a row per day VERA handled: on a day off (trip, PTO, holiday) the session stays on the calendar
 // but goes quiet (its calendar reminder is removed; GymTracker skips "Did you go?" and the evening
 // check-in skips the day, through mvDayOff_); a cancelled trip puts the reminder back. A Ramadan day
@@ -142,16 +144,38 @@ function mvClean_(p, today, who, owner) {
 /** Pure: may the viewer change this plan? Ahmed: any. Victoria: hers and Both. */
 function mvCanEdit_(plan, who, owner) { return !!owner || (!!plan && (plan.who === 'Both' || plan.who === who)); }
 
-/** Pure: a session's series' first day: its weekday on or after today (or the plan's start). '' past the plan's end. */
-function mvFirstDay_(plan, s, from) {
+/** Pure: a plan's days grouped by time and length, one repeating event each. → [{id, days, time, minutes, sessions}] */
+function mvGroups_(plan) {
+  var by = {}, out = [];
+  ((plan && plan.sessions) || []).forEach(function(s) {
+    if (!s.time) return;
+    var k = s.time + '|' + s.minutes;
+    if (!by[k]) { by[k] = { id: plan.id + '-at' + s.time.replace(':', '') + '-' + s.minutes, days: [], time: s.time, minutes: s.minutes, sessions: [] }; out.push(by[k]); }
+    by[k].days.push(s.day); by[k].sessions.push(s);
+  });
+  return out;
+}
+/** Pure: the group a session is in, or null. */
+function mvGroupOf_(plan, s) { return mvGroups_(plan).filter(function(g) { return g.sessions.some(function(x) { return x.id === s.id; }); })[0] || null; }
+/** Pure: a group's title: one day keeps its own ("Gym Day C"); several take the plan's name ("Strength"). */
+function mvGroupTitle_(plan, g) { return g.sessions.length === 1 ? mvTitle_(plan, g.sessions[0]) : mvTitle_(plan, { title: '' }); }
+/** Pure: a group's description: EXERCISE first, then each day's title and exercises under the day. */
+function mvGroupDesc_(plan, g) {
+  if (g.sessions.length === 1) return mvDesc_(plan, g.sessions[0]);
+  var lines = [plan.who === 'Victoria' ? 'Exercises' : 'EXERCISE'];
+  g.sessions.forEach(function(s) { lines.push('', s.day + (mvText_(s.title) ? ' · ' + mvText_(s.title) : '')); mvLines_(s.exercises).forEach(function(l) { lines.push(l); }); });
+  return lines.join('\n') + '\n\nFrom the “' + plan.name + '” plan (' + plan.who + '). Garmin keeps the record.';
+}
+/** Pure: a group's series' first day: one of its weekdays on or after today (or the plan's start). '' past the plan's end. */
+function mvFirstDay_(plan, g, from) {
   var d = plan.start && plan.start > from ? plan.start : from;
-  for (var i = 0; i < 7 && MV_DAYS_[mvDow_(d)] !== s.day; i++) d = mvAddDays_(d, 1);
+  for (var i = 0; i < 7 && g.days.indexOf(MV_DAYS_[mvDow_(d)]) === -1; i++) d = mvAddDays_(d, 1);
   return plan.end && d > plan.end ? '' : d;
 }
 /** Pure: does a plan go on Joint Chaos? Both and Victoria's always; Ahmed's only when he ticks "show on the shared calendar". */
 function mvShared_(plan) { return !plan || plan.who !== 'Ahmed' || !!plan.shared; }
 /** Pure: what a session's series shows (and where). When it changes, the old series ends and a new one starts. */
-function mvSig_(plan, s) { return JSON.stringify([mvTitle_(plan, s), mvDesc_(plan, s), s.day, s.time, s.minutes, plan.start || '', plan.end || ''].concat(mvShared_(plan) ? [] : ['own'])); }
+function mvSig_(plan, g) { return JSON.stringify([mvGroupTitle_(plan, g), mvGroupDesc_(plan, g), g.days.join(','), g.time, g.minutes, plan.start || '', plan.end || ''].concat(mvShared_(plan) ? [] : ['own'])); }
 /** Pure: the plan card's line: "Repeats Tue 6:30 PM, Sat 9:00 AM · no end date" (or "· until Mar 31"). */
 function mvRepeats_(plan) {
   if (!plan || !plan.sessions || !plan.sessions.length) return '';
@@ -246,9 +270,9 @@ function mvClashWith_(cals, start, end, mine) {
   return '';
 }
 
-/** A session's weekly rule, ending on untilIso (inclusive) when given; none = no end date. */
-function mvRecurrence_(day, untilIso) {
-  var r = CalendarApp.newRecurrence().addWeeklyRule().onlyOnWeekday(CalendarApp.Weekday[MV_WEEKDAYS_[MV_DAYS_.indexOf(day)]]);
+/** A group's weekly rule on its days, ending on untilIso (inclusive) when given; none = no end date. */
+function mvRecurrence_(days, untilIso) {
+  var r = CalendarApp.newRecurrence().addWeeklyRule().onlyOnWeekdays(days.map(function(d) { return CalendarApp.Weekday[MV_WEEKDAYS_[MV_DAYS_.indexOf(d)]]; }));
   if (untilIso) { var p = untilIso.split('-'); r = r.until(new Date(+p[0], +p[1] - 1, +p[2], 23, 59)); }
   return r;
 }
@@ -269,7 +293,8 @@ function mvEndSeries_(cal, row, today, rows) {
     if (!first || first >= today) { ser.deleteEventSeries(); return; }
     var sig = []; try { sig = JSON.parse(mvText_(row.Note)) || []; } catch (e) {}
     var time = mvTime_(row.Time) || sig[3] || '00:00', mins = Number(sig[4]) || 30, start = mvStartOf_(first, time);
-    ser.setRecurrence(mvRecurrence_(MV_DAYS_[mvDow_(first)], mvAddDays_(today, -1)), start, new Date(start.getTime() + mins * 60000));
+    var days = String(sig[2] || '').split(',').filter(Boolean); if (!days.length) days = [MV_DAYS_[mvDow_(first)]];
+    ser.setRecurrence(mvRecurrence_(days, mvAddDays_(today, -1)), start, new Date(start.getTime() + mins * 60000));
   } catch (e) { Logger.log('mvEndSeries_: ' + e.message); }
 }
 
@@ -303,24 +328,25 @@ function mvFill_(onlyId) {
     if (!isSeries(r) || gone[r._row]) return;
     var pid = mvText_(r['Plan ID']), sk = mvText_(r.Key).replace(/\|SERIES$/, '');
     if (!inScope(pid)) { series[sk] = r; return; }
-    var p = byId[pid], s = p && !p.paused ? p.sessions.filter(function(x) { return x.id === mvText_(r['Session ID']); })[0] : null;
-    if (s && s.time && mvText_(r.Note) === mvSig_(p, s)) { series[sk] = r; return; }
+    var p = byId[pid], g = p && !p.paused ? mvGroups_(p).filter(function(x) { return x.id === mvText_(r['Session ID']); })[0] : null;
+    if (g && mvText_(r.Note) === mvSig_(p, g)) { series[sk] = r; return; }
     mvEndSeries_(calById(mvText_(r.Calendar)), r, today, rows);
     gone[r._row] = true; out.removed++;
-    rows.forEach(function(d) { if (!isSeries(d) && mvText_(d.Key).indexOf(sk + '|') === 0 && mvYmd_(d.Date) >= today) gone[d._row] = true; });
+    var old = {}; try { (JSON.parse(mvText_(r.Note))[2] || '').split(',').forEach(function(d) { old[d] = true; }); } catch (e) {}
+    rows.forEach(function(d) { if (!isSeries(d) && mvText_(d['Plan ID']) === pid && mvYmd_(d.Date) >= today && (old[MV_DAYS_[mvDow_(mvYmd_(d.Date))]] || !Object.keys(old).length)) gone[d._row] = true; });
   });
-  // 3. A series for every running session that has none: one "new event" note each.
+  // 3. A series for every running group (days sharing a time) that has none: one "new event" note each.
   plans.forEach(function(p) {
     if (!inScope(p.id) || p.paused) return;
-    p.sessions.forEach(function(s) {
-      var sk = p.id + '|' + s.id; if (series[sk] || !s.time) return;
-      var first = mvFirstDay_(p, s, today); if (!first) return;
-      var start = mvStartOf_(first, s.time);
+    mvGroups_(p).forEach(function(g) {
+      var sk = p.id + '|' + g.id; if (series[sk]) return;
+      var first = mvFirstDay_(p, g, today); if (!first) return;
+      var start = mvStartOf_(first, g.time);
       var at = calOf(p);
-      var made = veraCreateSeries_('movement', { cal: at, title: mvTitle_(p, s), start: start, end: new Date(start.getTime() + s.minutes * 60000),
-        recurrence: mvRecurrence_(s.day, p.end), description: mvDesc_(p, s) });
+      var made = veraCreateSeries_('movement', { cal: at, title: mvGroupTitle_(p, g), start: start, end: new Date(start.getTime() + g.minutes * 60000),
+        recurrence: mvRecurrence_(g.days, p.end), description: mvGroupDesc_(p, g) });
       mine[made.id] = true;
-      var row = { Key: sk + '|SERIES', 'Plan ID': p.id, 'Session ID': s.id, Date: first, 'Event ID': made.id, Clash: '', Added: today, Time: "'" + s.time, Note: mvSig_(p, s), Calendar: at.getId() };
+      var row = { Key: sk + '|SERIES', 'Plan ID': p.id, 'Session ID': g.id, Date: first, 'Event ID': made.id, Clash: '', Added: today, Time: "'" + g.time, Note: mvSig_(p, g), Calendar: at.getId() };
       series[sk] = row; add.push(row); out.added++; out.byWho[p.who]++;
     });
   });
@@ -331,7 +357,7 @@ function mvFill_(onlyId) {
   plans.forEach(function(p) {
     if (!inScope(p.id) || p.paused) return;
     mvDays_(p, today, to, off).forEach(function(w) {
-      var ser = series[p.id + '|' + w.session.id]; if (!ser || w.date < mvYmd_(ser.Date)) return;
+      var grp = mvGroupOf_(p, w.session), ser = grp ? series[p.id + '|' + grp.id] : null; if (!ser || w.date < mvYmd_(ser.Date)) return;
       var sid = mvText_(ser['Event ID']), had = days[w.key], was = had ? mvText_(had.Note) : '';
       var want = w.skip ? 'off:' + w.skip : w.ramadan ? 'ramadan' : 'ok';
       if (w.date > out.through) out.through = w.date;
@@ -343,7 +369,7 @@ function mvFill_(onlyId) {
         if (inst && (want === 'ramadan' || was === 'ramadan')) {
           try {
             inst.setTime(start, end);
-            var desc = mvDesc_(p, w.session) + (w.ramadan ? '\nMoved for Ramadan: after iftar (usually ' + mvNiceTime_(w.session.time) + ').' : '');
+            var desc = mvGroupDesc_(p, grp) + (w.ramadan ? '\nMoved for Ramadan: after iftar (usually ' + mvNiceTime_(w.session.time) + ').' : '');
             inst.setDescription(typeof veraDesc_ === 'function' ? veraDesc_(desc) : desc);
           } catch (e) { Logger.log('mvFill_ Ramadan: ' + e.message); }
         }
@@ -418,7 +444,7 @@ function webMovement_() {
 
 function mvSaid_(r, plan) {
   var bits = [];
-  if (r.added) bits.push(r.added + ' repeating session' + (r.added === 1 ? '' : 's') + ' on Joint Chaos, ' + (plan && plan.end ? 'until ' + mvShort_(plan.end) : 'no end date'));
+  if (r.added) bits.push(r.added + ' repeating event' + (r.added === 1 ? '' : 's') + ' on ' + (mvShared_(plan) ? 'Joint Chaos' : 'Ahmed’s calendar') + ', ' + (plan && plan.end ? 'until ' + mvShort_(plan.end) : 'no end date'));
   if (r.removed) bits.push(r.removed + ' old one' + (r.removed === 1 ? '' : 's') + ' ended (the past stays)');
   if (r.skipped && r.skipped.length) bits.push(r.skipped.length + ' day' + (r.skipped.length === 1 ? '' : 's') + ' off kept quiet');
   if (r.clashes) bits.push(r.clashes + ' overlap' + (r.clashes === 1 ? 's' : '') + ' something (flagged)');
@@ -454,7 +480,7 @@ function webMovementPause_(body) {
   p.paused = paused;
   tiLocked_(function() { mvWrite_(p); return true; });
   var r = mvFill_(id);
-  return { ok: true, paused: paused, message: paused ? 'Paused “' + p.name + '”: its ' + r.removed + ' repeating session' + (r.removed === 1 ? '' : 's') + ' end today; past ones stay. Resume any time.'
+  return { ok: true, paused: paused, message: paused ? 'Paused “' + p.name + '”: its ' + r.removed + ' repeating event' + (r.removed === 1 ? '' : 's') + ' end today; past ones stay. Resume any time.'
     : 'Resumed “' + p.name + '”: ' + (mvSaid_(r, p) || 'nothing to add') + '.' };
 }
 
@@ -466,7 +492,7 @@ function webMovementDelete_(body) {
   if (!mvCanEdit_(p, who, owner)) return { ok: false, error: 'That’s Ahmed’s plan: you can see it, not change it.' };
   tiLocked_(function() { var sh = mvSheet_(), rows = mvRows_(sh); for (var i = rows.length - 1; i >= 0; i--) if (mvText_(rows[i]['Plan ID']) === id) sh.deleteRow(rows[i]._row); return true; });
   var r = mvFill_(id);
-  return { ok: true, message: 'Removed “' + p.name + '” and ended its ' + r.removed + ' repeating session' + (r.removed === 1 ? '' : 's') + '. Past ones stay on the calendar.' };
+  return { ok: true, message: 'Removed “' + p.name + '” and ended its ' + r.removed + ' repeating event' + (r.removed === 1 ? '' : 's') + '. Past ones stay on the calendar.' };
 }
 
 /** GET movement_import — the repeating workouts of the next two weeks, as a draft plan (Ahmed's dashboard). */

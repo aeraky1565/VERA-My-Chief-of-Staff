@@ -15,7 +15,7 @@ const CONTROLS = [
   ["Ahmed’s PTO skips Victoria’s sessions", swapIn(M, "if (plan.who !== 'Victoria' && (off.pto", "if ((off.pto")],
   ["holidays don’t skip", swapIn(M, "  if ((off.holidays || {})[iso]) return 'holiday';\n", "")],
   ["anyone’s trip skips everyone", swapIn(M, "return plan.who === 'Both' || !w || w === 'both' || w === plan.who.toLowerCase();", "return true;")],
-  ["the nightly re-adds what’s there", swapIn(M, "if (s && s.time && mvText_(r.Note) === mvSig_(p, s)) { series[sk] = r; return; }", "")],
+  ["the nightly re-adds what’s there", swapIn(M, "    if (g && mvText_(r.Note) === mvSig_(p, g)) { series[sk] = r; return; }\n", "")],
   ["the past is deleted too", swapIn(M, "    if (!first || first >= today) { ser.deleteEventSeries(); return; }", "    ser.deleteEventSeries(); return;")],
   ["an overlap isn’t flagged", swapIn(M, "        clash = mvClashWith_(cals, start, end, mine);", "        clash = '';")],
   ["an all-day event counts as an overlap", swapIn(M, "if (ev.isAllDayEvent() || mine[ev.getId()]) continue;", "if (mine[ev.getId()]) continue;")],
@@ -23,7 +23,7 @@ const CONTROLS = [
   ["Victoria edits Ahmed’s plan", swapIn(M, "function mvCanEdit_(plan, who, owner) { return !!owner || (!!plan && (plan.who === 'Both' || plan.who === who)); }", "function mvCanEdit_(plan, who, owner) { return true; }")],
   ["Victoria makes a plan for Ahmed", swapIn(M, "  if (!owner && plan.who === 'Ahmed') return { error: 'You can make plans for yourself or for both of you.' };\n", "")],
   ["two sessions on one day", swapIn(M, "    if (seen[c.day]) { plan.error = 'One session per day: ' + c.day + ' is there twice.'; return; }\n", "")],
-  ["an edit keeps the old times", swapIn(M, "    if (s && s.time && mvText_(r.Note) === mvSig_(p, s)) { series[sk] = r; return; }", "    if (s && s.time) { series[sk] = r; return; }")],
+  ["an edit keeps the old times", swapIn(M, "    if (g && mvText_(r.Note) === mvSig_(p, g)) { series[sk] = r; return; }", "    if (g) { series[sk] = r; return; }")],
   ["a series with an end date though the plan has none", swapIn(M, "  if (untilIso) { var p = untilIso.split('-');", "  untilIso = untilIso || '2027-12-31'; if (untilIso) { var p = untilIso.split('-');")],
   ["single events still made", swapIn(M, "      var made = veraCreateSeries_('movement', {", "      var made = veraCreateEvent_('movement', {")],
   ["days off not quieted", swapIn(M, "if (w.skip) { try { if (inst) inst.removeAllReminders(); }", "if (w.skip) { try { }")],
@@ -56,6 +56,9 @@ const CONTROLS = [
   ["moving calendars leaves the old series", swapIn(M, "].concat(mvShared_(plan) ? [] : ['own'])); }", "]); }")],
   ["the shared tick not saved", swapIn(M, "Added: today, Shared: plan.shared ? 'Yes' : '' };", "Added: today, Shared: '' };")],
   ["no shared tick in the form", swapIn(BOTH, "f.who==='Ahmed'&&h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-shared'", "false&&h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-shared'")],
+  ["days at the same time not combined", swapIn(M, "    var k = s.time + '|' + s.minutes;\n", "    var k = s.id;\n")],
+  ["a combined event titled for one day", swapIn(M, "function mvGroupTitle_(plan, g) { return g.sessions.length === 1 ? mvTitle_(plan, g.sessions[0]) : mvTitle_(plan, { title: '' }); }", "function mvGroupTitle_(plan, g) { return mvTitle_(plan, g.sessions[0]); }")],
+  ["a combined event with one day's exercises", swapIn(M, "  if (g.sessions.length === 1) return mvDesc_(plan, g.sessions[0]);\n  var lines", "  return mvDesc_(plan, g.sessions[0]);\n  var lines")],
   ["no Movement on lite", swapIn(LT, "sub === 'movement' ? <MovementView", "sub === 'movementx' ? <MovementView")],
 ];
 const T = 'test_movement.js';
