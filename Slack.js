@@ -832,6 +832,11 @@ function handleSlackInteractionSync_(payload) {
       ackText = actRemindTap_(payload);
       updatedBlocks = actRemindAfterTap_((payload.message && payload.message.blocks) || [], ackText);
 
+    } else if (actionId === 'vote_done' || actionId === 'vote_later') {
+      // Voting (#305): ✓ Voted ends the election's reminders; "Remind me at 5 PM" asks again then.
+      ackText = vtTap_(actionId === 'vote_done' ? 'done' : 'later', value);
+      updatedBlocks = vtAfterTap_((payload.message && payload.message.blocks) || [], ackText);
+
     } else if (actionId === 'move_done' || actionId === 'move_skip') {
       ackText = moveTap_(actionId === 'move_done' ? 'done' : 'skip');
       updatedBlocks = moveAfterTap_((payload.message && payload.message.blocks) || [], ackText);
@@ -1314,6 +1319,11 @@ function eveningAfterTap_(blocks, reply) {
   });
 }
 /** Pure: the movement message after a tap: the buttons become the reply. */
+function vtAfterTap_(blocks, reply) {
+  return slackNoControls_(blocks).map(function(b) {
+    return b.block_id === 'vote_row' ? { type: 'section', block_id: 'vote_row', text: { type: 'mrkdwn', text: reply } } : b;
+  });
+}
 function moveAfterTap_(blocks, reply) {
   return slackNoControls_(blocks).map(function(b) {
     return b.block_id === 'move_row' ? { type: 'section', block_id: 'move_row', text: { type: 'mrkdwn', text: reply } } : b;

@@ -185,6 +185,7 @@ const NOTIF_REGISTRY = [
   { key: 'pretrip_briefing',    label: 'Pre-Trip Briefing',     emoji: '🗺️',  category: 'Travel',               channel: 'vera-notifications', description: 'Pre-departure travel briefing', locked: false, whileAway: 'send' },
   { key: 'travel_day_briefing', label: 'Travel Day Briefing',   emoji: '✈️',  category: 'Travel',               channel: 'vera-notifications', description: 'Day-of travel briefing', locked: false, whileAway: 'send' },
   { key: 'travel_docs',         label: 'Travel Documents',      emoji: '🛂', category: 'Travel',               channel: 'vera-notifications', description: 'A passport, ETA or visa that runs out before a trip, and Global Entry / PreCheck renewals', locked: false, whileAway: 'send' },
+  { key: 'voting',              label: 'Voting Reminders',      emoji: '🇺🇸', category: 'Flags & Alerts',       channel: 'vera-chat',          description: 'Early voting opening and Election Day, 8 AM, with ✓ Voted (Voting.js, #305)', locked: false, whileAway: 'hold' },
   { key: 'leave_home',          label: 'Leaving Home',          emoji: '🏠', category: 'Travel',               channel: 'vera-notifications', description: 'At the time you set for heading out, if the leaving-home list still has items left', locked: false, whileAway: 'send' },
   // Act now (#250): a decision with a clock on it. Through quiet hours, outside the daily cap.
   { key: 'aria_book_now',       label: 'ARIA Book Now',         emoji: '🧭', category: 'Act now',              channel: 'vera-act-now',       description: 'ARIA says a watched fare or stay is worth booking (once per trip)', locked: false, whileAway: 'send' },
@@ -4184,6 +4185,7 @@ function morningNudge() {
       tripLine: meTrip && !meTrip.leaving ? 'Day ' + meTrip.day + ' of ' + meTrip.of + ' in ' + meTrip.city + ', back ' + meTrip.back + '.' : '',
       leaving: meTrip && meTrip.leaving ? { city: meTrip.city, back: meTrip.back } : null,
       ramadan: (function() { try { return typeof rmEmailBox_ === 'function' ? rmEmailBox_(todayStr) : null; } catch (e) { return null; } })(),   // Ramadan.js (#302)
+      voting: (function() { try { return typeof vtEmailBox_ === 'function' ? vtEmailBox_(todayStr) : null; } catch (e) { return null; } })(),   // Voting.js (#305)
       needs: meNeeds, dayPlanHtml: meOut.dayPlanHtml || '',
       todayEvents: todayEvents.map(function(e) { return { time: e.isAllDay ? 'All day' : (e.start.split(' ')[1] || ''), title: e.title }; }),
       week: meOut.week.concat(meFlags.week), overnight: meHeld.overnight.map(meMap), also: meHeld.also.map(meMap),

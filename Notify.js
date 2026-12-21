@@ -625,6 +625,7 @@ function actNowVeraSync_(now) {
 function checkinTick_() {
   try {
     var cfg = getConfigValues() || {};
+    try { if (typeof vtTick_ === 'function') vtTick_(new Date()); } catch (e) { Logger.log('checkinTick_ voting: ' + e.message); }   // Voting.js (#305): its own switch
     if (String(cfg['reminders_enabled'] || 'true').toLowerCase() === 'false') return;
     var now = new Date();
     try { checkMorningWellnessCheckin_(now, now.getHours(), cfg); } catch (e) { Logger.log('checkinTick_ morning: ' + e.message); }

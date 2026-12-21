@@ -85,7 +85,7 @@ var VERA_EVENT_COLORS_ = [
 var VERA_EVENT_FEATURES_ = [
   { k: 'movement', l: 'Movement plans', d: '10' }, { k: 'appointments', l: 'Doctor visits', d: '11' },
   { k: 'upkeep', l: 'Upkeep & service reminders', d: '8' }, { k: 'tasks', l: 'Tasks on Joint Chaos', d: '7' },
-  { k: 'regulars', l: 'Regular appointments', d: '1' }, { k: 'ramadan', l: 'Ramadan & holidays', d: '5' },
+  { k: 'regulars', l: 'Regular appointments', d: '1' }, { k: 'ramadan', l: 'Ramadan & holidays', d: '5' }, { k: 'voting', l: 'Voting', d: '9' },
   { k: 'trips', l: 'Trips & bookings', d: '9' }, { k: 'flyers', l: 'Neighborhood events', d: '6' },
   { k: 'ahead', l: 'Ahead blocks', d: '2' }, { k: 'perks', l: 'Card perks expiring', d: '4' },
   { k: 'dates', l: 'Birthdays & important dates', d: '3' }, { k: 'chat', l: 'Chat, day plan & scheduled photos', d: '' }];

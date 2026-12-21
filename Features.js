@@ -49,6 +49,8 @@ var FEATURES_ = [
     steps: ['plCloseEndedTrips_'] },
   { k: 'trip_list', n: 'Trip list sync', e: '✅', a: 'Travel', kind: 'Background checks', d: 'Keeps each trip list item and its Task in step: ticked on either side, the due date following the by-date.', t: ['Nightly step', 'Tasks'], v: 'sees',
     steps: ['tripListSync_'] },
+  { k: 'voting', n: 'Voting reminders', e: '🇺🇸', a: 'Daily life', kind: 'Background checks', d: 'Every election for your address: early voting opening and Election Day in the morning email, 8 AM Slack with ✓ Voted, and both on Joint Chaos. Needs GOOGLE_CIVIC_KEY in Script Properties.', t: ['Nightly step', 'Email', 'Slack', 'Calendar'], v: 'na',
+    steps: ['vtNightly_'], notif: ['voting'], cfg: [{ c: 'voting_address', l: 'Voting address', type: 'text', def: '', u: 'blank = your home address' }] },
   { k: 'flight_status', n: 'Flight status checks', e: '🛫', a: 'Travel', kind: 'Background checks', d: 'On travel days: delays, gate changes, cancellations.', t: ['Every 15 min', 'Slack'], v: 'na',
     jobs: ['checkFlightStatuses_'], risky: 'You won’t hear about delays or gate changes on a travel day.', cfg: [schedOpt_('flight_status_trigger_minutes', 'Runs', 'minutes', '15'), { c: 'flight_status_poll_minutes', l: 'Re-check a flight after', type: 'num', def: '15', u: 'minutes' },
       { c: 'flight_status_monthly_budget', l: 'Lookups a month (your plan)', type: 'num', def: '100', u: 'lookups' }] },

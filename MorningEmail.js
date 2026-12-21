@@ -207,6 +207,10 @@ function meRender_(d) {
       (rm.meal ? rmRow('Iftar tonight', rm.meal, true) : '') + '</table>' +
       (rm.zakat ? '<p style="margin:8px 0 0;padding:7px 10px;background:#fbf3dc;border-radius:6px;font-size:13px;color:#7a5a00;">🤲 Zakat al-Fitr: ' + esc(rm.zakat) + '.</p>' : '') + '</div>';
   }
+  // Voting (#305): early voting opening, the day before Election Day.
+  if (d.voting && d.voting.length) d.voting.forEach(function(v) {
+    body += '<div style="margin:16px 0 0;padding:10px 12px;background:#fdf2f3;border-left:4px solid #b22234;border-radius:6px;"><p style="margin:0;font-size:15px;font-weight:700;color:#1d2333;">' + esc(v.title) + '</p><p style="margin:4px 0 0;font-size:13.5px;color:#3a4258;">' + esc(v.detail) + '</p></div>';
+  });
   if (d.welcomeHtml) body += '<p style="margin:16px 0 8px;font-size:15px;color:#555555;">Welcome home. Here’s what piled up.</p>' + d.welcomeHtml;
   if (needs.length) body += head('Needs you today') + table(needs.map(function(x) { return row(chip(x.chip), needText(x.text), x.area); }));
   if (clashes.length) body += head('⚡ Clashes &amp; decisions') + table(clashes.map(function(x) { return row(chip(meClashChip_(x)), esc(x.text) + (clashWhen(x) ? ' · ' + by(clashWhen(x)) : ''), x.area); }));
@@ -246,6 +250,7 @@ function meRender_(d) {
 
   var lines = ['Good morning, ' + (d.name || 'Ahmed') + '.', (d.tripLine ? d.tripLine + ' ' : '') + countLine];
   if (d.leaving && d.leaving.city) lines.push('', '✈️ Leaving for ' + d.leaving.city + ' today' + (d.leaving.back ? ' · back ' + d.leaving.back : ''));
+  if (d.voting && d.voting.length) d.voting.forEach(function(v) { lines.push('', v.title, '  ' + v.detail); });
   if (d.ramadan) {
     lines.push('', '🌙 RAMADAN · DAY ' + d.ramadan.day + (d.ramadan.away ? ' · IN ' + String(d.ramadan.away).toUpperCase() : ''),
       '  Suhoor ends ' + (d.ramadan.suhoor || '—') + ' · Iftar ' + (d.ramadan.iftar || '—') + (d.ramadan.meal ? ' · ' + d.ramadan.meal : ''));

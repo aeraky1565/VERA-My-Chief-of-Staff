@@ -58,7 +58,7 @@ console.log('\ncolors from Config');
   const c = ctx({ event_color_upkeep: '5', event_color_tasks: 'tomato', event_color_appointments: 'none', event_color_ahead: 'chartreuse', event_color_flyers: '' });
   check('a number, a name, "none", nonsense, blank', c.veraColorFor_('upkeep', c.getConfigValues()) === '5' && c.veraColorFor_('tasks', c.getConfigValues()) === '11' && c.veraColorFor_('appointments', c.getConfigValues()) === '' && c.veraColorFor_('ahead', c.getConfigValues()) === '2' && c.veraColorFor_('flyers', c.getConfigValues()) === '6');
   check('an unknown feature has no color', c.veraColorFor_('mystery', {}) === '');
-  check('the 11 Google colors and 10 features', c.VERA_EVENT_COLORS_.length === 11 && c.VERA_EVENT_COLORS_.map(x => x.id).join() === '1,2,3,4,5,6,7,8,9,10,11' && c.VERA_EVENT_FEATURES_.length === 12);
+  check('the 11 Google colors and 13 features', c.VERA_EVENT_COLORS_.length === 11 && c.VERA_EVENT_COLORS_.map(x => x.id).join() === '1,2,3,4,5,6,7,8,9,10,11' && c.VERA_EVENT_FEATURES_.length === 13);
   const w = c.webEventColors_();
   check('event_colors returns the lists and each choice', w.ok && w.colors.length === 11 && w.features.find(f => f.key === 'tasks').color === '11' && w.features.find(f => f.key === 'appointments').raw === 'none' && w.features.find(f => f.key === 'movement').color === '10', J(w.features.slice(0, 3)));
   check('event_colors is a route', /case 'event_colors':\s+return jsonOut_\(webEventColors_\(\)\);/.test(WEB));
@@ -115,7 +115,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     });
     await page.waitForTimeout(350);
     const rows = await page.$$eval('#cf_evcolors .cf-evrow', ns => ns.map(n => [n.dataset.feature, n.querySelector('.cf-evsel').value, getComputedStyle(n.querySelector('.cf-swatch')).backgroundColor]));
-    check('one row per feature, each with its swatch', rows.length === 12 && rows[0][0] === 'movement' && rows[0][1] === '' && rows[0][2] === 'rgb(11, 128, 67)', J(rows.slice(0, 2)));
+    check('one row per feature, each with its swatch', rows.length === 13 && rows[0][0] === 'movement' && rows[0][1] === '' && rows[0][2] === 'rgb(11, 128, 67)', J(rows.slice(0, 2)));
     check('a chosen color and "the calendar’s own" show as chosen', rows.find(r => r[0] === 'tasks')[1] === '11' && rows.find(r => r[0] === 'tasks')[2] === 'rgb(213, 0, 0)' && rows.find(r => r[0] === 'chat')[1] === 'none');
     const opts = await page.$$eval('#cf_evcolors .cf-evrow[data-feature="appointments"] option', ns => ns.map(n => n.textContent));
     check('the choices: default (named), the 11 colors, the calendar’s own', opts.length === 13 && opts[0] === 'Default (Tomato)' && opts[12] === 'The calendar’s own color' && opts.includes('Basil'));
