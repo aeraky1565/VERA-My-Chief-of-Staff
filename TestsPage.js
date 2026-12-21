@@ -568,7 +568,7 @@ function trConnections_() {
   }, 'conn');
   // Paid services: their last real call, not a new one.
   var last = function(prefix) { try { var st = getApiHealthState_() || {}; var keys = Object.keys(st).filter(function(k) { return k.indexOf(prefix) === 0; }); return keys.map(function(k) { return st[k]; }); } catch (e) { return []; } };
-  [['ai', 'AI (Claude, Gemini)', ['anthropic', 'gemini'], 'ai'], ['weather', 'Weather', ['openweathermap', 'open-meteo'], 'conn'], ['flights', 'Flight status', ['aviationstack'], 'conn'], ['voting', 'Voting (Google elections)', ['google_civic'], 'conn']].forEach(function(p) {
+  [['ai', 'AI (Claude, Gemini)', ['anthropic', 'gemini'], 'ai'], ['weather', 'Weather', ['openweathermap', 'open-meteo'], 'conn'], ['flights', 'Flight status', ['airlabs', 'aviationstack'], 'conn'], ['voting', 'Voting (Google elections)', ['google_civic'], 'conn']].forEach(function(p) {
     var rows = []; p[2].forEach(function(px) { rows = rows.concat(last(px)); });
     out.push(trPaidConn_(p[0], p[1], rows, p[3]));
   });

@@ -51,9 +51,10 @@ var FEATURES_ = [
     steps: ['tripListSync_'] },
   { k: 'voting', n: 'Voting reminders', e: '🇺🇸', a: 'Daily life', kind: 'Background checks', d: 'Every election for your address: early voting opening and Election Day in the morning email, 8 AM Slack with ✓ Voted, and both on Joint Chaos. Needs GOOGLE_CIVIC_KEY in Script Properties.', t: ['Nightly step', 'Email', 'Slack', 'Calendar'], v: 'na',
     steps: ['vtNightly_'], notif: ['voting'], cfg: [{ c: 'voting_address', l: 'Voting address', type: 'text', def: '', u: 'blank = your home address' }] },
-  { k: 'flight_status', n: 'Flight status checks', e: '🛫', a: 'Travel', kind: 'Background checks', d: 'On travel days: delays, gate changes, cancellations.', t: ['Every 15 min', 'Slack'], v: 'na',
+  { k: 'flight_status', n: 'Flight status checks', e: '🛫', a: 'Travel', kind: 'Background checks', d: 'On travel days: delays, gate changes, cancellations. Airlabs first (AIRLABS_KEY), aviationstack as backup: the day before, about 3 hours out, every 30 minutes in the last 2 hours, and once after it lands.', t: ['Every 15 min', 'Slack'], v: 'na',
     jobs: ['checkFlightStatuses_'], risky: 'You won’t hear about delays or gate changes on a travel day.', cfg: [schedOpt_('flight_status_trigger_minutes', 'Runs', 'minutes', '15'), { c: 'flight_status_poll_minutes', l: 'Re-check a flight after', type: 'num', def: '15', u: 'minutes' },
-      { c: 'flight_status_monthly_budget', l: 'Lookups a month (your plan)', type: 'num', def: '100', u: 'lookups' }] },
+      { c: 'flight_status_airlabs_budget', l: 'Airlabs lookups a month', type: 'num', def: '1000', u: 'lookups' },
+      { c: 'flight_status_monthly_budget', l: 'aviationstack lookups a month (backup)', type: 'num', def: '100', u: 'lookups' }] },
   // Health
   { k: 'fitness', n: 'Fitness', e: '💪', a: 'Health', kind: 'Screens', d: 'The Fitness screen, weekly target and the slow-week flag.', t: ['Screen', 'Nightly step', 'Flag'], v: 'hidden',
     steps: ['checkFitnessConsistency_', 'checkFitnessTravelGap_'], screens: ['health/fitness'], notif: ['health_performance_insight'],
@@ -306,7 +307,7 @@ function webSetFeatureSetting_(body) {
 /** A feature's running count, when it has one: flight lookups used of the month's budget. */
 function featureUsage_(f, cfg) {
   if (f.k !== 'flight_status' || typeof asUsed_ !== 'function') return '';
-  try { return 'Lookups this month: ' + asUsed_() + ' of ' + asBudget_(cfg); } catch (e) { return ''; }
+  try { return 'Lookups this month: Airlabs ' + (typeof alUsed_ === 'function' ? alUsed_() + ' of ' + alBudget_(cfg) : '—') + ' · aviationstack ' + asUsed_() + ' of ' + asBudget_(cfg); } catch (e) { return ''; }
 }
 
 /** GET config_files (owner only): each linked file's name, and whether VERA can open it. */

@@ -1,28 +1,33 @@
 // ============================================================
-// VERA — Flight Status Monitor (Issue #66)
-// FlightStatus.js — Real-time flight polling via AviationStack
+// VERA — Flight Status Monitor (Issue #66, #286)
+// FlightStatus.js — Real-time flight polling: Airlabs first, aviationstack as backup
 // ============================================================
 //
 // HOW IT WORKS:
 //   1. A 15-minute Apps Script trigger calls checkFlightStatuses_()
 //   2. Phase 1: scans Itinerary sheet for flight rows with a flightNum
 //   3. Phase 2: scans Google Calendar for flight events (airline code + number in title)
-//   4. Only flights due are looked up: from 6h before departure until departure
+//   4. Only flights due are looked up: from 24h before departure until it lands
 //      (or, from the dashboard, flights departing today). See checkFlightStatuses_.
+//   Sources (#286): Airlabs first (Script Property AIRLABS_KEY, about 1,000 a month); aviationstack
+//   only when Airlabs has no key, is paused (month used), errors or has no data for the flight.
+//   Each keeps its own month count and budget (Config flight_status_airlabs_budget / _monthly_budget).
 //   5. Sheet flights: status stored in col J metadata JSON (flight_status key)
 //      Calendar flights: status stored in the hidden VERA State tab (FLIGHT_STATUS_CACHE)
 //   6. The dashboard reads status via ?action=flight_statuses&tripKey=...
 //      Both sheet and calendar statuses are merged and returned together.
 //
 // SETUP:
-//   Add Script Property: AVIATIONSTACK_KEY → your AviationStack access key
+//   Add Script Property: AIRLABS_KEY → your Airlabs API key (first choice)
+//   Add Script Property: AVIATIONSTACK_KEY → your AviationStack access key (backup)
 //   Free tier: 100 req/month (~5-6 flight legs/month)
 //   Paid tier: $9.99/mo for 10,000 req/month
 //
-// POLLING INTERVALS (applied via rate-limiting in metadata):
-//   Departure 1–6h away:                  every 60 minutes
-//   Departure < 1h away:                  every 15 minutes
-//   Departure > 6h away or already gone:  no lookup at all
+// POLLING (#286), from the last TRY, a new band always allowed once:
+//   24h–6h before departure:   once
+//   6h–2h:                     every 180 minutes (about one check 3 hours out)
+//   last 2h:                   every 30 minutes
+//   after departure:           every 180 minutes until it has landed (one check after arrival), 18h at most
 //   Config flight_status_poll_minutes, when longer, spaces them further.
 // ============================================================
 
@@ -73,6 +78,95 @@ function asCountCall_(budget) {
   }
   return n;
 }
+// ---- Airlabs (#286): the first choice ------------------------------------------
+var AL_USED_KEY_       = 'AIRLABS_USED';            // "yyyy-MM:count", like aviationstack's
+var AL_BACKOFF_KEY_    = 'AIRLABS_BACKOFF_UNTIL';   // paused until (ms): the month is used, or the key was refused
+var AL_BUDGET_DEFAULT_ = 1000;
+
+function getAirlabsKey_() { return PropertiesService.getScriptProperties().getProperty('AIRLABS_KEY') || ''; }
+/** Pure: Config flight_status_airlabs_budget, a whole number above 0, else 1,000. */
+function alBudget_(cfg) {
+  var n = parseInt(String((cfg || {})['flight_status_airlabs_budget'] || '').trim(), 10);
+  return n > 0 ? n : AL_BUDGET_DEFAULT_;
+}
+function alUsed_() { return asUsedFrom_(PropertiesService.getScriptProperties().getProperty(AL_USED_KEY_), asMonth_()); }
+function isAirlabsPaused_() { return Date.now() < parseInt(PropertiesService.getScriptProperties().getProperty(AL_BACKOFF_KEY_) || '0', 10); }
+/** Counts one Airlabs call; says so in the System Log at 80% and at the budget. → this month's count. */
+function alCountCall_(budget) {
+  var props = PropertiesService.getScriptProperties(), month = asMonth_();
+  var n = asUsedFrom_(props.getProperty(AL_USED_KEY_), month) + 1;
+  props.setProperty(AL_USED_KEY_, month + ':' + n);
+  var b = budget || AL_BUDGET_DEFAULT_;
+  if (n === b || n === Math.ceil(b * 0.8)) {
+    try { veraLog_('checkFlightStatuses', 'Travel', 'Warning', n === b ? 'This month\u2019s ' + b + ' Airlabs lookups are used. aviationstack takes over until the 1st.' : n + ' of this month\u2019s ' + b + ' Airlabs lookups are used.', 0); } catch (e) {}
+  }
+  return n;
+}
+/** Which services can be asked now: {airlabs, aviationstack}. */
+function flightSourcesReady_(cfg) {
+  return { airlabs: !!getAirlabsKey_() && !isAirlabsPaused_() && alUsed_() < alBudget_(cfg),
+           aviationstack: !isAviationStackRateLimited_() && asUsed_() < asBudget_(cfg) };
+}
+
+/**
+ * Pure: Airlabs' answer → the shared status shape (source 'airlabs'), {none: true} when it has
+ * nothing for that flight that day, or {problem: 'key'|'quota'|'other', text}.
+ */
+function alParse_(code, body, flightDate) {
+  var j = null; try { j = JSON.parse(String(body || '')); } catch (e) {}
+  var err = j && j.error, what = err ? String(err.code || '') + ' ' + String(err.message || '') : '';
+  if (err && /not[ _]?found|no[ _]data/i.test(what)) return { none: true };
+  if (code === 401 || code === 403 || (err && /key|auth/i.test(what))) return { problem: 'key', text: 'the Airlabs key was refused — check the AIRLABS_KEY Script Property' };
+  if (code === 429 || (err && /limit|quota|exceed/i.test(what))) return { problem: 'quota', text: 'this month’s Airlabs lookups are used' };
+  if (code !== 200 || err || !j) return { problem: 'other', text: 'HTTP ' + code + (what.trim() ? ': ' + what.trim() : '') };
+  var r = j.response;
+  if (!r || !r.flight_iata) return { none: true };
+  if (flightDate && r.dep_time && String(r.dep_time).slice(0, 10) !== flightDate) return { none: true };   // the next one, not this one
+  var hm = function(v) { var m = String(v || '').match(/(\d{2}:\d{2})/); return m ? m[1] : null; };
+  var st = String(r.status || 'scheduled').toLowerCase();
+  return { status: st === 'en-route' ? 'active' : st, dep_scheduled: hm(r.dep_time), dep_estimated: hm(r.dep_estimated), dep_actual: hm(r.dep_actual),
+    arr_scheduled: hm(r.arr_time), arr_estimated: hm(r.arr_estimated), arr_actual: hm(r.arr_actual),
+    delay_min: Number(r.dep_delayed || r.delayed || 0) || 0, gate: r.dep_gate || '', terminal: r.dep_terminal || '', source: 'airlabs' };
+}
+
+/** One Airlabs lookup. → the status (with lastChecked), or null (nothing, or a problem, recorded in API health). */
+function fetchAirlabsStatus_(flightIata, flightDate) {
+  var key = getAirlabsKey_();
+  if (!key) return null;
+  try {
+    try { alCountCall_(alBudget_(getConfigValues())); } catch (cntErr) {}
+    var resp = UrlFetchApp.fetch('https://airlabs.co/api/v9/flight?flight_iata=' + encodeURIComponent(String(flightIata).toUpperCase()) + '&api_key=' + encodeURIComponent(key), { muteHttpExceptions: true });
+    var code = resp.getResponseCode(), out = alParse_(code, resp.getContentText(), flightDate);
+    if (out.problem) {
+      if (out.problem === 'quota' || out.problem === 'key') {
+        var d = new Date(), until = out.problem === 'quota' ? new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() : Date.now() + 24 * 3600000;
+        PropertiesService.getScriptProperties().setProperty(AL_BACKOFF_KEY_, String(until));
+      }
+      recordApiHealth_('airlabs', false, out.text + ' — using aviationstack meanwhile', 0);
+      return null;
+    }
+    recordApiHealth_('airlabs', true, '', code);
+    if (out.none) { Logger.log('FlightStatus: Airlabs has nothing for ' + flightIata + ' on ' + flightDate); return null; }
+    out.lastChecked = Date.now();
+    return out;
+  } catch (err) {
+    recordApiHealth_('airlabs', false, 'couldn’t reach Airlabs for ' + flightIata + ' (network): ' + err.message, 0);
+    return null;
+  }
+}
+
+/**
+ * Live flight status: Airlabs first; aviationstack when Airlabs has no key, is paused, used its
+ * month, errors or has no data for that flight. → the status (with source) or null.
+ */
+function fetchFlightStatus_(flightIata, flightDate) {
+  var cfg = {}; try { cfg = getConfigValues() || {}; } catch (e) {}
+  var ready = flightSourcesReady_(cfg);
+  if (ready.airlabs) { var a = fetchAirlabsStatus_(flightIata, flightDate); if (a) return a; }
+  if (ready.aviationstack) { var b = fetchAviationstackStatus_(flightIata, flightDate); if (b) { b.source = 'aviationstack'; return b; } }
+  return null;
+}
+
 /** Pure: when a flight was last asked about: its last good answer or its last try, whichever is later. */
 function flightLastTry_(prevStatus, attemptAt) {
   return Math.max(Number((prevStatus && prevStatus.lastChecked) || 0), Number(attemptAt) || 0);
@@ -197,12 +291,12 @@ function setCalFlightStatusCache_(cache) {
 // ---- AviationStack API wrapper ----------------------------------------------
 
 /**
- * Fetches live flight status from AviationStack.
+ * Fetches live flight status from AviationStack (the backup since #286; fetchFlightStatus_ picks).
  * @param {string} flightIata  e.g. 'AA102'
  * @param {string} flightDate  e.g. '2026-03-15' (YYYY-MM-DD)
  * @returns {Object|null} normalized status object, or null on error
  */
-function fetchFlightStatus_(flightIata, flightDate) {
+function fetchAviationstackStatus_(flightIata, flightDate) {
   var key = getAviationStackKey_();
   if (!key) {
     Logger.log('FlightStatus: AVIATIONSTACK_KEY not set in Script Properties');
@@ -319,9 +413,22 @@ function fetchFlightStatus_(flightIata, flightDate) {
  * @returns {number} Required poll interval in minutes
  */
 function flightPollIntervalMin_(minutesUntilDep) {
-  if (minutesUntilDep > 360) return 180;  // 6–24h away → every 3h
-  if (minutesUntilDep > 60)  return 60;   // 1–6h away  → every 60min
-  return 15;                              // <1h away   → every 15min
+  if (minutesUntilDep > 360) return 1440;  // 24–6h away → once
+  if (minutesUntilDep > 120) return 180;   // 6–2h away  → every 3h
+  if (minutesUntilDep >= 0)  return 30;    // last 2h    → every 30 min
+  return 180;                              // in the air → every 3h until it lands
+}
+/** Pure: the band a flight is in: 0 = 24–6h, 1 = 6–2h, 2 = last 2h, 3 = after departure. */
+function flightPhase_(minutesUntilDep) { return minutesUntilDep > 360 ? 0 : minutesUntilDep > 120 ? 1 : minutesUntilDep >= 0 ? 2 : 3; }
+/**
+ * Pure: too soon to ask about a flight again? Within a band, its spacing (or the Config gap, when
+ * longer); moving into a later band allows one look straight away (once the gap has passed).
+ */
+function flightTooSoon_(minutesUntilDep, lastTryMs, depMs, nowMs, gapMin) {
+  if (!lastTryMs) return false;
+  var since = (nowMs - lastTryMs) / 60000, then = (depMs - lastTryMs) / 60000;
+  if (flightPhase_(then) < flightPhase_(minutesUntilDep)) return since < (gapMin || 0);
+  return since < flightCheckIntervalMin_(minutesUntilDep, gapMin);
 }
 
 /**
@@ -349,7 +456,8 @@ function flightStaleAfterMin_(minutesUntilDep, gapMin) {
  */
 function stampFlightFetchFailure_(statusObj) {
   if (!statusObj) return statusObj;
-  var health = getApiHealth_('aviationstack');
+  var health = getApiHealth_('airlabs');
+  if (!health || !health.lastError) health = getApiHealth_('aviationstack');
   statusObj.fetchFailedAt = Date.now();
   statusObj.fetchError    = health.lastError || 'refresh failed';
   return statusObj;
@@ -405,22 +513,17 @@ function checkFlightStatuses_(forceRefresh, targetTripKey) {
     try { veraLog_('checkFlightStatuses', 'Travel', 'Skipped', 'Flight status checks are off in Feature Flags', Date.now() - _fsStart); } catch (vlErr) {}
     return { polled: 0, skipped: 0, errors: 0, off: true };
   }
-  // Short-circuit if we received a 429 recently — don't waste requests. A refresh you
-  // ask for waits too: the plan's month is spent either way, so asking can't help.
-  if (isAviationStackRateLimited_()) {
+  // Neither service can be asked (#286): Airlabs has no key, is paused or used its month, AND
+  // aviationstack is backing off or used its month. A refresh you ask for waits too.
+  var ready = flightSourcesReady_(getConfigValues());
+  if (!ready.airlabs && !ready.aviationstack) {
     var until = parseInt(PropertiesService.getScriptProperties().getProperty(AS_BACKOFF_KEY_) || '0', 10);
-    Logger.log('FlightStatus: skipping — rate-limit backoff active until ' + new Date(until).toISOString());
+    var budget = asBudget_(getConfigValues()), used = asUsed_();
+    Logger.log('FlightStatus: skipping — no flight service available (aviationstack ' + used + ' of ' + budget + (until > Date.now() ? ', paused until ' + new Date(until).toISOString() : '') + ').');
     // Issue #138: a backoff window is precisely when every status silently goes
     // stale, so the staleness check matters more here than on the normal path.
     if (!forceRefresh) checkStaleFlightStatus_();
-    return { polled: 0, skipped: 0, errors: 0, paused: until };
-  }
-  // This month's lookups are used: nothing more until the 1st (said once, when it happened).
-  var budget = asBudget_(getConfigValues()), used = asUsed_();
-  if (used >= budget) {
-    Logger.log('FlightStatus: skipping — ' + used + ' of ' + budget + ' lookups used this month.');
-    if (!forceRefresh) checkStaleFlightStatus_();
-    return { polled: 0, skipped: 0, errors: 0, budget: budget, used: used };
+    return until > Date.now() ? { polled: 0, skipped: 0, errors: 0, paused: until } : { polled: 0, skipped: 0, errors: 0, budget: budget, used: used };
   }
   var recent = 0;   // flights a refresh you asked for skipped: tried in the last few minutes
 
@@ -461,7 +564,7 @@ function checkFlightStatuses_(forceRefresh, targetTripKey) {
       // Spaced from the last TRY, not the last good answer: an empty answer costs a lookup
       // too, and used to be asked again every 15 minutes all day.
       var lastTry = flightLastTry_(prev, meta.flight_attempt_at);
-      if (!forceRefresh && (now - lastTry) < flightCheckIntervalMin_(mins, gap) * 60000) { skipped++; return; }
+      if (!forceRefresh && flightTooSoon_(mins, lastTry, f.dep, now, gap)) { skipped++; return; }
       if (forceRefresh && (now - lastTry) < FLIGHT_FORCE_FLOOR_MIN_ * 60000) { skipped++; recent++; return; }
 
       Logger.log('FlightStatus: checking ' + f.num + ' on ' + f.date + ' (row ' + (i + 1) + ')');
@@ -498,7 +601,7 @@ function checkFlightStatuses_(forceRefresh, targetTripKey) {
       var mins  = (f.dep - now) / 60000;
       if (!forceRefresh && (prev.status === 'landed' || prev.status === 'cancelled')) { skipped++; return; }
       var lastTry = flightLastTry_(prev, entry.attemptAt);
-      if (!forceRefresh && (now - lastTry) < flightCheckIntervalMin_(mins, gap) * 60000) { skipped++; return; }
+      if (!forceRefresh && flightTooSoon_(mins, lastTry, f.dep, now, gap)) { skipped++; return; }
       if (forceRefresh && (now - lastTry) < FLIGHT_FORCE_FLOOR_MIN_ * 60000) { skipped++; recent++; return; }
 
       Logger.log('FlightStatus: checking calendar flight ' + f.num + ' on ' + f.date + ' (' + f.calId + ')');
@@ -549,7 +652,8 @@ function checkFlightStatuses_(forceRefresh, targetTripKey) {
 
 // ---- Which flights exist, and which are due ---------------------------------
 
-var FLIGHT_WINDOW_MIN_      = 360;              // checks start 6 hours before departure
+var FLIGHT_WINDOW_MIN_      = 1440;             // checks start 24 hours before departure (#286)
+var FLIGHT_AFTER_MIN_       = 1080;             // …and go on until it has landed, 18 hours at most
 var FLIGHT_DAYS_PROP_       = 'FLIGHT_DAYS';
 var FLIGHT_DAYS_MAX_AGE_MS_ = 6 * 60 * 60000;   // the list is rebuilt at most this often
 var FLIGHT_DAYS_AHEAD_      = 14;
@@ -561,7 +665,7 @@ var FLIGHT_DAYS_AHEAD_      = 14;
  */
 function flightDueForCheck_(minutesUntilDep, forced, depDate, today) {
   if (forced) return depDate === today;
-  return minutesUntilDep >= 0 && minutesUntilDep <= FLIGHT_WINDOW_MIN_;
+  return minutesUntilDep >= -FLIGHT_AFTER_MIN_ && minutesUntilDep <= FLIGHT_WINDOW_MIN_;
 }
 
 /** The spacing between checks of one flight: the built-in cadence, or the Config gap if longer. */
@@ -827,10 +931,14 @@ function debugFlightStatusScan() {
   Logger.log('=== VERA Flight Status Debug ===');
   Logger.log('Time: ' + Utilities.formatDate(new Date(now), tz, 'yyyy-MM-dd HH:mm:ss z'));
 
-  // 1. AviationStack key
+  // 1. The keys: Airlabs first, aviationstack as backup (#286)
+  var alKey = getAirlabsKey_();
+  Logger.log('');
+  Logger.log('--- Airlabs Key (first choice) ---');
+  Logger.log(alKey ? 'SET: ' + alKey.substring(0, 4) + '... · ' + alUsed_() + ' of ' + alBudget_(getConfigValues()) + ' this month' + (isAirlabsPaused_() ? ' · PAUSED' : '') : 'MISSING — add AIRLABS_KEY to Script Properties');
   var key = getAviationStackKey_();
   Logger.log('');
-  Logger.log('--- AviationStack Key ---');
+  Logger.log('--- AviationStack Key (backup) ---');
   Logger.log(key ? 'SET: ' + key.substring(0, 4) + '...' : 'MISSING — add AVIATIONSTACK_KEY to Script Properties');
 
   // 2. FLIGHT_STATUS_CACHE

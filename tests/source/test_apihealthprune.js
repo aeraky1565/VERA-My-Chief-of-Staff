@@ -178,7 +178,7 @@ console.log('\nThe boundary, and the odd cases');
 // ============================================================================
 console.log('\naviationstack: an empty 200 is not an outage');
 {
-  const fn = extractFn(SRC.Flight, 'fetchFlightStatus_');
+  const fn = extractFn(SRC.Flight, 'fetchAviationstackStatus_');
 
   // Drive the REAL function against a stubbed UrlFetchApp.
   function fetchWith(code, body, opts) {
@@ -202,7 +202,7 @@ console.log('\naviationstack: an empty 200 is not an outage');
     vm.createContext(ctx);
     vm.runInContext(extractFn(SRC.Flight, 'classifyAviationStackError_') + '\n' + fn, ctx);
     let out = null;
-    try { out = ctx.fetchFlightStatus_('AA102', '2026-12-20'); } catch (e) { out = 'THREW'; }
+    try { out = ctx.fetchAviationstackStatus_('AA102', '2026-12-20'); } catch (e) { out = 'THREW'; }
     return { out, recorded };
   }
 

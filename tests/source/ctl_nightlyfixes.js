@@ -52,11 +52,11 @@ const CONTROLS = [
   ['a value below 15 is honoured', FIX, b => ({
     'FlightStatus.js': swap(b['FlightStatus.js'], 'return isFinite(n) && n >= FLIGHT_POLL_MIN_MINUTES_ ? n', 'return isFinite(n) && n > 0 ? n'),
   })],
-  ['checks start 12 hours out, not 6', FIX, b => ({
-    'FlightStatus.js': swap(b['FlightStatus.js'], 'var FLIGHT_WINDOW_MIN_      = 360;', 'var FLIGHT_WINDOW_MIN_      = 720;'),
+  ['checks start 36 hours out, not 24', FIX, b => ({
+    'FlightStatus.js': swap(b['FlightStatus.js'], 'var FLIGHT_WINDOW_MIN_      = 1440;', 'var FLIGHT_WINDOW_MIN_      = 2160;'),
   })],
-  ['checks carry on after departure', FIX, b => ({
-    'FlightStatus.js': swap(b['FlightStatus.js'], 'return minutesUntilDep >= 0 && minutesUntilDep <= FLIGHT_WINDOW_MIN_;', 'return minutesUntilDep <= FLIGHT_WINDOW_MIN_;'),
+  ['checks carry on for days after departure', FIX, b => ({
+    'FlightStatus.js': swap(b['FlightStatus.js'], 'return minutesUntilDep >= -FLIGHT_AFTER_MIN_ && minutesUntilDep <= FLIGHT_WINDOW_MIN_;', 'return minutesUntilDep <= FLIGHT_WINDOW_MIN_;'),
   })],
   ['↺ looks up flights on any day again', FIX, b => ({
     'FlightStatus.js': swap(b['FlightStatus.js'], 'if (forced) return depDate === today;', 'if (forced) return true;'),

@@ -170,23 +170,23 @@ console.log('\nthe flight poll: only flights near departure are looked up');
     getId: () => e.id, getTitle: () => e.title, getLocation: () => e.location,
     getStartTime: () => new C.Date(e.start), isAllDayEvent: () => e.allDay })) }] };
   vm.createContext(C); loadSettings_(C);
-  const SRC = ['asMonth_', 'asUsedFrom_', 'asBudget_', 'asUsed_', 'flightLastTry_',
-               'flightPollGapMin_', 'flightPollIntervalMin_', 'flightStaleAfterMin_', 'flightDueForCheck_', 'flightCheckIntervalMin_',
+  const SRC = ['asMonth_', 'asUsedFrom_', 'asBudget_', 'asUsed_', 'flightLastTry_', 'getAirlabsKey_', 'alBudget_', 'alUsed_', 'isAirlabsPaused_', 'flightSourcesReady_',
+               'flightPollGapMin_', 'flightPollIntervalMin_', 'flightPhase_', 'flightTooSoon_', 'flightStaleAfterMin_', 'flightDueForCheck_', 'flightCheckIntervalMin_',
                'buildFlightDays_', 'refreshFlightDays_', 'getCalFlightStatusCache_', 'setCalFlightStatusCache_', 'checkFlightStatuses_']
     .map(n => extractFn(FLIGHT, n)).join('\n');
-  const consts = FLIGHT.match(/^var (FLIGHT_|AS_|CAL_)[A-Z_]*\s*=.*$/gm).join('\n');
+  const consts = FLIGHT.match(/^var (FLIGHT_|AS_|AL_|CAL_)[A-Z_]*\s*=.*$/gm).join('\n');
   vm.runInContext(consts + '\n' + extractFn(WEBAPP, 'flightKeyFor_') + '\n' + extractFn(WEBAPP, 'itinKeywordHit_') + '\n' + extractFn(WEBAPP, 'isItineraryCalendarRelevant_') + '\n' + SRC, C);
   const run = (when, force, key) => { C.clock = T(when); C.calls = []; C.force = force; C.key = key;
     vm.runInContext('checkFlightStatuses_(force, key)', C); return C.calls.slice(); };
 
   // The pure pieces.
   const due = (mins, forced, date, today) => { C.a = [mins, forced, date, today]; return vm.runInContext('flightDueForCheck_.apply(null, a)', C); };
-  check('due from 6 hours before departure, not a minute earlier', due(360, false) && !due(361, false));
-  check('…and not after departure', due(0, false) && !due(-1, false));
+  check('due from 24 hours before departure, not a minute earlier (#286)', due(1440, false) && !due(1441, false));
+  check('…and after departure until it lands, 18 hours at most', due(-1080, false) && !due(-1081, false));
   check('a forced check is due only for a flight that departs today',
         due(2000, true, '2026-10-28', '2026-10-28') && !due(100, true, '2026-10-29', '2026-10-28'));
   C.a = [30, 60]; check('the gap stretches each flight’s own cadence', vm.runInContext('flightCheckIntervalMin_.apply(null, a)', C) === 60);
-  C.a = [30, 0];  check('…and never shortens it', vm.runInContext('flightCheckIntervalMin_.apply(null, a)', C) === 15);
+  C.a = [30, 0];  check('…and never shortens it (the last 2 hours: every 30 minutes)', vm.runInContext('flightCheckIntervalMin_.apply(null, a)', C) === 30);
   C.a = [30, 60]; check('staleness follows the gap', vm.runInContext('flightStaleAfterMin_.apply(null, a)', C) === 120);
 
   C.rows = rows; C.events = events; C.now0 = T('2026-10-27T12:00:00');
@@ -203,15 +203,20 @@ console.log('\nthe flight poll: only flights near departure are looked up');
         list[0].tripKey === '2026-10-21|Chicago' && list[0].calId === 'CAL-abc123googlecom', JSON.stringify(list[0]));
 
   // The poller.
-  check('a travel day with no flight inside 6 hours: no lookup', run('2026-10-27T12:00:00', false).length === 0);
+  check('a travel day with no flight inside 24 hours: no lookup', run('2026-10-27T07:00:00', false).length === 0);
   check('the trigger on a day with nothing listed logs nothing', C.logged.length === 0);
-  check('6 hours before the calendar flight: it is looked up', JSON.stringify(run('2026-10-28T01:30:00', false)) === '["UA1369@2026-10-28"]', JSON.stringify(C.calls));
+  check('the day before the calendar flight: looked up once', JSON.stringify(run('2026-10-27T12:00:00', false)) === '["UA1369@2026-10-28"]', JSON.stringify(C.calls));
   check('…and its status is cached under the dashboard’s id and trip',
         (JSON.parse(C.props.FLIGHT_STATUS_CACHE || '{}')['CAL-abc123googlecom'] || {}).tripKey === '2026-10-21|Chicago');
-  check('20 minutes later, inside the 60-minute gap: no lookup', run('2026-10-28T01:50:00', false).length === 0);
-  check('past the gap: looked up again', run('2026-10-28T02:31:00', false).length === 1);
-  check('after departure: no lookup', run('2026-10-28T07:31:00', false).length === 0);
-  check('the sheet flight is looked up in its own window', JSON.stringify(run('2026-10-28T12:30:00', false)) === '["XY700@2026-10-28"]', JSON.stringify(C.calls));
+  check('…only once that day; the sheet flight gets its own day-before look', JSON.stringify(run('2026-10-27T20:00:00', false)) === '["XY700@2026-10-28"]', JSON.stringify(C.calls));
+  // (the sheet's own tries aren't kept in this stub, so these count the calendar flight)
+  const ua = when => run(when, false).filter(x => x.indexOf('UA1369') === 0).length;
+  check('6 hours before: a new band, looked up', ua('2026-10-28T01:30:00') === 1, JSON.stringify(C.calls));
+  check('20 minutes later, inside the 3-hour spacing: no lookup', ua('2026-10-28T01:50:00') === 0);
+  check('3 hours on: looked up again', ua('2026-10-28T04:31:00') === 1);
+  check('in the last 2 hours: every 30 minutes (here the 60-minute gap is longer, so hourly)', ua('2026-10-28T05:31:00') === 1 && ua('2026-10-28T05:50:00') === 0 && ua('2026-10-28T06:32:00') === 1);
+  check('after departure: once more (until it lands)', ua('2026-10-28T07:33:00') === 1 && ua('2026-10-28T08:00:00') === 0);
+  check('the sheet flight is looked up in its own window', run('2026-10-28T12:30:00', false).indexOf('XY700@2026-10-28') !== -1, JSON.stringify(C.calls));
   C.props = {};
   check('↺ the day before the flights: no lookup', run('2026-10-27T20:00:00', true, '2026-10-21|Chicago').length === 0);
   check('↺ on the day: both of the trip’s flights, gap or not', run('2026-10-28T00:30:00', true, '2026-10-21|Chicago').length === 2, JSON.stringify(C.calls));
@@ -228,9 +233,9 @@ console.log('\nthe flight poll: only flights near departure are looked up');
   vm.runInContext(extractFn(APP, 'flightLiveFromText') + extractFn(APP, 'flightInWindowNow'), D);
   const live = (when, it) => { D.clock = new Date(when).getTime(); D.it = it; return vm.runInContext('flightLiveFromText(it)', D); };
   const fl = { type: 'flight', date: '2026-10-28', startTime: '07:30' };
-  check('the day before: "Live status from Oct 28, 1:30 AM"', live('2026-10-27T12:00:00', fl) === 'Live status from Oct 28, 1:30 AM', live('2026-10-27T12:00:00', fl));
-  check('the same day: just the time', live('2026-10-28T01:00:00', fl) === 'Live status from 1:30 AM', live('2026-10-28T01:00:00', fl));
-  check('inside the window: no note (a status is on its way)', live('2026-10-28T02:00:00', fl) === '');
+  check('two days before: "Live status from Oct 27, 7:30 AM" (24 hours ahead, #286)', live('2026-10-26T12:00:00', fl) === 'Live status from Oct 27, 7:30 AM', live('2026-10-26T12:00:00', fl));
+  check('the same day: just the time', live('2026-10-27T01:00:00', fl) === 'Live status from 7:30 AM', live('2026-10-27T01:00:00', fl));
+  check('inside the window: no note (a status is on its way)', live('2026-10-27T12:00:00', fl) === '');
   const inWin = (when, items) => { D.clock = new Date(when).getTime(); D.items = items; return vm.runInContext('flightInWindowNow(items)', D); };
   check('the card seeds the cache only inside a flight’s window',
         !inWin('2026-10-27T12:00:00', [fl]) && inWin('2026-10-28T02:00:00', [fl]) && !inWin('2026-10-28T08:00:00', [fl]) && !inWin('2026-10-28T02:00:00', [{ type: 'hotel', date: '2026-10-28', startTime: '07:30' }]));
@@ -279,8 +284,8 @@ console.log('\naviationstack errors say what they were');
   check('anything else carries the service’s own message', cls(500, JSON.stringify({ error: { message: 'Internal error' } })).text === 'HTTP 500: Internal error');
   check('a good 200 is not an error', cls(200, JSON.stringify({ data: [] })) === null);
 
-  // The real fetchFlightStatus_, against stubbed responses.
-  const fn = extractFn(FLIGHT, 'fetchFlightStatus_');
+  // The real aviationstack fetch (fetchAviationstackStatus_), against stubbed responses.
+  const fn = extractFn(FLIGHT, 'fetchAviationstackStatus_');
   function fetchWith(code, body, throwOn) {
     const recorded = [], backoffs = [];
     const ctx = { String, Number, Object, Array, Math, JSON, Date, Error, encodeURIComponent, Logger: { log() {} },
@@ -290,7 +295,7 @@ console.log('\naviationstack errors say what they were');
       Utilities: { formatDate: (d, tz, f) => f === 'MMM d' ? 'Nov 21' : '2:00 PM' }, Session: { getScriptTimeZone: () => 'America/New_York' } };
     vm.createContext(ctx); loadSettings_(ctx);
     vm.runInContext(extractFn(FLIGHT, 'classifyAviationStackError_') + '\n' + fn, ctx);
-    const out = ctx.fetchFlightStatus_('UA590', '2026-10-21');
+    const out = ctx.fetchAviationstackStatus_('UA590', '2026-10-21');
     return { out, r: recorded[0] || {}, backoffs };
   }
   const q = fetchWith(429, quotaBody);
