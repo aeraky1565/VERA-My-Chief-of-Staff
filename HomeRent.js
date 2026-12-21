@@ -8,8 +8,10 @@
 //   - a home you rent (How says rent, not own)  → "✦ 🏠 Rent due · <home>"  (color: rent_due)
 //   - a home you rent out (Kind: rental)          → "✦ 🏠 Rent in · <home>"   (color: rent_in)
 // Due day: the Bill Schedule "Rent" line's Due Day for rent you pay, else the lease start's day.
-// The description carries the amount (the Bills list reads it from there), the account, autopay
-// and the lease. A renewal (a new end date, amount or due day, or a new lease linked) rebuilds the
+// The description: Amount (the lease's Monthly Cost; the Bills list reads it), Paid to (the
+// home's Landlord in People, else the lease's counterparty) or, for rent in, Paid by (the home's
+// Tenant, else the counterparty), Paid through (the lease's own Paid Through: TurboRent, Zelle,
+// Check…, a column on Contracts made on first use), the account and autopay, and the lease. A renewal (a new end date, amount or due day, or a new lease linked) rebuilds the
 // series from the lease start, so past months stay. A lease that ends keeps its series (it stops by
 // itself); one that's unlinked, deleted, or no longer rented has its series removed.
 // What VERA made is kept in VERA State (HOME_RENT_SERIES: lease id → series id + what it was made
@@ -18,6 +20,7 @@
 // ============================================================
 
 var HR_STORE_KEY_ = 'HOME_RENT_SERIES';
+var HR_PAID_COL_ = 'Paid Through';
 var HR_MONTHS_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function hrText_(v) { return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); }
@@ -46,10 +49,11 @@ function hrFirst_(from, day) {
 
 /**
  * Pure: what a home's lease should put on the calendar.
- * rentLine: the Bill Schedule Rent line {day, account, autopay} or null. → {want, why?, dir, feature,
+ * rentLine: the Bill Schedule Rent line {day, account, autopay} or null. party: who rent is paid to
+ * (rent due) or by (rent in), from the home's People; the lease's counterparty when blank. → {want, why?, dir, feature,
  * title, description, day, first, until, cost, sig}
  */
-function hrPlan_(home, lease, rentLine, today) {
+function hrPlan_(home, lease, rentLine, today, party) {
   var dir = hrDir_(home);
   if (!dir) return { want: false, why: 'this home isn’t rented, in or out' };
   if (!lease) return { want: false, why: 'no lease is linked to this home' };
@@ -64,13 +68,16 @@ function hrPlan_(home, lease, rentLine, today) {
   if (first > lease.end) return { want: false, why: 'no rent day falls inside the lease' };
   var name = hrText_(home.nickname) && hrText_(home.name).length > 24 ? hrText_(home.nickname) : (hrText_(home.name) || 'Home');
   var title = (dir === 'out' ? '🏠 Rent due · ' : '🏠 Rent in · ') + name;
-  var money = [hrUsd_(cost)];
-  if (line && hrText_(line.account)) money.push(hrText_(line.account));
-  if (line && line.autopay) money.push('autopay');
-  var desc = [money.join(' · '),
-    (dir === 'in' && hrText_(lease.counterparty) ? 'Tenant: ' + hrText_(lease.counterparty) + '\n' : '') +
-      'Lease: ' + (hrText_(lease.name) || 'lease') + ' (' + hrNice_(lease.start) + ' – ' + hrNice_(lease.end) + ')',
-    'From Household › Homes. Change the lease in Contracts and this follows.'].join('\n');
+  var who = hrText_(party) || hrText_(lease.counterparty), via = hrText_(lease.paidThrough);
+  var from = [];
+  if (line && hrText_(line.account)) from.push(hrText_(line.account));
+  if (line && line.autopay) from.push('autopay');
+  var desc = ['Amount: ' + hrUsd_(cost)]
+    .concat(who ? [(dir === 'out' ? 'Paid to: ' : 'Paid by: ') + who] : [])
+    .concat(via ? ['Paid through: ' + via] : [])
+    .concat(from.length ? ['From: ' + from.join(' · ')] : [])
+    .concat(['Lease: ' + (hrText_(lease.name) || 'lease') + ' (' + hrNice_(lease.start) + ' – ' + hrNice_(lease.end) + ')',
+      'From Household › Homes. Change the lease in Contracts and this follows.']).join('\n');
   return { want: true, dir: dir, feature: dir === 'out' ? 'rent_due' : 'rent_in', title: title, description: desc,
     day: day, first: first, until: lease.end, cost: cost, ended: lease.end < today,
     sig: [dir, day, first, lease.end, cost, title, desc].join('|') };
@@ -120,6 +127,44 @@ function hrBillsCal_() {
 
 function hrStore_() { try { return JSON.parse(veraStoreGet_(HR_STORE_KEY_) || '{}') || {}; } catch (e) { return {}; } }
 
+/**
+ * Who rent goes to or comes from, per home, from People › People cards linked to it (Homes ›
+ * People): { home: { out: landlord, in: tenant } }. Never throws.
+ */
+function hrParties_(homes) {
+  var out = {};
+  try {
+    if (!(homes || []).some(function(h) { return hrDir_(h); })) return out;
+    var links = hmPeopleLinks_(), book = hmPeopleBook_();
+    links.forEach(function(l) {
+      var p = book[l.personId], o = out[l.home] = out[l.home] || {};
+      if (!p || !hrText_(p.name)) return;
+      if (/landlord|owner|property manager/i.test(l.role) && !o.out) o.out = hrText_(p.name);
+      if (/tenant|renter|lessee/i.test(l.role) && !o['in']) o['in'] = hrText_(p.name);
+    });
+  } catch (e) { Logger.log('hrParties_: ' + e.message); }
+  return out;
+}
+
+/** The Contracts tab's Paid Through column (1-based), made when `make` and missing; 0 when there's none. */
+function hrPaidCol_(sheet, make) {
+  if (!sheet) return 0;
+  var w = Math.max(sheet.getLastColumn(), CONTRACT_HEADERS.length), head = sheet.getRange(1, 1, 1, w).getValues()[0];
+  for (var i = 0; i < head.length; i++) if (hrText_(head[i]) === HR_PAID_COL_) return i + 1;
+  if (!make) return 0;
+  sheet.getRange(1, w + 1).setValue(HR_PAID_COL_);
+  return w + 1;
+}
+
+/** Pure: a Paid Through choice as saved ('Not set' and blank clear it; anything else kept as typed). */
+function hrPaidValue_(v) { var t = hrText_(v); return /^(not set|none|-|—)$/i.test(t) ? '' : t.slice(0, 40); }
+
+/** Saves a contract's Paid Through on its row (the column is made on first use). */
+function hrSetPaid_(sheet, row, value) {
+  var v = hrPaidValue_(value), col = hrPaidCol_(sheet, !!v);
+  if (col) sheet.getRange(row, col).setValue(v);
+}
+
 /** Removes a series VERA made (never anything else). */
 function hrDropSeries_(cal, id) {
   if (!id) return;
@@ -148,10 +193,10 @@ function hrSync_() {
     var homes = hmHomes_(), contracts = hmContracts_(), today = hmToday_(), line = hrRentLine_();
     var store = hrStore_(), before = JSON.stringify(store), results = [], seen = {}, exists = {};
     contracts.forEach(function(c) { exists[c.id] = true; });
-    var plans = [];
+    var plans = [], party = hrParties_(homes);
     homes.forEach(function(h) {
       var lease = hmLease_(h.id, contracts);
-      var plan = hrPlan_(h, lease, line, today);
+      var plan = hrPlan_(h, lease, line, today, party[h.id] && party[h.id][hrDir_(h)]);
       if (lease) seen[lease.id] = true;
       plans.push({ home: h, lease: lease, plan: plan });
     });

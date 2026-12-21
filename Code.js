@@ -3553,7 +3553,8 @@ function getContracts_() {
 
   var tz    = Session.getScriptTimeZone();
   var today = new Date(); today.setHours(0, 0, 0, 0);
-  var data  = sheet.getRange(2, 1, sheet.getLastRow() - 1, CONTRACT_HEADERS.length).getValues();
+  var paidCol = typeof hrPaidCol_ === 'function' ? hrPaidCol_(sheet, false) : 0;   // HomeRent.js: rent's Paid Through
+  var data  = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.max(CONTRACT_HEADERS.length, paidCol)).getValues();
   var ctCfg = {}; try { ctCfg = getConfigValues() || {}; } catch (e) {}
 
   return data.map(function(row, i) {
@@ -3591,6 +3592,7 @@ function getContracts_() {
       status:       String(row[9]).trim() || 'Active',
       docLink:      String(row[10]).trim(),
       notes:        String(row[11]).trim(),
+      paidThrough:  paidCol ? String(row[paidCol - 1] || '').trim() : '',
       daysUntil:    daysUntil,
       alertStatus:  alertStatus
     };

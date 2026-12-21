@@ -53,6 +53,7 @@ function ctx(o) {
     veraStoreGet_: k => (k in store ? store[k] : null),
     veraStoreSet_: (k, v) => { store[k] = String(v); return true; },
     hmHomes_: () => homes(), hmContracts_: () => contracts(), hmToday_: () => o.today || '2026-12-22',
+    hmPeopleLinks_: () => o.links || [], hmPeopleBook_: () => o.book || {},
   };
   c.__store = store; c.__logs = logs;
   vm.createContext(c);
@@ -65,7 +66,7 @@ function ctx(o) {
 }
 
 const MAIN = { id: 'HM-1', name: 'Our Home', nickname: 'Maple flat', kind: 'main', how: 'Renting' };
-const LEASE = { id: 'con_1', name: 'Maple Flat Lease', category: 'Housing', counterparty: 'Pat Landlord', start: '2026-04-01', end: '2027-03-31', cost: 3500, status: 'Active', home: 'HM-1' };
+const LEASE = { id: 'con_1', name: 'Maple Flat Lease', category: 'Housing', counterparty: 'Pat Landlord', start: '2026-04-01', end: '2027-03-31', cost: 3500, status: 'Active', home: 'HM-1', paidThrough: 'TurboRent' };
 const RENTAL = { id: 'HM-2', name: 'Elm St duplex', kind: 'rental', how: 'Own, rented out' };
 const TENANT = { id: 'con_2', name: 'Elm St tenant lease', category: 'Housing', counterparty: 'J. Tenant', start: '2026-09-15', end: '2027-08-31', cost: '1,850', status: 'Active', home: 'HM-2' };
 const RENT_LINE = [['Tracker Line', 'Due Day', 'Account Override', 'Autopay'], ['Rent', 1, 'Joint Checking', true]];
@@ -77,11 +78,16 @@ console.log('\nthe plan');
     c.hrDir_(MAIN) === 'out' && c.hrDir_(RENTAL) === 'in' && c.hrDir_({ kind: 'main', how: 'Own' }) === '' && c.hrDir_({ kind: 'past', how: 'Renting' }) === '' && c.hrDir_({ kind: 'second', how: 'Leased' }) === 'out');
   const p = c.hrPlan_(MAIN, LEASE, { day: 1, account: 'Joint Checking', autopay: true }, '2026-12-22');
   check('rent due: the Rent line\'s day, from the lease start to its end', p.want && p.dir === 'out' && p.feature === 'rent_due' && p.day === 1 && p.first === '2026-04-01' && p.until === '2027-03-31', J(p));
-  check('…titled by the home, the amount, account and autopay in the description',
-    p.title === '🏠 Rent due · Our Home' && /^\$3,500 · Joint Checking · autopay\n/.test(p.description) && /Lease: Maple Flat Lease \(Apr 1, 2026 – Mar 31, 2027\)/.test(p.description), J(p.description));
+  check('…titled by the home; Amount, Paid to, Paid through, From and the lease in the description',
+    p.title === '🏠 Rent due · Our Home' && p.description.split('\n').slice(0, 5).join('|') === 'Amount: $3,500|Paid to: Pat Landlord|Paid through: TurboRent|From: Joint Checking · autopay|Lease: Maple Flat Lease (Apr 1, 2026 – Mar 31, 2027)', J(p.description));
+  check('Paid to: the home\'s Landlord in People wins over the lease\'s counterparty', /\nPaid to: Sam Owner\n/.test(c.hrPlan_(MAIN, LEASE, null, '2026-12-22', 'Sam Owner').description));
+  const bare = c.hrPlan_(MAIN, Object.assign({}, LEASE, { counterparty: '', paidThrough: '' }), null, '2026-12-22').description;
+  check('no one and no way set: those lines are left out, not blank', !/Paid to|Paid through|From:/.test(bare) && /^Amount: \$3,500\nLease: /.test(bare), J(bare));
+  check('a new Paid through changes what it\'s made from', p.sig !== c.hrPlan_(MAIN, Object.assign({}, LEASE, { paidThrough: 'Zelle' }), { day: 1, account: 'Joint Checking', autopay: true }, '2026-12-22').sig);
+  check('Paid through as saved: Not set clears it, a way is kept', c.hrPaidValue_('Not set') === '' && c.hrPaidValue_(' Zelle ') === 'Zelle' && c.hrPaidValue_('') === '');
   const q = c.hrPlan_(RENTAL, TENANT, { day: 1, account: 'Joint Checking', autopay: true }, '2026-12-22');
   check('rent in: the lease start\'s day (not your Rent line), the tenant named', q.want && q.dir === 'in' && q.feature === 'rent_in' && q.day === 15 && q.first === '2026-09-15' && q.title === '🏠 Rent in · Elm St duplex'
-    && /^\$1,850\n/.test(q.description) && /Tenant: J\. Tenant/.test(q.description), J(q));
+    && /^Amount: \$1,850\nPaid by: J\. Tenant\nLease: /.test(q.description), J(q.description));
   check('no Rent line: the lease start\'s day', c.hrPlan_(MAIN, Object.assign({}, LEASE, { start: '2026-04-05' }), null, '2026-12-22').day === 5);
   check('a day past the 28th is moved to the 28th (every month has one)', c.hrPlan_(MAIN, Object.assign({}, LEASE, { start: '2026-04-30' }), null, '2026-12-22').day === 28);
   check('the first rent day is the next one on or after the start', c.hrPlan_(MAIN, Object.assign({}, LEASE, { start: '2026-04-10' }), { day: 1 }, '2026-12-22').first === '2026-05-01');
@@ -99,13 +105,16 @@ console.log('\nthe sync');
 {
   const bills = fakeCal('Bills');
   let homes = [MAIN, RENTAL], contracts = [LEASE, TENANT];
-  const c = ctx({ homes: () => homes, contracts: () => contracts, cals: [bills], billSchedule: RENT_LINE });
+  const c = ctx({ homes: () => homes, contracts: () => contracts, cals: [bills], billSchedule: RENT_LINE,
+    links: [{ home: 'HM-1', personId: 'P1', role: 'Landlord' }, { home: 'HM-2', personId: 'P2', role: 'Tenant' }, { home: 'HM-1', personId: 'P3', role: 'Caretaker' }],
+    book: { P1: { name: 'Sam Owner' }, P2: { name: 'Robin Renter' }, P3: { name: 'Lee Helper' } } });
   let r = c.hrSync_();
   check('first run: one series per lease, on Bills', r.ok && bills.made.length === 2 && r.results.every(x => x.did === 'added'), J(r));
   const due = bills.made[0], inn = bills.made[1];
   check('rent due: all day, monthly on the 1st until the lease end, VERA\'s mark and color', due.title === '✦ 🏠 Rent due · Our Home' && due.rec.kind === 'monthly' && J(due.rec.days) === '[1]'
     && due.rec.untilDate.toISOString().slice(0, 10) === '2027-03-31' && due.color === '6' && /Added by VERA\.$/.test(due.opts.description) && new Date(due.day).getDate() === 1, J({ t: due.title, c: due.color }));
   check('rent in: its own color, on the lease start\'s day', inn.title === '✦ 🏠 Rent in · Elm St duplex' && inn.color === '10' && J(inn.rec.days) === '[15]');
+  check('the names come from the home\'s People: Paid to the Landlord, Paid by the Tenant', /\nPaid to: Sam Owner\n/.test(due.opts.description) && /\nPaid by: Robin Renter\n/.test(inn.opts.description) && !/Lee Helper/.test(due.opts.description), due.opts.description);
   r = c.hrSync_();
   check('second run: nothing new', bills.made.length === 2 && r.results.every(x => x.did === 'kept'), J(r.results));
   check('the homes route sees both', J(c.hrByHome_()['HM-1']) === J({ dir: 'out', day: 1, until: '2027-03-31', cost: 3500, calendar: 'Bills' }) && c.hrByHome_()['HM-2'].dir === 'in');
@@ -153,7 +162,8 @@ console.log('\nwiring');
   check('nightly, from the homes check', /function hmCheckHomes_\(\) \{\n\s*try \{ if \(typeof hrSync_ === 'function'\) hrSync_\(\);/.test(HM));
   check('linking a lease to a home says what happened to its rent days', /res\.rent = hrSyncFor_\(id\)/.test(HM));
   check('adding, editing, renewing or cancelling a contract does too', (WA.match(/rent: typeof hrSyncFor_ === 'function' \? hrSyncFor_\(id\) : ''/g) || []).length === 3);
-  check('the lease cost is read', /notice: hmText_\(r\[7\]\), cost: r\[8\],/.test(HM));
+  check('the lease cost and Paid Through are read', /notice: hmText_\(r\[7\]\), cost: r\[8\],/.test(HM) && /paidThrough: paid \? hmText_\(r\[paid - 1\]\) : ''/.test(HM));
+  check('adding or editing a contract saves Paid Through', (WA.match(/if \(p\.paidThrough !== undefined && typeof hrSetPaid_ === 'function'\) hrSetPaid_\(sheet, /g) || []).length === 2);
   check('the Bills list leaves out Rent in, and reads Rent due as paid from the Rent line', /if \(\/\^✦\\s\*🏠 rent in\\b\/\.test\(titleLow\)\) return;/.test(WA) && /\(veraRentDue && paidMap\['rent'\]\)/.test(WA));
 }
 
@@ -171,6 +181,8 @@ console.log('\nthe screens');
     check(n + ': the home card and overview show it', /x\.rent\?h\('span',\{key:'r',className:'hm-rent'/.test(src) && /hm\.rent\?\['Rent',hmRentText_\(hm\.rent\)/.test(src));
     check(n + ': linking and unlinking a lease say what happened', /flash\('Linked '\+c\.name\+'\.'\+\(r&&r\.rent\?' '\+r\.rent:''\)\)/.test(src) && /flash\('Unlinked '\+c\.name\+'\.'\+\(r&&r\.rent\?' '\+r\.rent:''\)\)/.test(src));
   });
+  check('full: a Housing contract\'s form has Rent paid through, starting from what\'s saved', /\/housing\/i\.test\(form\.category\|\|''\)&&field\('Rent paid through \(shows on the rent days on Bills\)','paidThrough','select',CT_PAID_WAYS_/.test(app)
+    && /paidThrough:contract\.paidThrough\|\|'Not set'/.test(app) && /var CT_PAID_WAYS_=\['Not set','TurboRent','Zelle','Check','Cash','Bank transfer','Other'\];/.test(app));
   check('full: saving, renewing or cancelling a contract says what happened to the rent days',
     /setMsg\(\(f\.id\?'Saved ':'Added '\)\+\(f\.name\|\|'the contract'\)\+'\.'\+\(r&&r\.rent\?' '\+r\.rent:''\)\)/.test(app) && /setMsg\('Renewed '\+c\.name\+'\.'\+\(r&&r\.rent/.test(app) && /setMsg\('Marked '\+c\.name\+' as cancelled\.'\+\(r&&r\.rent/.test(app));
 }

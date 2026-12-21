@@ -9811,6 +9811,7 @@ function webAddContract_(e) {
     (p.docLink      || ''),
     (p.notes        || '')
   ]);
+  if (p.paidThrough !== undefined && typeof hrSetPaid_ === 'function') hrSetPaid_(sheet, sheet.getLastRow(), p.paidThrough);   // HomeRent.js
   return { ok: true, id: id, rent: typeof hrSyncFor_ === 'function' ? hrSyncFor_(id) : '' };   // HomeRent.js
 }
 
@@ -9843,6 +9844,7 @@ function webUpdateContract_(e) {
           sheet.getRange(row, col + 1).setValue(fields[hdr]);
         }
       });
+      if (p.paidThrough !== undefined && typeof hrSetPaid_ === 'function') hrSetPaid_(sheet, row, p.paidThrough);
       // HomeRent.js: a lease's new end date, amount or status moves its rent days on Bills.
       return { ok: true, id: id, rent: typeof hrSyncFor_ === 'function' ? hrSyncFor_(id) : '' };
     }
