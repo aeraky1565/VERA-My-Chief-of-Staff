@@ -11325,6 +11325,7 @@ var CF_GROUPS=[
  {g:'Linked files',e:'🔗',d:'The sheets and docs VERA reads. Each card opens the file; Change takes a new link or ID.',items:[
   {id:'planner',l:'WILLA planner',type:'file',key:'planner_sheet_id',f:['willa_read','monthly_review'],u:['Money › Net worth']},
   {id:'tess',l:'TESS job agent',type:'file',key:'career_'+'alert_sheet_id',f:['tess_read','career','agent_health']},
+  {id:'career_os',l:'Career OS folder',type:'file',key:'career_os_folder',f:['career'],u:['Career snapshot (Saturdays)','Exchange › From Career OS'],hint:'The Drive folder your Career OS Project reads. VERA writes its snapshot there and reads the Outbox doc from it.'},
   {id:'notes_doc',l:'Notes doc',type:'file',key:'notes_doc_id',f:['notes']},
   {id:'run_log',l:'Run log sheet',type:'file',key:'run_log_sheet_id',f:['run_log']},
   {id:'logo',l:'Email logo',type:'file',key:'vera_logo_file_id',u:['Morning email','Monthly review'],nt:['Google Drive API on in the Cloud project']},
@@ -11387,6 +11388,8 @@ var CF_GROUPS=[
   {id:'kw_fin',l:'Transactions that aren’t spending',type:'chips',key:'finance_skip_categories',f:['monthly_review'],u:['Spending totals']},
   {id:'kw_occ',l:'Occasions for places',type:'chips',key:'places_occasions',f:['places_autovisit']},
   {id:'kw_src',l:'What the nightly run reads',type:'chips',key:'active_sources',u:['Nightly run']}]},
+ {g:'API keys',e:'🔑',d:'Keys VERA needs that aren’t in Script Properties (its form stops at 50). Saved on the server; never shown again, only the last 4.',items:[
+  {id:'apikeys',l:'Keys',type:'apikeys',u:['Flight status','Voting']}]},
  {g:'General',e:'🧭',d:'How the nightly run behaves.',items:[
   {id:'maxflags',l:'New flags a night',type:'num',key:'max_flags_per_night',unit:'at most',u:['Flags'],f:['pacing']},
   {id:'taskage',l:'A task is neglected after',type:'num',key:'task_age_threshold_days',unit:'days untouched',u:['Tasks']},
@@ -11427,6 +11430,21 @@ function cfOtherGroups_(list,other){var keep={};(other||[]).forEach(function(r){
 // Pure: entries that need a look (a placeholder left in, a file VERA can't open).
 function cfWarn_(i,rows,files){var v=i.key?String(rows[i.key]||''):'';if(/PASTE_|YOUR_|TODO/i.test(v))return 'Not set: it still says '+v+'.';
   if(i.type==='file'&&files&&files[i.key]&&!files[i.key].ok&&v)return files[i.key].why||'VERA can’t open it';return '';}
+
+// Settings › API keys: paste a key, Save; VERA never sends a value back (webApiKeys_, Settings.js).
+function CfApiKeys(p){var h=React.createElement;var[keys,setKeys]=React.useState(null);var[draft,setDraft]=React.useState({});var[busy,setBusy]=React.useState('');var[err,setErr]=React.useState('');
+  function load(){return apiGet(p.apiUrl,p.apiToken,{action:'api_keys'}).then(function(d){if(d.ok===false)throw new Error(d.error||'Couldn’t read the keys');setKeys(d.keys||[]);}).catch(function(e){setErr(e.message);});}
+  React.useEffect(function(){if(p.apiUrl&&p.apiToken)load();},[p.apiUrl,p.apiToken]);
+  function act(action,name,value){setBusy(name);setErr('');return apiPost(p.apiUrl,p.apiToken,{action:action,name:name,value:value}).then(function(d){if(!d||d.ok===false)throw new Error((d&&d.error)||'Not saved');p.showToast(d.message);setDraft(function(x){var y=Object.assign({},x);delete y[name];return y;});return load();}).catch(function(e){setErr(e.message);}).finally(function(){setBusy('');});}
+  if(!keys)return h('div',{className:'ff-unit'},err||'Loading keys…');
+  return h('div',{className:'cf-apikeys',style:{display:'flex',flexDirection:'column',gap:10}},err&&h('div',{className:'ff-err',role:'alert'},err),keys.map(function(k){var d=draft[k.name];
+    return h('div',{key:k.name,className:'cf-apikey','data-key':k.name,style:{display:'flex',flexDirection:'column',gap:6,padding:'8px 0',borderBottom:'1px solid #16233f'}},
+      h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},h('b',{style:{fontFamily:'monospace',fontSize:13}},k.name),h('span',{className:'ff-unit',style:{flex:'1 1 160px'}},k.label),
+        h('span',{className:'cf-apistate '+(k.set?'cf-ok':'cf-bad')},k.set?'● set · ends …'+k.ends+(k.where==='script'?' (Script Properties)':''):'● not set')),
+      h('div',{className:'ff-unit'},k.help),
+      h('div',{className:'cf-field'},h('input',{type:'password',autoComplete:'off',className:'cf-apiin','aria-label':'Paste '+k.name,placeholder:k.set?'Paste a new key to replace it':'Paste the key',value:d||'',onChange:function(e){var v=e.target.value;setDraft(function(x){var y=Object.assign({},x);y[k.name]=v;return y;});}}),
+        h('button',{type:'button',className:'btn btn-primary cf-apisave',disabled:!d||busy===k.name,onClick:function(){act('api_key_save',k.name,d);}},'Save'),
+        k.where==='settings'&&h('button',{type:'button',className:'ff-more cf-apiremove',disabled:busy===k.name,onClick:function(){if(confirm('Remove '+k.name+'?'))act('api_key_remove',k.name);}},'Remove')));}));}
 
 function SysConfigPanel({apiUrl,apiToken,go}){var h=React.createElement;
   var[rows,setRows]=React.useState(null);var[files,setFiles]=React.useState(null);var[cals,setCals]=React.useState(null);var[feats,setFeats]=React.useState(null);
@@ -11482,6 +11500,7 @@ function SysConfigPanel({apiUrl,apiToken,go}){var h=React.createElement;
         h('span',{style:{flex:'1 1 160px',minWidth:0}},f[1]),h('select',{className:'cf-evsel','aria-label':f[1]+' color',value:String(raw).trim().toLowerCase()==='none'?'none':(String(raw).trim()?id:''),onChange:function(e){var v=e.target.value,nid=cfEvColor_(v,f[2]);save(k,v,f[1]+' will be '+cfEvName_(nid));}},
           h('option',{value:''},'Default ('+cfEvName_(f[2])+')'),CF_EV_COLORS.map(function(x){return h('option',{key:x[0],value:x[0]},x[1]);}),h('option',{value:'none'},'The calendar’s own color')));})),
       i.hint&&h('div',{className:'ff-unit',style:{marginTop:6}},i.hint));
+    if(i.type==='apikeys')return h(CfApiKeys,{apiUrl:apiUrl,apiToken:apiToken,showToast:showToast});
     if(i.type==='calgrid'){var avail=(cals||[]).filter(function(n){return calNames.indexOf(n)===-1;});
       return h(React.Fragment,null,h('div',{className:'cf-grid'},h('table',null,h('thead',null,h('tr',null,h('th',null,'Calendar ',h('span',{className:'cf-sub2'},'and what VERA calls it')),CF_CALCOLS.map(function(c){return h('th',{key:c.k},c.l,h('span',{className:'cf-sub2'},c.s));}),h('th',null,h('span',{className:'cf-sub2'},'remove')))),
         h('tbody',null,calNames.map(function(cal){var skipped=cfList_(rows.skip_calendars).indexOf(cal)!==-1;
@@ -18252,6 +18271,9 @@ function CarExchange({data,busy,apiUrl,apiToken,onReload}){
   async function call(body,then){setWorking(true);setErr('');setMsg('');try{var r=await apiPost(apiUrl,apiToken,body);await then(r);}catch(e){setErr(e.message);}setWorking(false);}
   function preview(){setPv(null);setChecked(false);call({action:'career_exchange_preview',text:text},function(r){setPv(r);});}
   function doImport(){call({action:'career_exchange_import',text:text,confirmed:true},async function(r){setMsg(r.type==='PIES-BRIEF'?'Imported: '+r.evidence+' evidence item(s), '+r.readiness+' readiness update(s), '+r.calibration+' calibration line(s).':'Imported: the role is in the Pipeline.');setText('');setPv(null);setChecked(false);if(onReload)await onReload();});}
+  function osDecide(it,accept){call({action:'career_os_decide',id:it.id,accept:accept},async function(r){setMsg(r.message);if(onReload)await onReload();});}
+  function osSnapshot(){call({action:'career_os_snapshot'},async function(r){setMsg(r.message);if(onReload)await onReload();});}
+  var cos=data.careerOs||{configured:false};
   function doExport(kind){call({action:'career_exchange_export',kind:kind},async function(r){var copied=false;try{if(navigator.clipboard){await navigator.clipboard.writeText(r.text);copied=true;}}catch(e){}setOut({kind:kind,text:r.text,copied:copied});if(onReload)await onReload();});}
   var b=busy||working;
   return carH("div",null,
@@ -18261,6 +18283,7 @@ function CarExchange({data,busy,apiUrl,apiToken,onReload}){
     carH("section",{className:'car-due',style:Object.assign({},CAR_CARD,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12})},
       carH("div",null,carH("p",{style:CAR_LABEL},"PIES-BRIEF · monthly, in"),carH("div",{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},od.brief.overdue?carChip('Overdue',CAR_STATUS_STYLE.gap):carChip(od.brief.last?'Up to date':'None yet',od.brief.last?CAR_STATUS_STYLE.proven:null),carH("span",{style:CAR_MUTED},od.brief.last?'last: '+od.brief.last:'awaiting the first brief'))),
       carH("div",null,carH("p",{style:CAR_LABEL},"VERA-INTENTS · quarterly, out"),carH("div",{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},od.intents.overdue?carChip('Due this quarter',CAR_STATUS_STYLE.gap):carChip(od.intents.last===od.quarter?'Sent':'Not yet due',od.intents.last===od.quarter?CAR_STATUS_STYLE.proven:null),carH("span",{style:CAR_MUTED},od.intents.last?'last: '+od.intents.last:'never sent')))),
+    carH(CarOsBox,{cos:cos,busy:b,onDecide:osDecide,onSnapshot:osSnapshot}),
     carH("section",{style:CAR_CARD},carH("h3",{style:{margin:'0 0 6px',fontSize:16}},"Paste in"),carH("p",{style:Object.assign({},CAR_MUTED,{margin:'0 0 8px'})},"A PIES-BRIEF v1 from PIES, or a ROLE-MATCH v1 from Claude. Preview first: names, figures and initiative-like terms are marked for a last check."),
       carH("label",{htmlFor:'car-paste',className:'form-label'},"Payload"),
       carH("textarea",{id:'car-paste',className:"form-input",rows:7,value:text,onChange:function(e){setText(e.target.value);setPv(null);setChecked(false);},style:{fontSize:12,fontFamily:'ui-monospace,Menlo,monospace'}}),
@@ -18274,6 +18297,23 @@ function CarExchange({data,busy,apiUrl,apiToken,onReload}){
     carH("section",{style:CAR_CARD},carH("h3",{style:{margin:'0 0 8px',fontSize:16}},"Exchange log"),(x.log||[]).length?carH("div",{style:{overflowX:'auto'}},carH("table",{className:'car-xlog',style:{width:'100%',borderCollapse:'collapse',fontSize:13,minWidth:560}},carH("thead",null,carH("tr",null,['Date','Direction','Payload','Period','What'].map(function(h){return carH("th",{key:h,style:{textAlign:'left',padding:'6px 8px',color:'#8a9abf',fontWeight:600,borderBottom:'1px solid #1e3060',whiteSpace:'nowrap'}},h);}))),carH("tbody",null,x.log.map(function(l){return carH("tr",{key:l.id},[l.date,l.direction==='in'?'In':'Out',l.payload+' '+l.version,l.period,l.summary].map(function(v,ix){return carH("td",{key:ix,style:{padding:'6px 8px',borderBottom:'1px solid #16233f',whiteSpace:ix===4?'normal':'nowrap'}},v);}));})))):carH("div",{style:CAR_MUTED},"Nothing has crossed yet.")));
 }
 
+// Exchange › From Career OS (#308): the Sunday session's Outbox items, one tap each; the snapshot button.
+var CAR_OS_KIND={win:'Win → Evidence',ladder:'Ladder step → North Star',network:'Network',intent:'Intent'};
+function CarOsBox({cos,busy,onDecide,onSnapshot}){
+  if(!cos||!cos.configured)return carH("section",{className:'car-os',style:CAR_CARD},carH("h3",{style:{margin:'0 0 6px',fontSize:16}},"From Career OS"),carH("p",{style:Object.assign({},CAR_MUTED,{margin:0})},"Set the Career OS folder in Settings › Linked files to get the Saturday snapshot and the Sunday session’s Outbox here."));
+  var p=cos.pending||[];
+  return carH("section",{className:'car-os',style:CAR_CARD},
+    carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}},carH("h3",{style:{margin:0,fontSize:16}},p.length?'From Career OS: '+p.length+' to review':'From Career OS'),
+      carH("button",{className:"btn btn-ghost car-os-snap",style:{fontSize:12},disabled:busy,onClick:onSnapshot},"Write snapshot now")),
+    carH("p",{className:'car-os-status',style:Object.assign({},CAR_MUTED,{margin:'6px 0 10px',fontSize:13})},'Snapshot: '+(cos.snapshot?cos.snapshot.at+(cos.snapshot.by==='button'?' (by hand)':' (Saturday)'):'not written yet')+' · last Sunday session: '+(cos.lastBlock||'none yet')),
+    (cos.errors||[]).length>0&&carH("div",{className:'car-os-err',role:'alert',style:{fontSize:13,color:'#f5c542',marginBottom:8}},'The Outbox has '+cos.errors.length+' problem'+(cos.errors.length===1?'':'s')+': '+cos.errors.join(' · ')),
+    p.length?carH("ul",{style:{listStyle:'none',margin:0,padding:0,display:'flex',flexDirection:'column',gap:8}},p.map(function(it){return carH("li",{key:it.id,className:'car-os-item','data-kind':it.kind,style:{display:'flex',gap:10,justifyContent:'space-between',alignItems:'flex-start',flexWrap:'wrap',padding:'10px 12px',border:'1px solid #1e3060',borderRadius:8,background:'#0d1b3e'}},
+      carH("div",{style:{flex:'1 1 240px',minWidth:0,display:'flex',flexDirection:'column',gap:4}},carH("div",{style:{display:'flex',gap:6,flexWrap:'wrap'}},carChip(CAR_OS_KIND[it.kind]||it.kind),carChip(it.date)),carH("span",{style:{fontSize:14,lineHeight:1.5}},it.text),
+        (it.marks||[]).length>0&&carH("span",{className:'car-os-marks',style:{fontSize:12,color:'#f5c542'}},'Check before accepting: '+it.marks.map(function(m){return m.text||m;}).join(', '))),
+      carH("div",{style:{display:'flex',gap:6}},carH("button",{className:"btn btn-primary car-os-accept",style:{fontSize:12},disabled:busy,onClick:function(){onDecide(it,true);}},"Accept"),carH("button",{className:"btn btn-ghost car-os-decline",style:{fontSize:12},disabled:busy,onClick:function(){onDecide(it,false);}},"Decline")));}))
+      :carH("div",{style:CAR_MUTED},"Nothing waiting. The Sunday session’s Outbox is read every night."));
+}
+
 // "How it connects" (§2.9). This is the record of every crossing between the
 // three systems: a change that adds or alters one updates this array in the
 // same commit, and test_career_exchange checks that every payload header VERA
@@ -18281,6 +18321,7 @@ function CarExchange({data,busy,apiUrl,apiToken,onReload}){
 var CAR_SYSTEMS=[
   {name:'PIES',where:'The work machine: Verizon Drive and Claude Code',owns:'Tasks, meeting and email signal, the Done-Log, performance artifacts, internal role matching ([INTERNAL-MATCH]), stakeholder detail',never:'External job search, external matches, LinkedIn drafts'},
   {name:'VERA',where:'This dashboard, its Apps Script and its private Google Sheet',owns:'Trajectory and ladder, readiness, sanitized evidence, pipeline status and triage, network, market and comp, brand. The system of record for constraints and evidence.',never:'To-do lists, raw work signal, initiative, vendor or stakeholder names'},
+  {name:'Career OS',where:'A Claude Project on the Career OS Drive folder; a “Sunday” session every other Sunday',owns:'Strategy, ideas from the industry, fortnight experiments, the Playbook, briefs',never:'Career facts (VERA keeps them), PIES material, company data'},
   {name:'Job agent',where:'A Claude scheduled task (weekdays 6:36 AM ET), maintained through its Job Agent Settings sheet',owns:'Discovery from LinkedIn alerts, filtering, track assignment, 4×25 scoring, tailored resume, cover letter and fit note, the daily digest, the Tracker',never:'Current comp, internal roles, PIES material'}];
 var CAR_CROSSINGS=[
   {from:'PIES',to:'VERA',what:'PIES-BRIEF v1',when:'Monthly',how:'Manual paste',lands:'Exchange → Evidence, readiness notes, Pipeline calibration'},
@@ -18292,9 +18333,11 @@ var CAR_CROSSINGS=[
   {from:'Job agent',to:'You',what:'Daily digest with a "Triage in VERA" link',when:'Weekdays 6:36 AM',how:'Email',lands:'Your inbox → Career → Pipeline'},
   {from:'VERA',to:'Claude',what:'MATCHER-CONTEXT v1',when:'A role found outside the alerts',how:'Manual copy',lands:'A Claude chat, with the job description'},
   {from:'Claude',to:'VERA',what:'ROLE-MATCH v1',when:'A role found outside the alerts',how:'Manual paste',lands:'Exchange → Pipeline (one entry if the agent has the same link)'},
-  {from:'VERA',to:'Claude',what:'Readiness role check',when:'As needed',how:'VERA backend',lands:'Readiness'}];
+  {from:'VERA',to:'Claude',what:'Readiness role check',when:'As needed',how:'VERA backend',lands:'Readiness'},
+  {from:'VERA',to:'Career OS',what:'Career snapshot',when:'Saturday night, or Write snapshot now',how:'Automatic',lands:'Career OS folder → "VERA Career snapshot" doc'},
+  {from:'Career OS',to:'VERA',what:'CAREER-OS v1 (wins, ladder steps, network touches, intents)',when:'After each Sunday session',how:'Read nightly; one tap each',lands:'Exchange → Evidence, North Star, Network, Intents'}];
 var CAR_RULES=['PIES and VERA meet only in Exchange, by hand. The manual copy from the work machine is the compliance gate: no shared files, no sync.','The job agent never goes through Exchange and never touches PIES. It works without VERA; if VERA is down, the digest still arrives.','VERA never matches or scores alert roles; it reads the agent’s matching.','Your current employer is always in the agent’s exclusions: internal postings are PIES’s job. The exclusion follows the ladder.','VERA writes only its own Settings cells, the Tracker’s Status and Pass reason cells and new Wins bank tabs. Everything else in the agent’s sheet is the agent’s.','The agent never sees your package, only your floors. Figures never leave VERA’s sheet.','Links into VERA never carry a token.'];
-var CAR_FILES=[['VERA’s Google Sheet','VERA','The Career tabs: Ladder, Criteria, Evidence, Intents, Package, Contacts, Exchange Log …'],['Job Agent Settings sheet','Job agent','Settings, Titles, Industries, Companies, Tracker'],['Wins bank doc','Job agent (VERA appends tabs)','The baseline tab, then one dated tab per update'],['PIES Goals doc','PIES','The "Career Intents" section'],['Temp\\Career Brief - Output.txt','PIES','Each month’s PIES-BRIEF, to paste into Exchange']];
+var CAR_FILES=[['VERA’s Google Sheet','VERA','The Career tabs: Ladder, Criteria, Evidence, Intents, Package, Contacts, Exchange Log …'],['Job Agent Settings sheet','Job agent','Settings, Titles, Industries, Companies, Tracker'],['Wins bank doc','Job agent (VERA appends tabs)','The baseline tab, then one dated tab per update'],['PIES Goals doc','PIES','The "Career Intents" section'],['Temp\\Career Brief - Output.txt','PIES','Each month’s PIES-BRIEF, to paste into Exchange'],['VERA Career snapshot','VERA (rewritten Saturdays)','North star, readiness per track, evidence, package, network, TESS jobs, PIES items, Outbox decisions'],['Career OS Outbox','Career OS (VERA only reads it)','One CAREER-OS v1 block per Sunday session']];
 
 function CarConnects({onClose}){
   var th={textAlign:'left',padding:'6px 8px',color:'#8a9abf',fontWeight:600,borderBottom:'1px solid #1e3060',whiteSpace:'nowrap'};

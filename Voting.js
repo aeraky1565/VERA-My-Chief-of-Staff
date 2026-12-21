@@ -3,7 +3,7 @@
 // Voting reminders (#305): every election at home, for Ahmed.
 // ============================================================
 //
-// Which elections: Google's free elections service (Script Property GOOGLE_CIVIC_KEY) for the
+// Which elections: Google's free elections service (GOOGLE_CIVIC_KEY, else the Google Maps key) for the
 // voting address (Config voting_address, else home_address): every upcoming election in the
 // address's state that has information for it (November, primaries, specials). Ahmed's own
 // calendar events with "Early Voting" or "Election Day" in the title count too, so one the
@@ -174,19 +174,26 @@ function vtEventSig_(w) { return [w.title, w.day, w.endDay || '', w.description,
 function vtToday_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
 function vtCfg_() { try { return getConfigValues() || {}; } catch (e) { return {}; } }
 function vtAddress_(cfg) { return vtText_(cfg.voting_address) || vtText_(cfg.home_address); }
-function vtKey_() { try { return PropertiesService.getScriptProperties().getProperty('GOOGLE_CIVIC_KEY') || ''; } catch (e) { return ''; } }
+/** The Civic key: GOOGLE_CIVIC_KEY (Script Properties or Settings › API keys), else the Google Maps key
+ *  (it works once the Civic Information API is turned on for it in Google Cloud). */
+function vtKey_() {
+  var k = typeof veraApiKey_ === 'function' ? veraApiKey_('GOOGLE_CIVIC_KEY') : '';
+  if (k) return k;
+  try { return PropertiesService.getScriptProperties().getProperty('GOOGLE_STATIC_MAPS_API_KEY') || ''; } catch (e) { return ''; }
+}
+function vtKeyIsMaps_() { return !(typeof veraApiKey_ === 'function' && veraApiKey_('GOOGLE_CIVIC_KEY')) && !!vtKey_(); }
 function vtLoad_(k, def) { try { var v = JSON.parse(veraStoreGet_(k) || 'null'); return v == null ? def : v; } catch (e) { return def; } }
 function vtSave_(k, v) { veraStoreSet_(k, JSON.stringify(v)); }
 
 /** One call to the service. → parsed JSON, or null (recorded in API health). */
 function vtFetch_(path, params) {
   var key = vtKey_();
-  if (!key) { try { recordApiHealth_('google_civic', false, 'GOOGLE_CIVIC_KEY not set in Script Properties', 0); } catch (e) {} return null; }
+  if (!key) { try { recordApiHealth_('google_civic', false, 'No key: add GOOGLE_CIVIC_KEY in Settings › API keys, or a Google Maps key', 0); } catch (e) {} return null; }
   var q = Object.keys(params || {}).map(function(k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
   var r = UrlFetchApp.fetch('https://www.googleapis.com/civicinfo/v2/' + path + '?key=' + encodeURIComponent(key) + (q ? '&' + q : ''), { muteHttpExceptions: true });
   var code = r.getResponseCode();
   if (code === 400 && path === 'voterinfo') return { _none: true };   // no information for this address and election
-  if (code !== 200) { try { recordApiHealth_('google_civic', false, 'HTTP ' + code, code); } catch (e) {} return null; }
+  if (code !== 200) { try { recordApiHealth_('google_civic', false, 'HTTP ' + code + (code === 403 && vtKeyIsMaps_() ? ': turn on the Civic Information API for your Google Maps key in Google Cloud' : ''), code); } catch (e) {} return null; }
   try { recordApiHealth_('google_civic', true, '', code); } catch (e) {}
   return JSON.parse(r.getContentText() || '{}');
 }

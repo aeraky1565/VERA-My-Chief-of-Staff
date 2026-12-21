@@ -271,6 +271,80 @@ function veraStateProps_(bundle) {
   };
 }
 
+// ---- API keys beyond the Script Properties form ------------------------------------
+//
+// The Apps Script editor's Script Properties form stops at 50 entries, so keys added
+// later live in ONE property, VERA_KEYS (a JSON map), set from Settings › API keys on
+// the full dashboard (owner only). A key in Script Properties still wins. A value is
+// never sent back to the browser or written to a log: only "set" and its last 4.
+
+var VERA_KEYS_PROP_ = 'VERA_KEYS';
+// [name, what it's for, where to get it]
+var VERA_API_KEYS_ = [
+  ['AIRLABS_KEY', 'Flight status (Airlabs, first choice)', 'airlabs.co › Account › API key'],
+  ['GOOGLE_CIVIC_KEY', 'Voting (Google Civic Information)', 'Optional: without it VERA uses your Google Maps key; turn on the Civic Information API for that key in Google Cloud'],
+];
+
+function veraKeysBundle_(props) {
+  try { var b = JSON.parse(props.getProperty(VERA_KEYS_PROP_) || '{}'); return (b && typeof b === 'object' && !Array.isArray(b)) ? b : {}; }
+  catch (e) { return {}; }
+}
+
+/** A key's value: Script Properties first, then Settings › API keys. '' when neither has it. Never throws. */
+function veraApiKey_(name) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var v = props.getProperty(name);
+    if (v && String(v).trim()) return String(v).trim();
+    var b = veraKeysBundle_(props);
+    return b[name] ? String(b[name]) : '';
+  } catch (e) { return ''; }
+}
+
+/** Pure: a pasted key, checked. → {value} | {error} */
+function veraCleanKey_(v) {
+  var t = String(v == null ? '' : v).trim();
+  if (!t) return { error: 'Paste the key first.' };
+  if (/\s/.test(t)) return { error: 'A key has no spaces or line breaks. Paste just the key.' };
+  if (t.length < 8 || t.length > 400) return { error: 'That doesn’t look like a key (8 to 400 characters).' };
+  return { value: t };
+}
+
+/** GET api_keys → which keys are set and where; never the values. */
+function webApiKeys_() {
+  var props = PropertiesService.getScriptProperties(), b = veraKeysBundle_(props);
+  return { ok: true, keys: VERA_API_KEYS_.map(function(k) {
+    var plain = String(props.getProperty(k[0]) || '').trim(), mine = b[k[0]] ? String(b[k[0]]) : '';
+    var v = plain || mine;
+    return { name: k[0], label: k[1], help: k[2], set: !!v, where: plain ? 'script' : mine ? 'settings' : '', ends: v ? v.slice(-4) : '' };
+  }) };
+}
+
+/** POST api_key_save {name, value} → saved in VERA_KEYS. */
+function webApiKeySave_(body) {
+  body = body || {};
+  var name = String(body.name || '');
+  if (!VERA_API_KEYS_.some(function(k) { return k[0] === name; })) return { ok: false, error: 'Unknown key.' };
+  var c = veraCleanKey_(body.value);
+  if (c.error) return { ok: false, error: c.error };
+  var props = PropertiesService.getScriptProperties(), b = veraKeysBundle_(props);
+  b[name] = c.value;
+  props.setProperty(VERA_KEYS_PROP_, JSON.stringify(b));
+  var shadowed = String(props.getProperty(name) || '').trim() ? ' Script Properties also has one, and that one is used.' : '';
+  return { ok: true, message: 'Saved ' + name + ' (ends …' + c.value.slice(-4) + ').' + shadowed };
+}
+
+/** POST api_key_remove {name} → removed from VERA_KEYS (a Script Property stays where it is). */
+function webApiKeyRemove_(body) {
+  var name = String((body || {}).name || '');
+  if (!VERA_API_KEYS_.some(function(k) { return k[0] === name; })) return { ok: false, error: 'Unknown key.' };
+  var props = PropertiesService.getScriptProperties(), b = veraKeysBundle_(props);
+  if (!b[name]) return { ok: false, error: String(props.getProperty(name) || '').trim() ? name + ' is in Script Properties; remove it there.' : name + ' isn’t set.' };
+  delete b[name];
+  if (Object.keys(b).length) props.setProperty(VERA_KEYS_PROP_, JSON.stringify(b)); else props.deleteProperty(VERA_KEYS_PROP_);
+  return { ok: true, message: 'Removed ' + name + '.' };
+}
+
 // ---- caches and histories: the hidden VERA State tab ------------------------------
 
 var VERA_STORE_KEYS_    = ['FLIGHT_STATUS_CACHE', 'FLIGHT_DAYS', 'EXPLORER_HISTORY', 'WKND_PLAN_HISTORY', 'PRACTICE_LOG_SYNCED', 'PRACTICE_LOG_LAST', 'PANTRY_USAGE'];

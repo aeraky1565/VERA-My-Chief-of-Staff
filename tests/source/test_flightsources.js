@@ -133,7 +133,7 @@ console.log('\nsettings, the Tests page, the debug scan, the not-live stamp');
   check('Flight status: an Airlabs budget (1,000) and aviationstack marked backup', f.cfg.some(x => x.c === 'flight_status_airlabs_budget' && x.def === '1000' && x.type === 'num') && f.cfg.some(x => x.c === 'flight_status_monthly_budget' && /backup/.test(x.l)));
   check('…its count line names both', vm.runInContext('featureUsage_(featureByKey_("flight_status"), {})', S) === 'Lookups this month: Airlabs 214 of 1000 · aviationstack 3 of 100');
   check('the Tests page shows both services', /\['flights', 'Flight status', \['airlabs', 'aviationstack'\], 'conn'\]/.test(TP));
-  check('the debug scan reports the Airlabs key', /Airlabs Key \(first choice\)/.test(FLIGHT) && /MISSING — add AIRLABS_KEY to Script Properties/.test(FLIGHT));
+  check('the debug scan reports the Airlabs key', /Airlabs Key \(first choice\)/.test(FLIGHT) && /MISSING — add AIRLABS_KEY in Settings › API keys/.test(FLIGHT));
   const C = world(); C.healthState = { airlabs: { lastError: 'the Airlabs key was refused' }, aviationstack: { lastError: 'monthly quota' } };
   check('a status that stopped refreshing says Airlabs’ reason first', C.stampFlightFetchFailure_({ status: 'scheduled' }).fetchError === 'the Airlabs key was refused');
   check('no key in the code', !/airlabs\.co[^\n]*api_key=[a-z0-9-]{12,}/i.test(FLIGHT));

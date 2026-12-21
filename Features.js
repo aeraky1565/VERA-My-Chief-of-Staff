@@ -49,9 +49,9 @@ var FEATURES_ = [
     steps: ['plCloseEndedTrips_'] },
   { k: 'trip_list', n: 'Trip list sync', e: '✅', a: 'Travel', kind: 'Background checks', d: 'Keeps each trip list item and its Task in step: ticked on either side, the due date following the by-date.', t: ['Nightly step', 'Tasks'], v: 'sees',
     steps: ['tripListSync_'] },
-  { k: 'voting', n: 'Voting reminders', e: '🇺🇸', a: 'Daily life', kind: 'Background checks', d: 'Every election for your address: early voting opening and Election Day in the morning email, 8 AM Slack with ✓ Voted, and both on Joint Chaos. Needs GOOGLE_CIVIC_KEY in Script Properties.', t: ['Nightly step', 'Email', 'Slack', 'Calendar'], v: 'na',
+  { k: 'voting', n: 'Voting reminders', e: '🇺🇸', a: 'Daily life', kind: 'Background checks', d: 'Every election for your address: early voting opening and Election Day in the morning email, 8 AM Slack with ✓ Voted, and both on Joint Chaos. Uses your Google Maps key (turn on the Civic Information API for it) or GOOGLE_CIVIC_KEY in Settings › API keys.', t: ['Nightly step', 'Email', 'Slack', 'Calendar'], v: 'na',
     steps: ['vtNightly_'], notif: ['voting'], cfg: [{ c: 'voting_address', l: 'Voting address', type: 'text', def: '', u: 'blank = your home address' }] },
-  { k: 'flight_status', n: 'Flight status checks', e: '🛫', a: 'Travel', kind: 'Background checks', d: 'On travel days: delays, gate changes, cancellations. Airlabs first (AIRLABS_KEY), aviationstack as backup: the day before, about 3 hours out, every 30 minutes in the last 2 hours, and once after it lands.', t: ['Every 15 min', 'Slack'], v: 'na',
+  { k: 'flight_status', n: 'Flight status checks', e: '🛫', a: 'Travel', kind: 'Background checks', d: 'On travel days: delays, gate changes, cancellations. Airlabs first (AIRLABS_KEY, in Settings › API keys), aviationstack as backup: the day before, about 3 hours out, every 30 minutes in the last 2 hours, and once after it lands.', t: ['Every 15 min', 'Slack'], v: 'na',
     jobs: ['checkFlightStatuses_'], risky: 'You won’t hear about delays or gate changes on a travel day.', cfg: [schedOpt_('flight_status_trigger_minutes', 'Runs', 'minutes', '15'), { c: 'flight_status_poll_minutes', l: 'Re-check a flight after', type: 'num', def: '15', u: 'minutes' },
       { c: 'flight_status_airlabs_budget', l: 'Airlabs lookups a month', type: 'num', def: '1000', u: 'lookups' },
       { c: 'flight_status_monthly_budget', l: 'aviationstack lookups a month (backup)', type: 'num', def: '100', u: 'lookups' }] },
@@ -106,7 +106,7 @@ var FEATURES_ = [
     risky: 'Your notes stay saved; only the screen and the Jot tile go away.' },
   // Work & career
   { k: 'career', n: 'Career', e: '🧭', a: 'Work & career', kind: 'Screens', d: 'North Star, evidence, pipeline and the monthly wins bank.', t: ['Screen', 'Nightly step', 'Flag'], v: 'hidden',
-    steps: ['carCredNightly_', 'carNightly_', 'carCheckAgentHealth_', 'carMonthlyWinsBank_', 'carSuggestCriteria_', 'carCareerFlags_'], notif: ['career_cert_expiry'], screens: ['career'] },
+    steps: ['carCredNightly_', 'carNightly_', 'carCheckAgentHealth_', 'carMonthlyWinsBank_', 'carSuggestCriteria_', 'carCareerFlags_', 'carCareerOs_'], notif: ['career_cert_expiry'], screens: ['career'] },
   { k: 'pto_planner', n: 'PTO planner', e: '🏖️', a: 'Work & career', kind: 'Screens', d: 'Next year’s PTO plan, and the yearly rollover.', t: ['Screen', 'Nightly step'], v: 'sees',
     steps: ['checkPTOYearRollover_', 'checkPTOStrategy_', 'writePTOSnapshot_'], notif: ['pto_strategy'], screens: ['pto'],
     cfg: [schedOpt_('pto_accrual_day', 'Vacation accrues on the', 'dom', '16', 'of each month')] },
@@ -311,11 +311,11 @@ function featureUsage_(f, cfg) {
 }
 
 /** GET config_files (owner only): each linked file's name, and whether VERA can open it. */
-var CONFIG_FILE_KEYS_ = ['planner_sheet_id', 'career_' + 'alert_sheet_id', 'notes_doc_id', 'run_log_sheet_id', 'vera_logo_file_id', 'sat_sheet_id',
+var CONFIG_FILE_KEYS_ = ['planner_sheet_id', 'career_' + 'alert_sheet_id', 'career_os_folder', 'notes_doc_id', 'run_log_sheet_id', 'vera_logo_file_id', 'sat_sheet_id',
   'transactions_sheet_id', 'shopping_list_doc_id', 'address_book_sheet_id', 'career_wins_bank_doc_id', 'phone_plan_sheet_id', 'life_plan_doc_id'];
 /** Pure: the Drive id inside a link or bare id ('' when none). */
 function configFileId_(v) {
-  var t = String(v == null ? '' : v).trim(), m = t.match(/\/d\/([A-Za-z0-9_-]{20,})/) || t.match(/[?&]id=([A-Za-z0-9_-]{20,})/);
+  var t = String(v == null ? '' : v).trim(), m = t.match(/\/d\/([A-Za-z0-9_-]{20,})/) || t.match(/\/folders\/([A-Za-z0-9_-]{20,})/) || t.match(/[?&]id=([A-Za-z0-9_-]{20,})/);
   return m ? m[1] : /^[A-Za-z0-9_-]{20,}$/.test(t) ? t : '';
 }
 function webConfigFiles_() {
@@ -325,7 +325,7 @@ function webConfigFiles_() {
     var id = configFileId_(cfg[k]);
     if (!id) { out[k] = { ok: false, name: '', why: cfg[k] ? 'Not a Drive link or ID' : 'Not set' }; return; }
     try { var f = DriveApp.getFileById(id); out[k] = { ok: true, name: f.getName(), url: f.getUrl(), updated: f.getLastUpdated().toISOString() }; }
-    catch (e) { out[k] = { ok: false, name: '', why: 'VERA can’t open it (check it’s shared with the account VERA runs as)' }; }
+    catch (e) { try { var d = DriveApp.getFolderById(id); out[k] = { ok: true, name: d.getName() + ' (folder)', url: d.getUrl(), updated: d.getLastUpdated().toISOString() }; return; } catch (e2) {} out[k] = { ok: false, name: '', why: 'VERA can’t open it (check it’s shared with the account VERA runs as)' }; }
   });
   return { ok: true, files: out };
 }

@@ -18,7 +18,7 @@
 //      Both sheet and calendar statuses are merged and returned together.
 //
 // SETUP:
-//   Add Script Property: AIRLABS_KEY → your Airlabs API key (first choice)
+//   Add AIRLABS_KEY (your Airlabs API key, first choice) in Settings › API keys, or Script Properties
 //   Add Script Property: AVIATIONSTACK_KEY → your AviationStack access key (backup)
 //   Free tier: 100 req/month (~5-6 flight legs/month)
 //   Paid tier: $9.99/mo for 10,000 req/month
@@ -83,7 +83,8 @@ var AL_USED_KEY_       = 'AIRLABS_USED';            // "yyyy-MM:count", like avi
 var AL_BACKOFF_KEY_    = 'AIRLABS_BACKOFF_UNTIL';   // paused until (ms): the month is used, or the key was refused
 var AL_BUDGET_DEFAULT_ = 1000;
 
-function getAirlabsKey_() { return PropertiesService.getScriptProperties().getProperty('AIRLABS_KEY') || ''; }
+/** AIRLABS_KEY from Script Properties or Settings › API keys (veraApiKey_, Settings.js). */
+function getAirlabsKey_() { return typeof veraApiKey_ === 'function' ? veraApiKey_('AIRLABS_KEY') : (PropertiesService.getScriptProperties().getProperty('AIRLABS_KEY') || ''); }
 /** Pure: Config flight_status_airlabs_budget, a whole number above 0, else 1,000. */
 function alBudget_(cfg) {
   var n = parseInt(String((cfg || {})['flight_status_airlabs_budget'] || '').trim(), 10);
@@ -116,7 +117,7 @@ function alParse_(code, body, flightDate) {
   var j = null; try { j = JSON.parse(String(body || '')); } catch (e) {}
   var err = j && j.error, what = err ? String(err.code || '') + ' ' + String(err.message || '') : '';
   if (err && /not[ _]?found|no[ _]data/i.test(what)) return { none: true };
-  if (code === 401 || code === 403 || (err && /key|auth/i.test(what))) return { problem: 'key', text: 'the Airlabs key was refused — check the AIRLABS_KEY Script Property' };
+  if (code === 401 || code === 403 || (err && /key|auth/i.test(what))) return { problem: 'key', text: 'the Airlabs key was refused — check AIRLABS_KEY in Settings › API keys' };
   if (code === 429 || (err && /limit|quota|exceed/i.test(what))) return { problem: 'quota', text: 'this month’s Airlabs lookups are used' };
   if (code !== 200 || err || !j) return { problem: 'other', text: 'HTTP ' + code + (what.trim() ? ': ' + what.trim() : '') };
   var r = j.response;
@@ -935,7 +936,7 @@ function debugFlightStatusScan() {
   var alKey = getAirlabsKey_();
   Logger.log('');
   Logger.log('--- Airlabs Key (first choice) ---');
-  Logger.log(alKey ? 'SET: ' + alKey.substring(0, 4) + '... · ' + alUsed_() + ' of ' + alBudget_(getConfigValues()) + ' this month' + (isAirlabsPaused_() ? ' · PAUSED' : '') : 'MISSING — add AIRLABS_KEY to Script Properties');
+  Logger.log(alKey ? 'SET: ' + alKey.substring(0, 4) + '... · ' + alUsed_() + ' of ' + alBudget_(getConfigValues()) + ' this month' + (isAirlabsPaused_() ? ' · PAUSED' : '') : 'MISSING — add AIRLABS_KEY in Settings › API keys');
   var key = getAviationStackKey_();
   Logger.log('');
   Logger.log('--- AviationStack Key (backup) ---');

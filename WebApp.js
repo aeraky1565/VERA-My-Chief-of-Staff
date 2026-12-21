@@ -106,6 +106,7 @@ function doGet(e) {
       case 'get_google_tasks':     return jsonOut_(webGetGoogleTasks_());
       case 'google_task_lists':    return jsonOut_(webGoogleTaskLists_());   // GoogleTasks.js (#313)
       case 'event_colors':         return jsonOut_(webEventColors_());       // Neighborhood.js (#309)
+      case 'api_keys':             return jsonOut_(peopleOwnerOnly_() || webApiKeys_());   // Settings.js: which keys are set, never their values
       case 'complete_google_task': return jsonOut_(webCompleteGoogleTask_(e));
       case 'summaries':   return jsonOut_(webGetSummaries_());
       case 'acknowledge':    return jsonOut_(webAcknowledge_(id));
@@ -997,6 +998,8 @@ function doPost(e) {
       case 'set_feature':                return jsonOut_(webSetFeature_(body));
       case 'set_feature_setting':        return jsonOut_(webSetFeatureSetting_(body));
       case 'config_slack_test':          return jsonOut_(webConfigSlackTest_(body));
+      case 'api_key_save':               return jsonOut_(peopleOwnerOnly_() || webApiKeySave_(body));     // Settings.js
+      case 'api_key_remove':             return jsonOut_(peopleOwnerOnly_() || webApiKeyRemove_(body));   // Settings.js
       case 'pto_strategy_settings':      return jsonOut_(webPtoStrategySettings_(body));   // PTOStrategy.js (#248)
       case 'pto_close_set':              return jsonOut_(webPtoCloseSet_(body));   // PTOYear.js: set last year's carryover by hand
       case 'pto_plan_accept':            return jsonOut_(webPtoPlanAccept_(body));
@@ -1013,6 +1016,8 @@ function doPost(e) {
       case 'career_exchange_preview':    return jsonOut_(webCareerExchangePreview_(body));
       case 'career_exchange_import':     return jsonOut_(webCareerExchangeImport_(body));
       case 'career_exchange_export':     return jsonOut_(webCareerExchangeExport_(body));
+      case 'career_os_decide':           return jsonOut_(peopleOwnerOnly_() || webCareerOsDecide_(body));   // CareerOs.js (#308)
+      case 'career_os_snapshot':         return jsonOut_(peopleOwnerOnly_() || webCareerOsSnapshot_());
       case 'save_household':             return jsonOut_(webSaveHousehold_(body));
       case 'delete_household':           return jsonOut_(webDeleteHousehold_(body));
       case 'save_contact':               return jsonOut_(webSaveContact_(body));

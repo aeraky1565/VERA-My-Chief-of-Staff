@@ -100,7 +100,7 @@ const ROWS = Object.keys(CFG).map(k => ({ key: k, value: CFG[k] })).concat([{ ke
       await mount('SysConfigPanel', FLAGS); await wait(300);
       if (process.env.FF_SHOT) { await page.screenshot({ path: process.env.FF_SHOT + '-config-' + width + '.png' }); await page.$eval('#cf_calgrid', n => n.scrollIntoView()); await page.screenshot({ path: process.env.FF_SHOT + '-cal-' + width + '.png' }); await page.evaluate(() => window.scrollTo(0, 0)); }
       const cg = await page.$$eval('.cf .ff-group h3', n => n.map(x => x.textContent));
-      check(L + 'grouped: files, calendars, Slack & email, places, time off, words, general, everything else', J(cg) === J(['Linked files', 'Calendars', 'Slack & email', 'Places & home', 'Time off', 'Words VERA looks for', 'General', 'Other', 'Assistants', 'Gifts & Wish Lists', 'PTO: Sam']), J(cg));
+      check(L + 'grouped: files, calendars, Slack & email, places, time off, words, API keys, general, everything else', J(cg) === J(['Linked files', 'Calendars', 'Slack & email', 'Places & home', 'Time off', 'Words VERA looks for', 'API keys', 'General', 'Other', 'Assistants', 'Gifts & Wish Lists', 'PTO: Sam']), J(cg));
       check(L + 'everything else is grouped under the Config tab\'s own headings, with their rows', /^Everything else/.test(await page.textContent('.cf-others-h')) &&
         J(await page.$$eval('.cf-ogroup', n => n.map(g => g.querySelector('h3').textContent + ':' + Array.from(g.querySelectorAll('.cf-okey')).map(c => c.textContent).join(',')))) ===
         J(['Other:mystery_setting', 'Assistants:roster_link_zed,roster_link_quin', 'Gifts & Wish Lists:gift_initials_ZZ', 'PTO: Sam:sam_pto_year']));
