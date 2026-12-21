@@ -415,6 +415,7 @@
     .mv-add-day { font: inherit; font-size: 13px; min-height: 42px; border-radius: 10px; border: 1px dashed #2a3a5e; background: transparent; color: #9aa6c4; cursor: pointer; }
     .mv-settings { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
     .mv-check { font-size: 13px; color: #c9cfe3; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+    .mv-offmode { display: flex; flex-direction: column; padding-left: 22px; }
     .mv-note { font-size: 12.5px; color: #b9c8e8; line-height: 1.45; background: #0f182e; border: 1px solid #1f2c4a; border-radius: 10px; padding: 8px 10px; }
     /* Ramadan mode (#302): the Home card and the meal board's line */
     .rm-card { display: flex; flex-direction: column; gap: 10px; background: linear-gradient(160deg, #1b1640 0%, #10284a 100%); border: 1px solid #4a3f8a; border-radius: 16px; padding: 14px; margin: 0 0 12px; }
@@ -18256,7 +18257,7 @@ function MovementView(p){var h=React.createElement;
   if(!data)return h('div',{className:'mv-dim'},'Loading your plans…');
   var owner=!!data.owner,plans=data.plans||[];
   var importIt=function(){setBusy(true);setErr('');apiGet(p.apiUrl,p.apiToken,{action:'movement_import'}).then(function(r){if(r&&r.ok===false)throw new Error(r.error);setMsg(r.message||'');
-      if(r.sessions&&r.sessions.length){setSeries(r.series||[]);setForm({id:'',name:'Strength',type:'Gym',who:'Ahmed',start:'',end:'',paused:false,skip:true,sessions:r.sessions});}})
+      if(r.sessions&&r.sessions.length){setSeries(r.series||[]);setForm({id:'',name:'Strength',type:'Gym',who:'Ahmed',start:'',end:'',paused:false,skip:true,offMode:'keep',sessions:r.sessions});}})
     .catch(function(e){setErr('Couldn’t read the calendar: '+e.message);}).then(function(){setBusy(false);});};
   var save=function(){var f=form;post({action:'movement_save',plan:f},function(){setForm(null);if(series&&series.length&&!f.id)setEndOld(series);setSeries(null);});};
   if(form){var f=form;var set=function(k,v){var o={};o[k]=v;setForm(Object.assign({},f,o));};
@@ -18281,7 +18282,8 @@ function MovementView(p){var h=React.createElement;
       h('div',{className:'mv-settings'},
         h('label',{className:'mv-field'},'Starts',h('input',{type:'date',className:'mv-start',value:f.start||'',onChange:function(e){set('start',e.target.value);}})),
         h('label',{className:'mv-field'},'Ends (optional)',h('input',{type:'date',className:'mv-end',value:f.end||'',onChange:function(e){set('end',e.target.value);}})),
-        h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-skip',checked:f.skip!==false,onChange:function(){set('skip',f.skip===false);}}),' Quiet on trips, PTO and holidays (sessions stay on the calendar)'),
+        h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-skip',checked:f.skip!==false,onChange:function(){set('skip',f.skip===false);}}),' Quiet on trips, PTO and holidays'),
+        f.skip!==false&&h('div',{className:'mv-offmode',role:'radiogroup','aria-label':'Sessions on those days'},[['keep','Keep them on the calendar, just quiet'],['remove','Take them off the calendar']].map(function(o){return h('label',{key:o[0],className:'mv-check mv-off-'+o[0]},h('input',{type:'radio',name:'mv-offmode',checked:(f.offMode||'keep')===o[0],onChange:function(){set('offMode',o[0]);}}),' '+o[1]);})),
         f.who==='Ahmed'&&h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-shared',checked:!!f.shared,onChange:function(){set('shared',!f.shared);}}),' Show on the shared calendar (Joint Chaos) instead of Ahmed’s')),
       example&&h('div',{className:'mv-note'},(f.who==='Ahmed'&&!f.shared?'On Ahmed’s calendar as ':'On Joint Chaos as '),h('b',null,'✦ '+example),'. The day’s exercises go in the event. It repeats every week until the plan ends; a clash is still added and flagged.'+(f.who==='Both'?' A Both plan makes one event.':'')),
       h('div',{className:'mv-row'},h('button',{type:'button',className:'btn btn-primary mv-save',disabled:busy||!String(f.name||'').trim()||!f.sessions.length,onClick:save},busy?'Saving…':'Save plan'),
@@ -18289,7 +18291,7 @@ function MovementView(p){var h=React.createElement;
         f.id&&h('button',{type:'button',className:'btn mv-delete',disabled:busy,onClick:function(){if(window.confirm('Remove “'+f.name+'”? Its repeating sessions end today on Joint Chaos; past ones stay.'))post({action:'movement_delete',id:f.id},function(){setForm(null);});}},'Remove')));}
   var mineFirst=plans.filter(function(x){return x.canEdit;}).concat(plans.filter(function(x){return !x.canEdit;}));
   return h('div',{className:'mv'},
-    h('div',{className:'mv-h'},h('b',null,'Movement plans'),h('button',{type:'button',className:'btn btn-primary mv-new',onClick:function(){setMsg('');setForm({id:'',name:'',type:'Gym',who:owner?'Ahmed':(data.who||'Victoria'),start:'',end:'',paused:false,skip:true,sessions:[mvBlankSession_('Tue')]});}},'+ New plan')),
+    h('div',{className:'mv-h'},h('b',null,'Movement plans'),h('button',{type:'button',className:'btn btn-primary mv-new',onClick:function(){setMsg('');setForm({id:'',name:'',type:'Gym',who:owner?'Ahmed':(data.who||'Victoria'),start:'',end:'',paused:false,skip:true,offMode:'keep',sessions:[mvBlankSession_('Tue')]});}},'+ New plan')),
     err&&h('div',{className:'mv-err',role:'alert'},err),msg&&h('div',{className:'mv-msg',role:'status'},msg),
     endOld&&h('div',{className:'mv-card mv-endold'},h('b',null,'End the '+endOld.length+' old repeating event'+(endOld.length===1?'':'s')+' from today on, so nothing shows twice?'),h('span',{className:'mv-dim'},'Past ones stay on your calendar.'),
       h('div',{className:'mv-row'},h('button',{type:'button',className:'btn btn-primary mv-end-old',disabled:busy,onClick:function(){post({action:'movement_end_old',series:endOld},function(){setEndOld(null);});}},'End the old ones'),
@@ -18303,7 +18305,7 @@ function MovementView(p){var h=React.createElement;
       pl.paused?h('span',{className:'mv-dim'},'Paused · nothing on the calendar')
         :pl.next?h('span',{className:'mv-next'},'Next: '+mvNiceDay_(pl.next.date)+' · '+pl.next.title+', '+mvNiceTimeUI_(pl.next.time)+' · '+pl.next.minutes+' min'):h('span',{className:'mv-dim'},'Nothing in the next 5 weeks'),
       !pl.paused&&pl.repeats&&h('span',{className:'mv-dim mv-repeats'},pl.repeats),
-      pl.canEdit&&h('div',{className:'mv-row'},h('button',{type:'button',className:'btn mv-open',onClick:function(){setMsg('');setForm({id:pl.id,name:pl.name,type:pl.type,who:pl.who,start:pl.start,end:pl.end,paused:pl.paused,skip:pl.skip,shared:!!pl.shared,sessions:(pl.sessions||[]).map(function(s){return Object.assign({},s);})});}},'Edit'),
+      pl.canEdit&&h('div',{className:'mv-row'},h('button',{type:'button',className:'btn mv-open',onClick:function(){setMsg('');setForm({id:pl.id,name:pl.name,type:pl.type,who:pl.who,start:pl.start,end:pl.end,paused:pl.paused,skip:pl.skip,offMode:pl.offMode||'keep',shared:!!pl.shared,sessions:(pl.sessions||[]).map(function(s){return Object.assign({},s);})});}},'Edit'),
         h('button',{type:'button',className:'btn mv-pause',disabled:busy,onClick:function(){post({action:'movement_pause',id:pl.id,paused:!pl.paused});}},pl.paused?'Resume':'Pause')));}));}
 // ---- /Movement ----
 // ---- RamadanCard (#302) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----

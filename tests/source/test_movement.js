@@ -213,6 +213,39 @@ console.log('\nan end date, Ramadan, the switch-over');
   check('the day-off check: trips (whose), PTO and holidays', c.mvDayOff_('2026-12-29', 'Ahmed') === 'pto' && c.mvDayOff_('2026-12-26', 'Ahmed') === 'holiday' && c.mvDayOff_('2026-12-28', 'Ahmed') === '');
 }
 
+console.log('\ndays off taken off the calendar');
+{
+  const o = copy(OFF), W = world(o), { c, own, sheets } = W;
+  const singles = () => own.events.filter(e => !e._gone && !e._series && /✦/.test(e._title));
+  const noteOf = d => (sheets['Movement Events'].rows.find(x => x[0].endsWith('|' + d)) || [])[8];
+  check('a plan keeps days off on the calendar unless told otherwise', c.mvClean_(copy(STRENGTH), '2026-12-21', 'Ahmed', true).plan.offMode === 'keep' &&
+        c.mvClean_(Object.assign(copy(STRENGTH), { offMode: 'remove' }), '2026-12-21', 'Ahmed', true).plan.offMode === 'remove' && c.mvOffMode_('Remove') === 'remove' && c.mvOffMode_('') === 'keep');
+  let r = c.webMovementSave_({ plan: Object.assign(copy(STRENGTH), { offMode: 'remove' }) });
+  check('“take them off”: the 4 days off are gone from the calendar, the rest stay, none just quiet', inWin(own).length === 11 && !inWin(own).some(e => e._quiet) &&
+        ['2026-12-26', '2026-12-29', '2027-01-07', '2027-01-09'].every(d => !inWin(own).some(e => fmt(e._start) === d)), J(inWin(own).map(e => fmt(e._start))));
+  check('…the message says so', /4 days off taken off the calendar/.test(r.message) && !/kept quiet/.test(r.message), r.message);
+  check('…remembered per day, and the setting is saved with the plan', noteOf('2027-01-07') === 'cut:trip' && noteOf('2026-12-29') === 'cut:pto' && c.mvPlans_()[0].offMode === 'remove' && c.webMovement_().plans[0].offMode === 'remove');
+  check('…the next session skips a day off', c.webMovement_().plans[0].next.date === '2026-12-22');
+  r = c.mvNightly_();
+  check('the nightly leaves it as it is', r.added === 0 && inWin(own).length === 11 && singles().length === 0);
+  o.trips = []; c.mvNightly_();
+  const back = singles();
+  check('when the trip goes, its two days come back as single events at the session time', back.length === 2 && back.map(e => fmt(e._start)).sort().join() === '2027-01-07,2027-01-09' &&
+        fmt(back.find(e => fmt(e._start) === '2027-01-07')._start, 'HH:mm') === '18:30' && /EXERCISE/.test(back[0]._desc) && c.made.filter(f => f === 'movement').length === 4, J(back.map(e => fmt(e._start))));
+  check('…remembered as ok, with their own event', noteOf('2027-01-07') === 'ok' && back.some(e => e._id === sheets['Movement Events'].rows.find(x => x[0].endsWith('|2027-01-07'))[4]));
+  const pid = c.mvPlans_()[0].id;
+  r = c.webMovementSave_({ plan: Object.assign(copy(STRENGTH), { id: pid, offMode: 'keep' }) });
+  check('switching to “keep them on”: the PTO Tuesday and the holiday come back, quiet', singles().filter(e => e._quiet).map(e => fmt(e._start)).sort().join() === '2026-12-26,2026-12-29' && noteOf('2026-12-29') === 'off:pto' && own.series.length === 2, J(singles().map(e => [fmt(e._start), e._quiet])));
+  o.trips = OFF.trips;
+  r = c.webMovementSave_({ plan: Object.assign(copy(STRENGTH), { id: pid, offMode: 'remove' }) });
+  check('…and back to “take them off”: those single events go too', singles().length === 0 && noteOf('2026-12-29') === 'cut:pto' && noteOf('2027-01-07') === 'cut:trip', J(singles().map(e => fmt(e._start))));
+  o.trips = []; c.mvNightly_();
+  const edit = Object.assign(copy(STRENGTH), { id: pid, offMode: 'remove' }); edit.sessions[1].time = '19:00';
+  r = c.webMovementSave_({ plan: edit });
+  check('a day put back goes with its series when the plan changes; the new series cuts days off again', singles().filter(e => /Strength|Gym Day B|Gym Day A/.test(e._title)).length === 0 &&
+        !inWin(own).some(e => fmt(e._start) === '2026-12-29'), J(singles().map(e => [fmt(e._start), e._title])));
+}
+
 console.log('\nwhich calendar');
 {
   const W = world(), { c, jc, own } = W;
@@ -280,7 +313,9 @@ console.log('\nquiet on days off: the gym check-in and the evening check-in');
   const GT = read('GymTracker.js'), RM = read('Reminders.js');
   check('“Did you go?” skips a plan session (✦) on a day off', /if \(\/\^✦\/\.test\(String\(ev\.getTitle\(\) \|\| ''\)\.trim\(\)\) && typeof mvDayOff_ === 'function' && mvDayOff_\(dateStr, 'Ahmed'\)\) continue;/.test(GT));
   check('the evening check-in skips a day off, once a day', /var dayOff = typeof mvDayOff_ === 'function' \? mvDayOff_\(dateStr, 'Ahmed'\) : '';[\s\S]{0,200}if \(dayOff\) \{[\s\S]{0,120}markSent_\(ruleKey, 'skipped: day off'\);\s+return;/.test(RM));
-  check('the form says sessions stay', /' Quiet on trips, PTO and holidays \(sessions stay on the calendar\)'/.test(APP) && /' Quiet on trips, PTO and holidays \(sessions stay on the calendar\)'/.test(LITE));
+  const OFFMODE = "f.skip!==false&&h('div',{className:'mv-offmode',role:'radiogroup','aria-label':'Sessions on those days'},[['keep','Keep them on the calendar, just quiet'],['remove','Take them off the calendar']]";
+  check('the form asks: keep the sessions on the calendar, or take them off (both dashboards)', APP.indexOf("' Quiet on trips, PTO and holidays'),\n        " + OFFMODE) !== -1 && LITE.indexOf("' Quiet on trips, PTO and holidays'),\n        " + OFFMODE) !== -1);
+  check('…a new plan keeps them, an edit shows the saved choice', (APP.match(/paused:false,skip:true,offMode:'keep',sessions:/g) || []).length === 2 && APP.indexOf("skip:pl.skip,offMode:pl.offMode||'keep',") !== -1 && LITE.indexOf("skip:pl.skip,offMode:pl.offMode||'keep',") !== -1);
 }
 
 console.log('\nroutes, the nightly step, the screens');
@@ -361,9 +396,14 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
       await page.click('#mv .mv-add-day'); await page.waitForTimeout(40);
       check('full: + Add a day picks a free day', J(await page.$$eval('#mv .mv-day', ns => ns.map(n => n.value))) === J(['Tue', 'Thu', 'Mon']));
       await page.click('#mv .mv-day-card[data-day="Mon"] .mv-remove-day'); await page.waitForTimeout(40);
+      check('full: days off: keep them on the calendar is chosen to start', await page.$eval('#mv .mv-off-keep input', n => n.checked) && !(await page.$eval('#mv .mv-off-remove input', n => n.checked)));
+      await page.click('#mv .mv-off-remove input'); await page.waitForTimeout(40);
+      await page.click('#mv .mv-skip'); await page.waitForTimeout(40);
+      check('full: …the choice goes away when days off aren’t quieted', !(await page.$('#mv .mv-offmode')));
+      await page.click('#mv .mv-skip'); await page.waitForTimeout(40);
       await page.click('#mv .mv-save'); await page.waitForTimeout(120);
       const saved = (await page.evaluate(() => window.__posts)).pop();
-      check('full: saving sends the plan with its sessions', saved.action === 'movement_save' && saved.plan.name === 'Strength' && saved.plan.who === 'Ahmed' && J(saved.plan.sessions.map(s => s.day)) === J(['Tue', 'Thu']) && saved.plan.skip === true, J(saved));
+      check('full: saving sends the plan with its sessions', saved.action === 'movement_save' && saved.plan.name === 'Strength' && saved.plan.who === 'Ahmed' && J(saved.plan.sessions.map(s => s.day)) === J(['Tue', 'Thu']) && saved.plan.skip === true && saved.plan.offMode === 'remove', J(saved));
       check('full: …then offers to end the old repeats, with what was saved', /Saved “Strength”/.test(await page.$eval('#mv .mv-msg', n => n.innerText)) && /End the 2 old repeating events from today on/.test(await page.$eval('#mv .mv-endold', n => n.innerText).catch(() => '')));
       await page.click('#mv .mv-end-old'); await page.waitForTimeout(100);
       check('full: ending them sends the series and says so', J((await page.evaluate(() => window.__posts)).pop()) === J({ action: 'movement_end_old', series: [{ seriesId: 's1', calId: 'own', title: 'GYM DAY A' }, { seriesId: 's2', calId: 'own', title: 'GYM DAY B' }] })

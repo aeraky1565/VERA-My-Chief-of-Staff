@@ -54,12 +54,20 @@ const CONTROLS = [
   ["the shared tick ignored", swapIn(M, "function mvShared_(plan) { return !plan || plan.who !== 'Ahmed' || !!plan.shared; }", "function mvShared_(plan) { return !plan || plan.who !== 'Ahmed'; }")],
   ["a Both plan on Ahmed's calendar", swapIn(M, "function mvShared_(plan) { return !plan || plan.who !== 'Ahmed' || !!plan.shared; }", "function mvShared_(plan) { return !!plan && !!plan.shared; }")],
   ["moving calendars leaves the old series", swapIn(M, "].concat(mvShared_(plan) ? [] : ['own'])); }", "]); }")],
-  ["the shared tick not saved", swapIn(M, "Added: today, Shared: plan.shared ? 'Yes' : '' };", "Added: today, Shared: '' };")],
+  ["the shared tick not saved", swapIn(M, "Added: today, Shared: plan.shared ? 'Yes' : '',", "Added: today, Shared: '',")],
   ["no shared tick in the form", swapIn(BOTH, "f.who==='Ahmed'&&h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-shared'", "false&&h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-shared'")],
   ["days at the same time not combined", swapIn(M, "    var k = s.time + '|' + s.minutes;\n", "    var k = s.id;\n")],
   ["a combined event titled for one day", swapIn(M, "function mvGroupTitle_(plan, g) { return g.sessions.length === 1 ? mvTitle_(plan, g.sessions[0]) : mvTitle_(plan, { title: '' }); }", "function mvGroupTitle_(plan, g) { return mvTitle_(plan, g.sessions[0]); }")],
   ["a combined event with one day's exercises", swapIn(M, "  if (g.sessions.length === 1) return mvDesc_(plan, g.sessions[0]);\n  var lines", "  return mvDesc_(plan, g.sessions[0]);\n  var lines")],
   ["no Movement on lite", swapIn(LT, "sub === 'movement' ? <MovementView", "sub === 'movementx' ? <MovementView")],
+  ["take-off mode is ignored", swapIn(M, "(p.offMode === 'remove' ? 'cut:' : 'off:') + w.skip", "'off:' + w.skip")],
+  ["a day off isn't taken off", swapIn(M, "        try { if (inst) inst.deleteEvent(); } catch (e) { Logger.log('mvFill_ take off: ' + e.message); }\n", "")],
+  ["a taken-off day never comes back", swapIn(M, "      } else if (/^cut:/.test(was)) {", "      } else if (false) {")],
+  ["the setting isn't saved", swapIn(M, ", 'Days Off': plan.offMode === 'remove' ? 'Remove' : '' };", " };")],
+  ["a put-back day outlives its series", swapIn(M, "      if (own && own !== mvText_(r['Event ID'])) {", "      if (false) {")],
+  ["no take-off line in the message", swapIn(M, "  if (r.cut && r.cut.length) bits.push(", "  if (false) bits.push(")],
+  ["the form has no keep/take-off choice", swapIn(BOTH, "[['keep','Keep them on the calendar, just quiet'],['remove','Take them off the calendar']]", "[['keep','Keep them on the calendar, just quiet']]")],
+  ["an edit forgets the choice", swapIn(BOTH, "skip:pl.skip,offMode:pl.offMode||'keep',", "skip:pl.skip,")],
 ];
 const T = 'test_movement.js';
 let allBit = true;
