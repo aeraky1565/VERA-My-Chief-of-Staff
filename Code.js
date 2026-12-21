@@ -3555,7 +3555,8 @@ function getContracts_() {
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var paidCol = typeof hrPaidCol_ === 'function' ? hrPaidCol_(sheet, false) : 0;   // HomeRent.js: rent's Paid Through
   var onCol = typeof hrOnCol_ === 'function' ? hrOnCol_(sheet, false) : 0;          // …and which calendars its rent days go on
-  var data  = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.max(CONTRACT_HEADERS.length, paidCol, onCol)).getValues();
+  var dayCol = typeof hrDayCol_ === 'function' ? hrDayCol_(sheet, false) : 0;        // …and the day rent is due
+  var data  = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.max(CONTRACT_HEADERS.length, paidCol, onCol, dayCol)).getValues();
   var ctCfg = {}; try { ctCfg = getConfigValues() || {}; } catch (e) {}
 
   return data.map(function(row, i) {
@@ -3595,6 +3596,7 @@ function getContracts_() {
       notes:        String(row[11]).trim(),
       paidThrough:  paidCol ? String(row[paidCol - 1] || '').trim() : '',
       rentOn:       onCol ? String(row[onCol - 1] || '').trim() : '',
+      rentDay:      dayCol ? String(row[dayCol - 1] || '').trim() : '',
       daysUntil:    daysUntil,
       alertStatus:  alertStatus
     };

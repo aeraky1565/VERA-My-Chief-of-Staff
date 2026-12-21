@@ -90,6 +90,11 @@ console.log('\nthe plan');
   check('rent in: the lease start\'s day (not your Rent line), the tenant named', q.want && q.dir === 'in' && q.feature === 'rent_in' && q.day === 15 && q.first === '2026-09-15' && q.title === '🏠 Rent in · Elm St duplex'
     && /^Amount: \$1,850\nPaid by: J\. Tenant\nLease: /.test(q.description), J(q.description));
   check('no Rent line: the lease start\'s day', c.hrPlan_(MAIN, Object.assign({}, LEASE, { start: '2026-04-05' }), null, '2026-12-22').day === 5);
+  const dd = c.hrPlan_(MAIN, Object.assign({}, LEASE, { rentDay: '5' }), { day: 1, account: 'Joint Checking', autopay: true }, '2026-12-22');
+  check('the lease\'s own Rent due day wins over the Rent line and the start', dd.day === 5 && dd.first === '2026-04-05' && c.hrPlan_(RENTAL, Object.assign({}, TENANT, { rentDay: '1' }), null, '2026-12-22').day === 1);
+  check('…it only moves the date: no due-day line in the event', !/due/i.test(dd.description), dd.description);
+  check('…and a new due day rebuilds the series', dd.sig !== c.hrPlan_(MAIN, LEASE, { day: 1, account: 'Joint Checking', autopay: true }, '2026-12-22').sig);
+  check('Rent due day as saved: 1–28, else not set', c.hrDayValue_('5') === 5 && c.hrDayValue_('22nd') === 22 && c.hrDayValue_(28) === 28 && c.hrDayValue_('Not set') === 0 && c.hrDayValue_('31') === 0 && c.hrDayValue_('') === 0);
   check('a day past the 28th is moved to the 28th (every month has one)', c.hrPlan_(MAIN, Object.assign({}, LEASE, { start: '2026-04-30' }), null, '2026-12-22').day === 28);
   check('the first rent day is the next one on or after the start', c.hrPlan_(MAIN, Object.assign({}, LEASE, { start: '2026-04-10' }), { day: 1 }, '2026-12-22').first === '2026-05-01');
   const why = l => c.hrPlan_(MAIN, Object.assign({}, LEASE, l), null, '2026-12-22');
@@ -189,10 +194,11 @@ console.log('\nwiring');
   check('adding, editing, renewing or cancelling a contract does too', (WA.match(/rent: typeof hrSyncFor_ === 'function' \? hrSyncFor_\(id\) : ''/g) || []).length === 3);
   check('the lease cost and Paid Through are read', /notice: hmText_\(r\[7\]\), cost: r\[8\],/.test(HM) && /paidThrough: paid \? hmText_\(r\[paid - 1\]\) : ''/.test(HM));
   check('adding or editing a contract saves Paid Through and Rent On', (WA.match(/if \(p\.paidThrough !== undefined && typeof hrSetPaid_ === 'function'\) hrSetPaid_\(sheet, /g) || []).length === 2
-    && (WA.match(/if \(p\.rentOn !== undefined && typeof hrSetOn_ === 'function'\) hrSetOn_\(sheet, /g) || []).length === 2 && /rentOn: on \? hmText_\(r\[on - 1\]\) : ''/.test(HM));
+    && (WA.match(/if \(p\.rentOn !== undefined && typeof hrSetOn_ === 'function'\) hrSetOn_\(sheet, /g) || []).length === 2 && /rentOn: on \? hmText_\(r\[on - 1\]\) : ''/.test(HM)
+    && (WA.match(/if \(p\.rentDay !== undefined && typeof hrSetDay_ === 'function'\) hrSetDay_\(sheet, /g) || []).length === 2 && /rentDay: dd \? hmText_\(r\[dd - 1\]\) : ''/.test(HM));
   check('the Bills list shows a rent day once, even on two listed calendars', /if \(veraRentDue\) \{ var rk = 'rent\|' \+ titleLow \+ '\|' \+ Utilities\.formatDate\(ev\.getStartTime\(\), tz, 'yyyy-MM-dd'\); if \(seen\[rk\]\) return; seen\[rk\] = true; \}/.test(WA));
   const CO = read('Co' + 'de.js');
-  check('the Contracts list returns both picks for the form', /paidThrough:  paidCol \? String\(row\[paidCol - 1\] \|\| ''\)\.trim\(\) : '',/.test(CO) && /rentOn:       onCol \? String\(row\[onCol - 1\] \|\| ''\)\.trim\(\) : '',/.test(CO));
+  check('the Contracts list returns both picks for the form', /paidThrough:  paidCol \? String\(row\[paidCol - 1\] \|\| ''\)\.trim\(\) : '',/.test(CO) && /rentOn:       onCol \? String\(row\[onCol - 1\] \|\| ''\)\.trim\(\) : '',/.test(CO) && /rentDay:      dayCol \? String\(row\[dayCol - 1\] \|\| ''\)\.trim\(\) : '',/.test(CO));
   check('the Bills list leaves out Rent in, and reads Rent due as paid from the Rent line', /if \(\/\^✦\\s\*🏠 rent in\\b\/\.test\(titleLow\)\) return;/.test(WA) && /\(veraRentDue && paidMap\['rent'\]\)/.test(WA));
 }
 
@@ -213,7 +219,9 @@ console.log('\nthe screens');
   check('full: a Housing contract\'s form has Rent paid through and Rent days on, starting from what\'s saved', /\/housing\/i\.test\(form\.category\|\|''\)&&React\.createElement\('div',\{key:'rent',className:'ct-rent'/.test(app)
     && /field\('Rent paid through','paidThrough','select',CT_PAID_WAYS_/.test(app) && /field\('Rent days on','rentOn','select',CT_RENT_ON_\)/.test(app)
     && /paidThrough:contract\.paidThrough\|\|'Not set',rentOn:contract\.rentOn\|\|'Bills'/.test(app) && /var CT_PAID_WAYS_=\['Not set','TurboRent','Zelle','Check','Cash','Bank transfer','Other'\];/.test(app)
-    && /var CT_RENT_ON_=\['Bills','Joint Chaos','Both'\];/.test(app));
+    && /var CT_RENT_ON_=\['Bills','Joint Chaos','Both'\];/.test(app)
+    && /field\('Rent due on \(day of the month\)','rentDay','select',CT_RENT_DAYS_\)/.test(app) && /rentDay:contract\.rentDay\?String\(contract\.rentDay\):'Not set'/.test(app)
+    && /var CT_RENT_DAYS_=\['Not set'\]\.concat\(Array\.from\(\{length:28\}/.test(app));
   check('full: saving, renewing or cancelling a contract says what happened to the rent days',
     /setMsg\(\(f\.id\?'Saved ':'Added '\)\+\(f\.name\|\|'the contract'\)\+'\.'\+\(r&&r\.rent\?' '\+r\.rent:''\)\)/.test(app) && /setMsg\('Renewed '\+c\.name\+'\.'\+\(r&&r\.rent/.test(app) && /setMsg\('Marked '\+c\.name\+' as cancelled\.'\+\(r&&r\.rent/.test(app));
 }

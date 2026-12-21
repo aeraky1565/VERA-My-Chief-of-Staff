@@ -219,10 +219,10 @@ function hmContractHomeCol_(sheet, make) {
 function hmContracts_() {
   var sh = getSpreadsheet().getSheetByName(TABS.CONTRACTS);
   if (!sh || sh.getLastRow() < 2) return [];
-  var col = hmContractHomeCol_(sh, false), paid = typeof hrPaidCol_ === 'function' ? hrPaidCol_(sh, false) : 0, on = typeof hrOnCol_ === 'function' ? hrOnCol_(sh, false) : 0, w = Math.max(col, paid, on, CONTRACT_HEADERS.length);
+  var col = hmContractHomeCol_(sh, false), paid = typeof hrPaidCol_ === 'function' ? hrPaidCol_(sh, false) : 0, on = typeof hrOnCol_ === 'function' ? hrOnCol_(sh, false) : 0, dd = typeof hrDayCol_ === 'function' ? hrDayCol_(sh, false) : 0, w = Math.max(col, paid, on, dd, CONTRACT_HEADERS.length);
   return sh.getRange(2, 1, sh.getLastRow() - 1, w).getValues().filter(function(r) { return hmText_(r[0]); }).map(function(r) {
     return { id: hmText_(r[0]), name: hmText_(r[1]), category: hmText_(r[2]), counterparty: hmText_(r[3]), start: hmYmd_(r[4]), end: hmYmd_(r[5]),
-      notice: hmText_(r[7]), cost: r[8], status: hmText_(r[9]), home: col ? hmText_(r[col - 1]) : '', paidThrough: paid ? hmText_(r[paid - 1]) : '', rentOn: on ? hmText_(r[on - 1]) : '' };
+      notice: hmText_(r[7]), cost: r[8], status: hmText_(r[9]), home: col ? hmText_(r[col - 1]) : '', paidThrough: paid ? hmText_(r[paid - 1]) : '', rentOn: on ? hmText_(r[on - 1]) : '', rentDay: dd ? hmText_(r[dd - 1]) : '' };
   });
 }
 function hmTaskRows_() {

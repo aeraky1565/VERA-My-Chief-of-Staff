@@ -7,7 +7,8 @@
 // from the lease start to its end:
 //   - a home you rent (How says rent, not own)  → "✦ 🏠 Rent due · <home>"  (color: rent_due)
 //   - a home you rent out (Kind: rental)          → "✦ 🏠 Rent in · <home>"   (color: rent_in)
-// Due day: the Bill Schedule "Rent" line's Due Day for rent you pay, else the lease start's day.
+// Due day: the lease's own Rent Due Day (a pick on the Contracts form), else the Bill Schedule
+// "Rent" line's Due Day for rent you pay, else the lease start's day.
 // The description: Amount (the lease's Monthly Cost; the Bills list reads it), Paid to (the
 // home's Landlord in People, else the lease's counterparty) or, for rent in, Paid by (the home's
 // Tenant, else the counterparty), Paid through (the lease's own Paid Through: TurboRent, Zelle,
@@ -23,7 +24,8 @@
 
 var HR_STORE_KEY_ = 'HOME_RENT_SERIES';
 var HR_PAID_COL_ = 'Paid Through';
-var HR_ON_COL_ = 'Rent On';   // Bills (default), Joint Chaos, or Both
+var HR_ON_COL_ = 'Rent On';
+var HR_DAY_COL_ = 'Rent Due Day';   // the day of the month rent is due (1–28), on the lease   // Bills (default), Joint Chaos, or Both
 var HR_MONTHS_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function hrText_(v) { return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); }
@@ -66,7 +68,7 @@ function hrPlan_(home, lease, rentLine, today, party) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(lease.end || '')) return { want: false, why: 'the lease has no end date' };
   if (lease.end < lease.start) return { want: false, why: 'the lease ends before it starts' };
   var line = dir === 'out' ? rentLine : null;
-  var day = Math.min(28, (line && line.day) || +lease.start.slice(8, 10));
+  var day = Math.min(28, hrDayValue_(lease.rentDay) || (line && line.day) || +lease.start.slice(8, 10));
   var first = hrFirst_(lease.start, day);
   if (first > lease.end) return { want: false, why: 'no rent day falls inside the lease' };
   var name = hrText_(home.nickname) && hrText_(home.name).length > 24 ? hrText_(home.nickname) : (hrText_(home.name) || 'Home');
@@ -160,6 +162,16 @@ function hrCol_(sheet, name, make) {
 }
 function hrPaidCol_(sheet, make) { return hrCol_(sheet, HR_PAID_COL_, make); }
 function hrOnCol_(sheet, make) { return hrCol_(sheet, HR_ON_COL_, make); }
+function hrDayCol_(sheet, make) { return hrCol_(sheet, HR_DAY_COL_, make); }
+
+/** Pure: a Rent Due Day as saved: 1–28, or 0 when not set (the default day applies). */
+function hrDayValue_(v) { var n = Number(hrText_(v).replace(/(st|nd|rd|th)$/i, '')); return n >= 1 && n <= 28 && Math.floor(n) === n ? n : 0; }
+
+/** Saves a contract's Rent Due Day ('' or 'Not set' clears it; the column is made on first use). */
+function hrSetDay_(sheet, row, value) {
+  var v = hrDayValue_(value), col = hrDayCol_(sheet, !!v);
+  if (col) sheet.getRange(row, col).setValue(v || '');
+}
 
 /** Pure: a Paid Through choice as saved ('Not set' and blank clear it; anything else kept as typed). */
 function hrPaidValue_(v) { var t = hrText_(v); return /^(not set|none|-|—)$/i.test(t) ? '' : t.slice(0, 40); }

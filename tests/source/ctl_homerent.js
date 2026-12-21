@@ -11,7 +11,7 @@ const swap = (src, from, to) => { if (src.indexOf(from) === -1) throw new Error(
 const R = 'HomeRent.js', H = 'Homes.js', N = 'Neighborhood.js', W = 'WebApp.js', A = 'docs/app.js', L = 'docs/dashboard-lite.html';
 const CONTROLS = [
   ['a rental you own reads as rent you pay', b => ({ [R]: swap(b[R], "  if (home.kind === 'rental') return 'in';\n", '') })],
-  ['the Rent line\'s day is ignored', b => ({ [R]: swap(b[R], "var day = Math.min(28, (line && line.day) || +lease.start.slice(8, 10));", "var day = Math.min(28, +lease.start.slice(8, 10));") })],
+  ['the Rent line\'s day is ignored', b => ({ [R]: swap(b[R], "hrDayValue_(lease.rentDay) || (line && line.day) || +lease.start.slice(8, 10));", "hrDayValue_(lease.rentDay) || +lease.start.slice(8, 10));") })],
   ['the tenant\'s rent uses your Rent line', b => ({ [R]: swap(b[R], "var line = dir === 'out' ? rentLine : null;", "var line = rentLine;") })],
   ['a day past the 28th kept', b => ({ [R]: swap(b[R], "var day = Math.min(28, ", "var day = Math.min(31, ") })],
   ['no end date still makes rent days', b => ({ [R]: swap(b[R], "  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(lease.end || '')) return { want: false, why: 'the lease has no end date' };\n", '') })],
@@ -37,6 +37,9 @@ const CONTROLS = [
   ['the same change said twice', b => ({ [R]: swap(b[R], "    if (g) g.calendar += ' and ' + r.calendar; else groups.push(Object.assign({}, r));", "    groups.push(Object.assign({}, r));") })],
   ['a rent day listed twice in Bills', b => ({ [W]: swap(b[W], "if (seen[rk]) return; seen[rk] = true;", "seen[rk] = true;") })],
   ['the form never saves Rent On', b => ({ [W]: swap(b[W], "      if (p.rentOn !== undefined && typeof hrSetOn_ === 'function') hrSetOn_(sheet, row, p.rentOn);\n", '') })],
+  ['the lease\'s due day ignored', b => ({ [R]: swap(b[R], "var day = Math.min(28, hrDayValue_(lease.rentDay) || (line && line.day)", "var day = Math.min(28, (line && line.day)") })],
+  ['any due day accepted', b => ({ [R]: swap(b[R], "return n >= 1 && n <= 28 && Math.floor(n) === n ? n : 0;", "return n || 0;") })],
+  ['the form never saves the due day', b => ({ [W]: swap(b[W], "      if (p.rentDay !== undefined && typeof hrSetDay_ === 'function') hrSetDay_(sheet, row, p.rentDay);\n", '') })],
   ['not run nightly', b => ({ [H]: swap(b[H], "  try { if (typeof hrSync_ === 'function') hrSync_(); } catch (e) { Logger.log('hmCheckHomes_ rent days: ' + e.message); }   // HomeRent.js\n", '') })],
   ['the save reply leaves out the rent days', b => ({ [W]: swap(b[W], "  return { ok: true, id: id, rent: typeof hrSyncFor_ === 'function' ? hrSyncFor_(id) : '' };   // HomeRent.js", "  return { ok: true, id: id };") })],
   ['Rent in counted as a bill', b => ({ [W]: swap(b[W], "      if (/^✦\\s*🏠 rent in\\b/.test(titleLow)) return;\n", '') })],
