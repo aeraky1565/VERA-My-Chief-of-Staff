@@ -115,8 +115,9 @@ console.log('\nthe one-time migration');
         ladder.some(r => r.status === 'future' && r.title === 'Director'));
   check('ladder dates are kept as written (a start year is not turned into December)',
         ladder.find(r => r.title === 'Engineer').start === '2010');
-  check('the 13 starter criteria are seeded: 5 core, 4 FP&A, 4 PMO',
-        rows('Career Criteria').length === 13 &&
+  check('the 21 starter criteria are seeded: 5 core, then 4 per track',
+        rows('Career Criteria').length === 21 &&
+        ['fpa', 'pmo', 'tx', 'bp'].every(g => rows('Career Criteria').filter(r => r.Group === g).length === 4) &&
         rows('Career Criteria').filter(r => r.Group === 'core').length === 5 &&
         rows('Career Criteria').filter(r => r.Group === 'pmo').length === 4);
   check('Goals become intents; an achieved goal is retired', rows('Career Intents').length === 2 &&
@@ -136,7 +137,7 @@ console.log('\nthe one-time migration');
         ['Career Ladder','Career Criteria','Career Evidence','Career Intents','Career Package'].map(n => rows(n).length).join() === counts);
   const D = sandbox();
   const dry = run(D, 'carMigrateV1_({ dryRun: true })');
-  check('a dry run reports counts and writes nothing', dry.dryRun === true && dry.counts.criteria === 13 &&
+  check('a dry run reports counts and writes nothing', dry.dryRun === true && dry.counts.criteria === 21 &&
         !D.ss.getSheetByName('Career Ladder') && !D.ss.getSheetByName('Career Position').hidden);
 }
 
@@ -215,7 +216,7 @@ console.log('\nGET career, and the fields Chat reads');
 {
   const S = sandbox();
   const g = run(S, 'webGetCareer_()');
-  check('it migrates on first read', g.ok && g.ladder.length > 0 && g.criteria.length === 13);
+  check('it migrates on first read', g.ok && g.ladder.length > 0 && g.criteria.length === 21);
   check('a verdict per track', g.readiness.fpa && g.readiness.pmo && typeof g.readiness.fpa.pct === 'number');
   check('Chat’s position: the current role', g.position.title === 'Senior Manager, Planning' && g.position.company === 'Exampleco' && g.position.workStyle === 'Hybrid');
   check('Chat’s goals: the intents, with a status', g.goals.length === 2 && g.goals.every(x => x.title && x.status));

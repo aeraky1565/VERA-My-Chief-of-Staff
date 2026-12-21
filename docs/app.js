@@ -15066,7 +15066,8 @@ var CAR_STATUS_STYLE={proven:{background:'#14361f',color:'#7fd486',border:'1px s
 var CAR_STATUS_WORD={proven:'Proven',partial:'Partial',gap:'Gap'};
 var CAR_VERDICT_WORD={ready:'Ready',stretch:'Stretch','not-ready':'Not ready'};
 var CAR_VERDICT_STATUS={ready:'proven',stretch:'partial','not-ready':'gap'};
-var CAR_TRACK_SHORT={fpa:'FP&A',pmo:'PMO'};
+var CAR_TRACK_SHORT={fpa:'FP&A',pmo:'PMO',tx:'Transformation',bp:'Business partner'};
+var CAR_TRACK_OPTS=[['fpa','FP&A'],['pmo','Program & Project Management'],['tx','Transformation'],['bp','Business partner']];
 // What "at Associate Director scale" means here. The chain is Senior Manager → AD → Director →
 // Senior Director → (AVP) → VP, so the bar is the Director / Senior Director tier, not the VP.
 var CAR_AD_SCALE_TEST=['You owned the outcome (a planning cycle, a portfolio, a decision), not your part of it.','Your Director or Senior Director relies on it to make or defend a call. VP or above is a plus, not the bar.','It moved teams you don\u2019t manage, without rank.','It set direction others now follow, or led people.'];
@@ -15085,7 +15086,7 @@ function CarRungModal({rung,busy,onSave,onDelete,onClose}){
   return carModal(rung&&rung.id?'Edit rung':'Add rung',onClose,carH(React.Fragment,null,
     carField('Title',carInput(f.title,set('title'),{placeholder:'e.g. Associate Director, FP&A'})),
     carField('Level',carInput(f.level,set('level'),{placeholder:'e.g. Associate Director'})),
-    carField('Track',sel('track',[['','None (history)'],['fpa','FP&A'],['pmo','Program & Project Management']])),
+    carField('Track',sel('track',[['','None (history)']].concat(CAR_TRACK_OPTS))),
     carField('Status',sel('status',[['reached','Reached'],['current','Current'],['next','Next step'],['future','Future']])),
     carField('Company',carInput(f.company,set('company'),{placeholder:'Company, or Open'})),
     carField('Move',sel('moveType',[['','—'],['internal','Internal move'],['external','External hire'],['either','Internal or External']])),
@@ -15115,7 +15116,7 @@ function CarIntentModal({intent,busy,onSave,onDelete,onClose}){
   var[f,setF]=React.useState(Object.assign({text:'',track:'',status:'active'},intent||{}));
   return carModal(intent&&intent.id?'Edit intent':'Add intent',onClose,carH(React.Fragment,null,
     carField('Intent',carH("textarea",{className:"form-input",rows:3,value:f.text,onChange:function(e){setF(Object.assign({},f,{text:e.target.value}));}})),
-    carField('Track',carH("select",{className:"form-input",value:f.track,onChange:function(e){setF(Object.assign({},f,{track:e.target.value}));}},[['','Both tracks'],['fpa','FP&A'],['pmo','Program & Project Management']].map(function(o){return carH("option",{key:o[0],value:o[0]},o[1]);}))),
+    carField('Track',carH("select",{className:"form-input",value:f.track,onChange:function(e){setF(Object.assign({},f,{track:e.target.value}));}},[['','All tracks']].concat(CAR_TRACK_OPTS).map(function(o){return carH("option",{key:o[0],value:o[0]},o[1]);}))),
     carField('Status',carH("select",{className:"form-input",value:f.status,onChange:function(e){setF(Object.assign({},f,{status:e.target.value}));}},carH("option",{value:'active'},'Active'),carH("option",{value:'retired'},'Retired'))),
     carActions(busy||!String(f.text).trim(),function(){onSave(f);},onClose,intent&&intent.id?function(){onDelete(intent.id);}:null)));
 }
@@ -15175,14 +15176,14 @@ function CarNorthStar({data,post,busy}){
       carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}},carH("div",{style:{flex:'1 1 280px'}},carH("p",{style:CAR_LABEL},"The job agent"),carH("div",{style:{fontSize:13,lineHeight:1.6,color:'#c9cfe3'}},!data.agentConfigured?'Not connected. Add a Config row career_alert_sheet_id, and saving here keeps the agent\u2019s settings in step.':data.agentSync?(data.agentSync.error?'Last sync failed: '+data.agentSync.error:'Synced '+String(data.agentSync.at||'').slice(0,10)+(data.agentSync.written&&data.agentSync.written.length?' · updated '+data.agentSync.written.join(', '):' · already up to date')+(data.agentSync.missing&&data.agentSync.missing.length?' · not in its sheet: '+data.agentSync.missing.join(', '):'')):'Not synced yet.')),data.agentConfigured&&carH("button",{className:"btn btn-ghost",style:{fontSize:12},disabled:busy,onClick:function(){post('career_sync_agent',{});}},"Sync now"))),
     carH("section",{style:CAR_CARD},
       carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:10}},carH("h3",{style:{margin:0,fontSize:16}},"Career intents"),carH("div",{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},(intents.length<3||intents.length>5)&&carChip(intents.length<3?'Add '+(3-intents.length)+' more':'Keep to 5',CAR_STATUS_STYLE.partial),carH("button",{className:"btn btn-ghost",style:{fontSize:12},onClick:function(){setEditIntent({});}},"+ Add"))),
-      intents.length?carH("ul",{style:{listStyle:'none',margin:0,padding:0,display:'flex',flexDirection:'column',gap:8}},intents.map(function(i){return carH("li",{key:i.id,style:{display:'flex',justifyContent:'space-between',gap:10,alignItems:'flex-start',padding:'10px 12px',border:'1px solid #1e3060',borderRadius:8,background:'#0d1b3e',flexWrap:'wrap'}},carH("span",{style:{flex:'1 1 260px',fontSize:14,lineHeight:1.5}},i.text),carH("div",{style:{display:'flex',gap:6}},carChip(i.track?CAR_TRACK_SHORT[i.track]:'Both tracks'),carH("button",{className:"btn btn-ghost",style:{fontSize:12},onClick:function(){setEditIntent(i);}},"Edit")));})):carH("div",{style:CAR_MUTED},"3–5 intents, exported to PIES each quarter.")),
+      intents.length?carH("ul",{style:{listStyle:'none',margin:0,padding:0,display:'flex',flexDirection:'column',gap:8}},intents.map(function(i){return carH("li",{key:i.id,style:{display:'flex',justifyContent:'space-between',gap:10,alignItems:'flex-start',padding:'10px 12px',border:'1px solid #1e3060',borderRadius:8,background:'#0d1b3e',flexWrap:'wrap'}},carH("span",{style:{flex:'1 1 260px',fontSize:14,lineHeight:1.5}},i.text),carH("div",{style:{display:'flex',gap:6}},carChip(i.track?CAR_TRACK_SHORT[i.track]:'All tracks'),carH("button",{className:"btn btn-ghost",style:{fontSize:12},onClick:function(){setEditIntent(i);}},"Edit")));})):carH("div",{style:CAR_MUTED},"3–5 intents, exported to PIES each quarter.")),
     editRung&&carH(CarRungModal,{rung:editRung,busy:busy,onClose:function(){setEditRung(null);},onSave:function(f){post('career_save_rung',{rung:f}).then(function(ok){if(ok)setEditRung(null);});},onDelete:function(id){if(confirm('Delete this rung?'))post('career_delete_rung',{id:id}).then(function(ok){if(ok)setEditRung(null);});}}),
     editNs&&carH(CarConstraintsModal,{values:cv,busy:busy,onClose:function(){setEditNs(false);},onSave:function(v){post('career_save_constraints',{constraints:v}).then(function(ok){if(ok)setEditNs(false);});}}),
     editIntent&&carH(CarIntentModal,{intent:editIntent,busy:busy,onClose:function(){setEditIntent(null);},onSave:function(f){post('career_save_intent',{intent:f}).then(function(ok){if(ok)setEditIntent(null);});},onDelete:function(id){if(confirm('Delete this intent?'))post('career_delete_intent',{id:id}).then(function(ok){if(ok)setEditIntent(null);});}}));
 }
 
 function CarReadiness({data,post,busy,apiUrl,apiToken}){
-  var tracks=data.tracks||[{id:'fpa',name:'FP&A'},{id:'pmo',name:'Program & Project Management'}];
+  var tracks=data.tracks||CAR_TRACK_OPTS.map(function(o){return{id:o[0],name:o[1]};});
   var[track,setTrack]=React.useState(tracks[0].id);
   var[jd,setJd]=React.useState('');
   var[check,setCheck]=React.useState(null);
@@ -15222,7 +15223,7 @@ function CarReadiness({data,post,busy,apiUrl,apiToken}){
 function CarEvidenceModal({ev,criteria,busy,onSave,onDelete,onClose}){
   var[f,setF]=React.useState(Object.assign({month:'',statement:'',scale:'',adScale:false,criterionIds:[]},ev||{}));
   function toggle(id){var has=f.criterionIds.indexOf(id)!==-1;setF(Object.assign({},f,{criterionIds:has?f.criterionIds.filter(function(x){return x!==id;}):f.criterionIds.concat([id])}));}
-  var groups=[['core','Core'],['fpa','FP&A'],['pmo','PMO']];
+  var groups=[['core','Core']].concat(Object.keys(CAR_TRACK_SHORT).map(function(k){return[k,CAR_TRACK_SHORT[k]];}));
   return carModal(ev&&ev.id?'Edit evidence':'Add evidence',onClose,carH(React.Fragment,null,
     carField('Statement',carH("textarea",{className:"form-input",rows:3,value:f.statement,onChange:function(e){setF(Object.assign({},f,{statement:e.target.value}));}})),
     carField('Scale or proof',carInput(f.scale,function(v){setF(Object.assign({},f,{scale:v}));},{placeholder:'e.g. multi-billion-dollar portfolio'})),
@@ -15307,7 +15308,7 @@ function CarPipeline({apiUrl,apiToken,onReload}){
     note&&carH("div",{role:'status',style:Object.assign({},CAR_CARD,{borderColor:'#2e6b3a',background:'#0f2a1a',fontSize:14})},note),
     pipe&&!pipe.error&&pipe.health&&carH("div",{className:'car-health',style:Object.assign({},CAR_CARD,h.stale?{borderColor:'#7a2a2c',background:'#2a1216'}:{background:'#0d1b3e'})},h.stale?(h.lastFound?'The job agent has found nothing for '+h.weekdays+' weekdays (last match '+h.lastFound+'). Check the “Daily job search digest” scheduled task.':'The job agent’s Tracker has no matches yet.'):'Job agent healthy · last match '+h.lastFound),
     Object.keys(pattern).length>0&&carH("section",{style:CAR_CARD},carH("h3",{style:{margin:'0 0 10px',fontSize:16}},"Pattern read"),carH("div",{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))',gap:10}},Object.keys(pattern).sort().map(function(t){var p=pattern[t];return carH("div",{key:t,className:'car-pattern',style:{border:'1px solid #1e3060',borderRadius:8,padding:12,background:'#0d1b3e'}},carH("p",{style:CAR_LABEL},t==='unassigned'?'Track not set':(CAR_TRACK_SHORT[t]||'Both')),carH("div",{className:'car-num',style:{fontSize:20}},p.count+' match'+(p.count===1?'':'es')),carH("div",{style:CAR_MUTED},(p.avgScore===null?'no score':'avg '+p.avgScore+'/100')+' · '+p.handedOff+' saved or further · '+p.applied+' applied · '+p.offers+' offer'+(p.offers===1?'':'s')));}))),
-    carH("div",{role:'group','aria-label':'Track filter',style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:12}},[['all','All'],['fpa','FP&A'],['pmo','PMO'],['both','Both'],['unassigned','Not set']].map(function(o){var on=o[0]===track;return carH("button",{key:o[0],className:'btn'+(on?' btn-primary':' btn-ghost'),style:{fontSize:12},'aria-pressed':on?'true':'false',onClick:function(){setTrack(o[0]);}},o[1]);})),
+    carH("div",{role:'group','aria-label':'Track filter',style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:12}},[['all','All']].concat(Object.keys(CAR_TRACK_SHORT).map(function(k){return[k,CAR_TRACK_SHORT[k]];}),[['both','Both'],['unassigned','Not set']]).map(function(o){var on=o[0]===track;return carH("button",{key:o[0],className:'btn'+(on?' btn-primary':' btn-ghost'),style:{fontSize:12},'aria-pressed':on?'true':'false',onClick:function(){setTrack(o[0]);}},o[1]);})),
     carH("section",{style:CAR_CARD},carH("h3",{style:{margin:'0 0 10px',fontSize:16}},"Inbox · "+inbox.length+" new"),inbox.length?list(inbox):carH("div",{style:CAR_MUTED},"Nothing new. The agent runs weekdays at 6:36 AM.")),
     open.length>0&&carH("section",{style:CAR_CARD},carH("h3",{style:{margin:'0 0 10px',fontSize:16}},"Pursuing · "+open.length),list(open)),
     cal&&carH("section",{className:'car-calibration',style:CAR_CARD},carH("h3",{style:{margin:'0 0 6px',fontSize:16}},"Internal calibration · PIES, "+cal.period),carH("p",{style:Object.assign({},CAR_MUTED,{margin:'0 0 8px'})},"Sanitized lines from PIES’s internal matching: no team, role or person names."),carH("ul",{style:{margin:0,paddingLeft:18,fontSize:13,lineHeight:1.7}},cal.lines.map(function(l,ix){return carH("li",{key:ix},(CAR_TRACK_SHORT[l.track]||l.track)+' · '+[l.level,l.fn].filter(Boolean).join(' ')+(l.score!==null&&l.score!==undefined?' · '+l.score+'/100':'')+(l.keyGap?' · key gap: '+l.keyGap:''));}))),
@@ -15325,7 +15326,7 @@ var CAR_MARKET_WORD={'step-up':'Step up',lateral:'Lateral','step-down':'Step dow
 var CAR_MARKET_STATUS={'step-up':'proven',lateral:'partial','step-down':'gap','below-floor':'gap'};
 function carMarketLine(mk){if(!mk)return '';return 'mid '+carMoney(mk.mid)+(mk.pctMid!==undefined?' · '+(mk.pctMid>=0?'+':'')+mk.pctMid+'% vs your base':'')+(mk.vsTotal!==undefined?' · est. total '+carSigned(mk.vsTotal):'');}
 // Suggested people from the agent are role titles, never names.
-function carContactFromMatch(m){var p=String(m.suggestedPerson||'');return{name:p,org:m.company,role:/recruit|talent/i.test(p)?'recruiter':/hiring/i.test(p)?'hiring-manager':'peer',warmth:'cold',tracks:m.track==='fpa'||m.track==='pmo'?[m.track]:[],source:'agent',notes:'Suggested by the job agent for '+m.title};}
+function carContactFromMatch(m){var p=String(m.suggestedPerson||'');return{name:p,org:m.company,role:/recruit|talent/i.test(p)?'recruiter':/hiring/i.test(p)?'hiring-manager':'peer',warmth:'cold',tracks:['fpa','pmo','tx','bp'].indexOf(m.track)!==-1?[m.track]:[],source:'agent',notes:'Suggested by the job agent for '+m.title};}
 
 function CarContactModal({contact,busy,onSave,onDelete,onClose}){
   var[f,setF]=React.useState(Object.assign({name:'',title:'',org:'',role:'peer',tracks:[],canDo:'',warmth:'',lastTouch:'',nextIntent:'',notes:''},contact||{}));
@@ -15336,7 +15337,7 @@ function CarContactModal({contact,busy,onSave,onDelete,onClose}){
     carField('Name (or a role title)',carInput(f.name,set('name'))),
     carH("div",{style:{display:'flex',gap:10,flexWrap:'wrap'}},carH("div",{style:{flex:'1 1 180px'}},carField('Their title',carInput(f.title,set('title')))),carH("div",{style:{flex:'1 1 180px'}},carField('Organisation',carInput(f.org,set('org'))))),
     carH("div",{style:{display:'flex',gap:10,flexWrap:'wrap'}},carH("div",{style:{flex:'1 1 180px'}},carField('Role for you',sel('role',CAR_ROLE_ORDER.map(function(r){return[r,CAR_ROLE_WORD[r]];})))),carH("div",{style:{flex:'1 1 180px'}},carField('Warmth',sel('warmth',[['','Not set'],['cold','Cold'],['warm','Warm'],['strong','Strong']])))),
-    carH("fieldset",{style:{border:'1px solid #1e3060',borderRadius:8,padding:'8px 12px',margin:'0 0 12px'}},carH("legend",{style:{fontSize:12,color:'#8a9abf'}},"Helps with (none = both tracks)"),[['fpa','FP&A'],['pmo','Program & Project Management']].map(function(t){return carH("label",{key:t[0],style:{display:'flex',gap:8,alignItems:'center',fontSize:13,padding:'3px 0'}},carH("input",{type:'checkbox',checked:f.tracks.indexOf(t[0])!==-1,onChange:function(){toggle(t[0]);}}),t[1]);})),
+    carH("fieldset",{style:{border:'1px solid #1e3060',borderRadius:8,padding:'8px 12px',margin:'0 0 12px'}},carH("legend",{style:{fontSize:12,color:'#8a9abf'}},"Helps with (none = all tracks)"),CAR_TRACK_OPTS.map(function(t){return carH("label",{key:t[0],style:{display:'flex',gap:8,alignItems:'center',fontSize:13,padding:'3px 0'}},carH("input",{type:'checkbox',checked:f.tracks.indexOf(t[0])!==-1,onChange:function(){toggle(t[0]);}}),t[1]);})),
     carField('What they can do for you',carInput(f.canDo,set('canDo'))),
     carH("div",{style:{display:'flex',gap:10,flexWrap:'wrap'}},carH("div",{style:{flex:'1 1 150px'}},carField('Last touch',carInput(f.lastTouch,set('lastTouch'),{type:'date'}))),carH("div",{style:{flex:'2 1 220px'}},carField('Next intent',carInput(f.nextIntent,set('nextIntent'),{placeholder:'e.g. coffee before Q1 planning'})))),
     carField('Notes',carInput(f.notes,set('notes'))),
@@ -15353,7 +15354,7 @@ function CarNetwork({data,post,busy}){
     gapTracks.length>0&&carH("div",{className:'car-sponsor-gap',role:'status',style:Object.assign({},CAR_CARD,{borderColor:'#7a2a2c',background:'#2a1216',fontSize:14,lineHeight:1.6})},"No active sponsor for "+gapTracks.map(function(t){return t.name;}).join(' or ')+". A sponsor speaks for you where you aren’t in the room; tag one to the track, warm or strong."),
     contacts.length?CAR_ROLE_ORDER.filter(function(r){return contacts.some(function(c){return c.role===r;});}).map(function(r){var list=contacts.filter(function(c){return c.role===r;});return carH("section",{key:r,style:CAR_CARD},carH("h3",{style:{margin:'0 0 10px',fontSize:16}},CAR_ROLE_WORD[r]+(list.length>1?'s':'')+' · '+list.length),carH("ul",{style:{listStyle:'none',margin:0,padding:0,display:'flex',flexDirection:'column',gap:8}},list.map(function(c){return carH("li",{key:c.id,className:'car-contact',style:{display:'flex',gap:12,justifyContent:'space-between',alignItems:'flex-start',padding:'10px 12px',border:'1px solid #1e3060',borderRadius:8,background:'#0d1b3e',flexWrap:'wrap'}},
       carH("div",{style:{flex:'1 1 280px',minWidth:0,display:'flex',flexDirection:'column',gap:5}},carH("div",{style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'baseline'}},carH("strong",null,c.name),(c.title||c.org)&&carH("span",{style:CAR_MUTED},[c.title,c.org].filter(Boolean).join(' · '))),
-        carH("div",{style:{display:'flex',gap:6,flexWrap:'wrap'}},carChip(c.warmth?c.warmth.charAt(0).toUpperCase()+c.warmth.slice(1):'Warmth not set',CAR_WARMTH_STYLE[c.warmth]),c.tracks.length?c.tracks.map(function(t){return carH(React.Fragment,{key:t},carChip(CAR_TRACK_SHORT[t]||t));}):carChip('Both tracks'),c.source==='agent'&&carChip('From the agent')),
+        carH("div",{style:{display:'flex',gap:6,flexWrap:'wrap'}},carChip(c.warmth?c.warmth.charAt(0).toUpperCase()+c.warmth.slice(1):'Warmth not set',CAR_WARMTH_STYLE[c.warmth]),c.tracks.length?c.tracks.map(function(t){return carH(React.Fragment,{key:t},carChip(CAR_TRACK_SHORT[t]||t));}):carChip('All tracks'),c.source==='agent'&&carChip('From the agent')),
         c.canDo&&carH("span",{style:{fontSize:13,color:'#c9cfe3'}},c.canDo),
         carH("span",{style:Object.assign({},CAR_MUTED,{fontSize:12})},'Last touch: '+(c.lastTouch||'never')+(c.nextIntent?' · Next: '+c.nextIntent:''))),
       carH("div",{style:{display:'flex',gap:6,flexWrap:'wrap'}},carH("button",{className:"btn btn-ghost",style:{fontSize:12},disabled:busy,onClick:function(){post('career_touch_contact',{id:c.id});}},"Touched today"),carH("button",{className:"btn btn-ghost",style:{fontSize:12},onClick:function(){setEdit(c);}},"Edit")));})));}):carH("div",{style:CAR_MUTED},"No contacts yet. The Pipeline’s suggested people can be added with one tap."),
@@ -15415,7 +15416,7 @@ function CarMarket({data,post,busy,apiUrl,apiToken}){
 }
 
 function CarBrand({data,post,busy}){
-  var[f,setF]=React.useState(function(){var b=data.brand||{};return{positioning:Object.assign({core:'',fpa:'',pmo:''},b.positioning||{}),linkedin:(b.linkedin||[]).slice(),resumes:(b.resumes||[]).slice(),staticProfile:b.staticProfile||''};});
+  var[f,setF]=React.useState(function(){var b=data.brand||{};return{positioning:Object.assign({core:'',fpa:'',pmo:'',tx:'',bp:''},b.positioning||{}),linkedin:(b.linkedin||[]).slice(),resumes:(b.resumes||[]).slice(),staticProfile:b.staticProfile||''};});
   var[saved,setSaved]=React.useState(false);
   function setPos(k,v){setF(Object.assign({},f,{positioning:Object.assign({},f.positioning,{[k]:v})}));setSaved(false);}
   function setList(k,ix,key,v){var l=f[k].slice();l[ix]=Object.assign({},l[ix],{[key]:v});setF(Object.assign({},f,{[k]:l}));setSaved(false);}
@@ -15427,8 +15428,7 @@ function CarBrand({data,post,busy}){
     carH("p",{style:Object.assign({},CAR_MUTED,{margin:'0 0 12px'})},"How am I positioned externally? Optional; one positioning per track if they diverge."),
     carH("section",{style:CAR_CARD},carH("h3",{style:{margin:'0 0 10px',fontSize:16}},"Positioning"),
       carField('Shared',area(f.positioning.core,function(v){setPos('core',v);})),
-      carField('FP&A',area(f.positioning.fpa,function(v){setPos('fpa',v);},{placeholder:'Leave blank if the shared one fits'})),
-      carField('Program & Project Management',area(f.positioning.pmo,function(v){setPos('pmo',v);},{placeholder:'Leave blank if the shared one fits'}))),
+      CAR_TRACK_OPTS.map(function(o){return carH(React.Fragment,{key:o[0]},carField(o[1],area(f.positioning[o[0]],function(v){setPos(o[0],v);},{placeholder:'Leave blank if the shared one fits'})));})),
     carH("section",{style:CAR_CARD},carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:10}},carH("h3",{style:{margin:0,fontSize:16}},"LinkedIn versions"),carH("button",{className:"btn btn-ghost",style:{fontSize:12},onClick:function(){add('linkedin',{label:'',date:new Date().toISOString().slice(0,10),text:''});}},"+ Add version")),
       f.linkedin.length?f.linkedin.map(function(x,ix){return carH("div",{key:ix,className:'car-linkedin',style:{border:'1px solid #1e3060',borderRadius:8,padding:10,marginBottom:8}},carH("div",{style:{display:'flex',gap:8,flexWrap:'wrap'}},carH("div",{style:{flex:'2 1 180px'}},carField('Label',carInput(x.label,function(v){setList('linkedin',ix,'label',v);},{placeholder:'e.g. About — PMO angle'}))),carH("div",{style:{flex:'1 1 130px'}},carField('Date',carInput(x.date,function(v){setList('linkedin',ix,'date',v);},{type:'date'})))),area(x.text,function(v){setList('linkedin',ix,'text',v);},{rows:4,'aria-label':'LinkedIn text'}),carH("button",{className:"btn btn-ghost",style:{fontSize:12,color:'#f28b89',marginTop:6},onClick:function(){drop('linkedin',ix);}},"Remove"));}):carH("div",{style:CAR_MUTED},"None yet. The [LINKEDIN] history moves here from PIES.")),
     carH("section",{style:CAR_CARD},carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:10}},carH("h3",{style:{margin:0,fontSize:16}},"Resume variants"),carH("button",{className:"btn btn-ghost",style:{fontSize:12},onClick:function(){add('resumes',{label:'',url:''});}},"+ Add link")),
@@ -15523,7 +15523,7 @@ function CarConnects({onClose}){
 // ---- CarCredentials (Career › Credentials, issue #223) ----
 // Certifications and degrees, the exact line the job agent gets, and each certification's renewal:
 // by credits (a bar and a pace line, with Log), by a fee, or never. Saving sends the line on.
-var CAR_CRED_TRACKS=['FP&A','Program & Project Management'];
+var CAR_CRED_TRACKS=['FP&A','Program & Project Management','Transformation','Business partner'];
 var CAR_CRED_BADGE={active:{background:'#12352c',color:'#8fe3c4',border:'1px solid #2b6b55'},none:{background:'#14213f',color:'#aab6d6',border:'1px solid #2a3a5e'},soon:{background:'#3a2f10',color:'#f6d27a',border:'1px solid #8a6d1f'},expired:{background:'#3a1414',color:'#ffb4a9',border:'1px solid #7a2e2e'},degree:{background:'#1a2547',color:'#8ab4f8',border:'1px solid #3a5bab'}};
 function carCredBlank_(kind){return {kind:kind||'cert',name:'',issuer:'',field:'',earned:'',expires:'',renewal:'none',creditsNeeded:'',creditsEarned:'',fee:'',credentialId:'',verifyUrl:'',tracks:[],sendToAgent:true,notes:''};}
 function CarCredentials({apiUrl,apiToken}){
@@ -18286,7 +18286,7 @@ function MovementView(p){var h=React.createElement;
   if(!data)return h('div',{className:'mv-dim'},'Loading your plans…');
   var owner=!!data.owner,plans=data.plans||[];
   var importIt=function(){setBusy(true);setErr('');apiGet(p.apiUrl,p.apiToken,{action:'movement_import'}).then(function(r){if(r&&r.ok===false)throw new Error(r.error);setMsg(r.message||'');
-      if(r.sessions&&r.sessions.length){setSeries(r.series||[]);setForm({id:'',name:'Strength',type:'Gym',who:'Ahmed',start:'',end:'',paused:false,skip:true,sessions:r.sessions});}})
+      if(r.sessions&&r.sessions.length){setSeries(r.series||[]);setForm({id:'',name:'Strength',type:'Gym',who:'Ahmed',start:'',end:'',paused:false,skip:true,offMode:'keep',sessions:r.sessions});}})
     .catch(function(e){setErr('Couldn’t read the calendar: '+e.message);}).then(function(){setBusy(false);});};
   var save=function(){var f=form;post({action:'movement_save',plan:f},function(){setForm(null);if(series&&series.length&&!f.id)setEndOld(series);setSeries(null);});};
   if(form){var f=form;var set=function(k,v){var o={};o[k]=v;setForm(Object.assign({},f,o));};
@@ -18311,7 +18311,8 @@ function MovementView(p){var h=React.createElement;
       h('div',{className:'mv-settings'},
         h('label',{className:'mv-field'},'Starts',h('input',{type:'date',className:'mv-start',value:f.start||'',onChange:function(e){set('start',e.target.value);}})),
         h('label',{className:'mv-field'},'Ends (optional)',h('input',{type:'date',className:'mv-end',value:f.end||'',onChange:function(e){set('end',e.target.value);}})),
-        h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-skip',checked:f.skip!==false,onChange:function(){set('skip',f.skip===false);}}),' Quiet on trips, PTO and holidays (sessions stay on the calendar)'),
+        h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-skip',checked:f.skip!==false,onChange:function(){set('skip',f.skip===false);}}),' Quiet on trips, PTO and holidays'),
+        f.skip!==false&&h('div',{className:'mv-offmode',role:'radiogroup','aria-label':'Sessions on those days'},[['keep','Keep them on the calendar, just quiet'],['remove','Take them off the calendar']].map(function(o){return h('label',{key:o[0],className:'mv-check mv-off-'+o[0]},h('input',{type:'radio',name:'mv-offmode',checked:(f.offMode||'keep')===o[0],onChange:function(){set('offMode',o[0]);}}),' '+o[1]);})),
         f.who==='Ahmed'&&h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-shared',checked:!!f.shared,onChange:function(){set('shared',!f.shared);}}),' Show on the shared calendar (Joint Chaos) instead of Ahmed’s')),
       example&&h('div',{className:'mv-note'},(f.who==='Ahmed'&&!f.shared?'On Ahmed’s calendar as ':'On Joint Chaos as '),h('b',null,'✦ '+example),'. The day’s exercises go in the event. It repeats every week until the plan ends; a clash is still added and flagged.'+(f.who==='Both'?' A Both plan makes one event.':'')),
       h('div',{className:'mv-row'},h('button',{type:'button',className:'btn btn-primary mv-save',disabled:busy||!String(f.name||'').trim()||!f.sessions.length,onClick:save},busy?'Saving…':'Save plan'),
@@ -18319,7 +18320,7 @@ function MovementView(p){var h=React.createElement;
         f.id&&h('button',{type:'button',className:'btn mv-delete',disabled:busy,onClick:function(){if(window.confirm('Remove “'+f.name+'”? Its repeating sessions end today on Joint Chaos; past ones stay.'))post({action:'movement_delete',id:f.id},function(){setForm(null);});}},'Remove')));}
   var mineFirst=plans.filter(function(x){return x.canEdit;}).concat(plans.filter(function(x){return !x.canEdit;}));
   return h('div',{className:'mv'},
-    h('div',{className:'mv-h'},h('b',null,'Movement plans'),h('button',{type:'button',className:'btn btn-primary mv-new',onClick:function(){setMsg('');setForm({id:'',name:'',type:'Gym',who:owner?'Ahmed':(data.who||'Victoria'),start:'',end:'',paused:false,skip:true,sessions:[mvBlankSession_('Tue')]});}},'+ New plan')),
+    h('div',{className:'mv-h'},h('b',null,'Movement plans'),h('button',{type:'button',className:'btn btn-primary mv-new',onClick:function(){setMsg('');setForm({id:'',name:'',type:'Gym',who:owner?'Ahmed':(data.who||'Victoria'),start:'',end:'',paused:false,skip:true,offMode:'keep',sessions:[mvBlankSession_('Tue')]});}},'+ New plan')),
     err&&h('div',{className:'mv-err',role:'alert'},err),msg&&h('div',{className:'mv-msg',role:'status'},msg),
     endOld&&h('div',{className:'mv-card mv-endold'},h('b',null,'End the '+endOld.length+' old repeating event'+(endOld.length===1?'':'s')+' from today on, so nothing shows twice?'),h('span',{className:'mv-dim'},'Past ones stay on your calendar.'),
       h('div',{className:'mv-row'},h('button',{type:'button',className:'btn btn-primary mv-end-old',disabled:busy,onClick:function(){post({action:'movement_end_old',series:endOld},function(){setEndOld(null);});}},'End the old ones'),
@@ -18333,7 +18334,7 @@ function MovementView(p){var h=React.createElement;
       pl.paused?h('span',{className:'mv-dim'},'Paused · nothing on the calendar')
         :pl.next?h('span',{className:'mv-next'},'Next: '+mvNiceDay_(pl.next.date)+' · '+pl.next.title+', '+mvNiceTimeUI_(pl.next.time)+' · '+pl.next.minutes+' min'):h('span',{className:'mv-dim'},'Nothing in the next 5 weeks'),
       !pl.paused&&pl.repeats&&h('span',{className:'mv-dim mv-repeats'},pl.repeats),
-      pl.canEdit&&h('div',{className:'mv-row'},h('button',{type:'button',className:'btn mv-open',onClick:function(){setMsg('');setForm({id:pl.id,name:pl.name,type:pl.type,who:pl.who,start:pl.start,end:pl.end,paused:pl.paused,skip:pl.skip,shared:!!pl.shared,sessions:(pl.sessions||[]).map(function(s){return Object.assign({},s);})});}},'Edit'),
+      pl.canEdit&&h('div',{className:'mv-row'},h('button',{type:'button',className:'btn mv-open',onClick:function(){setMsg('');setForm({id:pl.id,name:pl.name,type:pl.type,who:pl.who,start:pl.start,end:pl.end,paused:pl.paused,skip:pl.skip,offMode:pl.offMode||'keep',shared:!!pl.shared,sessions:(pl.sessions||[]).map(function(s){return Object.assign({},s);})});}},'Edit'),
         h('button',{type:'button',className:'btn mv-pause',disabled:busy,onClick:function(){post({action:'movement_pause',id:pl.id,paused:!pl.paused});}},pl.paused?'Resume':'Pause')));}));}
 // ---- /Movement ----
 // ---- RamadanCard (#302) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
