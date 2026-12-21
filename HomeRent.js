@@ -3,8 +3,8 @@
 // Rent days on the Bills calendar, from each home's lease (Household › Homes, Contracts).
 //
 // Any lease linked to a home, with a Monthly Cost and an End Date, becomes one monthly all-day
-// series on the Bills calendar (the first name in Config bill_calendars), from the lease start to
-// its end:
+// series on the Bills calendar (the Config bill_calendars entry named for bills, else its first),
+// from the lease start to its end:
 //   - a home you rent (How says rent, not own)  → "✦ 🏠 Rent due · <home>"  (color: rent_due)
 //   - a home you rent out (Kind: rental)          → "✦ 🏠 Rent in · <home>"   (color: rent_in)
 // Due day: the Bill Schedule "Rent" line's Due Day for rent you pay, else the lease start's day.
@@ -101,10 +101,16 @@ function hrRentLine_() {
   return null;
 }
 
-/** The Bills calendar: the first entry of Config bill_calendars, by name or id. → {cal} or {why}. */
+/** Pure: which bill_calendars entry is the Bills calendar: the one named for bills, else the first. */
+function hrBillsName_(list) {
+  var names = String(list || '').split(',').map(hrText_).filter(Boolean);
+  return names.filter(function(n) { return /\bbills?\b/i.test(n); })[0] || names[0] || '';
+}
+
+/** The Bills calendar from Config bill_calendars (hrBillsName_), by name or id. → {cal} or {why}. */
 function hrBillsCal_() {
   var want = '';
-  try { want = hrText_(String((getConfigValues() || {}).bill_calendars || '').split(',')[0]); } catch (e) {}
+  try { want = hrBillsName_((getConfigValues() || {}).bill_calendars); } catch (e) {}
   if (!want) return { why: 'no Bills calendar is set (Settings › Calendars › Bills)' };
   var cal = null;
   try { cal = CalendarApp.getCalendarsByName(want)[0] || null; } catch (e) {}
