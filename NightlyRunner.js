@@ -176,6 +176,7 @@ function nightlySteps_() {
     S('checkVehicleRenewals_', 3, function() { checkVehicleRenewals_(); }),
     S('checkClashes_', 3, function() { checkClashes_(); }),   // Clashes.js (#269): dates that need you during a trip
     S('carCareerFlags_', 3, function() { carCareerFlags_(); }),
+    S('carCareerOs_', 3, function() { return carCareerOs_(); }),          // CareerOs.js (#308): read the Outbox; Saturdays, the snapshot
 
     // ---- 4 · Analysis --------------------------------------------------------------------
     S('checkMonthlyReview_', 4, function() {

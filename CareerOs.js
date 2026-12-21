@@ -1,0 +1,330 @@
+/**
+ * CareerOs.js — VERA's side of the Career OS (issue #308).
+ *
+ * The Career OS is a Claude Project on a Drive folder (Settings › Linked files › Career OS
+ * folder). VERA stays the source of career facts and links to it in three ways:
+ *
+ *   1. Career snapshot: a Google Doc "VERA Career snapshot" in that folder, rewritten every
+ *      Saturday night (and on "Write snapshot now" in Career › Exchange). Headings, not tabs.
+ *   2. Outbox: each "Sunday" session appends a block to the Doc "Career OS Outbox":
+ *        CAREER-OS v1 | YYYY-MM-DD
+ *        {"items":[{"id":"","kind":"win|ladder|network|intent", ...}]}
+ *      VERA reads it nightly and lists each item in Career › Exchange to accept or decline.
+ *      VERA never writes the Outbox, and nothing reaches VERA's tabs without a tap.
+ *   3. A weekend memo line when a Sunday session is due.
+ *
+ * Decisions are kept in Career State ('os_decisions') and go back out in the next snapshot,
+ * so Claude doesn't propose the same item twice.
+ */
+
+var COS_SNAPSHOT_TITLE_ = 'VERA Career snapshot';
+var COS_OUTBOX_TITLE_   = 'Career OS Outbox';
+var COS_KINDS_          = ['win', 'ladder', 'network', 'intent'];
+var COS_DUE_DAYS_       = 12;   // a session is due 12+ days after the last Outbox block
+var COS_DECISIONS_MAX_  = 100;   // kept in one Career State cell (50,000 characters)
+
+// ---- pure ----------------------------------------------------------------------------
+
+/** Pure: a Drive folder id from a link (…/folders/ID) or a bare id. */
+function cosFolderIdFrom_(v) {
+  var t = String(v == null ? '' : v).trim(), m = t.match(/\/folders\/([A-Za-z0-9_-]{20,})/) || t.match(/[?&]id=([A-Za-z0-9_-]{20,})/);
+  return m ? m[1] : /^[A-Za-z0-9_-]{20,}$/.test(t) ? t : '';
+}
+
+/** Pure: one Outbox item, checked and trimmed. → {item} | {error} */
+function cosCleanItem_(x, fallbackId) {
+  var s = function(v, n) { return String(v == null ? '' : v).trim().slice(0, n || 300); };
+  if (!x || typeof x !== 'object') return { error: 'not an object' };
+  var kind = s(x.kind, 20).toLowerCase();
+  if (COS_KINDS_.indexOf(kind) === -1) return { error: 'unknown kind "' + s(x.kind, 20) + '"' };
+  var it = { id: s(x.id, 60) || fallbackId, kind: kind };
+  if (kind === 'win') {
+    it.statement = s(x.statement); it.scale = s(x.scale, 200); it.criterion = s(x.criterion, 100); it.month = s(x.month, 7);
+    if (!it.statement) return { error: 'a win needs a statement' };
+    if (it.month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(it.month)) it.month = '';
+  } else if (kind === 'ladder') {
+    it.title = s(x.title, 120); it.track = s(x.track, 10); it.level = s(x.level, 60); it.moveType = s(x.moveType, 20); it.payTarget = s(x.payTarget, 100);
+    if (!it.title) return { error: 'a ladder step needs a title' };
+    if (it.track && carTrackIds_().indexOf(it.track) === -1) it.track = '';
+    if (it.moveType && CAR_MOVE_TYPES_.indexOf(it.moveType) === -1) it.moveType = '';
+  } else if (kind === 'network') {
+    it.name = s(x.name, 80); it.nextIntent = s(x.nextIntent, 200); it.track = s(x.track, 10);
+    if (!it.name || !it.nextIntent) return { error: 'a network touch needs a name and a next intent' };
+    if (it.track && carTrackIds_().indexOf(it.track) === -1) it.track = '';
+  } else {
+    it.text = s(x.text, 300); it.track = s(x.track, 10);
+    if (!it.text) return { error: 'an intent needs text' };
+    if (it.track && carTrackIds_().indexOf(it.track) === -1) it.track = '';
+  }
+  return { item: it };
+}
+
+/**
+ * Pure: the Outbox doc's text → its blocks. A block starts at a "CAREER-OS v1 | YYYY-MM-DD" line and
+ * runs to the next one. → {blocks: [{date, items}], errors: [text]} (newest block last, as written).
+ */
+function cosParseOutbox_(text) {
+  var lines = String(text || '').replace(/\r/g, '').split('\n'), starts = [];
+  lines.forEach(function(l, i) { if (/^\s*CAREER-OS\s+v\d+\s*\|/.test(l)) starts.push(i); });
+  var out = { blocks: [], errors: [] }, seen = {};
+  starts.forEach(function(st, n) {
+    var chunk = lines.slice(st, n + 1 < starts.length ? starts[n + 1] : lines.length).join('\n');
+    var h = carParseHeader_(chunk);
+    if (!h || h.name !== CAR_PAYLOADS_.careerOs) { out.errors.push('A block’s first line isn’t "CAREER-OS v1 | YYYY-MM-DD".'); return; }
+    if (h.version !== 1) { out.errors.push('CAREER-OS v' + h.version + ' isn’t supported; VERA reads v1.'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(h.period)) { out.errors.push('The block dated "' + h.period + '" needs a YYYY-MM-DD date.'); return; }
+    var j = carParseJsonBody_(h);
+    if (j.error) { out.errors.push(h.period + ': ' + j.error); return; }
+    var items = [];
+    (Array.isArray(j.data.items) ? j.data.items : []).forEach(function(x, i) {
+      var c = cosCleanItem_(x, h.period + '-' + (i + 1));
+      if (c.error) { out.errors.push(h.period + ' item ' + (i + 1) + ': ' + c.error); return; }
+      if (seen[c.item.id]) return;   // the same id twice: the first one counts
+      seen[c.item.id] = true;
+      c.item.date = h.period;
+      items.push(c.item);
+    });
+    out.blocks.push({ date: h.period, items: items });
+  });
+  return out;
+}
+
+/** Pure: items not yet decided, oldest first. */
+function cosPending_(blocks, decisions) {
+  var done = {};
+  (decisions || []).forEach(function(d) { done[d.id] = true; });
+  var out = [];
+  (blocks || []).forEach(function(b) { b.items.forEach(function(it) { if (!done[it.id]) out.push(it); }); });
+  return out;
+}
+
+/** Pure: one line describing an item, for Exchange and the log. */
+function cosItemText_(it) {
+  if (it.kind === 'win') return it.statement + (it.scale ? ' | ' + it.scale : '');
+  if (it.kind === 'ladder') return it.title + (it.track ? ' · ' + carTrackName_(it.track) : '') + (it.moveType ? ' · ' + it.moveType : '');
+  if (it.kind === 'network') return it.name + ': ' + it.nextIntent;
+  return (it.track ? carTrackName_(it.track) + ': ' : '') + it.text;
+}
+
+function cosDays_(fromIso, toIso) { return Math.round((new Date(toIso + 'T12:00:00') - new Date(fromIso + 'T12:00:00')) / 86400000); }
+
+/**
+ * Pure: the weekend memo line, or ''. Due when the last Outbox block is COS_DUE_DAYS_+ days before
+ * the Sunday, or there is none yet. "+ ideas" when that Sunday is the month's first;
+ * "+ strategy" in the last 14 days of a quarter.
+ */
+function cosMemoLine_(sundayIso, lastBlockIso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(sundayIso || ''))) return '';
+  if (lastBlockIso && cosDays_(lastBlockIso, sundayIso) < COS_DUE_DAYS_) return '';
+  var d = new Date(sundayIso + 'T12:00:00'), adds = ['fortnight review'];
+  if (d.getDate() <= 7) adds.push('ideas');
+  var qEnd = new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3 + 3, 0, 12);
+  if ((qEnd - d) / 86400000 < 14) adds.push('strategy');
+  return 'Career: Sunday session due (' + adds.join(' + ') + ').';
+}
+
+/** Pure: the snapshot as sections [{h, lines}] from what VERA holds. */
+function cosSnapshotSections_(d) {
+  var tz = d.tz || 'UTC', fmtMoney = function(n) { return n == null || n === '' ? 'not set' : String(n); };
+  var cv = (d.constraints && d.constraints.values) || {};
+  var tracks = d.tracks || [];
+  var ladder = d.ladder || [];
+  var sections = [];
+  sections.push({ h: 'How to read this', lines: [
+    'Written by VERA on ' + d.todayIso + '. VERA is the source: to change a fact, send it through the Outbox; never edit this doc.',
+    'Four equal tracks: ' + tracks.map(function(t) { return t.name; }).join(', ') + '.'] });
+  sections.push({ h: 'North star and ladder', lines: [
+    'Target: ' + (cv.targetLevel || 'not set') + '. Minimum base ' + fmtMoney(cv.baseFloor) + (cv.baseFloorOutsideDC ? ' (outside the DC area ' + cv.baseFloorOutsideDC + ')' : '') + '. Work mode ' + (cv.workMode || 'not set') + '.'
+  ].concat(ladder.filter(function(r) { return r.status !== 'reached'; }).map(function(r) {
+    return r.status + ': ' + r.title + (r.track ? ' · ' + carTrackName_(r.track) : '') + (r.company ? ' · ' + r.company : '') + (r.moveType ? ' · ' + r.moveType : '') + (r.payTarget ? ' · pay ' + r.payTarget : '');
+  })) });
+  sections.push({ h: 'Readiness per track', lines: tracks.map(function(t) {
+    var v = (d.readiness || {})[t.id];
+    if (!v) return t.name + ': not assessed';
+    return t.name + ': ' + v.verdict + ', ' + v.pct + '%. ' + v.criteria.map(function(c) { return c.name + ' ' + c.status; }).join('; ');
+  }) });
+  var since = d.evidenceSince || '';
+  var ev = (d.evidence || []).filter(function(e) { return !since || e.month >= since; });
+  sections.push({ h: 'Evidence, last 3 months', lines: ev.length ? ev.map(function(e) { return e.month + ' · ' + e.statement + (e.scale ? ' | ' + e.scale : ''); }) : ['None recorded.'] });
+  var p = d.pkg || {};
+  sections.push({ h: 'Package', lines: p.base ? ['Base ' + p.base + (p.bonusPct ? ', bonus ' + p.bonusPct + '%' : '') + (p.workMode ? ', ' + p.workMode : '') + (p.officeDays ? ' (' + p.officeDays + ' office days)' : '') + '.'] : ['Not filled in.'] });
+  sections.push({ h: 'Network', lines: (d.contacts || []).length ? d.contacts.map(function(c) {
+    return c.name + (c.role ? ' · ' + c.role : '') + (c.tracks.length ? ' · ' + c.tracks.map(carTrackName_).join(', ') : ' · all tracks') +
+      (c.warmth ? ' · ' + c.warmth : '') + ' · last touch ' + (c.lastTouch || 'never') + (c.nextIntent ? ' · next: ' + c.nextIntent : '');
+  }) : ['No contacts yet.'] });
+  var jobs = d.jobs || [];
+  var byTrack = {};
+  jobs.forEach(function(r) { var k = r.track || 'unassigned'; (byTrack[k] = byTrack[k] || []).push(r); });
+  sections.push({ h: 'TESS jobs, last 14 days', lines: jobs.length ? Object.keys(byTrack).sort().map(function(k) {
+    var rs = byTrack[k], name = carTrackName_(k) || (k === 'both' ? 'FP&A and PMO' : 'Track not set');
+    return name + ': ' + rs.length + ' found, ' + rs.filter(function(r) { return r.status === 'Saved' || r.status === 'Applied' || r.status === 'Interviewing'; }).length + ' saved or further, ' +
+      rs.filter(function(r) { return r.status === 'Passed'; }).length + ' passed. ' + rs.map(function(r) { return r.title + ' (' + r.company + (r.salaryRange ? ', ' + r.salaryRange : '') + ', ' + r.status + ')'; }).join('; ');
+  }) : [d.jobsNote || 'No new jobs.'] });
+  var b = d.briefLast;
+  sections.push({ h: 'Latest from PIES (sanitized)', lines: b ? ['Period ' + b.period + '.'].concat(
+    (b.scopeThemes || []).map(function(x) { return 'Scope: ' + x; }), (b.visibilityChanges || []).map(function(x) { return 'Visibility: ' + x; }),
+    (b.feedbackThemes || []).map(function(x) { return 'Feedback: ' + x; })) : ['No PIES brief yet.'] });
+  sections.push({ h: 'Outbox decisions', lines: (d.decisions || []).length ? d.decisions.slice(-30).map(function(x) {
+    return x.at + ' · ' + x.decision + ' · ' + x.kind + ' · ' + x.text + ' (id ' + x.id + ')';
+  }) : ['None yet.'] });
+  return sections;
+}
+
+// ---- Drive ---------------------------------------------------------------------------
+
+function cosFolderId_() { try { return cosFolderIdFrom_((getConfigValues() || {}).career_os_folder); } catch (e) { return ''; } }
+function cosOn_() { return !!cosFolderId_() && (typeof featureOn_ !== 'function' || featureOn_('career')); }
+
+/** The newest file with that title in the folder, or null. */
+function cosFindDoc_(folder, title) {
+  var it = folder.getFilesByName(title), best = null;
+  while (it.hasNext()) { var f = it.next(); if (!best || f.getLastUpdated() > best.getLastUpdated()) best = f; }
+  return best;
+}
+
+/** Everything the snapshot shows, read from VERA. */
+function cosSnapshotData_(now) {
+  var g = webGetCareer_(), tz = Session.getScriptTimeZone();
+  var todayIso = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  var fromIso = Utilities.formatDate(new Date(now.getTime() - 14 * 86400000), tz, 'yyyy-MM-dd');
+  var jobs = [], jobsNote = '';
+  var sheetId = carAgentSheetId_();
+  if (sheetId) {
+    var res = carReadTracker_(sheetId);
+    if (res.status === 'ok') jobs = res.rows.filter(function(r) { return r.dateFound >= fromIso; });
+    else jobsNote = 'Couldn’t read TESS’s Tracker: ' + res.reason;
+  } else jobsNote = 'TESS isn’t linked.';
+  return { todayIso: todayIso, tz: tz, tracks: g.tracks, ladder: g.ladder, constraints: g.constraints, readiness: g.readiness,
+           evidence: g.evidence, evidenceSince: carMonthKey_(new Date(now.getFullYear(), now.getMonth() - 2, 1)),
+           pkg: g.package, contacts: g.contacts, jobs: jobs, jobsNote: jobsNote,
+           briefLast: carStateGet_('pies_brief_last'), decisions: carStateGet_('os_decisions') || [] };
+}
+
+/** Write (or rewrite) the snapshot doc. why: 'saturday' | 'button'. → {ok, url, message} | {ok:false, error} */
+function cosWriteSnapshot_(why, now) {
+  now = now || new Date();
+  var folderId = cosFolderId_();
+  if (!folderId) return { ok: false, error: 'Set the Career OS folder in Settings › Linked files first.' };
+  var folder;
+  try { folder = DriveApp.getFolderById(folderId); } catch (e) { return { ok: false, error: 'VERA can’t open the Career OS folder (check it’s shared with the account VERA runs as).' }; }
+  var sections = cosSnapshotSections_(cosSnapshotData_(now));
+  var file = null, was = carStateGet_('os_snapshot') || {};
+  if (was.id) { try { file = DriveApp.getFileById(was.id); if (file.isTrashed()) file = null; } catch (e) { file = null; } }
+  if (!file) file = cosFindDoc_(folder, COS_SNAPSHOT_TITLE_);
+  var doc;
+  if (file) doc = DocumentApp.openById(file.getId());
+  else { doc = DocumentApp.create(COS_SNAPSHOT_TITLE_); DriveApp.getFileById(doc.getId()).moveTo(folder); }
+  var body = doc.getBody();
+  body.clear();
+  body.appendParagraph(COS_SNAPSHOT_TITLE_).setHeading(DocumentApp.ParagraphHeading.TITLE);
+  sections.forEach(function(s) {
+    body.appendParagraph(s.h).setHeading(DocumentApp.ParagraphHeading.HEADING2);
+    s.lines.forEach(function(l) { body.appendListItem(l).setGlyphType(DocumentApp.GlyphType.BULLET); });
+  });
+  doc.saveAndClose();
+  var at = Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  carStateSet_('os_snapshot', { id: doc.getId(), at: at, by: why });
+  return { ok: true, url: doc.getUrl(), at: at, message: 'Snapshot written to Drive (' + sections.length + ' sections).' };
+}
+
+/** Read the Outbox doc and keep what's still to decide. → {read, pending, errors} */
+function cosReadOutbox_() {
+  var folderId = cosFolderId_();
+  if (!folderId) return { read: false, why: 'no folder' };
+  var text = '';
+  try {
+    var f = cosFindDoc_(DriveApp.getFolderById(folderId), COS_OUTBOX_TITLE_);
+    if (!f) { carStateSet_('os_outbox', { at: new Date().toISOString(), items: [], errors: [], lastBlock: '' }); return { read: true, pending: 0, errors: [] }; }
+    text = DocumentApp.openById(f.getId()).getBody().getText();
+  } catch (e) { return { read: false, why: e.message }; }
+  var p = cosParseOutbox_(text);
+  var last = p.blocks.length ? p.blocks.map(function(b) { return b.date; }).sort().slice(-1)[0] : '';
+  // Only what's still to decide is kept (one Career State cell), newest 50.
+  var pending = cosPending_(p.blocks, carStateGet_('os_decisions')).slice(-50);
+  carStateSet_('os_outbox', { at: new Date().toISOString(), items: pending, errors: p.errors.slice(0, 10), lastBlock: last });
+  return { read: true, pending: pending.length, errors: p.errors };
+}
+
+// ---- nightly, memo, dashboard -------------------------------------------------------
+
+/** Nightly: read the Outbox; on Saturdays, write the snapshot. */
+function carCareerOs_(now) {
+  now = now || new Date();
+  if (!cosOn_()) return 'off';
+  var out = [], r = cosReadOutbox_();
+  out.push(r.read ? 'outbox: ' + r.pending + ' to review' + (r.errors && r.errors.length ? ', ' + r.errors.length + ' problem(s)' : '') : 'outbox not read (' + r.why + ')');
+  var day = Number(Utilities.formatDate(now, Session.getScriptTimeZone(), 'u'));   // 6 = Saturday
+  if (day === 6) {
+    var w = cosWriteSnapshot_('saturday', now);
+    out.push(w.ok ? 'snapshot written' : 'snapshot: ' + w.error);
+  }
+  return out.join('; ');
+}
+
+/** The weekend memo line for that Sunday, or '' (feature off, no folder, or not due). */
+function cosMemoLineFor_(sundayIso) {
+  if (!cosOn_()) return '';
+  return cosMemoLine_(sundayIso, ((carStateGet_('os_outbox') || {}).lastBlock) || '');
+}
+
+/** What Career › Exchange shows. */
+function cosView_() {
+  var on = !!cosFolderId_();
+  if (!on) return { configured: false };
+  var box = carStateGet_('os_outbox') || {}, snap = carStateGet_('os_snapshot') || {};
+  var pending = cosPending_([{ items: box.items || [] }], carStateGet_('os_decisions'));
+  return { configured: true, snapshot: snap.at ? { at: snap.at, by: snap.by } : null, readAt: box.at || '', lastBlock: box.lastBlock || '',
+           errors: box.errors || [], pending: pending.map(function(it) {
+             var body = Object.assign({}, it); delete body.id; delete body.kind; delete body.date;
+             return Object.assign({}, it, { text: cosItemText_(it), marks: carSanitizeHighlights_(carPayloadStrings_(body)) });
+           }) };
+}
+
+function cosDecide_(it, decision) {
+  var list = carStateGet_('os_decisions') || [];
+  list.push({ id: it.id, kind: it.kind, text: cosItemText_(it).slice(0, 120), decision: decision,
+              at: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') });
+  carStateSet_('os_decisions', list.slice(-COS_DECISIONS_MAX_));
+  carLogExchange_('in', CAR_PAYLOADS_.careerOs, it.date || '', decision + ' ' + it.kind);
+}
+
+/** POST career_os_decide {id, accept} → the item goes into VERA (accept) or is marked declined. */
+function webCareerOsDecide_(body) {
+  body = body || {};
+  var box = carStateGet_('os_outbox') || {};
+  var it = cosPending_([{ items: box.items || [] }], carStateGet_('os_decisions')).filter(function(x) { return x.id === String(body.id || ''); })[0];
+  if (!it) return { ok: false, error: 'That item is no longer waiting. Refresh Career.' };
+  if (body.accept !== true) { cosDecide_(it, 'declined'); return { ok: true, message: 'Declined. The next snapshot tells Claude, so it won’t ask again.' }; }
+  var msg;
+  if (it.kind === 'win') {
+    var crit = carReadCriteria_().filter(function(c) { return carNorm_(c.name) === carNorm_(it.criterion) || c.id === it.criterion; })[0];
+    var r = webCareerSaveEvidence_({ evidence: { statement: it.statement, scale: it.scale, month: it.month || it.date.slice(0, 7),
+                                                criterionIds: crit ? [crit.id] : [], source: 'Career OS' } });
+    if (!r.ok) return r;
+    msg = 'Added to Evidence' + (crit ? ' under ' + crit.name : '') + '.';
+  } else if (it.kind === 'ladder') {
+    var lr = webCareerSaveRung_({ rung: { title: it.title, track: it.track, level: it.level, moveType: it.moveType, payTarget: it.payTarget, status: 'future' } });
+    if (!lr.ok) return lr;
+    msg = 'Added “' + it.title + '” to the ladder; TESS’s settings follow.';
+  } else if (it.kind === 'network') {
+    var c = carReadContacts_().filter(function(x) { return carNorm_(x.name) === carNorm_(it.name); })[0];
+    var nr = c ? webCareerSaveContact_({ contact: { id: c.id, name: c.name, title: c.title, org: c.org, role: c.role, tracks: c.tracks, canDo: c.canDo,
+                                                   warmth: c.warmth, lastTouch: c.lastTouch, nextIntent: it.nextIntent, notes: c.notes } })
+               : webCareerSaveContact_({ contact: { name: it.name, nextIntent: it.nextIntent, tracks: it.track ? [it.track] : [], source: 'manual' } });
+    if (!nr.ok) return nr;
+    msg = c ? 'Next intent saved for ' + c.name + '.' : 'Added ' + it.name + ' to Network.';
+  } else {
+    var ir = webCareerSaveIntent_({ intent: { text: it.text, track: it.track, setQuarter: carQuarterKey_(new Date()) } });
+    if (!ir.ok) return ir;
+    msg = 'Intent added' + (it.track ? ' for ' + carTrackName_(it.track) : '') + '.';
+  }
+  cosDecide_(it, 'accepted');
+  return { ok: true, message: msg };
+}
+
+/** POST career_os_snapshot → write it now. */
+function webCareerOsSnapshot_() {
+  var r = cosWriteSnapshot_('button');
+  if (r.ok) try { cosReadOutbox_(); } catch (e) {}
+  return r;
+}

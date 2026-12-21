@@ -726,6 +726,7 @@ function webGetCareer_() {
     exchange: { log: xlog.slice(-20).reverse(), overdue: carExchangeOverdue_(xlog, new Date()),
                 briefLast: carStateGet_('pies_brief_last') },
     piesReadiness: carStateGet_('pies_readiness'),
+    careerOs: typeof cosView_ === 'function' ? cosView_() : { configured: false },   // CareerOs.js (#308)
     // v1 fields Chat.js reads
     position: { title: current.title || '', company: current.company || '', startDate: current.start || '',
                 department: profile.department || '',
@@ -1618,7 +1619,7 @@ var CAR_WARMTH_ = ['cold', 'warm', 'strong'];
 // v1 Relationship → network role.
 var CAR_LEGACY_ROLE_ = { mentor: 'mentor', sponsor: 'sponsor', coach: 'mentor', peer: 'peer', colleague: 'peer', recruiter: 'recruiter' };
 // Every payload header VERA reads or writes. The "How it connects" view lists each one (test_career_exchange).
-var CAR_PAYLOADS_ = { brief: 'PIES-BRIEF', roleMatch: 'ROLE-MATCH', matcher: 'MATCHER-CONTEXT', intents: 'VERA-INTENTS' };
+var CAR_PAYLOADS_ = { brief: 'PIES-BRIEF', roleMatch: 'ROLE-MATCH', matcher: 'MATCHER-CONTEXT', intents: 'VERA-INTENTS', careerOs: 'CAREER-OS' };
 var CAR_RUBRIC_TEXT_ = '4 dimensions × 25 points: Level fit, Functional fit (scored against the role’s own track), ' +
   'Skills match, Trajectory fit (progress toward Associate Director on any track). ' +
   'Bands: 85–100 strong, 70–84 good, 55–69 partial, under 55 pass.';

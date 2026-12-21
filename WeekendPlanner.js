@@ -313,6 +313,7 @@ function runWeekendPlanner_(opts) {
     }
   } catch (tbErr) { Logger.log('runWeekendPlanner_: trip box (non-fatal) — ' + tbErr.message); }
   try { memoExtras.timeOff = wkTimeOff_(); } catch (toErr) { Logger.log('runWeekendPlanner_: time off (non-fatal) — ' + toErr.message); }
+  try { if (typeof cosMemoLineFor_ === 'function') memoExtras.career = cosMemoLineFor_(Utilities.formatDate(wpSun, Session.getScriptTimeZone(), 'yyyy-MM-dd')); } catch (coErr) { Logger.log('runWeekendPlanner_: career line (non-fatal) — ' + coErr.message); }   // CareerOs.js (#308)
   var description = assembleWeekendMemoText_(memo, weatherData, carryNote, curatedLocalEvents, radarDates, memoExtras);
 
   var saturday = (windows.length > 0 && windows[0].weekendStart)
@@ -2371,6 +2372,7 @@ function assembleWeekendMemoText_(memo, weatherData, carryNote, localEvents, rad
     parts.push('TIME OFF');
     extras.timeOff.forEach(function(x) { parts.push((x.who ? x.who + ' · ' : '') + x.text); });
   }
+  if (extras.career) { parts.push(''); parts.push('🧭 ' + extras.career); }
 
   parts.push('');
   parts.push(divider);
@@ -2633,6 +2635,7 @@ function buildWeekendMemoHtml_(memo, weatherData, carryNote, localEvents, radarD
 
   var offBlock = htmlTimeOffBlock_(extras.timeOff);
   if (offBlock) { rows.push(htmlDivider_()); rows.push(offBlock); }
+  if (extras.career) rows.push('<tr><td class="wk-career" style="padding:18px 24px 0;font-size:14px;color:' + c.ink + ';">🧭 ' + escapeHtmlWknd_(extras.career) + '</td></tr>');
 
   // Calendar link
   if (calendarLink) {

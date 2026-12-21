@@ -360,7 +360,7 @@ console.log('\nHow it connects');
   Object.values(payloads).forEach(p => headers.add(p + ' v1'));
   const missing = [...headers].filter(h => what.indexOf(h) === -1);
   check('every payload header VERA reads or writes is a listed crossing', headers.size >= 4 && missing.length === 0, missing.join(', '));
-  check('the three systems are described', J(D.CAR_SYSTEMS.map(s => s.name)) === J(['PIES', 'VERA', 'Job agent']) && D.CAR_SYSTEMS.every(s => s.owns && s.never));
+  check('the four systems are described', J(D.CAR_SYSTEMS.map(s => s.name)) === J(['PIES', 'VERA', 'Career OS', 'Job agent']) && D.CAR_SYSTEMS.every(s => s.owns && s.never));
   check('every crossing says when, how and where it lands', D.CAR_CROSSINGS.every(c => c.from && c.to && c.when && c.how && c.lands));
   check('the five agent touches are all there', ['Settings', 'Wins bank', 'Status', 'Inbox link'].every(t => D.CAR_CROSSINGS.some(c => (c.what + c.lands).indexOf(t) !== -1)));
   const flat = J([D.CAR_SYSTEMS, D.CAR_CROSSINGS, D.CAR_RULES, D.CAR_FILES]);
