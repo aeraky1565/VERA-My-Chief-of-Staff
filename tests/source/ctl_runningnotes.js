@@ -19,7 +19,7 @@ const both = (from, to) => b => ({ 'docs/app.js': swap(b['docs/app.js'], from, t
 const TEST = 'test_runningnotes.js', BOOK = 'test_addressbook.js';
 
 const CONTROLS = [
-  ['the old property is deleted before the tab reads back', one('Settings.js', "      return String(sh.getRange(rows[key].row, 2).getValue()) === v;", "      return true;")],
+  ['the old property is deleted before the tab reads back', one('Settings.js', "      return veraStoreText_(cell.getValue()) === v;", "      return true;")],
   ['the nightly stamp is moved off Script Properties (the keep list ignored)', b => ({ 'Settings.js': swap(swap(b['Settings.js'],
     "var VERA_NOTE_NAMES_ = ['ARIA_FLAGS_SYNCED_AT',", "var VERA_NOTE_NAMES_ = ['LAST_NIGHTLY_RUN', 'ARIA_FLAGS_SYNCED_AT',"),
     "  if (VERA_KEEP_PROPS_.indexOf(n) !== -1) return false;\n", "") })],

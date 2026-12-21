@@ -21,7 +21,7 @@ const CONTROLS = [
   ['the tab is read on every lookup', b => ({ [S]: swap(b[S], "  if (_veraStoreCache_) return _veraStoreCache_;\n", "") })],
   ['every write appends a row', b => ({ [S]: swap(b[S], "      if (rows[key]) sh.getRange(rows[key].row, 2, 1, 2).setValues([[v, now]]);\n      else if (_veraStoreFree_.length)", "      if (false) {}\n      else if (false)") })],
   ['no fallback when the tab can\'t be written', b => ({ [S]: swap(b[S], "    try { props.setProperty(key, v); } catch (e) {}\n    return false;", "    return false;") })],
-  ['the cache property dropped even when the write failed', b => ({ [S]: swap(b[S], "      return String(sh.getRange(rows[key].row, 2).getValue()) === v;", "      return true;") })],
+  ['the cache property dropped even when the write failed', b => ({ [S]: swap(b[S], "      return veraStoreText_(cell.getValue()) === v;", "      return true;") })],
   ['the old cache property is never read', b => ({ [S]: swap(b[S], "  try { return PropertiesService.getScriptProperties().getProperty(key); } catch (e) { return null; }\n}", "  return null;\n}") })],
   ['oversize values are written anyway', b => ({ [S]: swap(b[S], "  if (v.length > VERA_STORE_MAX_) {", "  if (false) {") })],
   ['the move skips the caches', b => ({ [S]: swap(b[S], "    if (veraStoreSet_(k, old)) out.stores.push(k); else out.storesKept.push(k);", "    out.storesKept.push(k);") })],

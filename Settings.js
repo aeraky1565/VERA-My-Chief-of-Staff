@@ -372,11 +372,27 @@ function veraStoreRows_() {
     sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function(r, i) {
       var k = String(r[0] || '').trim();
       if (!k) { _veraStoreFree_.push(i + 2); return; }
-      if (!(k in rows)) rows[k] = { row: i + 2, value: String(r[1] == null ? '' : r[1]) };
+      if (!(k in rows)) rows[k] = { row: i + 2, value: veraStoreText_(r[1]) };
     });
   }
   _veraStoreCache_ = rows;
   return rows;
+}
+
+/**
+ * A VERA State cell as the text that was saved. A row added past the tab's text-format
+ * range turns a saved "2026-12-21" into a date; read it back as that same date, not as
+ * "Mon Dec 21 2026 00:00:00 GMT-0500" (#249: the Trip IDs clean-night count reset nightly).
+ */
+function veraStoreText_(x) {
+  if (x == null) return '';
+  if (Object.prototype.toString.call(x) === '[object Date]' && !isNaN(x.getTime())) {
+    var tz = 'UTC';
+    try { tz = Session.getScriptTimeZone(); } catch (e) {}
+    var day = Utilities.formatDate(x, tz, 'yyyy-MM-dd');
+    return Utilities.formatDate(x, tz, 'HH:mm:ss') === '00:00:00' ? day : x.toISOString();
+  }
+  return String(x);
 }
 
 /** A cache or history (a string), or null: the VERA State tab, else its old property. */
@@ -403,7 +419,9 @@ function veraStoreSet_(key, value) {
       else if (_veraStoreFree_.length) { var at = _veraStoreFree_.shift(); sh.getRange(at, 1, 1, 3).setValues([[key, v, now]]); rows[key] = { row: at, value: v }; }
       else { sh.appendRow([key, v, now]); rows[key] = { row: sh.getLastRow(), value: v }; }
       rows[key].value = v;
-      return String(sh.getRange(rows[key].row, 2).getValue()) === v;
+      var cell = sh.getRange(rows[key].row, 2);
+      try { cell.setNumberFormat('@'); cell.setValue(v); } catch (e) {}   // kept as text, never turned into a date
+      return veraStoreText_(cell.getValue()) === v;
     });
   } catch (e) { ok = false; }
   if (!ok) {
