@@ -222,7 +222,7 @@ function hmContracts_() {
   var col = hmContractHomeCol_(sh, false), w = Math.max(col, CONTRACT_HEADERS.length);
   return sh.getRange(2, 1, sh.getLastRow() - 1, w).getValues().filter(function(r) { return hmText_(r[0]); }).map(function(r) {
     return { id: hmText_(r[0]), name: hmText_(r[1]), category: hmText_(r[2]), counterparty: hmText_(r[3]), start: hmYmd_(r[4]), end: hmYmd_(r[5]),
-      notice: hmText_(r[7]), status: hmText_(r[9]), home: col ? hmText_(r[col - 1]) : '' };
+      notice: hmText_(r[7]), cost: r[8], status: hmText_(r[9]), home: col ? hmText_(r[col - 1]) : '' };
   });
 }
 function hmTaskRows_() {
@@ -248,13 +248,14 @@ function hmLease_(homeId, contracts) {
 function webGetHomes_() {
   var homes = hmHomes_(), links = hmPeopleLinks_(), contracts = hmContracts_(), trash = hmTrash_(), rows = hmTaskRows_(), book = hmPeopleBook_(), today = hmToday_();
   var chores = []; try { chores = typeof huReadChores_ === 'function' ? huReadChores_(getSpreadsheet().getSheetByName(TABS.CHORES)) : []; } catch (e) {}
+  var rent = {}; try { rent = typeof hrByHome_ === 'function' ? hrByHome_() : {}; } catch (e) {}   // HomeRent.js: rent days on Bills
   var out = homes.map(function(h) {
     var t = trash[h.id] || { streams: [], binsOut: '', rule: 'none', holidays: [], skipAway: true }, nights = hmTrashNights_(h.id, t.streams);
     var linked = rows.filter(function(r) { return hmText_(r[6]).indexOf(HM_TRASH_TAG_ + h.id + '|') !== -1 && hmText_(r[4]) === 'Open'; })
       .map(function(r) { return { id: hmText_(r[0]), task: hmText_(r[1]), due: hmYmd_(r[3]), recurring: hmText_(r[5]) }; });
     return Object.assign({}, h, {
       people: links.filter(function(l) { return l.home === h.id; }).map(function(l) { return Object.assign({ personId: l.personId, role: l.role }, book[l.personId] || { name: '(not in People any more)' }); }),
-      contracts: contracts.filter(function(c) { return c.home === h.id; }), lease: hmLease_(h.id, contracts),
+      contracts: contracts.filter(function(c) { return c.home === h.id; }), lease: hmLease_(h.id, contracts), rent: rent[h.id] || null,
       trash: t, nights: nights, linked: linked, found: h.kind === 'main' ? hmTrashFound_(h.id, nights, rows) : [],
       // The neighborhood's 📋 lines (police non-emergency, towing…) for this home's fridge sheet (#273).
       nbCheat: h.neighborhood && typeof ngCheatRows_ === 'function' ? ngCheatRows_(ngDetails_(h.neighborhood)) : [],
@@ -385,7 +386,7 @@ function webHomeContract_(body) {
   var id = hmText_(body && body.id), home = hmText_(body && body.home);
   if (!id) return { ok: false, error: 'id required' };
   if (home && !hmHomes_().some(function(h) { return h.id === home; })) return { ok: false, error: 'That home is gone.' };
-  return tiLocked_(function() {
+  var res = tiLocked_(function() {
     var sh = getSpreadsheet().getSheetByName(TABS.CONTRACTS);
     if (!sh) return { ok: false, error: 'No Contracts tab yet.' };
     var col = hmContractHomeCol_(sh, true), at = tiRowOf_(sh, 1, id);
@@ -393,6 +394,8 @@ function webHomeContract_(body) {
     sh.getRange(at, col).setValue(home);
     return { ok: true };
   });
+  if (res && res.ok && typeof hrSyncFor_ === 'function') res.rent = hrSyncFor_(id);   // HomeRent.js: a linked lease puts its rent days on Bills
+  return res;
 }
 
 /**
@@ -516,6 +519,7 @@ function webHomeSetup_(body) {
 
 /** Nightly: the main residence's lease ended with nothing logged → one Task to say what happened. */
 function hmCheckHomes_() {
+  try { if (typeof hrSync_ === 'function') hrSync_(); } catch (e) { Logger.log('hmCheckHomes_ rent days: ' + e.message); }   // HomeRent.js
   var main = hmMain_(hmHomes_());
   if (!main) return { skipped: 'no main residence' };
   var lease = hmLease_(main.id, hmContracts_()), today = hmToday_();

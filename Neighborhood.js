@@ -88,7 +88,8 @@ var VERA_EVENT_FEATURES_ = [
   { k: 'regulars', l: 'Regular appointments', d: '1' }, { k: 'ramadan', l: 'Ramadan & holidays', d: '5' }, { k: 'voting', l: 'Voting', d: '9' },
   { k: 'trips', l: 'Trips & bookings', d: '9' }, { k: 'flyers', l: 'Neighborhood events', d: '6' },
   { k: 'ahead', l: 'Ahead blocks', d: '2' }, { k: 'perks', l: 'Card perks expiring', d: '4' },
-  { k: 'dates', l: 'Birthdays & important dates', d: '3' }, { k: 'chat', l: 'Chat, day plan & scheduled photos', d: '' }];
+  { k: 'dates', l: 'Birthdays & important dates', d: '3' }, { k: 'chat', l: 'Chat, day plan & scheduled photos', d: '' },
+  { k: 'rent_due', l: 'Rent due (Bills)', d: '6' }, { k: 'rent_in', l: 'Rent in (Bills)', d: '10' }];
 
 /** Pure: a feature's color id ('' = the calendar's own) from Config values. */
 function veraColorFor_(feature, cfg) {
@@ -140,7 +141,8 @@ function veraCreateSeries_(feature, o) {
   var cal = o.cal || veraSharedCal_();
   var title = veraTitle_(o.title), opts = { description: veraDesc_(o.description || '') };
   if (o.location) opts.location = String(o.location);
-  var ser = cal.createEventSeries(title, o.start, o.end, o.recurrence, opts);
+  // o.day (a date) makes an all-day series (HomeRent.js), else it runs o.start → o.end.
+  var ser = o.day ? cal.createAllDayEventSeries(title, o.day, o.recurrence, opts) : cal.createEventSeries(title, o.start, o.end, o.recurrence, opts);
   var color = veraEventColor_(feature);
   if (color) { try { ser.setColor(color); } catch (err) { Logger.log('veraCreateSeries_ color (' + feature + '): ' + err.message); color = ''; } }
   return { series: ser, id: ser.getId(), title: title, color: color };

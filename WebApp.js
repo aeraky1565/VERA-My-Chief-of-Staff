@@ -3845,6 +3845,10 @@ function webGetCalendarBills_() {
       if (!ev.isAllDayEvent()) return;
       var title = ev.getTitle();
       var titleLow = title.toLowerCase();
+      // HomeRent.js: VERA's "Rent in" days are money coming in, not a bill; its "Rent due" days
+      // read as paid from the Bill Schedule Rent line.
+      if (/^✦\s*🏠 rent in\b/.test(titleLow)) return;
+      var veraRentDue = /^✦\s*🏠 rent due\b/.test(titleLow);
 
       // Check if any keyword matches
       var matched = keywords.some(function(kw) { return titleLow.indexOf(kw) !== -1; });
@@ -3867,7 +3871,7 @@ function webGetCalendarBills_() {
         notes:       desc,
         category:    inferBillCategory_(title),
         calendarName: calName,
-        paid:        paidMap[title.toLowerCase()] || false,
+        paid:        paidMap[title.toLowerCase()] || (veraRentDue && paidMap['rent']) || false,
       });
     });
   });
@@ -9807,7 +9811,7 @@ function webAddContract_(e) {
     (p.docLink      || ''),
     (p.notes        || '')
   ]);
-  return { ok: true, id: id };
+  return { ok: true, id: id, rent: typeof hrSyncFor_ === 'function' ? hrSyncFor_(id) : '' };   // HomeRent.js
 }
 
 function webUpdateContract_(e) {
@@ -9839,7 +9843,8 @@ function webUpdateContract_(e) {
           sheet.getRange(row, col + 1).setValue(fields[hdr]);
         }
       });
-      return { ok: true, id: id };
+      // HomeRent.js: a lease's new end date, amount or status moves its rent days on Bills.
+      return { ok: true, id: id, rent: typeof hrSyncFor_ === 'function' ? hrSyncFor_(id) : '' };
     }
   }
   return { ok: false, error: 'not found' };
@@ -9907,7 +9912,8 @@ function webLogContractAction_(e) {
     });
   }
 
-  return { ok: true };
+  // HomeRent.js: a renewed lease's rent days run to the new end; a terminated one's stop.
+  return { ok: true, rent: typeof hrSyncFor_ === 'function' ? hrSyncFor_(id) : '' };
 }
 
 // ============================================================
