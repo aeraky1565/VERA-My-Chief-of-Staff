@@ -232,14 +232,23 @@ function hfSyncUpkeepReminders_() {
   return { mode: mode, wanted: Object.keys(wanted).length };
 }
 
+/**
+ * Pure: the chore id in a Home Front upkeep Task's notes ("upkeep:<id> · from Home Front"), or ''.
+ * The Homes and car upkeep Tags ("VERA home upkeep:…", "VERA car upkeep:…") end the same way
+ * but aren't this one's: read as Home Front's, they were marked Done every night and remade.
+ */
+function hfTaskTagId_(notes) {
+  var s = String(notes || '').replace(/VERA (?:home|car) upkeep:\S*/g, ''), at = s.indexOf(HF_TASK_NOTE_);
+  return at === -1 ? '' : s.slice(at + HF_TASK_NOTE_.length).split(/\s/)[0];
+}
+
 /** One open task per wanted reminder; an open upkeep task no longer wanted is marked Done. */
 function hfSyncUpkeepTasks_(sheet, wanted, today) {
   var rows = sheet.getLastRow() >= 2 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, TASK_HEADERS.length).getValues() : [];
   var open = {};
   rows.forEach(function(r, i) {
-    var note = String(r[6] || ''), at = note.indexOf(HF_TASK_NOTE_);
-    if (at === -1 || String(r[4]).toLowerCase() === 'done') return;
-    var id = note.slice(at + HF_TASK_NOTE_.length).split(/\s/)[0];
+    var id = hfTaskTagId_(r[6]);
+    if (!id || String(r[4]).toLowerCase() === 'done') return;
     if (wanted[HF_FLAG_PREFIX_ + id]) open[id] = 1;
     else sheet.getRange(i + 2, 5).setValue('Done');
   });
