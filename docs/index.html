@@ -21100,7 +21100,7 @@ function MovementView(p){var h=React.createElement;
       example&&h('div',{className:'mv-note'},'On Joint Chaos as ',h('b',null,'✦ '+example),'. The day’s exercises go in the event. VERA keeps the next 5 weeks filled; a clash is still added and flagged.'+(f.who==='Both'?' A Both plan makes one event.':'')),
       h('div',{className:'mv-row'},h('button',{type:'button',className:'btn btn-primary mv-save',disabled:busy||!String(f.name||'').trim()||!f.sessions.length,onClick:save},busy?'Saving…':'Save plan'),
         h('button',{type:'button',className:'btn mv-cancel',onClick:function(){setForm(null);setSeries(null);setErr('');}},'Cancel'),
-        f.id&&h('button',{type:'button',className:'btn mv-delete',disabled:busy,onClick:function(){if(window.confirm('Remove “'+f.name+'”? Its upcoming sessions come off Joint Chaos; past ones stay.'))post({action:'movement_delete',id:f.id},function(){setForm(null);});}},'Remove')));}
+        f.id&&h('button',{type:'button',className:'btn mv-delete',disabled:busy,onClick:function(){if(window.confirm('Remove “'+f.name+'”? Its repeating sessions end today on Joint Chaos; past ones stay.'))post({action:'movement_delete',id:f.id},function(){setForm(null);});}},'Remove')));}
   var mineFirst=plans.filter(function(x){return x.canEdit;}).concat(plans.filter(function(x){return !x.canEdit;}));
   return h('div',{className:'mv'},
     h('div',{className:'mv-h'},h('b',null,'Movement plans'),h('button',{type:'button',className:'btn btn-primary mv-new',onClick:function(){setMsg('');setForm({id:'',name:'',type:'Gym',who:owner?'Ahmed':(data.who||'Victoria'),start:'',end:'',paused:false,skip:true,sessions:[mvBlankSession_('Tue')]});}},'+ New plan')),
@@ -21116,7 +21116,7 @@ function MovementView(p){var h=React.createElement;
       h('div',{className:'mv-days'},MV_DAYS_UI_.map(function(d){var on=(pl.sessions||[]).some(function(s){return s.day===d;});return h('span',{key:d,className:'mv-daychip'+(on?' on':'')},d);})),
       pl.paused?h('span',{className:'mv-dim'},'Paused · nothing on the calendar')
         :pl.next?h('span',{className:'mv-next'},'Next: '+mvNiceDay_(pl.next.date)+' · '+pl.next.title+', '+mvNiceTimeUI_(pl.next.time)+' · '+pl.next.minutes+' min'):h('span',{className:'mv-dim'},'Nothing in the next 5 weeks'),
-      !pl.paused&&pl.through&&h('span',{className:'mv-dim'},'On Joint Chaos through '+mvNiceDay_(pl.through)),
+      !pl.paused&&pl.repeats&&h('span',{className:'mv-dim mv-repeats'},pl.repeats),
       pl.canEdit&&h('div',{className:'mv-row'},h('button',{type:'button',className:'btn mv-open',onClick:function(){setMsg('');setForm({id:pl.id,name:pl.name,type:pl.type,who:pl.who,start:pl.start,end:pl.end,paused:pl.paused,skip:pl.skip,sessions:(pl.sessions||[]).map(function(s){return Object.assign({},s);})});}},'Edit'),
         h('button',{type:'button',className:'btn mv-pause',disabled:busy,onClick:function(){post({action:'movement_pause',id:pl.id,paused:!pl.paused});}},pl.paused?'Resume':'Pause')));}));}
 // ---- /Movement ----

@@ -131,6 +131,21 @@ function veraCreateEvent_(feature, o) {
   return { event: ev, id: ev.getId(), calendarName: cal.getName(), title: title, color: color };
 }
 
+/**
+ * Makes one repeating event (a series) for a feature: o: {title, start, end (the first one), recurrence,
+ * description, location, cal}. Same ✦, "Added by VERA." and color as veraCreateEvent_. → {series, id, title, color}
+ */
+function veraCreateSeries_(feature, o) {
+  o = o || {};
+  var cal = o.cal || veraSharedCal_();
+  var title = veraTitle_(o.title), opts = { description: veraDesc_(o.description || '') };
+  if (o.location) opts.location = String(o.location);
+  var ser = cal.createEventSeries(title, o.start, o.end, o.recurrence, opts);
+  var color = veraEventColor_(feature);
+  if (color) { try { ser.setColor(color); } catch (err) { Logger.log('veraCreateSeries_ color (' + feature + '): ' + err.message); color = ''; } }
+  return { series: ser, id: ser.getId(), title: title, color: color };
+}
+
 /** GET event_colors → the features, Google's colors, and each feature's color now. */
 function webEventColors_() {
   var cfg = {};
