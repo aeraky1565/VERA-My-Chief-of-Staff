@@ -50,6 +50,12 @@ const CONTROLS = [
   ["Movement follows the Fitness switch", swapIn(BOTH, "{id:'movement',label:'🏋️ Movement',featureKey:'movement'}", "{id:'movement',label:'🏋️ Movement',featureKey:'fitness'}")],
   ["Movement needs Fitness", swapIn(['Features.js'], "steps: ['mvNightly_'], screens: ['health/movement'] },", "steps: ['mvNightly_'], screens: ['health/movement'], needs: 'fitness' },")],
   ["Movement's switch doesn't stop the nightly step", swapIn(['Features.js'], "steps: ['mvNightly_'], screens: ['health/movement'] },", "screens: ['health/movement'] },")],
+  ["Ahmed's plan on Joint Chaos by default", swapIn(M, "function mvShared_(plan) { return !plan || plan.who !== 'Ahmed' || !!plan.shared; }", "function mvShared_(plan) { return true; }")],
+  ["the shared tick ignored", swapIn(M, "function mvShared_(plan) { return !plan || plan.who !== 'Ahmed' || !!plan.shared; }", "function mvShared_(plan) { return !plan || plan.who !== 'Ahmed'; }")],
+  ["a Both plan on Ahmed's calendar", swapIn(M, "function mvShared_(plan) { return !plan || plan.who !== 'Ahmed' || !!plan.shared; }", "function mvShared_(plan) { return !!plan && !!plan.shared; }")],
+  ["moving calendars leaves the old series", swapIn(M, "].concat(mvShared_(plan) ? [] : ['own'])); }", "]); }")],
+  ["the shared tick not saved", swapIn(M, "Added: today, Shared: plan.shared ? 'Yes' : '' };", "Added: today, Shared: '' };")],
+  ["no shared tick in the form", swapIn(BOTH, "f.who==='Ahmed'&&h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-shared'", "false&&h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-shared'")],
   ["no Movement on lite", swapIn(LT, "sub === 'movement' ? <MovementView", "sub === 'movementx' ? <MovementView")],
 ];
 const T = 'test_movement.js';

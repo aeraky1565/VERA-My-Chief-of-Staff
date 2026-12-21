@@ -21096,8 +21096,9 @@ function MovementView(p){var h=React.createElement;
       h('div',{className:'mv-settings'},
         h('label',{className:'mv-field'},'Starts',h('input',{type:'date',className:'mv-start',value:f.start||'',onChange:function(e){set('start',e.target.value);}})),
         h('label',{className:'mv-field'},'Ends (optional)',h('input',{type:'date',className:'mv-end',value:f.end||'',onChange:function(e){set('end',e.target.value);}})),
-        h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-skip',checked:f.skip!==false,onChange:function(){set('skip',f.skip===false);}}),' Quiet on trips, PTO and holidays (sessions stay on the calendar)')),
-      example&&h('div',{className:'mv-note'},'On Joint Chaos as ',h('b',null,'✦ '+example),'. The day’s exercises go in the event. VERA keeps the next 5 weeks filled; a clash is still added and flagged.'+(f.who==='Both'?' A Both plan makes one event.':'')),
+        h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-skip',checked:f.skip!==false,onChange:function(){set('skip',f.skip===false);}}),' Quiet on trips, PTO and holidays (sessions stay on the calendar)'),
+        f.who==='Ahmed'&&h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-shared',checked:!!f.shared,onChange:function(){set('shared',!f.shared);}}),' Show on the shared calendar (Joint Chaos) instead of Ahmed’s')),
+      example&&h('div',{className:'mv-note'},(f.who==='Ahmed'&&!f.shared?'On Ahmed’s calendar as ':'On Joint Chaos as '),h('b',null,'✦ '+example),'. The day’s exercises go in the event. It repeats every week until the plan ends; a clash is still added and flagged.'+(f.who==='Both'?' A Both plan makes one event.':'')),
       h('div',{className:'mv-row'},h('button',{type:'button',className:'btn btn-primary mv-save',disabled:busy||!String(f.name||'').trim()||!f.sessions.length,onClick:save},busy?'Saving…':'Save plan'),
         h('button',{type:'button',className:'btn mv-cancel',onClick:function(){setForm(null);setSeries(null);setErr('');}},'Cancel'),
         f.id&&h('button',{type:'button',className:'btn mv-delete',disabled:busy,onClick:function(){if(window.confirm('Remove “'+f.name+'”? Its repeating sessions end today on Joint Chaos; past ones stay.'))post({action:'movement_delete',id:f.id},function(){setForm(null);});}},'Remove')));}
@@ -21117,7 +21118,7 @@ function MovementView(p){var h=React.createElement;
       pl.paused?h('span',{className:'mv-dim'},'Paused · nothing on the calendar')
         :pl.next?h('span',{className:'mv-next'},'Next: '+mvNiceDay_(pl.next.date)+' · '+pl.next.title+', '+mvNiceTimeUI_(pl.next.time)+' · '+pl.next.minutes+' min'):h('span',{className:'mv-dim'},'Nothing in the next 5 weeks'),
       !pl.paused&&pl.repeats&&h('span',{className:'mv-dim mv-repeats'},pl.repeats),
-      pl.canEdit&&h('div',{className:'mv-row'},h('button',{type:'button',className:'btn mv-open',onClick:function(){setMsg('');setForm({id:pl.id,name:pl.name,type:pl.type,who:pl.who,start:pl.start,end:pl.end,paused:pl.paused,skip:pl.skip,sessions:(pl.sessions||[]).map(function(s){return Object.assign({},s);})});}},'Edit'),
+      pl.canEdit&&h('div',{className:'mv-row'},h('button',{type:'button',className:'btn mv-open',onClick:function(){setMsg('');setForm({id:pl.id,name:pl.name,type:pl.type,who:pl.who,start:pl.start,end:pl.end,paused:pl.paused,skip:pl.skip,shared:!!pl.shared,sessions:(pl.sessions||[]).map(function(s){return Object.assign({},s);})});}},'Edit'),
         h('button',{type:'button',className:'btn mv-pause',disabled:busy,onClick:function(){post({action:'movement_pause',id:pl.id,paused:!pl.paused});}},pl.paused?'Resume':'Pause')));}));}
 // ---- /Movement ----
 // ---- RamadanCard (#302) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
