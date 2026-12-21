@@ -231,7 +231,7 @@ function vtElections_(todayIso, force) {
       });
       data = { at: todayIso, address: addr, api: api };
       vtSave_(VT_DATA_KEY_, data);
-    } else data.error = vtKey_() ? 'The elections service didn’t answer.' : 'Add GOOGLE_CIVIC_KEY in Script Properties.';
+    } else data.error = vtKey_() ? 'The elections service didn’t answer.' : 'No key: add GOOGLE_CIVIC_KEY in Settings › API keys, or a Google Maps key.';
   }
   data.elections = vtMerge_((data.api || []).filter(function(e) { return e.day >= todayIso; }), vtReadOwn_(todayIso));
   return data;

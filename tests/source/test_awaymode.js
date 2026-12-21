@@ -281,11 +281,11 @@ console.log('\nThe senders');
 {
   check('nothing escalates while away', /^\s*if \(typeof awayStatus_ === 'function' && awayStatus_\(\)\.on\) \{[^\n]*return; \}/m.test(fnSrc(CODE, 'escalateAgedFlags_').split('\n').slice(0, 4).join('\n')));
   const mn = fnSrc(CODE, 'morningNudge');
-  check('the morning email becomes the away edition', /if \(T \? T\.edition === 'away' : \(typeof awayStatus_ === 'function' && awayStatus_\(\)\.on\)\) \{\s*if \(T\) \{ T\.result = trSendAwayTest_\(\); return; \}\s*sendAwayEditionEmail_\(\);\s*return;\s*\}/.test(mn));
+  check('the morning email becomes the away edition', /if \(T \? T\.edition === 'away' : \(typeof awayStatus_ === 'function' && awayStatus_\(\)\.on\)\) \{\s*if \(T\) \{ T\.result = trSendAwayTest_\(\); return; \}\s*(morningCrumb_\('sendAwayEditionEmail_', mStart0\);\s*)?sendAwayEditionEmail_\(\);\s*(\/\/[^\n]*\n\s*)*(try \{ recordHeartbeat_\('delivery:morning_briefing'\); \} catch \(hbAwayErr\) \{\}\s*)?return;\s*\}/.test(mn));
   check('trip days count as busy, not light', /capacity_inferred_mode: 'busy'/.test(fnSrc(CODE, 'inferCapacityMode_')) && !/capacity_inferred_mode: 'light'/.test(fnSrc(CODE, 'inferCapacityMode_')));
   check('the other senders hold too', /awayHolds_\('gym_checkin'\)/.test(REM) && /awayHolds_\('health_performance_insight'\)/.test(read('Wellness.js'))
         && /awayHolds_\('monthly_review'\)/.test(read('MonthlyReview.js')) && /awayHolds_\('weekly_trend_review'\)/.test(read('Memory.js')) && /awayHolds_\('email_admin'\)/.test(read('EmailAdmin.js')));
-  check('a trip that starts today turns Away on in the morning, before the edition is chosen', /if \(!T && typeof checkVacationMode_ === 'function'\) \{\s*try \{ checkVacationMode_\(\); \} catch \(vmErr\)/.test(mn) && mn.indexOf('checkVacationMode_();') < mn.indexOf("T.edition === 'away'"));
+  check('a trip that starts today turns Away on in the morning, before the edition is chosen', /if \(!T && typeof checkVacationMode_ === 'function'\) \{\s*(morningCrumb_\('checkVacationMode_', mStart0\);\s*)?try \{ checkVacationMode_\(\); \} catch \(vmErr\)/.test(mn) && mn.indexOf('checkVacationMode_();') < mn.indexOf("T.edition === 'away'"));
   check('isInVacationMode_ is Away mode now', /return awayStatus_\(\)\.on;/.test(fnSrc(read('Pacing.js'), 'isInVacationMode_')));
 }
 

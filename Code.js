@@ -1057,6 +1057,10 @@ var NIGHTLY_TAIL_STEP_PROP_ = 'NIGHTLY_TAIL_STEP';   // the retired second half'
 // The morning email gets its own, for the same reason and after the same failure:
 // it was killed at the six-minute ceiling and nothing could say which phase did it.
 var MORNING_STEP_PROP_      = 'MORNING_STEP';
+/** The morning breadcrumb for a phase outside the budgeted steps (travel day, Away mode, the away edition). */
+function morningCrumb_(name, t0) {
+  try { PropertiesService.getScriptProperties().setProperty(MORNING_STEP_PROP_, name + '|' + Math.round((Date.now() - (t0 || Date.now())) / 1000)); } catch (e) {}
+}
 
 // How much of the budget a step is assumed to need. A step is not started unless
 // this much remains, so the slowest plausible step still lands inside the window
@@ -3749,8 +3753,15 @@ var _MORNING_TEST_ = null;
 function morningNudge() {
   try { runLogStart_('morningNudge', arguments[0]); } catch (rlErr) {}   // RunLog.js (a TEST passes 'test': not a scheduled run, so no row)
   var T = _MORNING_TEST_;
+  // The start marker goes first, before the travel-day briefing and Away mode: a run killed
+  // in either of those used to leave no start, so the watchdog couldn't say where it died.
+  var mStart0 = Date.now();
+  if (!T) {
+    try { PropertiesService.getScriptProperties().setProperty('LAST_MORNING_START', new Date(mStart0).toISOString()); } catch (startErr) { Logger.log('LAST_MORNING_START (non-fatal): ' + startErr.message); }
+  }
   // Travel day briefing is independent — fires even if morning_briefing is disabled
   if (!T) {
+    morningCrumb_('checkAndSendTravelDayBriefings_', mStart0);
     try { checkAndSendTravelDayBriefings_(); } catch (tdbErr) {
       Logger.log('TravelDayBriefing error (non-fatal): ' + tdbErr.message);
       try { sendSlackLog_('❌ checkAndSendTravelDayBriefings_ failed: ' + tdbErr.message); } catch (se) {}
@@ -3760,18 +3771,13 @@ function morningNudge() {
   // A trip that starts today turns Away mode on this morning, not at tonight's nightly run
   // (Pacing.js). Before the edition is chosen, so the first away morning gets the away email.
   if (!T && typeof checkVacationMode_ === 'function') {
+    morningCrumb_('checkVacationMode_', mStart0);
     try { checkVacationMode_(); } catch (vmErr) { Logger.log('checkVacationMode_ (morning, non-fatal): ' + vmErr.message); }
   }
 
-  // Written before any work, so a killed run leaves a trace. Paired with the
-  // MORNING_STEP breadcrumb, this is what lets the watchdog say "started but did not
-  // finish — died during X" instead of "has not run".
-  if (!T) {
-    try {
-      PropertiesService.getScriptProperties()
-        .setProperty('LAST_MORNING_START', new Date().toISOString());
-    } catch (startErr) { Logger.log('LAST_MORNING_START (non-fatal): ' + startErr.message); }
-  }
+  // The start marker was written at the top (mStart0): before any work, so a killed run
+  // leaves a trace. Paired with the MORNING_STEP breadcrumb, this is what lets the watchdog
+  // say "started but did not finish — died during X" instead of "has not run".
 
   var runStart     = Date.now();
   // 4m30s, not the nightly 5m30s: the HTML build and the send come after the last
@@ -3806,7 +3812,11 @@ function morningNudge() {
     // A test picks its edition; the real one follows Away mode.
     if (T ? T.edition === 'away' : (typeof awayStatus_ === 'function' && awayStatus_().on)) {
       if (T) { T.result = trSendAwayTest_(); return; }
+      morningCrumb_('sendAwayEditionEmail_', mStart0);
       sendAwayEditionEmail_();
+      // Delivery: the away edition IS the morning briefing. Without this the watchdog
+      // reported "Morning briefing has not gone out" every hour of a trip.
+      try { recordHeartbeat_('delivery:morning_briefing'); } catch (hbAwayErr) {}
       return;
     }
 

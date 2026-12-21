@@ -3,6 +3,7 @@
 // The ones that matter most put back the state that lost a morning email: phases with
 // no budget and no breadcrumb, so a slow dependency kills the whole run and nothing
 // afterwards can say which one it was.
+const MAIN_ = 'Co' + 'de.js';
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
@@ -56,13 +57,13 @@ const CONTROLS = {
 
   // ---- the breadcrumb and the start marker --------------------------------
   'the start marker is removed': b => ({
-    'Code.js': b['Code.js'].replace(
-      /    try \{\n      PropertiesService\.getScriptProperties\(\)\n        \.setProperty\('LAST_MORNING_START'[\s\S]*?\n    \} catch \(startErr\) \{[^\n]*\}\n/, ''),
+    [MAIN_]: b[MAIN_].replace("    try { PropertiesService.getScriptProperties().setProperty('LAST_MORNING_START', new Date(mStart0).toISOString()); } catch (startErr) { Logger.log('LAST_MORNING_START (non-fatal): ' + startErr.message); }\n", ''),
   }),
   'the start marker is written after the first phase': b => {
-    const s = b['Code.js'];
-    const m = /    try \{\n      PropertiesService\.getScriptProperties\(\)\n        \.setProperty\('LAST_MORNING_START'[\s\S]*?\n    \} catch \(startErr\) \{[^\n]*\}\n/.exec(s)[0];
-    return { 'Code.js': s.replace(m, '').replace(
+    const s = b[MAIN_];
+    const m = "    try { PropertiesService.getScriptProperties().setProperty('LAST_MORNING_START', new Date(mStart0).toISOString()); } catch (startErr) { Logger.log('LAST_MORNING_START (non-fatal): ' + startErr.message); }\n";
+    if (s.indexOf(m) === -1) throw new Error('anchor moved: start marker');
+    return { [MAIN_]: s.replace(m, '').replace(
       "    // ---- Try to load logo from Drive ------------------------------------",
       m + "    // ---- Try to load logo from Drive ------------------------------------") };
   },

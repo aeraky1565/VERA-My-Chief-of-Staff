@@ -31,7 +31,7 @@ const CONTROLS = [
   ['the morning check runs every hour', on(T, "if (have && have.day === today && have.auto) return null;", ""), SRV],
   ['the morning check never says when something is red', on(T, "  if (line) { try { sendSlackLog_(line); } catch (e) {} }\n", "\n"), SRV],
   // the test sends write nothing
-  ['the morning test sends the travel-day emails too', on(CO, "  if (!T) {\n    try { checkAndSendTravelDayBriefings_(); }", "  if (true) {\n    try { checkAndSendTravelDayBriefings_(); }"), SRV],
+  ['the morning test sends the travel-day emails too', on(CO, "  if (!T) {\n    morningCrumb_('checkAndSendTravelDayBriefings_', mStart0);\n    try { checkAndSendTravelDayBriefings_(); }", "  if (true) {\n    morningCrumb_('checkAndSendTravelDayBriefings_', mStart0);\n    try { checkAndSendTravelDayBriefings_(); }"), SRV],
   ['the morning test clears what waited for the email', b => { const s = b[CO]; const i = s.indexOf("    // A test: to you, by email, marked TEST; nothing cleared or recorded as sent.\n    if (T) {"); const j = s.indexOf('    var morningCh = getNotifChannel_', i); if (i < 0 || j < 0) throw new Error('anchor'); const blk = s.slice(i, j); return { [CO]: s.slice(0, i) + s.slice(j).replace("      if (typeof notifHeldClear_ === 'function') notifHeldClear_();\n", "      if (typeof notifHeldClear_ === 'function') notifHeldClear_();\n" + blk) }; }, SRV],
   ['the morning test records the heartbeat', on(CO, "    if (T) { try { PropertiesService.getScriptProperties().deleteProperty('MORNING_TEST_STEP'); } catch (e2) {} return; }", "    if (false) { }"), SRV],
   ['the memo test writes its history', on(WP, "  if (isTest) dryRun = true;\n", "\n"), SRV],
