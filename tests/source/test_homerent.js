@@ -54,6 +54,7 @@ function ctx(o) {
     veraStoreSet_: (k, v) => { store[k] = String(v); return true; },
     hmHomes_: () => homes(), hmContracts_: () => contracts(), hmToday_: () => o.today || '2026-12-22',
     hmPeopleLinks_: () => o.links || [], hmPeopleBook_: () => o.book || {},
+    nbJointCal_: () => o.joint || null,
   };
   c.__store = store; c.__logs = logs;
   vm.createContext(c);
@@ -154,6 +155,30 @@ console.log('\nthe sync');
   check('never throws', ber.ok === false && /sheet down/.test(ber.error));
 }
 
+console.log('\nJoint Chaos, as well or instead');
+{
+  const c0 = ctx({ homes: () => [], contracts: () => [] });
+  check('Rent On as saved: Bills by default, Joint Chaos, or Both', c0.hrOnValue_('') === '' && c0.hrOnValue_('Bills') === '' && c0.hrOnValue_('joint chaos') === 'Joint Chaos' && c0.hrOnValue_('Both') === 'Both'
+    && J(c0.hrTargets_('')) === '["bills"]' && J(c0.hrTargets_('Joint Chaos')) === '["joint"]' && J(c0.hrTargets_('Both')) === '["bills","joint"]');
+  const bills = fakeCal('Bills'), joint = fakeCal('AE&VV - Our Joint Chaos');
+  let lease = Object.assign({}, LEASE, { rentOn: 'Both' });
+  const c = ctx({ homes: () => [MAIN], contracts: () => [lease], cals: [bills], joint: joint, billSchedule: RENT_LINE });
+  check('Both: one series on each, and the save says it once', c.hrSyncFor_('con_1') === 'Rent due added to Bills and AE&VV - Our Joint Chaos through Mar 31, 2027: $3,500 on the 1st.' && bills.made.length === 1 && joint.made.length === 1
+    && joint.made[0].title === bills.made[0].title && joint.made[0].opts.description === bills.made[0].opts.description);
+  check('…the home card says both', c.hrByHome_()['HM-1'].calendar === 'Bills and AE&VV - Our Joint Chaos', J(c.hrByHome_()));
+  c.hrSync_();
+  check('…and a second run keeps both', bills.made.length === 1 && joint.made.length === 1);
+  lease = Object.assign({}, LEASE, { rentOn: 'Joint Chaos' });
+  const said = c.hrSyncFor_('con_1');
+  check('switched to Joint Chaos only: gone from Bills (past months too), kept on Joint Chaos', bills.dropped.length === 1 && Object.keys(bills.series).length === 0 && Object.keys(joint.series).length === 1 && said === 'Rent days taken off Bills.', said);
+  lease = Object.assign({}, LEASE, { rentOn: 'Bills', end: '2028-03-31' });
+  c.hrSync_();
+  check('back to Bills with a renewal: on Bills to the new end, off Joint Chaos', Object.keys(joint.series).length === 0 && Object.keys(bills.series).length === 1 && bills.made[1].rec.untilDate.toISOString().slice(0, 10) === '2028-03-31');
+  const c2 = ctx({ homes: () => [MAIN], contracts: () => [Object.assign({}, LEASE, { rentOn: 'Joint Chaos' })], cals: [bills], joint: null });
+  const r2 = c2.hrSync_();
+  check('no Joint Chaos calendar: nothing made there, and why', r2.results.some(x => x.target === 'joint' && x.did === 'skipped' && /Joint Chaos calendar wasn’t found/.test(x.why)), J(r2.results));
+}
+
 console.log('\nwiring');
 {
   const NB = read('Neighborhood.js'), HM = read('Homes.js'), WA = read('WebApp.js');
@@ -163,7 +188,11 @@ console.log('\nwiring');
   check('linking a lease to a home says what happened to its rent days', /res\.rent = hrSyncFor_\(id\)/.test(HM));
   check('adding, editing, renewing or cancelling a contract does too', (WA.match(/rent: typeof hrSyncFor_ === 'function' \? hrSyncFor_\(id\) : ''/g) || []).length === 3);
   check('the lease cost and Paid Through are read', /notice: hmText_\(r\[7\]\), cost: r\[8\],/.test(HM) && /paidThrough: paid \? hmText_\(r\[paid - 1\]\) : ''/.test(HM));
-  check('adding or editing a contract saves Paid Through', (WA.match(/if \(p\.paidThrough !== undefined && typeof hrSetPaid_ === 'function'\) hrSetPaid_\(sheet, /g) || []).length === 2);
+  check('adding or editing a contract saves Paid Through and Rent On', (WA.match(/if \(p\.paidThrough !== undefined && typeof hrSetPaid_ === 'function'\) hrSetPaid_\(sheet, /g) || []).length === 2
+    && (WA.match(/if \(p\.rentOn !== undefined && typeof hrSetOn_ === 'function'\) hrSetOn_\(sheet, /g) || []).length === 2 && /rentOn: on \? hmText_\(r\[on - 1\]\) : ''/.test(HM));
+  check('the Bills list shows a rent day once, even on two listed calendars', /if \(veraRentDue\) \{ var rk = 'rent\|' \+ titleLow \+ '\|' \+ Utilities\.formatDate\(ev\.getStartTime\(\), tz, 'yyyy-MM-dd'\); if \(seen\[rk\]\) return; seen\[rk\] = true; \}/.test(WA));
+  const CO = read('Co' + 'de.js');
+  check('the Contracts list returns both picks for the form', /paidThrough:  paidCol \? String\(row\[paidCol - 1\] \|\| ''\)\.trim\(\) : '',/.test(CO) && /rentOn:       onCol \? String\(row\[onCol - 1\] \|\| ''\)\.trim\(\) : '',/.test(CO));
   check('the Bills list leaves out Rent in, and reads Rent due as paid from the Rent line', /if \(\/\^✦\\s\*🏠 rent in\\b\/\.test\(titleLow\)\) return;/.test(WA) && /\(veraRentDue && paidMap\['rent'\]\)/.test(WA));
 }
 
@@ -181,8 +210,10 @@ console.log('\nthe screens');
     check(n + ': the home card and overview show it', /x\.rent\?h\('span',\{key:'r',className:'hm-rent'/.test(src) && /hm\.rent\?\['Rent',hmRentText_\(hm\.rent\)/.test(src));
     check(n + ': linking and unlinking a lease say what happened', /flash\('Linked '\+c\.name\+'\.'\+\(r&&r\.rent\?' '\+r\.rent:''\)\)/.test(src) && /flash\('Unlinked '\+c\.name\+'\.'\+\(r&&r\.rent\?' '\+r\.rent:''\)\)/.test(src));
   });
-  check('full: a Housing contract\'s form has Rent paid through, starting from what\'s saved', /\/housing\/i\.test\(form\.category\|\|''\)&&field\('Rent paid through \(shows on the rent days on Bills\)','paidThrough','select',CT_PAID_WAYS_/.test(app)
-    && /paidThrough:contract\.paidThrough\|\|'Not set'/.test(app) && /var CT_PAID_WAYS_=\['Not set','TurboRent','Zelle','Check','Cash','Bank transfer','Other'\];/.test(app));
+  check('full: a Housing contract\'s form has Rent paid through and Rent days on, starting from what\'s saved', /\/housing\/i\.test\(form\.category\|\|''\)&&React\.createElement\('div',\{key:'rent',className:'ct-rent'/.test(app)
+    && /field\('Rent paid through','paidThrough','select',CT_PAID_WAYS_/.test(app) && /field\('Rent days on','rentOn','select',CT_RENT_ON_\)/.test(app)
+    && /paidThrough:contract\.paidThrough\|\|'Not set',rentOn:contract\.rentOn\|\|'Bills'/.test(app) && /var CT_PAID_WAYS_=\['Not set','TurboRent','Zelle','Check','Cash','Bank transfer','Other'\];/.test(app)
+    && /var CT_RENT_ON_=\['Bills','Joint Chaos','Both'\];/.test(app));
   check('full: saving, renewing or cancelling a contract says what happened to the rent days',
     /setMsg\(\(f\.id\?'Saved ':'Added '\)\+\(f\.name\|\|'the contract'\)\+'\.'\+\(r&&r\.rent\?' '\+r\.rent:''\)\)/.test(app) && /setMsg\('Renewed '\+c\.name\+'\.'\+\(r&&r\.rent/.test(app) && /setMsg\('Marked '\+c\.name\+' as cancelled\.'\+\(r&&r\.rent/.test(app));
 }

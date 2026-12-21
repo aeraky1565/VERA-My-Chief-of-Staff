@@ -3849,6 +3849,7 @@ function webGetCalendarBills_() {
       // read as paid from the Bill Schedule Rent line.
       if (/^✦\s*🏠 rent in\b/.test(titleLow)) return;
       var veraRentDue = /^✦\s*🏠 rent due\b/.test(titleLow);
+      if (veraRentDue) { var rk = 'rent|' + titleLow + '|' + Utilities.formatDate(ev.getStartTime(), tz, 'yyyy-MM-dd'); if (seen[rk]) return; seen[rk] = true; }
 
       // Check if any keyword matches
       var matched = keywords.some(function(kw) { return titleLow.indexOf(kw) !== -1; });
@@ -9812,6 +9813,7 @@ function webAddContract_(e) {
     (p.notes        || '')
   ]);
   if (p.paidThrough !== undefined && typeof hrSetPaid_ === 'function') hrSetPaid_(sheet, sheet.getLastRow(), p.paidThrough);   // HomeRent.js
+  if (p.rentOn !== undefined && typeof hrSetOn_ === 'function') hrSetOn_(sheet, sheet.getLastRow(), p.rentOn);
   return { ok: true, id: id, rent: typeof hrSyncFor_ === 'function' ? hrSyncFor_(id) : '' };   // HomeRent.js
 }
 
@@ -9845,6 +9847,7 @@ function webUpdateContract_(e) {
         }
       });
       if (p.paidThrough !== undefined && typeof hrSetPaid_ === 'function') hrSetPaid_(sheet, row, p.paidThrough);
+      if (p.rentOn !== undefined && typeof hrSetOn_ === 'function') hrSetOn_(sheet, row, p.rentOn);
       // HomeRent.js: a lease's new end date, amount or status moves its rent days on Bills.
       return { ok: true, id: id, rent: typeof hrSyncFor_ === 'function' ? hrSyncFor_(id) : '' };
     }

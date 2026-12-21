@@ -16,11 +16,14 @@
 // itself); one that's unlinked, deleted, or no longer rented has its series removed.
 // What VERA made is kept in VERA State (HOME_RENT_SERIES: lease id → series id + what it was made
 // from), so only VERA's own series are ever changed. Event only: no Task, no late-rent alerts.
+// Where: each lease's Rent On (a pick on the Contracts form): Bills (the default), Joint Chaos,
+// or Both. Switching a calendar off takes its rent days off it.
 // Runs nightly (hmCheckHomes_) and right after a contract is saved or linked to a home.
 // ============================================================
 
 var HR_STORE_KEY_ = 'HOME_RENT_SERIES';
 var HR_PAID_COL_ = 'Paid Through';
+var HR_ON_COL_ = 'Rent On';   // Bills (default), Joint Chaos, or Both
 var HR_MONTHS_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function hrText_(v) { return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); }
@@ -146,23 +149,37 @@ function hrParties_(homes) {
   return out;
 }
 
-/** The Contracts tab's Paid Through column (1-based), made when `make` and missing; 0 when there's none. */
-function hrPaidCol_(sheet, make) {
+/** The Contracts tab's column named `name` (1-based), made when `make` and missing; 0 when there's none. */
+function hrCol_(sheet, name, make) {
   if (!sheet) return 0;
   var w = Math.max(sheet.getLastColumn(), CONTRACT_HEADERS.length), head = sheet.getRange(1, 1, 1, w).getValues()[0];
-  for (var i = 0; i < head.length; i++) if (hrText_(head[i]) === HR_PAID_COL_) return i + 1;
+  for (var i = 0; i < head.length; i++) if (hrText_(head[i]) === name) return i + 1;
   if (!make) return 0;
-  sheet.getRange(1, w + 1).setValue(HR_PAID_COL_);
+  sheet.getRange(1, w + 1).setValue(name);
   return w + 1;
 }
+function hrPaidCol_(sheet, make) { return hrCol_(sheet, HR_PAID_COL_, make); }
+function hrOnCol_(sheet, make) { return hrCol_(sheet, HR_ON_COL_, make); }
 
 /** Pure: a Paid Through choice as saved ('Not set' and blank clear it; anything else kept as typed). */
 function hrPaidValue_(v) { var t = hrText_(v); return /^(not set|none|-|—)$/i.test(t) ? '' : t.slice(0, 40); }
+
+/** Pure: a Rent On choice as saved: 'Joint Chaos', 'Both', or '' (Bills, the default). */
+function hrOnValue_(v) { var t = hrText_(v); return /both/i.test(t) ? 'Both' : /joint|chaos/i.test(t) ? 'Joint Chaos' : ''; }
+
+/** Pure: the calendars a lease's rent days go on: ['bills'], ['joint'] or both. */
+function hrTargets_(v) { var t = hrOnValue_(v); return t === 'Both' ? ['bills', 'joint'] : t === 'Joint Chaos' ? ['joint'] : ['bills']; }
 
 /** Saves a contract's Paid Through on its row (the column is made on first use). */
 function hrSetPaid_(sheet, row, value) {
   var v = hrPaidValue_(value), col = hrPaidCol_(sheet, !!v);
   if (col) sheet.getRange(row, col).setValue(v);
+}
+
+/** Saves where a contract's rent days go (Bills, Joint Chaos or Both; the column is made on first use). */
+function hrSetOn_(sheet, row, value) {
+  var v = hrOnValue_(value), col = hrOnCol_(sheet, !!v);
+  if (col) sheet.getRange(row, col).setValue(v || 'Bills');
 }
 
 /** Removes a series VERA made (never anything else). */
@@ -184,70 +201,107 @@ function hrEndSeries_(cal, rec, today) {
   } catch (e) { Logger.log('hrEndSeries_: ' + e.message); }
 }
 
+/** The calendar for a target: 'bills' (hrBillsCal_) or 'joint' (Joint Chaos). → {cal} or {why}. */
+function hrCalFor_(target) {
+  if (target === 'bills') return hrBillsCal_();
+  var cal = null;
+  try { cal = typeof nbJointCal_ === 'function' ? nbJointCal_() : null; } catch (e) { cal = null; }
+  return cal ? { cal: cal } : { why: 'the Joint Chaos calendar wasn’t found' };
+}
+
 /**
- * Brings every lease's rent days in line. Never throws.
- * → {ok, calendar, results: [{lease, home, dir, did: added|updated|kept|removed|skipped, why?, day, until, cost, calendar}]}
+ * Brings every lease's rent days in line, on each calendar its Rent On names. Never throws.
+ * VERA State keeps one record per lease and calendar ("<lease>|bills", "<lease>|joint").
+ * → {ok, results: [{lease, home, dir, target, did: added|updated|kept|removed|skipped, why?, day, until, cost, calendar}]}
  */
 function hrSync_() {
   try {
     var homes = hmHomes_(), contracts = hmContracts_(), today = hmToday_(), line = hrRentLine_();
-    var store = hrStore_(), before = JSON.stringify(store), results = [], seen = {}, exists = {};
+    var store = hrStore_(), before = JSON.stringify(store), results = [], wanted = {}, exists = {}, cals = {};
     contracts.forEach(function(c) { exists[c.id] = true; });
-    var plans = [], party = hrParties_(homes);
+    var calOf = function(t) { if (!cals[t]) cals[t] = hrCalFor_(t); return cals[t]; };
+    var nameOf = function(t) { var c = cals[t] && cals[t].cal; return c ? c.getName() : (t === 'joint' ? 'Joint Chaos' : 'Bills'); };
+    var party = hrParties_(homes);
     homes.forEach(function(h) {
       var lease = hmLease_(h.id, contracts);
       var plan = hrPlan_(h, lease, line, today, party[h.id] && party[h.id][hrDir_(h)]);
-      if (lease) seen[lease.id] = true;
-      plans.push({ home: h, lease: lease, plan: plan });
+      if (!lease) return;
+      var targets = hrTargets_(lease.rentOn);
+      ['bills', 'joint'].forEach(function(t) {
+        var key = lease.id + '|' + t, rec = store[key], on = targets.indexOf(t) !== -1;
+        var base = { lease: lease.id, home: h.id, dir: plan.dir || (rec && rec.dir) || '', target: t, day: plan.day, until: plan.until, cost: plan.cost };
+        if (!plan.want || !on) {
+          if (rec) {
+            var c0 = calOf(t).cal;
+            if (c0) {
+              // Switched to the other calendar: gone from this one. No longer rented: stops after today.
+              if (plan.want) hrDropSeries_(c0, rec.id); else hrEndSeries_(c0, rec, today);
+              delete store[key];
+              results.push(Object.assign(base, { did: 'removed', calendar: nameOf(t) }));
+            }
+          } else if (on) results.push(Object.assign(base, { did: 'skipped', why: plan.why, calendar: nameOf(t) }));
+          return;
+        }
+        wanted[key] = true;
+        var got = calOf(t), cal = got.cal;
+        if (!cal) { results.push(Object.assign(base, { did: 'skipped', why: got.why, calendar: nameOf(t) })); return; }
+        var alive = false;
+        if (rec && rec.id) { try { alive = !!cal.getEventSeriesById(rec.id); } catch (e) { alive = false; } }
+        if (rec && alive && rec.sig === plan.sig) { results.push(Object.assign(base, { did: 'kept', calendar: nameOf(t) })); return; }
+        if (rec && alive) hrDropSeries_(cal, rec.id);
+        var rule = CalendarApp.newRecurrence().addMonthlyRule().onlyOnMonthDay(plan.day).until(new Date(plan.until + 'T23:59:59'));
+        var made = veraCreateSeries_(plan.feature, { cal: cal, title: plan.title, day: new Date(plan.first + 'T12:00:00'), recurrence: rule, description: plan.description });
+        store[key] = { id: made.id, sig: plan.sig, home: h.id, dir: plan.dir, day: plan.day, first: plan.first, until: plan.until, cost: plan.cost, calendar: nameOf(t) };
+        results.push(Object.assign(base, { did: rec ? 'updated' : 'added', calendar: nameOf(t) }));
+      });
     });
-    var needCal = plans.some(function(p) { return p.plan.want; }) || Object.keys(store).length;
-    var bc = needCal ? hrBillsCal_() : { why: '' }, cal = bc.cal || null, calName = cal ? cal.getName() : 'Bills';
-    plans.forEach(function(p) {
-      var lease = p.lease, plan = p.plan, rec = lease ? store[lease.id] : null;
-      var base = { lease: lease ? lease.id : '', home: p.home.id, dir: plan.dir || (rec && rec.dir) || '', day: plan.day, until: plan.until, cost: plan.cost, calendar: calName };
-      if (!plan.want) {
-        if (rec && cal) { hrEndSeries_(cal, rec, today); delete store[lease.id]; results.push(Object.assign(base, { did: 'removed' })); }
-        else if (lease) results.push(Object.assign(base, { did: 'skipped', why: plan.why }));
-        return;
-      }
-      if (!cal) { results.push(Object.assign(base, { did: 'skipped', why: bc.why })); return; }
-      var alive = false;
-      if (rec && rec.id) { try { alive = !!cal.getEventSeriesById(rec.id); } catch (e) { alive = false; } }
-      if (rec && alive && rec.sig === plan.sig) { results.push(Object.assign(base, { did: 'kept' })); return; }
-      if (rec && alive) hrDropSeries_(cal, rec.id);
-      var rule = CalendarApp.newRecurrence().addMonthlyRule().onlyOnMonthDay(plan.day).until(new Date(plan.until + 'T23:59:59'));
-      var made = veraCreateSeries_(plan.feature, { cal: cal, title: plan.title, day: new Date(plan.first + 'T12:00:00'), recurrence: rule, description: plan.description });
-      store[lease.id] = { id: made.id, sig: plan.sig, home: p.home.id, dir: plan.dir, day: plan.day, first: plan.first, until: plan.until, cost: plan.cost, calendar: calName };
-      results.push(Object.assign(base, { did: rec ? 'updated' : 'added' }));
-    });
-    // A lease VERA made rent days for that no home uses any more: deleted from Contracts → its series
-    // goes; unlinked, ended or terminated → it stops after today and the past months stay.
-    Object.keys(store).forEach(function(id) {
-      if (seen[id] || !cal) return;
-      if (exists[id]) hrEndSeries_(cal, store[id], today); else hrDropSeries_(cal, store[id].id);
-      results.push({ lease: id, home: store[id].home, dir: store[id].dir, did: 'removed', calendar: calName });
-      delete store[id];
+    // Rent days VERA made for a lease no home uses any more: deleted from Contracts → they go;
+    // unlinked, ended or terminated → they stop after today and the past months stay.
+    Object.keys(store).forEach(function(key) {
+      if (wanted[key] || results.some(function(r) { return r.lease + '|' + r.target === key && r.did === 'removed'; })) return;
+      var id = key.split('|')[0], t = key.split('|')[1] || 'bills';
+      if (homes.some(function(h) { var l = hmLease_(h.id, contracts); return l && l.id === id; })) return;   // handled above
+      var cal = calOf(t).cal;
+      if (!cal) return;
+      if (exists[id]) hrEndSeries_(cal, store[key], today); else hrDropSeries_(cal, store[key].id);
+      results.push({ lease: id, home: store[key].home, dir: store[key].dir, target: t, did: 'removed', calendar: nameOf(t) });
+      delete store[key];
     });
     if (JSON.stringify(store) !== before) veraStoreSet_(HR_STORE_KEY_, JSON.stringify(store));
-    Logger.log('hrSync_: ' + results.map(function(r) { return r.lease + ' ' + r.did + (r.why ? ' (' + r.why + ')' : ''); }).join('; '));
-    return { ok: true, calendar: calName, results: results };
+    Logger.log('hrSync_: ' + results.map(function(r) { return r.lease + '/' + r.target + ' ' + r.did + (r.why ? ' (' + r.why + ')' : ''); }).join('; '));
+    return { ok: true, results: results };
   } catch (err) {
     Logger.log('hrSync_: ' + err.message);
     return { ok: false, error: err.message, results: [] };
   }
 }
 
-/** Syncs, then says what happened to one contract's rent days ('' when it isn't a lease on a rented home). */
+/** Pure: one contract's results as one message: the same change on two calendars reads once ("Bills and Joint Chaos"). */
+function hrWordsAll_(results) {
+  var groups = [];
+  (results || []).forEach(function(r) {
+    if (r.did === 'kept') return;
+    var g = groups.filter(function(x) { return x.did === r.did && x.why === r.why; })[0];
+    if (g) g.calendar += ' and ' + r.calendar; else groups.push(Object.assign({}, r));
+  });
+  return groups.map(hrWords_).filter(Boolean).join(' ');
+}
+
+/** Syncs, then says what happened to one contract's rent days ('' when nothing changed). */
 function hrSyncFor_(contractId) {
   var r = hrSync_();
   if (!r.ok) return 'Rent days not updated: ' + r.error;
-  var mine = r.results.filter(function(x) { return x.lease === contractId; })[0];
-  return mine && mine.did !== 'kept' ? hrWords_(mine) : '';
+  return hrWordsAll_(r.results.filter(function(x) { return x.lease === contractId; }));
 }
 
-/** For the homes route: home id → {dir, day, until, cost, calendar} for the rent days VERA keeps. */
+/** For the homes route: home id → {dir, day, until, cost, calendar} for the rent days VERA keeps ("Bills and Joint Chaos"). */
 function hrByHome_() {
   var out = {}, store = hrStore_();
-  Object.keys(store).forEach(function(id) { var s = store[id]; if (s && s.home) out[s.home] = { dir: s.dir, day: s.day, until: s.until, cost: s.cost, calendar: s.calendar || 'Bills' }; });
+  Object.keys(store).sort().forEach(function(key) {
+    var s = store[key]; if (!s || !s.home) return;
+    var cur = out[s.home];
+    if (cur) { if (cur.calendar.indexOf(s.calendar) === -1) cur.calendar += ' and ' + (s.calendar || 'Bills'); }
+    else out[s.home] = { dir: s.dir, day: s.day, until: s.until, cost: s.cost, calendar: s.calendar || 'Bills' };
+  });
   return out;
 }
