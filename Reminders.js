@@ -212,6 +212,12 @@ function checkEveningMobility_(now, hour, cfg) {
     Logger.log('checkEveningMobility_: held — away');
     return;
   }
+  var dayOff = typeof mvDayOff_ === 'function' ? mvDayOff_(dateStr, 'Ahmed') : '';   // Movement.js: trips, PTO, holidays go quiet
+  if (dayOff) {
+    Logger.log('checkEveningMobility_: skipped — day off (' + dayOff + ')');
+    markSent_(ruleKey, 'skipped: day off');
+    return;
+  }
   try { notifBump_('checkin'); } catch (e) {}
 
   // Evening check-in goes to #vera-chat (bidirectional) with Yes/No buttons when Slack is configured

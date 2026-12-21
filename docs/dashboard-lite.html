@@ -18281,7 +18281,7 @@ function MovementView(p){var h=React.createElement;
       h('div',{className:'mv-settings'},
         h('label',{className:'mv-field'},'Starts',h('input',{type:'date',className:'mv-start',value:f.start||'',onChange:function(e){set('start',e.target.value);}})),
         h('label',{className:'mv-field'},'Ends (optional)',h('input',{type:'date',className:'mv-end',value:f.end||'',onChange:function(e){set('end',e.target.value);}})),
-        h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-skip',checked:f.skip!==false,onChange:function(){set('skip',f.skip===false);}}),' Skip trips, PTO and holidays')),
+        h('label',{className:'mv-check'},h('input',{type:'checkbox',className:'mv-skip',checked:f.skip!==false,onChange:function(){set('skip',f.skip===false);}}),' Quiet on trips, PTO and holidays (sessions stay on the calendar)')),
       example&&h('div',{className:'mv-note'},'On Joint Chaos as ',h('b',null,'✦ '+example),'. The day’s exercises go in the event. VERA keeps the next 5 weeks filled; a clash is still added and flagged.'+(f.who==='Both'?' A Both plan makes one event.':'')),
       h('div',{className:'mv-row'},h('button',{type:'button',className:'btn btn-primary mv-save',disabled:busy||!String(f.name||'').trim()||!f.sessions.length,onClick:save},busy?'Saving…':'Save plan'),
         h('button',{type:'button',className:'btn mv-cancel',onClick:function(){setForm(null);setSeries(null);setErr('');}},'Cancel'),

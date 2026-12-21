@@ -41,6 +41,8 @@ function checkGymSessions_() {
       if (ev.getEndTime() > now) continue; // still in progress
 
       var dateStr   = Utilities.formatDate(ev.getStartTime(), tz, 'yyyy-MM-dd');
+      // A Movement plan's session (✦) on a day off (trip, PTO, holiday) stays on the calendar but goes quiet (Movement.js).
+      if (/^✦/.test(String(ev.getTitle() || '').trim()) && typeof mvDayOff_ === 'function' && mvDayOff_(dateStr, 'Ahmed')) continue;
       var safeTitle = ev.getTitle().replace(/[^a-zA-Z0-9]/g, '_').substring(0, 20).toLowerCase();
       candidates.push({
         id:    'GYM-' + dateStr + '-' + safeTitle,
