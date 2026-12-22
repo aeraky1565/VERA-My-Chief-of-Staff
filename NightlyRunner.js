@@ -179,6 +179,7 @@ function nightlySteps_() {
     S('teScan_', 3, function() { teScan_(); }),               // TodoEvents.js (#304): all-day to-do events → offer a Task
     S('cfNightly_', 3, function() { cfNightly_(); }),         // CardFees.js: card annual fees on the Bills calendar
     S('ystNightly_', 3, function() { ystNightly_(); }),       // YearlySteps.js (#311): Year-end and New year steps
+    S('adNightly_', 3, function() { adNightly_(); }),         // AiDrill.js (#267): the monthly AI-off drill's plan and flags
     S('carCareerFlags_', 3, function() { carCareerFlags_(); }),
     S('carCareerOs_', 3, function() { return carCareerOs_(); }),          // CareerOs.js (#308): read the Outbox; Saturdays, the snapshot
 
@@ -289,6 +290,8 @@ function nightlyRun() {
   try { PropertiesService.getScriptProperties().deleteProperty(NIGHTLY_STEP_PROP_); } catch (e) {}
   Logger.log('=== VERA nightly run started: ' + new Date(now) + ' ===');
   var st = nightlyNewState_(now, Utilities.formatDate(new Date(now), Session.getScriptTimeZone(), 'yyyy-MM-dd'));
+  // #267: the monthly AI-off drill night — this run, and only this run, goes without AI (AiDrill.js).
+  try { if (typeof adIsDrillNight_ === 'function' && adIsDrillNight_(st.id)) { st.drill = true; Logger.log('Nightly: AI-off drill tonight.'); } } catch (e) {}
   nightlyRunPart_(st);
 }
 
@@ -320,6 +323,7 @@ function nightlyRunTail() {
 function nightlyRunPart_(st) {
   var steps = nightlySteps_(), partStart = Date.now();
   st.part++; st.handoff = false; st.off = st.off || [];   // a night saved before off steps were kept apart
+  if (typeof AI_DRILL_ON_ !== 'undefined') AI_DRILL_ON_ = !!st.drill;   // #267: each part is its own execution
   // A backup continuation before any work, so a part killed by the limit is picked up.
   if (st.part < NIGHT_MAX_PARTS_) nightlyScheduleContinue_(NIGHT_BACKUP_MS_);
   nightlySave_(st);
@@ -349,6 +353,7 @@ function nightlyRunPart_(st) {
       return;
     }
     st.next++;
+    if (st.drill && typeof adMergeHits_ === 'function') adMergeHits_(st);   // #267: which features went without AI
     if (++since >= 5) { since = 0; nightlySave_(st); }   // now and then, so a killed part loses little
   }
   nightlyDropContinues_();
@@ -410,6 +415,7 @@ function nightlyFinish_(st) {
       nightlySummaryLine_(st, elapsed).replace(/^\S+ /, '') + (slowest.length ? ' · slowest: ' + slowest.join(', ') : ''), elapsed * 1000,
       st.failures.join('; '));
   } catch (sumErr) { Logger.log('nightly summary (non-fatal): ' + sumErr.message); }
+  if (st.drill && typeof adFinish_ === 'function') adFinish_(st);   // #267: the drill's report and flag
   // Two nights running: a step cut off, or one near the limit, raises one flag naming it.
   try { nightlyRepeatFlags_(st); } catch (e) { Logger.log('nightlyRepeatFlags_ (non-fatal): ' + e.message); }
   try { PropertiesService.getScriptProperties().deleteProperty(NIGHTLY_STEP_PROP_); } catch (e) {}

@@ -134,7 +134,9 @@ function aiSettingsFrom_(cfg) {
 }
 function aiSettings_() {
   var cfg = {}; try { cfg = getConfigValues() || {}; } catch (e) {}
-  return aiSettingsFrom_(cfg);
+  var s = aiSettingsFrom_(cfg);
+  if (typeof AI_DRILL_ON_ !== 'undefined' && AI_DRILL_ON_) s.mode = 'off';   // #267: the drill night's run only; Config stays as it is
+  return s;
 }
 function aiKey_(p) {
   try { return String(PropertiesService.getScriptProperties().getProperty(AI_KEY_PROPS_[p]) || '').trim(); } catch (e) { return ''; }
@@ -207,6 +209,7 @@ function veraAiCall_(task, req, onlyProvider) {
   var route = onlyProvider ? { order: env.keys[onlyProvider] ? [onlyProvider] : [], why: 'No key for ' + onlyProvider + '.' } : aiRoute_(task, settings, env);
   if (!route.order.length) {
     aiCountNoAi_();
+    if (typeof AI_DRILL_ON_ !== 'undefined' && AI_DRILL_ON_ && typeof adNoteHit_ === 'function') adNoteHit_(task);   // #267
     return { code: 503, body: aiErrBody_('vera_ai_off', route.why), provider: '', model: '' };
   }
   var tier = (AI_TASKS_[task] || AI_TASKS_.general).tier, last = null;

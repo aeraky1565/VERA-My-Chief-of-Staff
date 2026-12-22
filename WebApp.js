@@ -134,6 +134,9 @@ function doGet(e) {
       case 'yearly_steps':      return jsonOut_(webYearlySteps_());                  // YearlySteps.js (#311): Year-end and New year lists
       case 'yearly_step_set':   return jsonOut_(webYearlyStepSet_(e.parameter));     // …tick, untick, skip
       case 'yearly_step_run':   return jsonOut_(webYearlyStepRun_(e.parameter));     // …run or dry-run an automatic job
+      case 'ai_drill':          return jsonOut_(webAiDrill_());                      // AiDrill.js (#267): the monthly AI-off drill
+      case 'ai_drill_set':      return jsonOut_(webAiDrillSet_(e.parameter));        // …move this month's drill to another night
+      case 'ai_drill_tonight':  return jsonOut_(webAiDrillTonight_());               // …run it (or the re-test) tonight
       case 'pickup_add':        return jsonOut_(webPickupAdd_(e.parameter));          // Pickups.js (#287): watch a flight someone lands on
       case 'pickup_update':     return jsonOut_(webPickupUpdate_(e.parameter));       // …who drives, customs
       case 'pickup_stop':       return jsonOut_(webPickupStop_(e.parameter));         // …stop watching, off Joint Chaos
@@ -1256,6 +1259,11 @@ function webGetFlags_(e) {
   try {
     if (typeof teFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('TODOEV|') === 0 && !f.resolved) { var ti = teFlagInfo_(f.key); if (ti) f.todoEvent = ti; } });
   } catch (teErr) { Logger.log('webGetFlags_: to-do events (non-fatal) — ' + teErr.message); }
+
+  // An AI-off drill flag carries quiet nights to pick, or the re-test (AiDrill.js, #267).
+  try {
+    if (typeof adFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('AIDRILL|') === 0 && !f.resolved) { var di = adFlagInfo_(f.key); if (di) f.aiDrill = di; } });
+  } catch (adErr) { Logger.log('webGetFlags_: AI-off drill (non-fatal) — ' + adErr.message); }
 
   // A trip details flag carries its questions, answered on the card (TripDetails.js, #280).
   try {

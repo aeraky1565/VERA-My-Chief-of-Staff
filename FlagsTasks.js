@@ -34,6 +34,7 @@ var AUTO_FLAG_KINDS_ = [
   { prefix: 'APPTNAME|',         clears: 'Clears once it’s renamed, or marked not a doctor visit.' },   // ApptTitles.js (#295)
   { prefix: 'TODOEV|',           clears: 'Clears once it’s made a task, or marked not a to-do.' },   // TodoEvents.js (#304)
   { prefix: 'YEARLY|',           clears: 'Clears once every step on that list is done or skipped (System › Yearly steps).' },   // YearlySteps.js (#311)
+  { prefix: 'AIDRILL|',          clears: 'Clears once this month’s AI-off drill runs, or a re-test passes (System › Checks › Tests).' },   // AiDrill.js (#267)
   { prefix: 'RAMADAN|ZAKAT|',    clears: 'Clears once “Paid it” logs it, or Eid comes.' },   // Ramadan.js (#302)
   { prefix: 'MOVE-',             clears: 'Clears once the session or the other event moves, or the day passes.' },   // Movement.js (#307)
   { prefix: 'ONHAND|',           clears: 'Clears as you tick each food used; Resolve means they’re all used.' },
