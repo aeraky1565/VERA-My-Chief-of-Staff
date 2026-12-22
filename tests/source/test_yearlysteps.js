@@ -31,7 +31,7 @@ function ctx(o) {
   const mem = sheet('Memory Log', [MEM_HEADERS].concat(o.mem || []));
   const book = { tabs: {}, getSheetByName: n => book.tabs[n] || null, insertSheet: n => (book.tabs[n] = sheet(n, [])) };
   if (o.archive) book.tabs['Flags archive'] = sheet('Flags archive', [FLAG_HEADERS.concat(['Archived'])].concat(o.archive));
-  const split = { tabs: { 'Household Split': sheet('Household Split', [['Line', 'Amount'], ['Rent', '=B9']]) } };
+  const split = { tabs: { 'Household Split': sheet('Household Split', [[o.splitTitle || 'Household split', ''], ['Line', 'Amount'], ['Rent', '=B9']]) } };
   split.tabs['Household Split'].getParent = () => split.ss;
   split.ss = { getSheetByName: n => split.tabs[n] || null };
   split.tabs['Household Split'].copyTo = () => { const c = sheet('copy', split.tabs['Household Split'].rows); c.setName = n => { split.tabs[n] = c; c.name = n; return c; }; return c; };
@@ -94,11 +94,31 @@ console.log('\nthe flags');
 
 console.log('\nwhat VERA sees');
 {
-  const c = ctx({ goals: [{ year: 2027 }], trips: [{ startDate: '2027-04-02' }], fsa: [{ year: 2026, balance: 120, carryover: 640 }], subs: [{ status: 'Active', billing: 'Yearly', nextCharge: '2027-01-20', updated: '2026-12-05' }], holidays: ['Company holiday'], pto: { ahmed: { closed: 2026 }, victoria: { closed: 2026 } } });
+  const c = ctx({ goals: [{ year: 2027 }], trips: [{ startDate: '2027-04-02' }], fsa: [{ year: 2026, balance: 120, carryover: 640 }], subs: [{ status: 'Active', billing: 'Yearly', nextCharge: '2027-01-20', updated: '2026-12-05' }], holidays: ['Company holiday'], pto: { ahmed: { closed: 2026 }, victoria: { closed: 2026 } }, splitThere: true, splitTitle: 'Household split (2027 figures)' });
   const s = c.ystSense_(2026, '2027-01-02');
-  check('figures, goals, vacation, FSA, subscriptions, holidays, PTO close and year views', J(s) === J({ figures: true, goals: true, vacation: true, fsa: true, subs: true, holidays: true, ptoclose: true, yearviews: true }), J(s));
+  check('figures, goals, vacation, FSA, subscriptions, holidays, PTO close, year views, and the Household Split copy', J(s) === J({ figures: true, goals: true, vacation: true, fsa: true, subs: true, holidays: true, ptoclose: true, yearviews: true, split: true }), J(s));
   const n = ctx({ missing: [{ key: 'fsa_limit_2027' }], goals: [{ year: 2026 }], fsa: [{ year: 2026, balance: 900, carryover: 640 }], subs: [{ status: 'Active', billing: 'Yearly', nextCharge: '2027-02-10', updated: '2026-06-01' }], pto: { ahmed: { closed: 2025 } } }).ystSense_(2026, '2026-12-22');
-  check('…and when they aren’t', n.figures === false && n.goals === false && n.vacation === false && n.fsa === false && n.subs === false && n.holidays === false && n.ptoclose === false && n.yearviews === false, J(n));
+  check('…and when they aren’t', n.figures === false && n.goals === false && n.vacation === false && n.fsa === false && n.subs === false && n.holidays === false && n.ptoclose === false && n.yearviews === false && n.split === false, J(n));
+}
+
+console.log('\nthe Household Split copy, done by hand');
+{
+  const both = ctx({ splitThere: true, splitTitle: 'Household split (2027 figures)' }).ystSense_(2026, '2026-12-22');
+  const noTab = ctx({ splitTitle: 'Household split (2027 figures)' }).ystSense_(2026, '2026-12-22');
+  const noYear = ctx({ splitThere: true, splitTitle: 'Household split (2026 figures)' }).ystSense_(2026, '2026-12-22');
+  const noTracker = ctx({ noSplit: true }).ystSense_(2026, '2026-12-22');
+  check('seen when “Household Split 2026” exists and the live tab says 2027', both.split === true);
+  check('not seen without the 2026 tab, or while the live tab still says 2026', noTab.split === false && noYear.split === false);
+  check('no budget tracker: no answer, rather than a wrong one', !('split' in noTracker));
+  const c = ctx();
+  const row = c.ystView_(2026, {}, { split: true }, '2026-12-22').lists.end.find(r => r.id === 'split');
+  check('it shows as seen, and is locked', row.state === 'done' && row.by === 'seen' && row.locked);
+  const j = ctx({ today: '2027-01-01', splitThere: true, splitTitle: 'Household split (2027 figures)', pto: {} });
+  j.ystNightly_();
+  check('Jan 1 night doesn’t copy it again', !JSON.parse(j.__store.YEARLY_STEPS)['2026'].split && !j.__logs.some(l => /split/.test(l)));
+  const g = ctx({ today: '2026-12-22', splitThere: true, splitTitle: 'Household split (2027 figures)' });
+  const v = g.webYearlySteps_();
+  check('opening the page checks now, not tonight', v.lists.end.find(r => r.id === 'split').by === 'seen' && JSON.parse(g.__store.YEARLY_STEPS).seen_2026.split === true);
 }
 
 console.log('\nthe jobs');
@@ -106,7 +126,7 @@ console.log('\nthe jobs');
   const c = ctx();
   check('Household Split: dry run says what it would do', /^Dry run: would copy Household Split to “Household Split 2026”/.test(c.ystRunSplit_(2026, true).message) && !c.__split.tabs['Household Split 2026']);
   const r = c.ystRunSplit_(2026, false), cp = c.__split.tabs['Household Split 2026'];
-  check('…copies it, values only, and says so', r.ok && cp && cp.rows[1][1] === '=B9' && /values only/.test(r.message), r.message);
+  check('…copies it, values only, and says so', r.ok && cp && cp.rows[2][1] === '=B9' && /values only/.test(r.message), r.message);
   check('…once: a second run copies nothing', /already there/.test(c.ystRunSplit_(2026, false).message));
   check('no budget tracker: says why', /SAT_SHEET_ID/.test(ctx({ noSplit: true }).ystRunSplit_(2026, false).error));
   const old = ['F1', '2025-06-01', 'x', 'old resolved', '', 'Low', 'No', 'No', 'Yes', 'K1', '', ''];
@@ -158,6 +178,7 @@ console.log('\nwired in');
   check('its flag says how it clears', /prefix: 'YEARLY\|',/.test(F));
   check('System › Checks › Yearly steps', /\{id:'yearly',label:'📅 Yearly steps'\}/.test(APP) && /'id_check','yearly','script_props'\]/.test(APP) && /cur==='yearly'&&h\(SysYearlySteps,/.test(APP));
   check('the Home card, Dec 1 – Jan 15, opens it', /React\.createElement\(YearlyHomeCard,\{apiUrl:apiUrl,apiToken:apiToken,onNavigate:onNavigate\}\)/.test(APP) && /if\(!d\|\|!d\.home\)return null;/.test(APP) && /window\.addEventListener\('vera-open-yearly',f\)/.test(APP));
+  check('a locked step shows a green tick with a lock, not a greyed-out box', /r\.locked\?h\('span',\{className:'yst-locked',role:'img'/.test(APP) && /background:'#43a047'[^}]*\}\},'✓',h\('span',\{'aria-hidden':'true'[^}]*\}\},'🔒'\)\)/.test(APP));
   check('Run again… asks first', /window\.confirm\('Run “'\+r\.title\+'” again\? It already ran this year\.'\)/.test(APP));
 }
 

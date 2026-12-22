@@ -62,7 +62,7 @@ function ystView_(S, rec, seen, today) {
     var state = r && r.state === 'skipped' ? 'skipped' : (r && r.state === 'done') || isSeen ? 'done' : when > today ? 'later' : 'needs';
     var by = state === 'done' ? (r && r.state === 'done' ? r.by : 'seen') : '';
     if (state === 'done' && isSeen && by === 'you') by = 'you';
-    var locked = state === 'done' && (by === 'auto' || (isSeen && s.kind === 'seen'));
+    var locked = state === 'done' && (by === 'auto' || (isSeen && (s.kind === 'seen' || s.kind === 'auto')));
     var row = { id: s.id, title: ystTitle_(s.title, S), kind: s.kind, who: s.who, later: !!s.later, go: s.go || null, when: when,
       state: state, by: by, on: r && r.on || '', note: r && r.note || '', locked: locked,
       notSeen: s.kind === 'seen' && state === 'done' && by === 'you' && seen[s.id] === false,
@@ -113,6 +113,13 @@ function ystSense_(S, today) {
     return ['ahmed', 'victoria'].every(function(p) { return st[p] && Number(st[p].closed) >= S; });
   });
   tryIt('yearviews', function() { return today >= N + '-01-01'; });
+  // The Household Split copy, done by hand or by VERA: a "Household Split <S>" tab, and the live tab's title naming S+1.
+  tryIt('split', function() {
+    var s = bgSplitSheet_();   // Budget.js
+    if (s.error) return undefined;
+    var head = s.sheet.getRange(1, 1, 3, 1).getValues().map(function(r) { return ystText_(r[0]); }).join(' ');
+    return !!s.sheet.getParent().getSheetByName('Household Split ' + S) && new RegExp('(^|\\D)' + N + '(\\D|$)').test(head);
+  });
   return out;
 }
 
@@ -198,6 +205,7 @@ function ystNightly_() {
       ['ptoclose', 'split', 'tidy', 'yearviews'].forEach(function(id) {
         if (rec[id] && (rec[id].state === 'done' || rec[id].state === 'skipped')) return;
         if (id === 'ptoclose' && !seen.ptoclose) return;   // PTOYear.js closes it on its own; record once it has
+        if (id === 'split' && seen.split) return;          // already done (by hand or before): nothing to copy
         var r = id === 'ptoclose' ? { ok: true, message: 'PTO closed by PTOYear.js.' } : ystRun_(id, S, today, false);
         rec[id] = r.ok ? { state: 'done', by: 'auto', on: today, note: r.message } : { state: 'failed', by: 'auto', on: today, note: r.error };
         try { veraLog_('ystNightly_', 'System', r.ok ? 'Success' : 'Warning', id + ': ' + (r.message || r.error), 0); } catch (e) {}
@@ -215,6 +223,8 @@ function ystNightly_() {
 /** GET yearly_steps → the two lists for this season (with what VERA saw last night). */
 function webYearlySteps_() {
   var today = ystToday_(), S = ystSeason_(today), all = ystAll_();
+  // Checked live, so a step done by hand shows now, not after tonight's run.
+  try { all['seen_' + S] = ystSense_(S, today); ystSave_(all); } catch (e) { Logger.log('webYearlySteps_: ' + e.message); }
   var v = ystView_(S, all[S] || {}, all['seen_' + S] || {}, today);
   v.ok = true; v.today = today; v.home = today >= S + '-12-01' && today <= (S + 1) + '-01-15';
   return v;
