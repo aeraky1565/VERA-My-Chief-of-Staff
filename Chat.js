@@ -1008,6 +1008,8 @@ function buildChatSystemPrompt_(context) {
     '{trip} is the trip this was learned on, for provenance (its label, or blank). ' +
     '{lesson} comes LAST and is one imperative sentence ("Pack a wide-brim hat and a refillable water bottle"); ' +
     'it may contain the | character, everything after the third | is the lesson.\n' +
+    // Pickups (#287)
+    'ACTION:add_pickup|{flight}|{date YYYY-MM-DD it lands}|{who}|{driver Ahmed or Victoria, default Ahmed}|{intl yes or no}  \u2014 watch a flight someone is landing on so one of you can pick them up ("pick up Mom, UA2332 Friday"). VERA tracks it on the day, puts the pickup on Joint Chaos and tells the driver when to leave. Only for someone else\'s flight (or Victoria\'s), never Ahmed\'s own.\n' +
     // Day Sequencing (Issue #187)
     'ACTION:apply_day_plan  \u2014 apply VERA\'s day sequencing plan from this morning\'s briefing by creating time-block events on the Vera calendar for any suggested time shifts. Use when Ahmed says "apply today\'s plan", "block out my day", "apply the plan", or similar.\n' +
     '\n' +
@@ -1757,6 +1759,10 @@ function executeActions_(rawText) {
       else if (type === 'acknowledge_flag') { webAcknowledge_(args[0]);                        executed.push(type); }
       else if (type === 'snooze_flag')     { webSnooze_(args[0], parseInt(args[1], 10) || 2); executed.push(type); }
       else if (type === 'resolve_flag')    { webResolve_(args[0]);                             executed.push(type); }
+      else if (type === 'add_pickup') {   // Pickups.js (#287)
+        var pkRes = webPickupAdd_({ flight: args[0], date: (args[1] || '').trim(), who: args[2], driver: (args[3] || 'Ahmed').trim(), intl: /^(y|yes|true|intl)/i.test((args[4] || '').trim()) });
+        if (pkRes.ok) executed.push('add_pickup (' + pkRes.message + ')'); else errors.push('add_pickup: ' + pkRes.error);
+      }
       else if (type === 'create_project')  {
         // Split on first pipe only — project name | tasks (tasks may contain |High, |Medium, |Low)
         var firstPipe = m[2].indexOf('|');

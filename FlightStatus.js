@@ -127,7 +127,8 @@ function alParse_(code, body, flightDate) {
   var st = String(r.status || 'scheduled').toLowerCase();
   return { status: st === 'en-route' ? 'active' : st, dep_scheduled: hm(r.dep_time), dep_estimated: hm(r.dep_estimated), dep_actual: hm(r.dep_actual),
     arr_scheduled: hm(r.arr_time), arr_estimated: hm(r.arr_estimated), arr_actual: hm(r.arr_actual),
-    delay_min: Number(r.dep_delayed || r.delayed || 0) || 0, gate: r.dep_gate || '', terminal: r.dep_terminal || '', source: 'airlabs' };
+    delay_min: Number(r.dep_delayed || r.delayed || 0) || 0, gate: r.dep_gate || '', terminal: r.dep_terminal || '', source: 'airlabs',
+    arr_iata: r.arr_iata || '', arr_gate: r.arr_gate || '', arr_baggage: r.arr_baggage || '' };   // pickups (#287)
 }
 
 /** One Airlabs lookup. → the status (with lastChecked), or null (nothing, or a problem, recorded in API health). */
@@ -394,6 +395,7 @@ function fetchAviationstackStatus_(flightIata, flightDate) {
       delay_min:     dep.delay || 0,
       gate:          dep.gate     || '',
       terminal:      dep.terminal || '',
+      arr_iata:      arr.iata || '', arr_gate: arr.gate || '', arr_baggage: arr.baggage || '',   // pickups (#287)
       lastChecked:   Date.now(),
     };
   } catch (err) {
@@ -508,6 +510,8 @@ function checkFlightStatuses_(forceRefresh, targetTripKey) {
   var checked = 0, skipped = 0, errors = 0;
   // Leaving home (#231): the heading-out message rides this 15-minute trigger. Cheap when nothing is due.
   if (!targetTripKey) { try { if (typeof lhMorningCheck_ === 'function') lhMorningCheck_(); } catch (lhErr) { Logger.log('lhMorningCheck_: ' + lhErr.message); } }
+  // Pickups (#287): flights someone lands on and one of you drives to meet. Cheap when none is due.
+  if (!targetTripKey && (forceRefresh === undefined || (forceRefresh && typeof forceRefresh === 'object'))) { try { if (typeof pkTick_ === 'function') pkTick_(); } catch (pkErr) { Logger.log('pkTick_: ' + pkErr.message); } }
   try {
   // Off in Settings › Feature Flags (#254): the trigger's polling stops; a refresh you ask for still runs.
   if ((forceRefresh === undefined || (forceRefresh && typeof forceRefresh === 'object')) && typeof featureOn_ === 'function' && !featureOn_('flight_status')) {

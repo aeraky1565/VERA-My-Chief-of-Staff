@@ -129,6 +129,9 @@ function doGet(e) {
       case 'trip_details_save': return jsonOut_(webTripDetailsSave_(e.parameter));   // TripDetails.js (#280): answered on the flag
       case 'appt_title_rename': return jsonOut_(webApptTitleRename_(e.parameter));   // ApptTitles.js (#295): rename to the standard
       case 'appt_title_skip':   return jsonOut_(webApptTitleSkip_(e.parameter));     // …or not a doctor visit
+      case 'pickup_add':        return jsonOut_(webPickupAdd_(e.parameter));          // Pickups.js (#287): watch a flight someone lands on
+      case 'pickup_update':     return jsonOut_(webPickupUpdate_(e.parameter));       // …who drives, customs
+      case 'pickup_stop':       return jsonOut_(webPickupStop_(e.parameter));         // …stop watching, off Joint Chaos
       case 'ahead':             return jsonOut_(webAhead_());                         // Ahead.js (#269): the week and the decisions
       case 'ahead_decide':      return jsonOut_(peopleOwnerOnly_() || webAheadDecide_(e.parameter));
       case 'ahead_good_call':   return jsonOut_(peopleOwnerOnly_() || webAheadGoodCall_(e.parameter));
@@ -215,6 +218,7 @@ function doGet(e) {
       case 'ar_spot_photo':           return jsonOut_(webArSpotPhoto_(e.parameter));   // AirportRide.js — the photo of where you parked
       case 'subscriptions':           return jsonOut_(webGetSubscriptions_()); // Subscriptions.js — Home Front › Subscriptions: costs, card credits, Verizon perks, end dates
       case 'homes':                   return jsonOut_(hmForViewer_(webGetHomes_()));
+      case 'pickups':                 return jsonOut_(webGetPickups_());   // Pickups.js (#287)
       case 'home_sheet':              return jsonOut_(webGetHomeSheet_(e));                 // Homes.js: a home's own cheat sheet
       case 'neighborhoods':           return jsonOut_(webGetNeighborhoods_());              // Neighborhoods.js (#273): a profile per community // Homes.js — Household › Homes (#271): a profile per property
       case 'eyes':                    return jsonOut_(webGetEyes_()); // Eyes.js — Health › Care › Eyes: glasses and contacts prescriptions, usual brands, orders, supply
