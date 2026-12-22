@@ -63,6 +63,9 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await click('.ad-tonight'); await wait(150);
     check('a refusal says why, in red', (await page.evaluate(() => window.__say)).some(s => s.bad && /already off/.test(s.msg)));
 
+    await mountCard(Object.assign({}, VIEW, { today: '2026-12-22', month: '2026-12', night: '', nightLabel: '', quiet: true, why: '', early: true, last: null, upcoming: { date: '2027-01-12', label: 'Tue Jan 12', planned: 'Jan 1' } }), {});
+    check('the launch month: the first drill night, when it’s planned, no Pick another night', /First drill: Tue Jan 12, if that night is quiet\. VERA plans it on Jan 1\./.test(await txt('.ad-next') || '') && !(await has('.ad-pick')) && await has('.ad-tonight'), await txt('.ad-next'));
+
     console.log('\nthe flag card @ ' + width + 'px');
     const mountFlag = async (flag) => { await page.evaluate((flag) => {
       document.querySelectorAll('#adprobe').forEach(n => n.remove());

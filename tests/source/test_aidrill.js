@@ -101,6 +101,16 @@ f = S.adFlags_(broke, '2027-01-13', Q());
 check('something broke → its own flag, naming the step and the re-test', f['AIDRILL|2027-01|broke'] && /packSync_ broke without AI/.test(f['AIDRILL|2027-01|broke'].flag) && /list is empty/.test(f['AIDRILL|2027-01|broke'].reason) && /re-test tonight/.test(f['AIDRILL|2027-01|broke'].reason), J(f));
 check('…and it stays until a re-test passes', !!S.adFlags_(broke, '2027-02-03', Q())['AIDRILL|2027-01|broke'] && !S.adFlags_(Object.assign({}, broke, { brokeOpen: false }), '2027-01-13', Q())['AIDRILL|2027-01|broke']);
 
+console.log('\nthe launch month (December 2026)');
+{ const dec = { month: '2026-12', planned: '', picked: '', ranMonth: '' };
+  check('no nudge or overdue in December: the drill starts in January', !Object.keys(S.adFlags_(dec, '2026-12-22', Q())).length && !Object.keys(S.adFlags_(dec, '2026-12-28', Q())).length);
+  const v = S.adView_(dec, '2026-12-22', Q());
+  check('the card shows the first drill: Tue Jan 12, planned on Jan 1', v.early === true && v.upcoming && v.upcoming.date === '2027-01-12' && v.upcoming.label === 'Tue Jan 12' && v.upcoming.planned === 'Jan 1', J(v.upcoming));
+  const ranV = S.adView_({ month: '2027-01', planned: '2027-01-12', ranMonth: '2027-01' }, '2027-01-20', Q());
+  check('after a month’s drill: the next month’s 2nd Tuesday', !ranV.early && ranV.upcoming && ranV.upcoming.date === '2027-02-09' && ranV.upcoming.planned === 'Feb 1', J(ranV.upcoming));
+  check('a night set this month: no upcoming line', S.adView_(plan, '2027-01-05', Q()).upcoming === null);
+  check('a break in December still raises its flag', !!S.adFlags_({ month: '2026-12', brokeOpen: true, last: { month: '2026-12', ok: false, broke: ['x_ — y'] } }, '2026-12-23', Q())['AIDRILL|2026-12|broke']); }
+
 console.log('\nthe report');
 const FEAT = [{ id: 'flags', n: 'Nightly flags' }, { id: 'inbox', n: 'Inbox sorting' }, { id: 'packing', n: 'Packing lists' }, { id: 'gifts', n: 'Gift ideas' }];
 let r = S.adResult_({ flags: 3, inbox: 1, packing: 2 }, FEAT, f => f.id !== 'packing', [], []);

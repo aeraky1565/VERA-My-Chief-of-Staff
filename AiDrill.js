@@ -17,6 +17,7 @@ var AD_KEY_ = 'AI_DRILL';
 var AD_PREFIX_ = 'AIDRILL|';
 var AD_NUDGE_DAY_ = 20;
 var AD_OVERDUE_DAY_ = 24;
+var AD_START_MONTH_ = '2027-01';   // the first month with a drill: December 2026 (launch) is never 'missed'
 var AI_DRILL_ON_ = false;     // set by nightlyRunPart_ for a drill night; read by aiSettings_ (AiGateway.js)
 var AI_DRILL_HITS_ = {};      // feature id → calls that went without AI in this execution
 
@@ -102,7 +103,7 @@ function adFlags_(s, today, quiet) {
     out[AD_PREFIX_ + L.month + '|broke'] = { flag: '🔌 AI-off drill: ' + adList_(L.broke.map(function(b) { return String(b).split(' — ')[0]; })) + ' broke without AI',
       reason: L.broke.join(' · ') + '. The rest ran fine. Fix it, then tap Fixed: re-test tonight.', urgency: 'Medium', due: '' };
   }
-  if (s.month !== month || s.ranMonth === month || s.tonight === today) return out;
+  if (month < AD_START_MONTH_ || s.month !== month || s.ranMonth === month || s.tonight === today) return out;
   var key = AD_PREFIX_ + month, sug = adSuggest_(month, today, qf, 3), pick = sug.length ? ' Quiet nights: ' + sug.map(adLabel_).join(', ') + '.' : ' No quiet night is left this month; pick one anyway or run one tonight.';
   var tomorrow = adAdd_(today, 1), q;
   if (day >= AD_OVERDUE_DAY_) {
@@ -238,7 +239,14 @@ function adView_(s, today, quiet) {
   var q = night && night >= today ? quiet(night) : { ok: true, why: '' };
   return { month: month, night: night, nightLabel: adLabel_(night), ran: ran, quiet: q.ok, why: q.why, tonight: s.tonight === today,
     retest: !!s.brokeOpen, last: s.last ? Object.assign({ label: adLabel_(s.last.date) }, s.last) : null,
-    suggest: adSuggest_(month, today, function(d) { return quiet(d).ok; }, 3).map(function(d) { return { date: d, label: adLabel_(d) }; }) };
+    suggest: adSuggest_(month, today, function(d) { return quiet(d).ok; }, 3).map(function(d) { return { date: d, label: adLabel_(d) }; }),
+    early: month < AD_START_MONTH_, upcoming: adUpcoming_(month, night, ran) };
+}
+/** Pure: when this month has no night ahead (or already ran), the next month's likely night: its 2nd Tuesday, planned on the 1st. */
+function adUpcoming_(month, night, ran) {
+  if (night && !ran) return null;
+  var p = adParts_(month + '-01'), next = month < AD_START_MONTH_ ? AD_START_MONTH_ : adIso_(p.y, p.m + 1, 1).slice(0, 7), t = adSecondTuesday_(next);
+  return { date: t, label: adLabel_(t), planned: adLabel_(next + '-01').replace(/^\w+ /, '') };
 }
 
 /** GET ai_drill → the Tests card. */

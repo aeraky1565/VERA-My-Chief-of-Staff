@@ -11500,7 +11500,7 @@ var CF_BUF=[['Getting there','travel_transit_buffer'],['Curb to gate','travel_te
 var CF_AIRPORTS=['IAD','DCA','BWI'];
 // #309: Google's 11 event colors and each feature VERA writes events for (the same lists as Neighborhood.js).
 var CF_EV_COLORS=[['1','Lavender','#7986cb'],['2','Sage','#33b679'],['3','Grape','#8e24aa'],['4','Flamingo','#e67c73'],['5','Banana','#f6bf26'],['6','Tangerine','#f4511e'],['7','Peacock','#039be5'],['8','Graphite','#616161'],['9','Blueberry','#3f51b5'],['10','Basil','#0b8043'],['11','Tomato','#d50000']];
-var CF_EV_FEATS=[['movement','Movement plans','10'],['appointments','Doctor visits','11'],['upkeep','Upkeep & service reminders','8'],['tasks','Tasks on Joint Chaos','7'],['regulars','Regular appointments','1'],['ramadan','Ramadan & holidays','5'],['voting','Voting','9'],['trips','Trips & bookings','9'],['flyers','Neighborhood events','6'],['ahead','Ahead blocks','2'],['perks','Card perks expiring','4'],['dates','Birthdays & important dates','3'],['chat','Chat, day plan & scheduled photos','']];
+var CF_EV_FEATS=[['movement','Movement plans','10'],['appointments','Doctor visits','11'],['upkeep','Upkeep & service reminders','8'],['tasks','Tasks on Joint Chaos','7'],['regulars','Regular appointments','1'],['ramadan','Ramadan & holidays','5'],['voting','Voting','9'],['trips','Trips & bookings','9'],['flyers','Neighborhood events','6'],['ahead','Ahead blocks','2'],['perks','Card perks expiring','4'],['dates','Birthdays & important dates','3'],['chat','Chat, day plan & scheduled photos',''],['rent_due','Rent due (Bills)','6'],['rent_in','Rent in (Bills)','10'],['card_fee','Card annual fees (Bills)','5']];
 // Pure: a feature's color id from its Config value ('' = the calendar's own), like veraColorFor_.
 function cfEvColor_(raw,def){var v=String(raw==null?'':raw).trim().toLowerCase();if(v==='none')return '';var c=CF_EV_COLORS.filter(function(x){return x[0]===v||x[1].toLowerCase()===v;})[0];return c?c[0]:def;}
 function cfEvName_(id){var c=CF_EV_COLORS.filter(function(x){return x[0]===String(id);})[0];return c?c[1]:'the calendar’s own color';}
@@ -12129,7 +12129,8 @@ function AiDrillCard(props){var h=React.createElement;
       h('span',{className:'ad-pill',style:{fontSize:12,fontWeight:700,padding:'3px 10px',borderRadius:999,color:TEST_LVL_[st[0]][0],background:TEST_LVL_[st[0]][1],border:'1px solid '+TEST_LVL_[st[0]][2]}},st[1])),
     h('div',{className:'ad-next',style:{fontSize:13,color:'#c9d3ee',lineHeight:1.45}},
       v.tonight?h('span',null,h('b',null,'Tonight'),', the nightly run only. Chat, photos and the morning email keep AI.')
-      :v.ran?h('span',null,'This month’s drill ran. The next one is planned on the 1st.')
+      :v.ran?h('span',null,'This month’s drill ran.',v.upcoming&&h('span',{className:'ad-upcoming'},' Next: ',h('b',null,v.upcoming.label),' if it’s quiet (VERA plans it on '+v.upcoming.planned+').'))
+      :!v.night&&v.upcoming?h('span',{className:'ad-upcoming'},(v.early?'First drill: ':'Next: '),h('b',null,v.upcoming.label),', if that night is quiet. VERA plans it on '+v.upcoming.planned+'. The nightly run only; chat, photos and the morning email keep AI.')
       :v.night?h('span',null,'Next: ',h('b',null,v.nightLabel),', the nightly run only. Chat, photos and the morning email keep AI.',!v.quiet&&h('span',{className:'ad-why',style:{color:'#fbbf24'}},' It isn’t quiet that night: '+v.why+'.'))
       :h('span',null,'No quiet night is set this month. Pick one, or run one tonight.')),
     L&&h('div',{className:'ad-last',style:{fontSize:13,color:'#aab6d6',lineHeight:1.45}},(v.retest?'Last run ':'Last drill ')+L.label+': '+L.ran.length+' feature'+(L.ran.length===1?'':'s')+' ran without AI · '+L.paused.length+' paused (no no-AI output) · '+L.broke.length+' broke.',
@@ -12137,7 +12138,7 @@ function AiDrillCard(props){var h=React.createElement;
       L.broke.length>0&&h('div',{className:'ad-broke',style:{fontSize:12,color:'#f87171'}},'✗ '+L.broke.join(' · '))),
     h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},
       !v.tonight&&h('button',{type:'button',className:'ad-tonight',disabled:busy,style:btn(true),onClick:function(){act('ai_drill_tonight');}},v.retest?'Fixed: re-test tonight':'Run a drill tonight'),
-      !v.ran&&h('button',{type:'button',className:'ad-pick','aria-expanded':picking,disabled:busy,style:btn(false),onClick:function(){setPicking(!picking);}},'Pick another night')),
+      !v.ran&&!v.early&&h('button',{type:'button',className:'ad-pick','aria-expanded':picking,disabled:busy,style:btn(false),onClick:function(){setPicking(!picking);}},'Pick another night')),
     picking&&h('div',{className:'ad-picker',style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}},
       (v.suggest||[]).map(function(d){return h('button',{key:d.date,type:'button',className:'ad-night',disabled:busy,style:btn(false),onClick:function(){act('ai_drill_set',{date:d.date});}},d.label);}),
       h('input',{type:'date',className:'ad-date','aria-label':'Another night',min:v.today,value:date,onChange:function(ev){setDate(ev.target.value);},style:{font:'inherit',fontSize:14,minHeight:40,background:'#0f1a2e',color:'#e8ecf8',border:'1px solid #2a3a60',borderRadius:8,padding:'4px 8px'}}),

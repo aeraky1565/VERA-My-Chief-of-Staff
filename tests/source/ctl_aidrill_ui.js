@@ -10,6 +10,8 @@ const swapIn = (files, from, to) => b => { const out = {}; files.forEach(f => { 
   if (!Object.keys(out).length) throw new Error('anchor moved: ' + from.slice(0, 70)); return out; };
 const S = ['Neighborhood.js'], FULL = ['docs/app.js', 'docs/index.html'], ALL = FULL.concat(['docs/dashboard-lite.html']);
 const CONTROLS = [
+  ["the launch month shows no night", swapIn(FULL, ":!v.night&&v.upcoming?h('span',{className:'ad-upcoming'}", ":false?h('span',{className:'ad-upcoming'}")],
+  ["Pick offered in the launch month", swapIn(FULL, "!v.ran&&!v.early&&h('button',{type:'button',className:'ad-pick',", "!v.ran&&h('button',{type:'button',className:'ad-pick',")],
   ["the card hides why the night isn’t quiet", swapIn(FULL, "!v.quiet&&h('span',{className:'ad-why'", "false&&h('span',{className:'ad-why'")],
   ["paused features not named", swapIn(FULL, "L.paused.length>0&&h('div',{style:{fontSize:12,color:'#8a9abf'}},'⏸ '+L.paused.join(', '))", "null")],
   ["what broke not shown", swapIn(FULL, "L.broke.length>0&&h('div',{className:'ad-broke'", "false&&h('div',{className:'ad-broke'")],

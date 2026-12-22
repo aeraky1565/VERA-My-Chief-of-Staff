@@ -82,7 +82,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'load' });
     await page.evaluate(({ list }) => {
-      window.__ev = []; window.confirm = () => true;
+      window.__ev = []; window.__say = []; window.confirm = () => true; window.addEventListener('vera-say', e => window.__say.push(e.detail && e.detail.msg || ''));
       window.apiGet = (u, t, p) => { window.__ev.push(p); if (p.action === 'health_appointments') return Promise.resolve({ ok: true, appointments: list });
         if (p.action === 'appt_book') return Promise.resolve({ ok: true, made: true, task: 'Call Dr. Lin to book an eye exam for Victoria', phone: '555-0164' }); return Promise.resolve({ ok: true, nextDue: '2027-05-16' }); };
       document.body.innerHTML = '<div id="ap" style="padding:0 16px"></div>';
@@ -93,7 +93,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     const eye = await page.$eval('#ap .ap-card[data-appt="Victoria|Eye exam"]', n => n.innerText);
     check('a card: when, the typed doctor and phone, the actions', /Due in 15 d/.test(eye) && /Dr\. Lin · 555-0164 ✎/.test(eye) && /Book it → Task/.test(eye) && /Booked ✓/.test(eye) && /Call/.test(eye), eye);
     await page.click('#ap .ap-card[data-appt="Victoria|Eye exam"] .ap-book'); await page.waitForTimeout(60);
-    check('Book it makes the Task and says so', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'appt_book', person: 'Victoria', type: 'Eye exam' }) && /Task added: Call Dr\. Lin to book an eye exam for Victoria \(555-0164\)/.test(await page.$eval('#ap', n => n.innerText)));
+    check('Book it makes the Task and says so', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'appt_book', person: 'Victoria', type: 'Eye exam' }) && /Task added: Call Dr\. Lin to book an eye exam for Victoria \(555-0164\)/.test((await page.evaluate(() => window.__say)).join(' | ')));   // #293: said in the shared toast
     await page.click('#ap .ap-card[data-appt="Ahmed|Dental"] .ap-doc'); await page.fill('#ap .ap-in-doc', 'Dr. Patel'); await page.fill('#ap .ap-in-phone', '555-0101'); await page.click('#ap .ap-save'); await page.waitForTimeout(60);
     check('Doctor ✎ saves the typed doctor and phone', J((await page.evaluate(() => window.__ev)).pop()) === J({ action: 'appt_contact', person: 'Ahmed', type: 'Dental', doctor: 'Dr. Patel', phone: '555-0101' }) && /Dr\. Patel · 555-0101/.test(await page.$eval('#ap .ap-card[data-appt="Ahmed|Dental"]', n => n.innerText)));
     await page.click('#ap .ap-card[data-appt="Ahmed|Dental"] .ap-booked'); await page.waitForTimeout(60);

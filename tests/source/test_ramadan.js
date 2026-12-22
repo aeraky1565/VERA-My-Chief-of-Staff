@@ -166,7 +166,7 @@ console.log('\nMovement, quiet hours, meals, the run');
   const w = who => m.mvWanted_(plan(who), '2027-02-15', '2027-02-23', off).map(x => x.date + ' ' + x.time + (x.ramadan ? ' R' : ''));
   check('a Ramadan Tuesday moves Ahmed’s and Both sessions after iftar; a Tuesday outside it doesn’t', J(w('Ahmed')) === J(['2027-02-16 19:25 R', '2027-02-23 18:30']) && J(w('Both')) === J(['2027-02-16 19:25 R', '2027-02-23 18:30']), J(w('Ahmed')));
   check('…Victoria’s own sessions stay (she isn’t fasting)', J(w('Victoria')) === J(['2027-02-16 18:30', '2027-02-23 18:30']));
-  check('Movement asks Ramadan for the day’s session time, and redoes an event whose time moved', /off\.ramadan = rmSessionTimes_\(from, to\)/.test(MV) && /\(mvTime_\(r\.Time\) \|\| wanted\[key\]\.session\.time\) === wanted\[key\]\.time/.test(MV) && /Moved for Ramadan: after iftar/.test(MV));
+  check('Movement asks Ramadan for the day’s session time, and redoes an event whose time moved', /off\.ramadan = rmSessionTimes_\(from, to\)/.test(MV) && /if \(inst && \(want === 'ramadan' \|\| was === 'ramadan'\)\) \{\s*try \{\s*inst\.setTime\(start, end\);/.test(MV) && /Moved for Ramadan: after iftar/.test(MV));
   check('Slack: quiet around iftar too', /quiet: notifQuietAt_\(minute, cfg\) \|\| \(typeof rmQuietNow_ === 'function' && rmQuietNow_\(now\)\)/.test(NT));
   check('the meal plan gets each Ramadan day’s times', /w\.ramadan = rmWeekTimes_\(w\.weekStart\)/.test(fnSrc(WEB, 'webGetMealPlan_')));
   check('the routes', /case 'ramadan':\s+return jsonOut_\(webRamadan_\(\)\);/.test(WEB) && /case 'ramadan_shift':\s+return jsonOut_\(webRamadanShift_\(body\)\);/.test(WEB) && /case 'ramadan_zakat_paid':\s+return jsonOut_\(webRamadanZakatPaid_\(\)\);/.test(WEB));

@@ -17,8 +17,9 @@ const isoOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, 
 const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return isoOf(d); };
 
 console.log('\nno gift idea yet');
-const DATES = [{ ID: 'd1', Label: 'Sam’s birthday', Person: 'Sam', Date: '2016-' + plus(10).slice(5), daysUntil: 10, nextDate: plus(10) },
-  { ID: 'd2', Label: 'Anniversary', Person: 'Victoria', Date: '2018-' + plus(5).slice(5), daysUntil: 5, nextDate: plus(5) },
+// Years count back from each date's next year, so the ages hold across New Year (#ci).
+const DATES = [{ ID: 'd1', Label: 'Sam’s birthday', Person: 'Sam', Date: (+plus(10).slice(0, 4) - 10) + '-' + plus(10).slice(5), daysUntil: 10, nextDate: plus(10) },
+  { ID: 'd2', Label: 'Anniversary', Person: 'Victoria', Date: (+plus(5).slice(0, 4) - 8) + '-' + plus(5).slice(5), daysUntil: 5, nextDate: plus(5) },
   { ID: 'd3', Label: 'Jo’s birthday', Person: 'Jo', Date: plus(20).slice(5), daysUntil: 20, nextDate: plus(20) },
   { ID: 'd4', Label: 'Dentist', Person: 'Ahmed', daysUntil: 3, nextDate: plus(3) }, { ID: 'd5', Label: 'Kit’s birthday', Person: 'Kit', daysUntil: 2, nextDate: plus(2) }];
 const IDEAS = [{ Person: 'Victoria', Idea: 'Weekend away' }, { Person: 'Kit', Idea: 'Scarf', 'Given On': '2025-01-02' }];

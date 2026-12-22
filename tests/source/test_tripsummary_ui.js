@@ -277,7 +277,7 @@ async function assertShare(page, lite) {
         pb.action === 'trip_share_email' && String(pb.to).replace(/\s/g, '') === 'mom@example.test,dad@example.test' && pb.note === 'Here we are' && pb.tripKey === FX.trip.tripKey
         && pb.include.stays === true && pb.include.confirmations === false && pb.include.notes === false && pb.attachIcs === true && pb.who === 'Both', JSON.stringify(pb));
   check('…in the Warm look unless another is picked (#268)', pb.look === 'warm' && (await page.$$('#shprobe .ts-look-warm[aria-pressed="true"]')).length === 1, JSON.stringify(pb.look));
-  check('…and says who it went to', /Sent to 2 people\. You got a copy\./.test(st.msg || ''), st.msg);
+  check('…and says who it went to', /Sent the itinerary to 2 people\. You got a copy\./.test(st.msg || ''), st.msg);
   await page.evaluate(() => Array.from(document.querySelectorAll('#shprobe .ts-share-mode')).find(b => /Calendar file/.test(b.innerText)).click());
   await new Promise(r => setTimeout(r, 60));
   await tap(page, '#shprobe .ts-share-ics');

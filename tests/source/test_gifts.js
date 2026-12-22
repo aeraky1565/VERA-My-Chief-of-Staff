@@ -129,7 +129,8 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check('…↺ puts it back to an idea', J((await page.evaluate(() => window.__ev)).pop()) === J(['bought', 'g4', '', '', true]));
     check('a repeat is flagged', (await page.$eval('#gi .gi-rep', n => n.innerText)) === '⚠ Scooter helmet: you gave Scooter for Birthday 2025');
     const strip = await page.$$eval('#gi .gi-occ', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ')));
-    check('Coming up: Victoria\'s anniversary, no idea yet', /^Victoria · Anniversary/.test(strip[0]) && /in 9 d No idea yet/.test(strip[0]), J(strip));
+    { const vic = strip.filter(t => /^Victoria · Anniversary/.test(t))[0] || '';   // late December puts 🎄 Christmas ahead of it
+    check('Coming up: Victoria\'s anniversary, no idea yet', /in 9 d No idea yet/.test(vic) && strip.filter(t => !/^🎄/.test(t))[0] === vic, J(strip)); }
     const xn = Math.round((new Date(new Date().getFullYear(), 11, 25) - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 864e5);
     if (xn >= 0 && xn <= 30) { await page.click('#gi .gi-occ-xmas'); check('…and Christmas points to the lists', J((await page.evaluate(() => window.__ev)).pop()) === J(['xmas'])); }
     else check('…and no Christmas card outside the 30 days', !(await page.$('#gi .gi-occ-xmas')));
