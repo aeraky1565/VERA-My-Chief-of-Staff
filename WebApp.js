@@ -131,6 +131,9 @@ function doGet(e) {
       case 'appt_title_skip':   return jsonOut_(webApptTitleSkip_(e.parameter));     // …or not a doctor visit
       case 'todo_event_task':   return jsonOut_(webTodoEventTask_(e.parameter));     // TodoEvents.js (#304): a to-do event → a Task
       case 'todo_event_skip':   return jsonOut_(webTodoEventSkip_(e.parameter));     // …or not a to-do
+      case 'yearly_steps':      return jsonOut_(webYearlySteps_());                  // YearlySteps.js (#311): Year-end and New year lists
+      case 'yearly_step_set':   return jsonOut_(webYearlyStepSet_(e.parameter));     // …tick, untick, skip
+      case 'yearly_step_run':   return jsonOut_(webYearlyStepRun_(e.parameter));     // …run or dry-run an automatic job
       case 'pickup_add':        return jsonOut_(webPickupAdd_(e.parameter));          // Pickups.js (#287): watch a flight someone lands on
       case 'pickup_update':     return jsonOut_(webPickupUpdate_(e.parameter));       // …who drives, customs
       case 'pickup_stop':       return jsonOut_(webPickupStop_(e.parameter));         // …stop watching, off Joint Chaos
