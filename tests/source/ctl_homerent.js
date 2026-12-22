@@ -22,7 +22,7 @@ const CONTROLS = [
   ['an unlinked lease deletes its past months', b => ({ [R]: swap(b[R], "      if (exists[id]) hrEndSeries_(cal, store[key], today); else hrDropSeries_(cal, store[key].id);", "      hrDropSeries_(cal, store[key].id);") })],
   ['a deleted lease keeps its series', b => ({ [R]: swap(b[R], "      if (exists[id]) hrEndSeries_(cal, store[key], today); else hrDropSeries_(cal, store[key].id);", "      hrEndSeries_(cal, store[key], today);") })],
   ['one color for both', b => ({ [R]: swap(b[R], "feature: dir === 'out' ? 'rent_due' : 'rent_in'", "feature: 'rent_due'") })],
-  ['the colors left out of Settings', b => ({ [N]: swap(b[N], ",\n  { k: 'rent_due', l: 'Rent due (Bills)', d: '6' }, { k: 'rent_in', l: 'Rent in (Bills)', d: '10' }]", "]") })],
+  ['the colors left out of Settings', b => ({ [N]: swap(b[N], ",\n  { k: 'rent_due', l: 'Rent due (Bills)', d: '6' }, { k: 'rent_in', l: 'Rent in (Bills)', d: '10' },", ",") })],
   ['timed series instead of all day', b => ({ [N]: swap(b[N], "var ser = o.day ? cal.createAllDayEventSeries(title, o.day, o.recurrence, opts) : ", "var ser = ") })],
   ['no Bills calendar: no reason given', b => ({ [R]: swap(b[R], "if (!want) return { why: 'no Bills calendar is set (Settings › Calendars › Bills)' };", "if (!want) return { why: '' };") })],
   ['the first bill calendar listed is used', b => ({ [R]: swap(b[R], "return names.filter(function(n) { return /\\bbills?\\b/i.test(n); })[0] || names[0] || '';", "return names[0] || '';") })],

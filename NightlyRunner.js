@@ -177,6 +177,7 @@ function nightlySteps_() {
     S('checkClashes_', 3, function() { checkClashes_(); }),   // Clashes.js (#269): dates that need you during a trip
     S('atScan_', 3, function() { atScan_(); }),               // ApptTitles.js (#295): loosely named doctor visits → rename to the standard
     S('teScan_', 3, function() { teScan_(); }),               // TodoEvents.js (#304): all-day to-do events → offer a Task
+    S('cfNightly_', 3, function() { cfNightly_(); }),         // CardFees.js: card annual fees on the Bills calendar
     S('carCareerFlags_', 3, function() { carCareerFlags_(); }),
     S('carCareerOs_', 3, function() { return carCareerOs_(); }),          // CareerOs.js (#308): read the Outbox; Saturdays, the snapshot
 

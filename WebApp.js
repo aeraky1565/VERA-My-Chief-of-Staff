@@ -8395,7 +8395,7 @@ function webGetCards_() {
       // above is lost. test_cardfx.js asserts it appears in no filter.
       noFxFeeSet:      String(r[13] == null ? '' : r[13]).trim() !== '',
       // Card Hub: blank cells (or a sheet that predates the columns) read as unset.
-      feeMonth:        cardCell_(r[14]),
+      feeMonth:        cardDay_(r[14]),   // a month, or the full renewal date (CardFees.js); a Date cell reads as yyyy-MM-dd
       fxFeePct:        cardCell_(r[15]),
       network:         cardCell_(r[16]),
       opened:          cardMonth_(r[17]),
@@ -8589,7 +8589,9 @@ function webAddCard_(e) {
     (p.opened          || '').toString().trim(),
     (p.closed          || '').toString().trim(),
   ]);
-  return { ok: true, id: id };
+  // Its annual fee on the Bills calendar (CardFees.js); the card is saved either way.
+  var fx = ''; try { fx = cfSyncFor_(id); } catch (fxErr) { Logger.log('webAddCard_ fee: ' + fxErr.message); }
+  return { ok: true, id: id, message: 'Added ' + cardName + '.' + (fx ? ' ' + fx : '') };
 }
 
 /**
@@ -8652,7 +8654,9 @@ function webUpdateCard_(e) {
       for (var key in colMap) {
         if (p[key] != null) sheet.getRange(i + 1, colMap[key]).setValue(p[key].toString().trim());
       }
-      return { ok: true };
+      // Its annual fee on the Bills calendar follows the edit (CardFees.js).
+      var fx = ''; try { fx = cfSyncFor_(id); } catch (fxErr) { Logger.log('webUpdateCard_ fee: ' + fxErr.message); }
+      return { ok: true, message: 'Saved ' + String(rows[i][1] || 'the card') + '.' + (fx ? ' ' + fx : '') };
     }
   }
   throw new Error('Card not found: ' + id);
@@ -8684,7 +8688,8 @@ function webDeleteCard_(e) {
   }
   cascadeDelete(TABS.CARD_REWARDS);
   cascadeDelete(TABS.CARD_PERKS);
-
+  // Its annual fee series on the Bills calendar goes too (CardFees.js).
+  try { cfSync_(); } catch (fxErr) { Logger.log('webDeleteCard_ fee: ' + fxErr.message); }
   return { ok: true, action: 'deleted' };
 }
 

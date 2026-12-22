@@ -89,7 +89,8 @@ var VERA_EVENT_FEATURES_ = [
   { k: 'trips', l: 'Trips & bookings', d: '9' }, { k: 'flyers', l: 'Neighborhood events', d: '6' },
   { k: 'ahead', l: 'Ahead blocks', d: '2' }, { k: 'perks', l: 'Card perks expiring', d: '4' },
   { k: 'dates', l: 'Birthdays & important dates', d: '3' }, { k: 'chat', l: 'Chat, day plan & scheduled photos', d: '' },
-  { k: 'rent_due', l: 'Rent due (Bills)', d: '6' }, { k: 'rent_in', l: 'Rent in (Bills)', d: '10' }];
+  { k: 'rent_due', l: 'Rent due (Bills)', d: '6' }, { k: 'rent_in', l: 'Rent in (Bills)', d: '10' },
+  { k: 'card_fee', l: 'Card annual fees (Bills)', d: '5' }];
 
 /** Pure: a feature's color id ('' = the calendar's own) from Config values. */
 function veraColorFor_(feature, cfg) {

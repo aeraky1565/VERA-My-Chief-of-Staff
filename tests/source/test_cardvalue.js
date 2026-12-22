@@ -90,7 +90,7 @@ console.log('\nthe reader and the writers');
   check('…a program that isn’t listed keeps the typed points', J(W.cardGoalPoints_({ targetProgram: 'Hyatt', currentPoints: 12 }, progs)) === J({ fromProgram: false, points: 12, transferable: 0 }));
   check('a foreign fee % decides No FX: 0% is Yes, 3% is No; with no % the answer sent stands', W.cardFxFlag_('', '0') === 'Yes' && W.cardFxFlag_('Yes', '3') === 'No' && W.cardFxFlag_('Yes', '') === 'Yes' && W.cardFxFlag_('', '') === '');
   const g = fnSrc(WEB, 'webGetCards_');
-  check('the reader returns the new card fields', /feeMonth:\s+cardCell_\(r\[14\]\),/.test(g) && /fxFeePct:\s+cardCell_\(r\[15\]\),/.test(g) && /network:\s+cardCell_\(r\[16\]\),/.test(g) && /closed:\s+cardMonth_\(r\[18\]\),/.test(g));
+  check('the reader returns the new card fields', /feeMonth:\s+cardDay_\(r\[14\]\),/.test(g) && /fxFeePct:\s+cardCell_\(r\[15\]\),/.test(g) && /network:\s+cardCell_\(r\[16\]\),/.test(g) && /closed:\s+cardMonth_\(r\[18\]\),/.test(g));
   check('…the program fields, one program per ID however many rows', /transfersFrom: cardCell_\(r\[12\]\),/.test(g) && /var k = p\.id \|\| p\.program;/.test(g) && /into\.linkedCard = \[into\.linkedCard, p\.linkedCard\]/.test(g));
   check('…goals from their program, the history and this year’s perk uses', /cardGoalPoints_\(g, programs\)/.test(g) && /history: history, perkUses: perkUses/.test(g) && /c\.perksUsedValue = perkUses/.test(g));
   check('the column numbers follow the header list', /feeMonth:15, fxFeePct:16, network:17, opened:18, closed:19/.test(fnSrc(WEB, 'webUpdateCard_'))
