@@ -33,6 +33,7 @@ const CONTROLS = [
   ['the copy run again on Jan 1', b => ({ [Y]: swap(b[Y], "        if (id === 'split' && seen.split) return;", "") })],
   ['the page shows last night only', b => ({ [Y]: swap(b[Y], "  try { all['seen_' + S] = ystSense_(S, today); ystSave_(all); }", "  try { }") })],
   ['locked shown as a grey box', b => ({ [A]: swap(b[A], "r.locked?h('span',{className:'yst-locked'", "false?h('span',{className:'yst-locked'") })],
+  ['the figures check not seen', b => ({ [Y]: swap(b[Y], "  if ('split' in out) out.splitcheck = out.split;", "") })],
   ['not nightly', b => ({ [N]: swap(b[N], "    S('ystNightly_', 3, function() { ystNightly_(); }),", "") })],
   ['no route', b => ({ [W]: swap(b[W], "      case 'yearly_step_set':   return jsonOut_(webYearlyStepSet_(e.parameter));", "") })],
   ['Run again… doesn’t ask', b => ({ [A]: swap(b[A], "if(!done||window.confirm('Run “'+r.title+'” again? It already ran this year.'))p.onRun(r.id,false);", "p.onRun(r.id,false);") })],

@@ -64,7 +64,7 @@ console.log('\nthe season and the lists');
   check('Year-end has the 8 steps drawn, New year the 7', v.lists.end.map(r => r.id).join() === 'perks,fsa,subs,ptopreview,tax,ptoclose,split,tidy' && v.lists.new.map(r => r.id).join() === 'figures,ptoallow,holidays,yearviews,goals,vacation,splitcheck');
   check('titles name the year', v.lists.end.find(r => r.id === 'split').title === 'Copy Household Split to “Household Split 2026” (values only)' && v.lists.new.find(r => r.id === 'goals').title === 'Goals for 2027');
   check('before Jan 1 the jobs wait, and aren’t counted as left', v.lists.end.find(r => r.id === 'tidy').state === 'later' && v.lists.end.find(r => r.id === 'tidy').canRun === false && v.left.end === 5, J(v.left));
-  check('🔧 steps VERA could automate later are marked', v.lists.end.filter(r => r.later).map(r => r.id).join() === 'perks,tax');
+  check('🔧 steps VERA could automate later are marked', v.lists.end.filter(r => r.later).map(r => r.id).join() === 'perks,tax' && !v.lists.new.some(r => r.later));
 }
 
 console.log('\nseen, ticked, locked');
@@ -96,9 +96,9 @@ console.log('\nwhat VERA sees');
 {
   const c = ctx({ goals: [{ year: 2027 }], trips: [{ startDate: '2027-04-02' }], fsa: [{ year: 2026, balance: 120, carryover: 640 }], subs: [{ status: 'Active', billing: 'Yearly', nextCharge: '2027-01-20', updated: '2026-12-05' }], holidays: ['Company holiday'], pto: { ahmed: { closed: 2026 }, victoria: { closed: 2026 } }, splitThere: true, splitTitle: 'Household split (2027 figures)' });
   const s = c.ystSense_(2026, '2027-01-02');
-  check('figures, goals, vacation, FSA, subscriptions, holidays, PTO close, year views, and the Household Split copy', J(s) === J({ figures: true, goals: true, vacation: true, fsa: true, subs: true, holidays: true, ptoclose: true, yearviews: true, split: true }), J(s));
+  check('figures, goals, vacation, FSA, subscriptions, holidays, PTO close, year views, and the Household Split copy', J(s) === J({ figures: true, goals: true, vacation: true, fsa: true, subs: true, holidays: true, ptoclose: true, yearviews: true, split: true, splitcheck: true }), J(s));
   const n = ctx({ missing: [{ key: 'fsa_limit_2027' }], goals: [{ year: 2026 }], fsa: [{ year: 2026, balance: 900, carryover: 640 }], subs: [{ status: 'Active', billing: 'Yearly', nextCharge: '2027-02-10', updated: '2026-06-01' }], pto: { ahmed: { closed: 2025 } } }).ystSense_(2026, '2026-12-22');
-  check('…and when they aren’t', n.figures === false && n.goals === false && n.vacation === false && n.fsa === false && n.subs === false && n.holidays === false && n.ptoclose === false && n.yearviews === false && n.split === false, J(n));
+  check('…and when they aren’t', n.figures === false && n.goals === false && n.vacation === false && n.fsa === false && n.subs === false && n.holidays === false && n.ptoclose === false && n.yearviews === false && n.split === false && n.splitcheck === false, J(n));
 }
 
 console.log('\nthe Household Split copy, done by hand');
@@ -109,7 +109,10 @@ console.log('\nthe Household Split copy, done by hand');
   const noTracker = ctx({ noSplit: true }).ystSense_(2026, '2026-12-22');
   check('seen when “Household Split 2026” exists and the live tab says 2027', both.split === true);
   check('not seen without the 2026 tab, or while the live tab still says 2026', noTab.split === false && noYear.split === false);
-  check('no budget tracker: no answer, rather than a wrong one', !('split' in noTracker));
+  check('no budget tracker: no answer, rather than a wrong one', !('split' in noTracker) && !('splitcheck' in noTracker));
+  check('the 2027 figures check is done on the same two signals', both.splitcheck === true && noTab.splitcheck === false && noYear.splitcheck === false);
+  const fc = ctx().ystView_(2026, {}, { splitcheck: true }, '2026-12-22').lists.new.find(r => r.id === 'splitcheck');
+  check('…and shows seen, locked, even before Jan 1', fc.kind === 'seen' && fc.state === 'done' && fc.by === 'seen' && fc.locked);
   const c = ctx();
   const row = c.ystView_(2026, {}, { split: true }, '2026-12-22').lists.end.find(r => r.id === 'split');
   check('it shows as seen, and is locked', row.state === 'done' && row.by === 'seen' && row.locked);

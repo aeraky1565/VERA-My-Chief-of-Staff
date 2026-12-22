@@ -4,9 +4,10 @@
 //
 // A season runs from Dec 1 of year S to Jan 31 of S+1 (flags and the Home card: Dec 1 – Jan 15).
 // Every step is keyed by season, so it's done at most once a year. Three kinds:
-//   ☐ tick   you tick it (card credits, tax documents, the Household Split figures check…);
+//   ☐ tick   you tick it (card credits, tax documents, next year's PTO allowance…);
 //   👁 seen  VERA checks it every night and ticks it "seen by VERA" even if you didn't
-//            (next year's figures, work holidays, goals, a vacation sketch, the FSA, subscriptions);
+//            (next year's figures, work holidays, goals, a vacation sketch, the FSA, subscriptions, and the
+//            Household Split figures: a "Household Split <S>" tab plus the live tab titled for S+1);
 //   ⏱ auto  VERA does it on Jan 1 night: PTO close-out (PTOYear.js, as today), the Household Split
 //            copy ("Household Split <S>", values only, same file), the flags and logs tidy, and the
 //            year views (they roll over by themselves). Each has Dry run and "Run again…" (asks first).
@@ -36,7 +37,7 @@ var YST_STEPS_ = [
   { id: 'yearviews', list: 'new', day: '01-01', kind: 'auto', who: 'AV', title: 'Year views roll over to {N}' },
   { id: 'goals', list: 'new', day: '01-01', kind: 'seen', who: 'AV', title: 'Goals for {N}', go: { tab: 'life', sub: 'goals' } },
   { id: 'vacation', list: 'new', day: '01-01', kind: 'seen', who: 'AV', title: 'A vacation sketch for {N}', go: { tab: 'travel' } },
-  { id: 'splitcheck', list: 'new', day: '01-01', kind: 'tick', who: 'AV', later: true, title: 'Household Split figures checked for {N}', go: { tab: 'finances', sub: 'budget' } }
+  { id: 'splitcheck', list: 'new', day: '01-01', kind: 'seen', who: 'AV', title: 'Household Split figures checked for {N}', go: { tab: 'finances', sub: 'budget' } }
 ];
 
 function ystText_(v) { return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); }
@@ -120,6 +121,8 @@ function ystSense_(S, today) {
     var head = s.sheet.getRange(1, 1, 3, 1).getValues().map(function(r) { return ystText_(r[0]); }).join(' ');
     return !!s.sheet.getParent().getSheetByName('Household Split ' + S) && new RegExp('(^|\\D)' + N + '(\\D|$)').test(head);
   });
+  // The figures check counts as done on the same two signals: last year kept as its own tab, and the live tab titled for N.
+  if ('split' in out) out.splitcheck = out.split;
   return out;
 }
 
