@@ -129,6 +129,8 @@ function doGet(e) {
       case 'trip_details_save': return jsonOut_(webTripDetailsSave_(e.parameter));   // TripDetails.js (#280): answered on the flag
       case 'appt_title_rename': return jsonOut_(webApptTitleRename_(e.parameter));   // ApptTitles.js (#295): rename to the standard
       case 'appt_title_skip':   return jsonOut_(webApptTitleSkip_(e.parameter));     // …or not a doctor visit
+      case 'todo_event_task':   return jsonOut_(webTodoEventTask_(e.parameter));     // TodoEvents.js (#304): a to-do event → a Task
+      case 'todo_event_skip':   return jsonOut_(webTodoEventSkip_(e.parameter));     // …or not a to-do
       case 'pickup_add':        return jsonOut_(webPickupAdd_(e.parameter));          // Pickups.js (#287): watch a flight someone lands on
       case 'pickup_update':     return jsonOut_(webPickupUpdate_(e.parameter));       // …who drives, customs
       case 'pickup_stop':       return jsonOut_(webPickupStop_(e.parameter));         // …stop watching, off Joint Chaos
@@ -1247,6 +1249,10 @@ function webGetFlags_(e) {
   try {
     if (typeof atFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('APPTNAME|') === 0 && !f.resolved) { var ai = atFlagInfo_(f.key); if (ai) f.apptTitle = ai; } });
   } catch (atErr) { Logger.log('webGetFlags_: appointment titles (non-fatal) — ' + atErr.message); }
+  // A to-do event carries its title and the task VERA suggests (TodoEvents.js, #304).
+  try {
+    if (typeof teFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('TODOEV|') === 0 && !f.resolved) { var ti = teFlagInfo_(f.key); if (ti) f.todoEvent = ti; } });
+  } catch (teErr) { Logger.log('webGetFlags_: to-do events (non-fatal) — ' + teErr.message); }
 
   // A trip details flag carries its questions, answered on the card (TripDetails.js, #280).
   try {
