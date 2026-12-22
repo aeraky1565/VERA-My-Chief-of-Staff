@@ -2918,7 +2918,9 @@ function FlagCard({flag,onAction,busy,onGoto,onMakeTask,onKeepIdea,notesOn,today
   function tSave(){onAction('trip_details_save',flag.key,null,null,null,{kind:tKind,answers:JSON.stringify(tAns)});}
   // A clash (Clashes.js, #269): both sides, the You line, and the Task VERA can make.
   var clash=!isDone&&flag.clash||null;
-  var main=trip?'trip':gym?'gym':task&&!task.done?'task':clash&&!task?'clash':task&&task.done?'done':go?'go':onMakeTask?'totask':'';
+  // A loose appointment title (ApptTitles.js, #295): Rename to the standard, edit it first, or not a doctor visit.
+  var appt=!isDone&&flag.apptTitle||null;var[apEdit,setApEdit]=React.useState(null);
+  var main=trip?'trip':gym?'gym':appt?'appt':task&&!task.done?'task':clash&&!task?'clash':task&&task.done?'done':go?'go':onMakeTask?'totask':'';
   var canKeep=onKeepIdea&&!flag.auto&&!task;
   function snooze(c){setMenu(false);onAction('snooze',flag.id,null,c.until,c.label);}
   return h("div",{className:'flag-card '+uc+(isDone?' done':''),'data-flag':flag.id},
@@ -2927,7 +2929,12 @@ function FlagCard({flag,onAction,busy,onGoto,onMakeTask,onKeepIdea,notesOn,today
       flag.auto&&h("span",{className:"flag-auto",style:{fontSize:11,color:'#8a96b8'}},"automatic"),
       flag.snoozedUntil&&h("span",{className:"snoozed-label"},"💤 until ",flag.snoozedUntil),flag.acknowledged&&h("span",{className:"snoozed-label",style:{background:'#1e3878',color:'#c9d9ff'}},"✓ ack"),
       flag.resolved&&h("span",{className:"snoozed-label",style:{background:'#0f3020',color:'#69f0ae'}},"✓ resolved"),h("span",{className:"flag-date"},fmtDate(flag.date))),
-    h("div",{className:"flag-title"},flag.flag),!clash&&h("div",{className:"flag-reason"},flag.reason),
+    h("div",{className:"flag-title"},flag.flag),!clash&&!appt&&h("div",{className:"flag-reason"},flag.reason),
+    appt&&h("div",{className:"flag-appt",style:{marginTop:8,display:'grid',gap:4,background:'#0a1220',border:'1px solid #1e2a44',borderRadius:10,padding:'8px 10px',fontSize:13,color:'#dde1f0'}},
+      h("div",null,h("span",{style:{color:'#8a96b8'}},"Now: "),appt.title),
+      apEdit==null?h("div",null,h("span",{style:{color:'#8a96b8'}},"Standard: "),h("b",{className:"appt-suggested",style:{color:'#8ab4f8'}},appt.suggested))
+        :h("input",{className:"appt-edit",'aria-label':'New title',value:apEdit,maxLength:200,onChange:function(ev){setApEdit(ev.target.value);},style:{font:'inherit',fontSize:14,background:'#0f1a2e',color:'#e8ecf8',border:'1px solid #2a3a60',borderRadius:8,padding:'6px 8px'}}),
+      h("div",{style:{fontSize:12,color:'#8a96b8'}},(appt.calName?'On '+appt.calName+'. ':'')+'Renamed, it shows in Health › Appointments with the right person and type.')),
     clash&&h("div",{className:"flag-clash",style:{marginTop:8,display:'grid',gap:4,background:'#0a1220',border:'1px solid #1e2a44',borderRadius:10,padding:'8px 10px',fontSize:13,color:'#dde1f0'}},
       [clash.a,clash.b].map(function(s,i){return h(React.Fragment,{key:i},i===1&&h("div",{"aria-hidden":true,style:{color:'#f5c542',fontWeight:700,lineHeight:1}},"⚡"),
         h("div",{className:"clash-side",style:{display:'flex',gap:8,alignItems:'baseline',flexWrap:'wrap'}},h("span",{style:{flex:'1 1 200px',minWidth:0}},s.icon+' '+s.text),h("span",{style:{color:'#8a96b8',fontSize:12,whiteSpace:'nowrap'}},s.area)));}),
@@ -2953,6 +2960,9 @@ function FlagCard({flag,onAction,busy,onGoto,onMakeTask,onKeepIdea,notesOn,today
       main==='trip'&&h("button",{className:"btn btn-trip-skip",style:FT_BTN,disabled:busy,onClick:function(){onAction('trip_details_save',flag.key,null,null,null,{skip:'1'});}},"Not needed"),
       main!=='trip'&&h("button",{className:"btn btn-resolve",disabled:busy,onClick:function(){onAction('resolve',flag.id);}},"✅ Resolve"),
       main!=='done'&&main!=='gym'&&h("button",{className:"btn btn-snooze",disabled:busy,'aria-expanded':menu,onClick:function(){setMenu(!menu);}},"💤 Snooze ▾"),
+      main==='appt'&&h("button",{className:"btn btn-appt-rename",style:FT_BTN_SOLID,disabled:busy||apEdit!=null&&!/^dr:\s*\S/i.test(apEdit),onClick:function(){onAction('appt_title_rename',flag.key,null,null,null,{title:apEdit!=null?apEdit:appt.suggested});}},apEdit!=null?'Rename to this':'Rename'),
+      main==='appt'&&apEdit==null&&h("button",{className:"btn btn-appt-edit",style:FT_BTN,disabled:busy,onClick:function(){setApEdit(appt.suggested);}},'✎ Edit first'),
+      main==='appt'&&h("button",{className:"btn btn-appt-skip",style:FT_BTN,disabled:busy,onClick:function(){onAction('appt_title_skip',flag.key);}},'Not a doctor visit'),
       main==='gym'&&h("button",{className:"btn btn-gym-went",style:FT_BTN_SOLID,disabled:busy,onClick:function(){onAction('gym_attend',flag.key);}},"✓ Went"),
       main==='gym'&&h("button",{className:"btn btn-gym-skip",style:FT_BTN,disabled:busy,onClick:function(){onAction('gym_skip',flag.key);}},"Skipped"),
       main==='task'&&h("button",{className:"btn btn-task-done",style:FT_BTN_SOLID,disabled:busy,onClick:function(){onAction('complete_task',task.id);}},"✓ Mark task done"),
@@ -21433,6 +21443,7 @@ function HealthAppointmentsTab({apiUrl,apiToken}){var h=React.createElement;
       h('div',{className:'ap-head'},h('b',{className:'ap-type'},a.type),h('i',{className:'ap-pill '+(a.person==='Victoria'?'v':'a')},a.person.charAt(0)),
         h('span',{className:'ap-when'+(group==='need'?(over?' r':' w'):'')},group==='booked'?(a.scheduledNext?'On the calendar '+apDay_(a.scheduledNext):'Booked ✓'):apWhen_(a))),
       h('div',{className:'ap-line'},[a.lastVisit?'Last visit '+apDay_(a.lastVisit):'',a.intervalMonths?'every '+a.intervalMonths+' mo':''].filter(Boolean).join(' · ')),
+      a.loose&&h('div',{className:'ap-loose',style:{fontSize:12,color:'#f5c542'}},'Loose title on the calendar · counted here; Flags suggests the “DR: Who - What” name'),
       open?h('div',{className:'ap-edit'},h('input',{className:'ap-in-doc',value:edit.doctor,placeholder:'Doctor or office','aria-label':'Doctor',onChange:function(e){setEdit(Object.assign({},edit,{doctor:e.target.value}));}}),
           h('input',{className:'ap-in-phone',type:'tel',value:edit.phone,placeholder:'Phone','aria-label':'Phone',onChange:function(e){setEdit(Object.assign({},edit,{phone:e.target.value}));}}),
           h('button',{type:'button',className:'btn btn-primary ap-save',disabled:busy,onClick:saveContact},'Save'),h('button',{type:'button',className:'btn',onClick:function(){setEdit(null);}},'Cancel'))
@@ -22486,7 +22497,7 @@ useEffect(()=>{if(apiUrl&&apiToken){loadGoogleTasks(apiUrl,apiToken);loadProject
 }},[apiUrl,apiToken]);// eslint-disable-line react-hooks/exhaustive-deps
 function showToast(msg,isError){setToast({msg,isError:!!isError});if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(null),3000);}async function handleAction(action,id,days,until,untilLabel,extra){setBusy(true);setError(null);// Optimistic UI update — show result immediately so the user
 // sees the badge change before loadAll re-filters the list
-setFlags(prev=>prev.map(f=>{if(f.id!==id)return f;if(action==='acknowledge')return{...f,acknowledged:true};if(action==='resolve'||action==='flag_mute')return{...f,resolved:true};if(action==='snooze')return{...f,snoozedUntil:until||'soon'};return f;}));try{const params=Object.assign({id},extra||{});if(days!=null)params.days=days;if(until)params.until=until;const res=await apiAction(apiUrl,apiToken,action,params);if(res&&res.ok===false)throw new Error(res.error||'refused');const labels={acknowledge:'✓ Flag acknowledged',resolve:res&&res.quietUntil?'✓ Resolved · VERA stays quiet about it until '+ftNice_(res.quietUntil):'✓ Flag resolved',flag_mute:'🔕 Muted · VERA won’t raise this topic again',onhand_used:'✓ Marked used',complete_task:res&&res.flag==='resolved'?'✓ Task done · flag resolved':'✓ Task done',gym_attend:'💪 Logged: you went',flag_to_task:'✓ Task made · it’s linked to the flag',trip_details_save:extra&&extra.skip?'Marked not needed · flag resolved':res&&res.left?'✓ Saved to the trip':'✓ Saved to the trip · flag resolved',gym_skip:'Logged: skipped',snooze:until?'💤 Snoozed until '+(untilLabel&&untilLabel!==ftNice_(until)?untilLabel.toLowerCase()+', '+ftNice_(until):ftNice_(until)):'💤 Flag snoozed for '+(days||2)+'d'};showToast(labels[action]||'✓ Done');// Short delay lets the user see the state change badge before
+setFlags(prev=>prev.map(f=>{if(f.id!==id)return f;if(action==='acknowledge')return{...f,acknowledged:true};if(action==='resolve'||action==='flag_mute')return{...f,resolved:true};if(action==='snooze')return{...f,snoozedUntil:until||'soon'};return f;}));try{const params=Object.assign({id},extra||{});if(days!=null)params.days=days;if(until)params.until=until;const res=await apiAction(apiUrl,apiToken,action,params);if(res&&res.ok===false)throw new Error(res.error||'refused');const labels={acknowledge:'✓ Flag acknowledged',resolve:res&&res.quietUntil?'✓ Resolved · VERA stays quiet about it until '+ftNice_(res.quietUntil):'✓ Flag resolved',flag_mute:'🔕 Muted · VERA won’t raise this topic again',onhand_used:'✓ Marked used',complete_task:res&&res.flag==='resolved'?'✓ Task done · flag resolved':'✓ Task done',gym_attend:'💪 Logged: you went',appt_title_rename:res&&res.message?res.message:'✓ Renamed',appt_title_skip:res&&res.message?res.message:'Not a doctor visit · VERA won’t ask again',flag_to_task:'✓ Task made · it’s linked to the flag',trip_details_save:extra&&extra.skip?'Marked not needed · flag resolved':res&&res.left?'✓ Saved to the trip':'✓ Saved to the trip · flag resolved',gym_skip:'Logged: skipped',snooze:until?'💤 Snoozed until '+(untilLabel&&untilLabel!==ftNice_(until)?untilLabel.toLowerCase()+', '+ftNice_(until):ftNice_(until)):'💤 Flag snoozed for '+(days||2)+'d'};showToast(labels[action]||'✓ Done');// Short delay lets the user see the state change badge before
 // loadAll re-fetches and filters the flag out of the active view
 setTimeout(()=>{loadAll(apiUrl,apiToken,filterActive);setQuietTick(n=>n+1);},1500);}catch(err){setError('Action failed: '+err.message);// Revert optimistic update by re-fetching real state
 await loadAll(apiUrl,apiToken,filterActive);}setBusy(false);}// Checking a task off waits 5 seconds before it's written, so Undo has nothing to reverse.

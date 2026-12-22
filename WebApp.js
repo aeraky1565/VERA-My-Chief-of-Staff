@@ -127,6 +127,8 @@ function doGet(e) {
       case 'flag_raise_held': return jsonOut_(webFlagRaiseHeld_(e.parameter.i));
       case 'onhand_used':     return jsonOut_(webOnHandSet_({ parameter: { id: id, status: 'used' } }));   // a Used it on a Use soon flag
       case 'trip_details_save': return jsonOut_(webTripDetailsSave_(e.parameter));   // TripDetails.js (#280): answered on the flag
+      case 'appt_title_rename': return jsonOut_(webApptTitleRename_(e.parameter));   // ApptTitles.js (#295): rename to the standard
+      case 'appt_title_skip':   return jsonOut_(webApptTitleSkip_(e.parameter));     // …or not a doctor visit
       case 'ahead':             return jsonOut_(webAhead_());                         // Ahead.js (#269): the week and the decisions
       case 'ahead_decide':      return jsonOut_(peopleOwnerOnly_() || webAheadDecide_(e.parameter));
       case 'ahead_good_call':   return jsonOut_(peopleOwnerOnly_() || webAheadGoodCall_(e.parameter));
@@ -1236,6 +1238,11 @@ function webGetFlags_(e) {
   try {
     if (typeof clFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('CLASH-') === 0 && !f.resolved) { var ci = clFlagInfo_(f.key); if (ci) f.clash = ci; } });
   } catch (clErr) { Logger.log('webGetFlags_: clashes (non-fatal) — ' + clErr.message); }
+
+  // A loose appointment title carries the title now and the standard one (ApptTitles.js, #295).
+  try {
+    if (typeof atFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('APPTNAME|') === 0 && !f.resolved) { var ai = atFlagInfo_(f.key); if (ai) f.apptTitle = ai; } });
+  } catch (atErr) { Logger.log('webGetFlags_: appointment titles (non-fatal) — ' + atErr.message); }
 
   // A trip details flag carries its questions, answered on the card (TripDetails.js, #280).
   try {

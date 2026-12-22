@@ -175,6 +175,7 @@ function nightlySteps_() {
     S('checkAgentHealth_', 3, function() { checkAgentHealth_(); }),
     S('checkVehicleRenewals_', 3, function() { checkVehicleRenewals_(); }),
     S('checkClashes_', 3, function() { checkClashes_(); }),   // Clashes.js (#269): dates that need you during a trip
+    S('atScan_', 3, function() { atScan_(); }),               // ApptTitles.js (#295): loosely named doctor visits → rename to the standard
     S('carCareerFlags_', 3, function() { carCareerFlags_(); }),
     S('carCareerOs_', 3, function() { return carCareerOs_(); }),          // CareerOs.js (#308): read the Outbox; Saturdays, the snapshot
 

@@ -88,6 +88,7 @@ function getHealthAppointments_() {
 
   // key = "person_lower|type_lower"  →  aggregated appointment data
   var apptMap = {};
+  var atSkip = typeof atSkipList_ === 'function' ? atSkipList_() : [];   // ApptTitles.js (#295): 'Not a doctor visit'
 
   CalendarApp.getAllCalendars().forEach(function(calendar) {
     if (skipList.indexOf(calendar.getName().toLowerCase()) !== -1) return;
@@ -103,7 +104,12 @@ function getHealthAppointments_() {
     events.forEach(function(event) {
       var title = event.getTitle() || '';
       if (typeof veraUntitle_ === 'function') title = veraUntitle_(title);   // "✦ DR: …" is VERA's own
-      if (title.substring(0, 3).toUpperCase() !== 'DR:') return;
+      // #295 (ApptTitles.js): a title that only loosely looks like a visit counts too, marked loose.
+      var looseHit = null;
+      if (title.substring(0, 3).toUpperCase() !== 'DR:') {
+        looseHit = typeof atLoose_ === 'function' ? atLoose_(title) : null;
+        if (!looseHit || atSkip.indexOf(event.getId()) !== -1) return;
+      }
 
       var rest    = title.substring(3).trim();
       var dashIdx = rest.indexOf(' - ');
@@ -123,6 +129,7 @@ function getHealthAppointments_() {
       var dash2    = typeAndProvider.indexOf(' - ');
       var apptType = dash2 >= 0 ? typeAndProvider.substring(0, dash2).trim() : typeAndProvider.trim();
       var provider = dash2 >= 0 ? typeAndProvider.substring(dash2 + 3).trim() : '';
+      if (looseHit) { person = looseHit.who; apptType = looseHit.what; provider = ''; }
 
       if (!apptType) return;
 
@@ -145,8 +152,10 @@ function getHealthAppointments_() {
           interval:          interval !== null ? interval : healthApptInterval_(apptType),
           lastVisitDate:     null,
           scheduledNextDate: null,
+          loose:             !!looseHit,
         };
       } else {
+        if (!looseHit) apptMap[key].loose = false;   // a standard title for the same visit wins
         if (!apptMap[key].provider && provider)  apptMap[key].provider  = provider;
         if (interval !== null)                    apptMap[key].interval  = interval;
       }
@@ -188,6 +197,7 @@ function getHealthAppointments_() {
       daysUntil:      daysUntil,
       scheduledNext:  a.scheduledNextDate
         ? Utilities.formatDate(a.scheduledNextDate, tz, 'yyyy-MM-dd') : null,
+      loose:          !!a.loose,
     };
   });
 

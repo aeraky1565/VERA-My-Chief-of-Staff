@@ -31,6 +31,7 @@ var AUTO_FLAG_KINDS_ = [
   { prefix: 'MYTRIP|',           clears: 'Clears once the trip is sorted in Travel › Trips.' },
   { prefix: 'TRIPINFO|',         clears: 'Clears once you answer or mark it Not needed.' },
   { prefix: 'CLASH-',            clears: 'Clears once one side moves, or it’s done.' },
+  { prefix: 'APPTNAME|',         clears: 'Clears once it’s renamed, or marked not a doctor visit.' },   // ApptTitles.js (#295)
   { prefix: 'RAMADAN|ZAKAT|',    clears: 'Clears once “Paid it” logs it, or Eid comes.' },   // Ramadan.js (#302)
   { prefix: 'MOVE-',             clears: 'Clears once the session or the other event moves, or the day passes.' },   // Movement.js (#307)
   { prefix: 'ONHAND|',           clears: 'Clears as you tick each food used; Resolve means they’re all used.' },
