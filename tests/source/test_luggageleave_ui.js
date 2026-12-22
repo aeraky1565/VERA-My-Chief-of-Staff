@@ -21,6 +21,7 @@ const LU = fs.readFileSync(path.join(ROOT, 'Luggage.js'), 'utf8');
 const LH = fs.readFileSync(path.join(ROOT, 'LeavingHome.js'), 'utf8');
 const TRD = fs.readFileSync(path.join(ROOT, 'TripReadiness.js'), 'utf8');
 const START = '// ---- LuggageLeave (', END = '// ---- /LuggageLeave ----';
+const SFB = (function() { const a = APP.indexOf('// ---- SaveFeedback ('), b = APP.indexOf('// ---- /SaveFeedback ----'); return a === -1 || b === -1 ? '' : APP.slice(a, b) + '\n'; })();   // #293: the toast and card the panel uses
 const block = s => { const a = s.indexOf(START), b = s.indexOf(END); return a === -1 || b === -1 ? '' : s.slice(a, b + END.length); };
 const H = n => (CODE.match(new RegExp('const ' + n + '\\s*=\\s*(\\[[^\\]]*\\])')) || [])[1];
 
@@ -103,7 +104,7 @@ const TRIP = { startDate: '2027-07-10', endDate: '2027-07-18', label: 'Lisbon', 
     const page = await browser.newPage({ viewport: { width, height: 1000 } });
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     const pre = unit ? "try{localStorage.setItem('vera_lu_unit'," + JSON.stringify(unit) + ");}catch(e){}\n" : "try{localStorage.removeItem('vera_lu_unit');}catch(e){}\n";
-    const probe = server(o) + block(APP) + '\n' + pre + "ReactDOM.createRoot(document.getElementById('root')).render(" + el + ');';
+    const probe = server(o) + SFB + block(APP) + '\n' + pre + "ReactDOM.createRoot(document.getElementById('root')).render(" + el + ');';
     await page.route('**/*', r => { const u = new URL(r.request().url()).pathname.slice(1);
       if (vendor[u]) return r.fulfill({ contentType: 'application/javascript', body: vendor[u] }); return r.fulfill({ contentType: 'text/html', body: shell(probe) }); });
     await page.goto('http://probe.local/'); await page.waitForSelector(sel, { timeout: 5000 }).catch(() => {}); await wait(150);

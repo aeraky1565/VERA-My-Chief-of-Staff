@@ -226,14 +226,14 @@ const PAUSED = { label: 'Invented lake trip', back: 'Jan 2', items: [{ id: 'TASK
     // complete then undo
     await page.click('.task-card .task-check'); await wait(200);
     check(L + ': checking off shows Undo', /done/.test(await page.$eval('.task-undo', n => n.textContent).catch(() => '')));
-    await page.click('.task-undo-btn'); await wait(5300);
+    await page.click('.task-undo-btn'); await wait(6300);
     c = await calls();
     check(L + ': Undo: nothing was written', !c.some(x => x.action === 'complete_task'), JSON.stringify(c));
     check(L + ': …and the bar is gone', !(await page.$('.task-undo')));
     // complete and let it go
-    await page.click('.task-card .task-check'); await wait(5400);
+    await page.click('.task-card .task-check'); await wait(6400);
     c = await calls();
-    check(L + ': after 5 seconds the check-off is written', c.filter(x => x.action === 'complete_task').length === 1, JSON.stringify(c));
+    check(L + ': after 6 seconds the check-off is written', c.filter(x => x.action === 'complete_task').length === 1, JSON.stringify(c));
     await wait(1700);
     // Done this week
     await clearCalls();
@@ -247,8 +247,10 @@ const PAUSED = { label: 'Invented lake trip', back: 'Jan 2', items: [{ id: 'TASK
     await clearCalls();
     await page.click('.task-card .btn-edit'); await wait(200);
     await page.click('.task-del'); await wait(100);
-    check(L + ': Delete asks first', /can't be undone/.test(await page.$eval('.task-del-confirm', n => n.textContent).catch(() => '')) && !(await calls()).some(x => x.action === 'delete_task'));
+    check(L + ': Delete asks first', /6 seconds to Undo/.test(await page.$eval('.task-del-confirm', n => n.textContent).catch(() => '')) && !(await calls()).some(x => x.action === 'delete_task'));
     await page.click('.task-del-yes'); await wait(300);
+    check(L + ': deleting shows a green toast with Undo, and nothing is written yet', /Deleted “/.test(await page.$eval('.sf-toast.sf-ok', n => n.textContent).catch(() => '')) && !!(await page.$('.sf-undo')) && !(await calls()).some(x => x.action === 'delete_task'));
+    await wait(6300);
     c = await calls();
     check(L + ': …then deletes', c.some(x => x.action === 'delete_task'), JSON.stringify(c));
     check(L + ': no page errors', errs.length === 0, errs.join(' | '));

@@ -13,7 +13,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 const APP = fs.readFileSync(path.join(ROOT, 'docs/app.js'), 'utf8');
 const a = APP.indexOf('function awayNice_('), b = APP.indexOf('\n// ---- NeedsYou', a);
-const SRC = a === -1 || b === -1 ? '' : APP.slice(a, b);
+const SFB = (function() { const x = APP.indexOf('// ---- SaveFeedback ('), y = APP.indexOf('// ---- /SaveFeedback ----'); return x === -1 || y === -1 ? '' : APP.slice(x, y) + '\n'; })();   // #293: the toast it says things with
+const SRC = a === -1 || b === -1 ? '' : SFB + APP.slice(a, b);
 console.log('\nthe source');
 check('the Away banner and its helpers are found', SRC.indexOf('function AwayBanner(') !== -1);
 

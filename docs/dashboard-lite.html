@@ -762,6 +762,50 @@ function ChatLiteView({ apiUrl, apiToken }) {
 
 // ---- Shopping tab -----------------------------------------------------------
 
+// ---- SaveFeedback (#293, #278) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Every save says what happened. One toast for the whole page: green when it worked, red when it
+// didn't (with Try again). A change that can be reversed (delete, tick) waits SF_UNDO_MS_ before it's
+// written, so Undo has nothing to reverse; it's written at once if the page closes first.
+// SaveEffects is the "What happens when you save" card a form shows before a save that changes
+// things elsewhere (strong fits only, #278); the toast after saving says the same in past tense.
+var SF_UNDO_MS_=6000;
+var SF_OK_={background:'#0f3020',border:'1px solid #43a047',color:'#69f0ae'};
+var SF_BAD_={background:'#3d1515',border:'1px solid #e53935',color:'#ff8a80'};
+var sfPending_=[];
+/** Shows the toast. o: {msg, bad, undo (fn), retry (fn)}. */
+function sfSay_(o){try{window.dispatchEvent(new CustomEvent('vera-say',{detail:o||{}}));}catch(e){}}
+/** Pure: the lines worth showing (blank ones dropped, at most 5). */
+function sfLines_(lines){return(lines||[]).map(function(l){return String(l==null?'':l).trim();}).filter(Boolean).slice(0,5);}
+/** A change with Undo: the screen changes now, commit() runs after SF_UNDO_MS_ (or when the page closes).
+ *  undoUi() puts the screen back. commit() may return a promise: a failure says so in red, with Try again. */
+function sfLater_(msg,commit,undoUi){
+  var p={done:false};
+  p.run=function(){if(p.done)return;p.done=true;clearTimeout(p.t);sfPending_=sfPending_.filter(function(x){return x!==p;});sfRun_(commit,undoUi);};
+  p.t=setTimeout(p.run,SF_UNDO_MS_);sfPending_.push(p);
+  sfSay_({msg:msg,undo:function(){if(p.done)return;p.done=true;clearTimeout(p.t);sfPending_=sfPending_.filter(function(x){return x!==p;});if(undoUi)undoUi();sfSay_({msg:'Undone. Nothing changed.'});}});
+  return p;}
+function sfRun_(commit,undoUi){var r;try{r=commit();}catch(e){r=Promise.reject(e);}
+  if(r&&r.then)r.then(function(x){if(x&&x.ok===false)throw new Error(x.error||'refused');}).catch(function(e){if(undoUi)undoUi();sfSay_({bad:true,msg:'Didn’t save: '+(e&&e.message||'no answer')+'. Nothing changed.',retry:function(){sfRun_(commit,undoUi);}});});}
+/** Writes anything still waiting (the page is closing). */
+function sfFlush_(){sfPending_.slice().forEach(function(p){p.run();});}
+try{window.addEventListener('pagehide',sfFlush_);}catch(e){}
+/** The one toast for the page; mount once. */
+function SaveToast(){var h=React.createElement;var _t=React.useState(null),t=_t[0],setT=_t[1];var timer=React.useRef(null);
+  React.useEffect(function(){function on(ev){var o=ev.detail||{};if(!o.msg)return;setT({msg:String(o.msg),bad:!!o.bad,undo:o.undo||null,retry:o.retry||null,k:Date.now()});clearTimeout(timer.current);timer.current=setTimeout(function(){setT(null);},o.bad?9000:SF_UNDO_MS_);}
+    window.addEventListener('vera-say',on);return function(){window.removeEventListener('vera-say',on);clearTimeout(timer.current);};},[]);
+  if(!t)return null;var c=t.bad?SF_BAD_:SF_OK_;
+  var btn={background:'transparent',border:0,color:'inherit',font:'inherit',fontSize:13.5,fontWeight:700,textDecoration:'underline',padding:'6px 8px',minHeight:36,cursor:'pointer'};
+  return h('div',{className:'sf-toast'+(t.bad?' sf-bad':' sf-ok'),role:t.bad?'alert':'status','aria-live':t.bad?'assertive':'polite',style:{position:'fixed',left:'50%',bottom:'calc(84px + env(safe-area-inset-bottom, 0px))',transform:'translateX(-50%)',zIndex:10002,display:'flex',alignItems:'center',gap:8,maxWidth:'min(520px, calc(100vw - 32px))',width:'max-content',padding:'8px 8px 8px 14px',borderRadius:12,fontSize:13.5,fontWeight:600,boxShadow:'0 8px 24px rgba(0,0,0,.45)',background:c.background,border:c.border,color:c.color}},
+    h('span',{style:{flex:1}},t.msg),
+    t.undo&&h('button',{type:'button',className:'sf-undo',style:btn,onClick:function(){var u=t.undo;setT(null);u();}},'Undo'),
+    t.retry&&h('button',{type:'button',className:'sf-retry',style:btn,onClick:function(){var r=t.retry;setT(null);r();}},'Try again'),
+    h('button',{type:'button',className:'sf-close','aria-label':'Dismiss',style:Object.assign({},btn,{textDecoration:'none'}),onClick:function(){setT(null);}},'✕'));}
+/** "What happens when you save": nothing when nothing else changes. */
+function SaveEffects(p){var h=React.createElement;var lines=sfLines_(p.lines);if(!lines.length)return null;
+  return h('div',{className:'sf-effects',style:{display:'flex',flexDirection:'column',gap:3,background:'#0a1220',border:'1px solid #1e2a44',borderRadius:12,padding:'10px 12px',fontSize:13,color:'#c9cfe3',lineHeight:1.5}},
+    h('b',{style:{color:'#dde1f0'}},p.title||'What happens when you save'),
+    lines.map(function(l,i){return h('span',{key:i,className:'sf-line'},l);}));}
+// ---- /SaveFeedback ----
 // ---- ShopList (Shopping tab) — SHARED VERBATIM in docs/app.js and docs/dashboard-lite.html ----
 // Pill store tabs, an add box per store, aisles worked out from each item's name, the
 // checked-off items below, and Done shopping: what was checked off, plus an optional
@@ -6706,9 +6750,13 @@ function HomesView(props){var h=React.createElement,C=EYC;
             f.busyCadence?months('In',f.busyMonths,function(v){set('busyMonths',v);},'hm-up-busym','—'):null),
           months('Runs only in',f.months,function(v){set('months',v);},'hm-up-months','All year'),
           h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},chip(!!f.landlord,'hm-up-landlord','📞 The landlord’s job: remind me to ask',function(){set('landlord',!f.landlord);}),chip(!!f.onCalendar,'hm-up-oncal','📅 Show on Joint Chaos (Victoria sees it)',function(){set('onCalendar',!f.onCalendar);})),
+          h(SaveEffects,{lines:['✅ One linked Task in your list, due '+(f.dueBy?f.dueBy:String(f.cadence||'').toLowerCase()+' from the last time it was done'),
+            f.busyCadence?'🗓 '+String(f.busyCadence).toLowerCase()+' in the busy months':'',
+            f.onCalendar?'✦ '+(f.time?'At '+f.time:'An all-day event')+' on Joint Chaos, so Victoria sees it':'',
+            f.landlord?'📞 A reminder to ask '+(ll&&ll.name?ll.name:'the landlord'):'']}),
           h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',onClick:function(){setUf(null);},style:btn(false)},'Cancel'),
             f.id?h('button',{type:'button',className:'hm-up-delete',disabled:busy,onClick:function(){if(window.confirm('Remove “'+f.chore+'”? Its open Task goes too.'))post({action:'home_upkeep_delete',id:f.id},function(){setUf(null);flash('Removed.');});},style:btn(false)},'Remove'):null,
-            h('button',{type:'button',className:'hm-up-save',disabled:busy||!String(f.chore||'').trim(),onClick:function(){post({action:'home_upkeep_save',home:hm.id,id:f.id||'',chore:f.chore,cadence:f.cadence,busyCadence:f.busyCadence||'',busyMonths:f.busyCadence?f.busyMonths||'':'',months:f.months||'',landlord:!!f.landlord,onCalendar:!!f.onCalendar,lastDone:f.lastDone||'',dueBy:f.dueBy||'',time:f.time||'',length:f.time?String(f.length||120):''},function(r){setUf(null);flash((r.message||'Saved.')+(r.made?' Its Task is in your list.':''));});},style:btn(true)},'Save')));};
+            h('button',{type:'button',className:'hm-up-save',disabled:busy||!String(f.chore||'').trim(),onClick:function(){post({action:'home_upkeep_save',home:hm.id,id:f.id||'',chore:f.chore,cadence:f.cadence,busyCadence:f.busyCadence||'',busyMonths:f.busyCadence?f.busyMonths||'':'',months:f.months||'',landlord:!!f.landlord,onCalendar:!!f.onCalendar,lastDone:f.lastDone||'',dueBy:f.dueBy||'',time:f.time||'',length:f.time?String(f.length||120):''},function(r){setUf(null);sfSay_({msg:(r.message||'Saved.')+(r.made?' Its Task is in your list.':'')});});},style:btn(true)},'Save')));};
       var rowsEl=U.map(function(u){var col=u.status==='overdue'?C.bad:u.status==='soon'?C.warn:C.mute,when=u.status==='overdue'?'overdue':u.days===0?'today':u.days===1?'tomorrow':'in '+u.days+' d',open=uf&&uf.id===u.id;
         return h('div',{key:u.id,className:'hm-up-row hm-up-'+u.status,style:{display:'flex',flexDirection:'column',gap:8,padding:'10px 0',borderTop:'1px solid '+C.line}},
           h('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
@@ -9819,6 +9867,10 @@ function tsOpenSheet_(apiUrl,apiToken,params,print,onError){var w=window.open(''
   apiGet(apiUrl,apiToken,Object.assign({action:'trip_sheet'},params)).then(function(r){if(!r||!r.ok){w.close();onError((r&&r.error)||'The sheet could not be made.');return;}
     w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+String(r.title||'Trip').replace(/</g,'&lt;')+'</title><style>body{margin:0}@media print{body>div{background:#fff!important;padding:0!important}}</style></head><body>'+r.html+'</body></html>');
     w.document.close();if(print)setTimeout(function(){w.focus();w.print();},300);}).catch(function(e){w.close();onError(e.message);});}
+/** Pure (#293): what sending the itinerary does, from the form. */
+function tsShareLines_(f){var to=String(f.to||'').split(/[,;\s]+/).filter(function(x){return /@/.test(x);});
+  var inc=[f.stays&&'where you’re staying',f.moves&&'flights and transfers',f.confirmations&&'confirmation numbers',f.notes&&'notes'].filter(Boolean);
+  return to.length?['✉️ An email to '+(to.length===1?to[0]:to.length+' people')+', from your Gmail','📄 With '+(inc.length?inc.join(', '):'the dates only')+(f.ics?', plus a calendar file':''),'📥 You get a copy']:[];}
 function TsShareModal(props){var h=React.createElement;var trip=props.trip||{};
   var _m=React.useState('email'),mode=_m[0],setMode=_m[1];
   var _f=React.useState(function(){var lk='warm';try{lk=localStorage.getItem('vera_share_look')==='clean'?'clean':'warm';}catch(e){}return {to:'',who:props.who||'Both',stays:true,moves:true,confirmations:false,notes:false,ics:true,note:'',look:lk};}),f=_f[0],setF=_f[1];
@@ -9827,7 +9879,7 @@ function TsShareModal(props){var h=React.createElement;var trip=props.trip||{};
   var err=function(t){setBusy(false);setMsg({bad:true,text:t});};
   var send=function(){setBusy(true);setMsg(null);
     apiPost(props.apiUrl,props.apiToken,Object.assign({action:'trip_share_email',to:f.to,note:f.note,attachIcs:f.ics,include:{stays:f.stays,moves:f.moves,confirmations:f.confirmations,notes:f.notes}},tsShareParams_(trip,f)))
-      .then(function(r){setBusy(false);if(r&&r.ok)setMsg({text:'Sent to '+r.sent+' '+(r.sent===1?'person':'people')+'. You got a copy.'});else err((r&&r.error)||'Not sent.');}).catch(function(e){err(e.message);});};
+      .then(function(r){setBusy(false);if(r&&r.ok){var sm='Sent the itinerary to '+r.sent+' '+(r.sent===1?'person':'people')+'. You got a copy.';setMsg({text:sm});sfSay_({msg:sm});}else err((r&&r.error)||'Not sent.');}).catch(function(e){err(e.message);});};
   var ics=function(){setBusy(true);setMsg(null);
     apiGet(props.apiUrl,props.apiToken,Object.assign({action:'trip_ics'},tsShareParams_(trip,f))).then(function(r){setBusy(false);if(!r||!r.ok)return err((r&&r.error)||'No file made.');
       var url=URL.createObjectURL(new Blob([r.ics],{type:'text/calendar'}));var a=document.createElement('a');a.href=url;a.download=r.filename||'trip.ics';document.body.appendChild(a);a.click();a.remove();
@@ -9866,6 +9918,7 @@ function TsShareModal(props){var h=React.createElement;var trip=props.trip||{};
           chk('ics','Attach a calendar file (.ics)','So they can add every day in one go')),
         h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:12,color:'#9aa9cc'}},'A note at the top (optional)',
           h('textarea',{rows:2,className:'ts-share-note',value:f.note,onChange:function(e){set('note',e.target.value);},placeholder:'Here’s where we’ll be.',style:field})),
+        h(SaveEffects,{title:'What happens when you send',lines:tsShareLines_(f)}),
         h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}},
           h('button',{type:'button',className:'ts-share-preview',onClick:function(){sheet(false,false);},style:{minHeight:44,padding:0,border:'none',background:'none',color:'#8ab4f8',fontWeight:600,fontSize:13,cursor:'pointer'}},'Preview'),
           btn(busy?'Sending…':'Send itinerary',send,'ts-share-send')),
@@ -13180,9 +13233,14 @@ function LeaveHomePanel(props){var h=React.createElement,C=LU_C;
   var setA=function(k,v){var n=Object.assign({},a);n[k]=v;setAway(n);};
   var month=Number(String(a.leaveAt).slice(5,7))||0,empty=hh.every(function(x){return a.leaving.indexOf(x)!==-1;});
   var count=(d.template||[]).filter(function(t){return t.home.toLowerCase()===String(a.home||cur).toLowerCase()&&lhAppliesC_(t.group,month,Number(a.nights)||0,empty);}).length;
+  // #293: what "Make my list" sets off. Away mode follows the owner (the first in the household), as LeavingHome.js does.
+  var owner=hh[0]||'',ownerGoes=a.leaving.some(function(n){return String(n).toLowerCase()===String(owner).toLowerCase();}),nts=Number(a.nights)||0;
+  var awayLines=a.leaveAt?['📋 A list of '+count+' thing'+(count===1?'':'s')+' for '+(a.home||cur),
+    ownerGoes?'🏝 Away mode turns on when you leave'+(nts?', for '+nts+' night'+(nts===1?'':'s'):'')+': flags and reminders held, one catch-up after':'🏠 Away mode stays off: '+luName_(owner,props.who)+' isn’t leaving',
+    '🔔 At that time: one message if anything’s left on the list']:[];
   var saveItem=function(){setMsg('');apiPost(props.apiUrl,props.apiToken,{action:'lh_item_save',id:add.id,home:cur,group:add.group,item:add.text,by:props.who||''}).then(function(r){setD(Object.assign({},d,{template:r.template,homes:r.homes}));setAdd({text:'',group:add.group,id:''});setNewHome(null);}).catch(function(e){setMsg(e.message);});};
   var delItem=function(t){if(!window.confirm('Remove “'+t.item+'” from the '+cur+' list?'))return;apiPost(props.apiUrl,props.apiToken,{action:'lh_item_delete',id:t.id}).then(function(r){setD(Object.assign({},d,{template:r.template,homes:r.homes}));}).catch(function(e){setMsg(e.message);});};
-  var go=function(){setMsg('');apiPost(props.apiUrl,props.apiToken,{action:'lh_away',leaveAt:a.leaveAt,nights:a.nights,home:a.home||cur,leaving:a.leaving,by:props.who||''}).then(function(){setAway(null);load();}).catch(function(e){setMsg(e.message);});};
+  var go=function(){setMsg('');apiPost(props.apiUrl,props.apiToken,{action:'lh_away',leaveAt:a.leaveAt,nights:a.nights,home:a.home||cur,leaving:a.leaving,by:props.who||''}).then(function(){setAway(null);load();sfSay_({msg:'Made your Heading out list ('+count+' thing'+(count===1?'':'s')+').'+(ownerGoes?' Away mode turns on when you leave.':'')});}).catch(function(e){setMsg(e.message);});};
   var removeAway=function(v){if(!window.confirm('Remove this Heading out list?'))return;apiPost(props.apiUrl,props.apiToken,{action:'lh_away_delete',id:v.run.id}).then(load).catch(function(e){setMsg(e.message);});};
   var card={background:C.card,border:'1px solid '+C.line,borderRadius:12,padding:12,display:'flex',flexDirection:'column',gap:8};
   var lab={display:'flex',flexDirection:'column',gap:6,fontSize:12,color:C.mute,minWidth:0};
@@ -13220,6 +13278,7 @@ function LeaveHomePanel(props){var h=React.createElement,C=LU_C;
         hh.map(function(n){var on=a.leaving.indexOf(n)!==-1;return h('label',{key:n,style:{minHeight:40,display:'flex',alignItems:'center',gap:10,fontSize:14,color:C.text}},
           h('input',{type:'checkbox',className:'lh-away-who','data-name':n,checked:on,onChange:function(){setA('leaving',on?a.leaving.filter(function(x){return x!==n;}):a.leaving.concat([n]));},style:{width:20,height:20,accentColor:C.gold}}),luName_(n,props.who),
           !on?h('span',{style:{fontSize:12,color:C.mute}},'(stays: empty-house items skipped)'):null);})),
+      h(SaveEffects,{lines:awayLines}),
       h('button',{type:'button',className:'lh-away-go',disabled:!a.leaveAt||!a.leaving.length,onClick:go,style:Object.assign({},LU_BTN,{minHeight:48,borderRadius:12,background:C.gold,border:'none',color:'#14120a',fontWeight:700,fontSize:14,opacity:!a.leaveAt||!a.leaving.length?0.6:1})},'Make my list ('+count+' thing'+(count===1?'':'s')+')')),
     (d.away||[]).map(function(v){return h('section',{key:v.run.id,className:'lh-away','data-id':v.run.id,'aria-label':'Heading out list',style:Object.assign({},card,{background:'#0d1b3e',border:'1px solid #1e3060'})},
       h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8}},h('h3',{style:{margin:0,fontSize:16,fontWeight:700,color:C.text}},'Heading out'),
@@ -14398,7 +14457,13 @@ function SubscriptionsTab(props){var h=React.createElement,C=SBC;
       :h('input',{value:form[k]==null?'':form[k],onChange:set(k),type:o.type||'text',list:o.list,placeholder:o.ph||'',inputMode:o.num?'decimal':undefined,'aria-label':label,style:{padding:'8px 10px',minHeight:38,borderRadius:9,border:'1px solid '+C.br,background:C.deep,color:C.txt}}),o.hint?h('span',{style:{fontSize:11.5,color:C.mute}},o.hint):null);};
     var cardPerks=(d.perks||[]).filter(function(p){return p.monthly&&form.card&&(p.card.toLowerCase().indexOf(form.card.toLowerCase())!==-1||form.card.toLowerCase().indexOf(p.card.toLowerCase())!==-1);});
     var isCard=form.paidThrough==='Card',other=form.paidThrough==='Someone else';
-    var save=function(){var body=Object.assign({action:'sub_save'},form);if(body.login===undefined)delete body.login;if(body.perk==='')delete body.perk;post(body,function(){setForm(null);setOpen(form.id||'');});};
+    // #293: what saving it sets off elsewhere.
+    var sbFx=[isCard&&form.card?'💳 Charged to '+form.card+(form.price?', '+form.price+' '+String(form.billing||'Monthly').toLowerCase():''):'',
+      isCard&&(form.addBill||form.bill)?'🧾 In Bills, so the Budget counts it once':'',
+      isCard&&form.perk&&form.perk!=='none'?'🎟 Its card credit is marked used each month, so the reminders stop':'',
+      form.paidThrough==='Verizon perk'?'📱 $0 to the Budget: it’s already in the phone bill':'',
+      other?'📌 For reference only: in no total, Bills or the Budget':''];
+    var save=function(){var body=Object.assign({action:'sub_save'},form);if(body.login===undefined)delete body.login;if(body.perk==='')delete body.perk;post(body,function(){setForm(null);setOpen(form.id||'');sfSay_({msg:(form.id?'Saved ':'Added ')+(form.service||'the subscription')+'.'+(isCard&&(form.addBill||form.bill)?' It’s in Bills, so the Budget counts it.':'')});});};
     return h('div',{className:'sb-tab sb-form',style:box},
       sect(form.id?'Edit '+form.service:'Add a subscription'),
       h('datalist',{id:'sb-known'},(d.known||[]).map(function(k){return h('option',{key:k.name,value:k.name});})),
@@ -14426,6 +14491,7 @@ function SubscriptionsTab(props){var h=React.createElement,C=SBC;
         isCard&&(d.bills||[]).length?inp('Bills row','bill',{options:[['','None']].concat((d.bills||[]).map(function(b){return [b,b];})),hint:'Linked, so the Budget keeps counting it once.'}):null),
       isCard&&!form.id&&!form.bill?h('label',{style:{display:'flex',gap:8,alignItems:'center',fontSize:13,color:C.soft,marginTop:10}},h('input',{type:'checkbox',checked:!!form.addBill,onChange:set('addBill')}),'Also add it to Bills, so the Budget counts it'):null,
       other?h('label',{style:{display:'flex',gap:8,alignItems:'center',fontSize:13,color:C.soft,marginTop:10}},h('input',{type:'checkbox',checked:!!form.tellIfEnds,onChange:set('tellIfEnds')}),'Tell me if it ends'):null,
+      h('div',{style:{marginTop:10}},h(SaveEffects,{lines:sbFx})),
       note?h('div',{role:'alert',style:{color:C.bad,fontSize:13,marginTop:10}},note):null,
       h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}},btn(form.id?'Save':'Add '+(form.service||'subscription'),save,{pri:true}),btn('Cancel',function(){setForm(null);setNote('');},{ghost:true})));}
   // ---- the page
@@ -18804,11 +18870,8 @@ function App() {
   const [status,       setStatus]       = useState(null);
   const toastTimer = useRef(null);
 
-  function showToast(msg, isError) {
-    setToast({ msg, isError: !!isError });
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3000);
-  }
+  // #293: the one toast, green or red (SaveFeedback).
+  function showToast(msg, isError) { sfSay_({ msg: msg, bad: !!isError }); }
 
   async function loadShopping(url, token) {
     if (!url || !token) return;
@@ -19139,12 +19202,8 @@ function App() {
         />
       )}
 
-      {/* Toast */}
-      {toast && (
-        <div className={`toast${toast.isError ? ' error' : ''}`}>
-          {toast.msg}
-        </div>
-      )}
+      {/* The one toast (SaveFeedback, #293) */}
+      <SaveToast />
     </>
   );
 }
