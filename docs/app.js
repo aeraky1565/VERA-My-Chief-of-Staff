@@ -15329,6 +15329,9 @@ function CarMap({data,apiUrl,apiToken,onAdd}){
   var[pipeErr,setPipeErr]=React.useState('');
   var[flt,setFlt]=React.useState('all');
   var[sel,setSel]=React.useState('you');
+  var boxRef=React.useRef(null);
+  var[cw,setCw]=React.useState(0);
+  React.useEffect(function(){var el=boxRef.current;if(!el)return;var m=function(){setCw(el.clientWidth||0);};m();if(typeof ResizeObserver==='undefined'){window.addEventListener('resize',m);return function(){window.removeEventListener('resize',m);};}var ro=new ResizeObserver(m);ro.observe(el);return function(){ro.disconnect();};},[]);
   React.useEffect(function(){if(!apiUrl)return;apiGet(apiUrl,apiToken,{action:'career_pipeline'}).then(function(r){setPipe(r);if(r&&r.error)setPipeErr(r.error);}).catch(function(e){setPipeErr(e.message);});},[]);// eslint-disable-line react-hooks/exhaustive-deps
   var tracks=data.tracks||CAR_TRACK_OPTS.map(function(o){return{id:o[0],name:o[1]};});
   var ladder=data.ladder||[];
@@ -15339,25 +15342,49 @@ function CarMap({data,apiUrl,apiToken,onAdd}){
   var base=parseFloat(String((data.package||{}).base||'').replace(/[^0-9.]/g,''))||null;
   var floor=parseFloat(String(((data.constraints||{}).values||{}).baseFloor||'').replace(/[^0-9.]/g,''))||null;
   var trackName=function(id){return (tracks.filter(function(t){return t.id===id;})[0]||{}).name||id;};
-  // Layout: the hub on the left, one row per track.
-  var W=760,rowH=88,top=50,hubX=56,hubY=top+rowH*(tracks.length-1)/2,x0=250;
+  // Layout. Wide: the hub on the left, one row per track. Narrow (a phone): a vertical diagram, the hub
+  // on top and each track branching down the left, names in full on the right. Both are drawn at the
+  // box's real width, so the map always fits and the text stays at its real size.
+  var W=Math.max(300,Math.round(cw||760)),narrow=W<560;
+  var fs=narrow?14:15,R=narrow?9:12,hubR=narrow?17:20;
   var perTrack={};st.forEach(function(s){(perTrack[s.track]=perTrack[s.track]||[]).push(s);});
-  var most=Math.max(1,Math.max.apply(null,tracks.map(function(t){return (perTrack[t.id]||[]).length;})));
-  var gap=most>1?Math.min(170,(W-130-x0)/(most-1)):170;
-  var pos={};tracks.forEach(function(t,i){(perTrack[t.id]||[]).forEach(function(s,k){pos[s.id]={x:x0+k*gap,y:top+i*rowH};});});
-  var H=top+rowH*(tracks.length-1)+56;
-  var short=function(t){t=String(t||'');return t.length>22?t.slice(0,21)+'…':t;};
-  var lines=tracks.map(function(t,i){var y=top+i*rowH,list=perTrack[t.id]||[];var endX=list.length?pos[list[list.length-1].id].x:x0;var dy=Math.abs(y-hubY);
-    var turn=Math.min(hubX+40+dy,x0-40);var d='M'+hubX+' '+hubY+' L'+(turn-dy)+' '+hubY+' L'+turn+' '+y+' L'+(list.length?endX:turn+30)+' '+y;
-    return carH("path",{key:t.id,d:d,fill:'none',stroke:CAR_MAP_COL[t.id],strokeWidth:8,strokeLinecap:'round',strokeLinejoin:'round',opacity:list.length?1:.35});});
-  var stations=st.map(function(s){var p=pos[s.id],k=(perTrack[s.track]||[]).indexOf(s),c=CAR_MAP_COL[s.track],on=sel===s.id,mk=s.kind==='market',ext=s.move==='external',shown=carMapShown(s,flt);
+  var pos={},lab={},lines=[],H,hubX,hubY;
+  var fit=function(t,px){t=String(t||'');var n=Math.max(8,Math.floor(px/(fs*0.56)));return t.length>n?t.slice(0,n-1)+'…':t;};
+  if(narrow){
+    hubX=26;hubY=28;var bx=60,cursor=hubY+hubR+22,stepY=38,lastBranch=cursor;
+    tracks.forEach(function(t){var list=perTrack[t.id]||[],yb=cursor;lastBranch=yb;
+      lines.push(carH("text",{key:'h'+t.id,x:bx+18,y:yb+5,style:{font:'700 12px system-ui',fill:CAR_MAP_COL[t.id],letterSpacing:'.04em'}},String(t.name||'').toUpperCase()));
+      list.forEach(function(s,k){var y=yb+stepY*(k+1);pos[s.id]={x:bx,y:y};lab[s.id]={x:R+10,y:5,anchor:'start',text:fit(s.title,W-bx-R-18)};});
+      var endY=list.length?yb+stepY*list.length:yb+stepY*0.8;
+      lines.push(carH("path",{key:t.id,d:'M'+hubX+' '+(yb-10)+' Q'+hubX+' '+yb+' '+(hubX+10)+' '+yb+' L'+(bx-10)+' '+yb+' Q'+bx+' '+yb+' '+bx+' '+(yb+10)+' L'+bx+' '+endY,fill:'none',stroke:CAR_MAP_COL[t.id],strokeWidth:6,strokeLinecap:'round',strokeLinejoin:'round',opacity:list.length?1:.35}));
+      if(!list.length)lines.push(carH("text",{key:'e'+t.id,className:'car-map-empty',x:bx+18,y:yb+stepY*0.8+4,style:{font:'500 13px system-ui',fill:'#8a9abf'}},'No '+(t.name||'')+' rungs yet'));
+      cursor=endY+30;});
+    lines.unshift(carH("path",{key:'trunk',d:'M'+hubX+' '+hubY+' L'+hubX+' '+(lastBranch-10),fill:'none',stroke:'#2a3a60',strokeWidth:6,strokeLinecap:'round'}));
+    H=cursor-8;
+  }else{
+    var rowH=88,top=50;hubX=56;hubY=top+rowH*(tracks.length-1)/2;var x0=250;
+    var most=Math.max(1,Math.max.apply(null,tracks.map(function(t){return (perTrack[t.id]||[]).length;})));
+    var gap=most>1?Math.min(170,(W-130-x0)/(most-1)):170;
+    tracks.forEach(function(t,i){(perTrack[t.id]||[]).forEach(function(s,k){var x=x0+k*gap;pos[s.id]={x:x,y:top+i*rowH};
+      var label=fit(s.title,most>1?gap*2-12:W-x0),lw=label.length*fs*0.56,anchor='middle',lx=0;
+      if(x+lw/2>W-6){anchor='end';lx=Math.min(R,W-6-x);}
+      lab[s.id]={x:lx,y:k%2?-(R+10):R+fs+8,anchor:anchor,text:label};});});
+    H=top+rowH*(tracks.length-1)+56;
+    tracks.forEach(function(t,i){var y=top+i*rowH,list=perTrack[t.id]||[];var endX=list.length?pos[list[list.length-1].id].x:x0;var dy=Math.abs(y-hubY);
+      var turn=hubX+40+dy;var d='M'+hubX+' '+hubY+' L'+(hubX+40)+' '+hubY+' L'+turn+' '+y+' L'+(list.length?Math.max(endX,turn):turn+24)+' '+y;
+      lines.push(carH("path",{key:t.id,d:d,fill:'none',stroke:CAR_MAP_COL[t.id],strokeWidth:8,strokeLinecap:'round',strokeLinejoin:'round',opacity:list.length?1:.35}));
+      if(!list.length)lines.push(carH("text",{key:'e'+t.id,className:'car-map-empty',x:turn+34,y:y+5,style:{font:'500 14px system-ui',fill:'#8a9abf'}},'No '+(t.name||'')+' rungs yet'));});
+  }
+  var stations=st.map(function(s){var p=pos[s.id],L=lab[s.id],c=CAR_MAP_COL[s.track],on=sel===s.id,mk=s.kind==='market',ext=s.move==='external',shown=carMapShown(s,flt);
     return carH("g",{key:s.id,className:'car-map-st'+(mk?' market':'')+(shown?'':' dim'),'data-id':s.id,'data-kind':s.kind,tabIndex:0,role:'button','aria-pressed':on?'true':'false','aria-label':s.title+(mk?', seen in the market':', on your ladder'),transform:'translate('+p.x+' '+p.y+')',style:{cursor:'pointer',outline:'none',opacity:shown?(mk?.6:1):.15},
       onClick:function(){setSel(s.id);},onKeyDown:function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setSel(s.id);}}},
-      carH("circle",{r:12,fill:ext?'#0d1b3e':c,stroke:c,strokeWidth:5,strokeDasharray:mk?'4 4':null}),
-      on&&carH("circle",{r:19,fill:'none',stroke:'#e8b44a',strokeWidth:2,strokeDasharray:'3 3'}),
-      carH("text",{y:k%2?-22:32,textAnchor:'middle',style:{font:'600 15px system-ui',fill:'#e8ecf6'}},short(s.title)));});
+      carH("circle",{r:R+10,fill:'transparent'}),
+      carH("circle",{r:R,fill:ext?'#0d1b3e':c,stroke:c,strokeWidth:narrow?4:5,strokeDasharray:mk?'4 4':null}),
+      on&&carH("circle",{r:R+7,fill:'none',stroke:'#e8b44a',strokeWidth:2,strokeDasharray:'3 3'}),
+      carH("text",{x:L.x,y:L.y,textAnchor:L.anchor,style:{font:'600 '+fs+'px system-ui',fill:'#e8ecf6'}},L.text));});
   var hub=carH("g",{className:'car-map-st you','data-id':'you',tabIndex:0,role:'button','aria-pressed':sel==='you'?'true':'false','aria-label':'You: '+(cur?cur.title:'current role'),transform:'translate('+hubX+' '+hubY+')',style:{cursor:'pointer',outline:'none'},onClick:function(){setSel('you');},onKeyDown:function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setSel('you');}}},
-    carH("circle",{r:20,fill:'#e8ecf6'}),carH("text",{y:5,textAnchor:'middle',style:{font:'800 13px system-ui',fill:'#0d1b3e'}},"You"));
+    carH("circle",{r:hubR,fill:'#e8ecf6'}),carH("text",{y:4,textAnchor:'middle',style:{font:'800 '+(narrow?11:13)+'px system-ui',fill:'#0d1b3e'}},"You"),
+    narrow&&carH("text",{x:hubR+10,y:5,textAnchor:'start',style:{font:'600 14px system-ui',fill:'#c9cfe3'}},fit(cur?cur.title:'Your current role',W-hubX-hubR-20)));
   var s=st.filter(function(x){return x.id===sel;})[0];
   var panel;
   var small=Object.assign({},CAR_MUTED,{margin:0,fontSize:13});
@@ -15393,8 +15420,8 @@ function CarMap({data,apiUrl,apiToken,onAdd}){
       carH("div",{style:{display:'flex',gap:6,flexWrap:'wrap'}},tracks.map(function(t){return carH(React.Fragment,{key:t.id},carChip(t.name,{background:CAR_MAP_COL[t.id],color:'#0d1b3e',border:'none'}));})),
       carH("div",{role:'group','aria-label':'Show moves',style:{display:'flex',gap:6}},[['all','All'],['internal','Inside'],['external','Outside']].map(function(o){var on=flt===o[0];return carH("button",{key:o[0],className:'btn car-map-f'+(on?' btn-primary':' btn-ghost'),'aria-pressed':on?'true':'false',style:{fontSize:12},onClick:function(){setFlt(o[0]);}},o[1]);}))),
     carH("div",{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,300px),1fr))',gap:12,alignItems:'start'}},
-      carH("div",{style:{minWidth:0}},carH("div",{style:{overflowX:'auto',border:'1px solid #1e3060',borderRadius:10,background:'#0a1430'}},
-        carH("svg",{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Transit-style map of your four career tracks',style:{display:'block',width:'100%',minWidth:520,height:'auto'}},lines,stations,hub)),
+      carH("div",{style:{minWidth:0}},carH("div",{ref:boxRef,className:'car-map-box',style:{border:'1px solid #1e3060',borderRadius:10,background:'#0a1430',overflow:'hidden'}},
+        carH("svg",{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Transit-style map of your four career tracks',style:{display:'block',width:'100%',height:'auto'}},lines,stations,hub)),
         carH("p",{style:Object.assign({},small,{marginTop:6,fontSize:12})},"Filled: inside your company · open: outside · faint, dashed: seen in the market, not on your ladder yet."),
         note&&carH("p",{className:'car-map-note',style:Object.assign({},small,{marginTop:4,fontSize:12})},note)),
       carH("aside",{className:'car-map-side',style:Object.assign({},CAR_CARD,{background:'#0d1b3e',margin:0}),'aria-live':'polite'},panel)));
