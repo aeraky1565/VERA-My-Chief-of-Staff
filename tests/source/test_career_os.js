@@ -223,9 +223,9 @@ console.log('\nrubric, focus and calibration');
   const p = run(S, 'cosParseMap_(T)');
   S.L = 'CAREER-MAP v1 | 2027-01-01\n' + J({ focus: { items: [{ trend: 'T', evidence: 'e'.repeat(450) }] }, stations: [{ track: 'fpa', title: 'R', payBasis: 'b'.repeat(250) }] });
   const lp = run(S, 'cosParseMap_(L)');
-  check('long text survives: focus evidence to 400, pay basis to 200', lp.focus.items[0].evidence.length === 400 && lp.stations[0].payBasis.length === 200);
+  check('long text survives: focus evidence to 400, pay basis to 200', !!lp.focus && lp.focus.items[0].evidence.length === 400 && (lp.stations[0] || {}).payBasis.length === 200);
   S.W = { kind: 'criterion', action: 'retire', name: 'X', why: 'w'.repeat(700) };
-  check('a proposal keeps up to 600 characters of reasons', run(S, 'cosCleanItem_(W, "w")').item.why.length === 600);
+  check('a proposal keeps up to 600 characters of reasons', (run(S, 'cosCleanItem_(W, "w")').item || { why: '' }).why.length === 600);
   check('a station keeps its pay basis and its own rubric; a bad grade is no grade; a nameless row is dropped', p.stations[0].payBasis === 'DC area base, Dec 2026' && J(p.stations[0].rubric) === J([{ name: 'Board-level reporting', from: 'industry standard', grade: 'gap', note: '' }, { name: 'AI-assisted forecasting', from: '', grade: '', note: '' }]), J(p.stations[0].rubric));
   check('the focus: month, trends with what to chase, sources (only web links kept)', !!p.focus && p.focus.month === '2027-01' && p.focus.items.length === 1 && p.focus.items[0].chase === 'One AI win in planning' && J(p.focus.sources) === J([{ name: 'Newsletter A', url: 'https://example.com/a' }, { name: 'Bad link', url: '' }]), J(p.focus));
   S.C = [{ kind: 'criterion', action: 'add', name: 'AI-assisted forecasting', group: 'fpa', meaning: 'Uses AI in the plan and forecast', why: '7 of 18 postings' },
