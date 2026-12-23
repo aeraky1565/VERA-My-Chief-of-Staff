@@ -4018,7 +4018,9 @@ function morningNudge() {
       }
     });
 
-    const todayEvents = todayEventsAll.slice(0, 5);
+    // Office days and pay days stay in the day plan, not in the Today list (Dec 23).
+    const todayCfg    = getConfigValues() || {};
+    const todayEvents = todayEventsAll.filter(function(e) { return !veraWorkQuiet_(e.title, e.calendarName, todayCfg); }).slice(0, 5);
 
     let calendarSection = '';
     if (todayEvents.length > 0) {

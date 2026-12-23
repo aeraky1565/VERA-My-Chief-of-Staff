@@ -2537,24 +2537,38 @@ function webGetGuests_() {
 }
 
 /**
- * Returns today's events from the shared "Joint Chaos" calendar, for the
- * dashboard Overview homepage's Today card.
+ * Today's events for the Home Today card. Ahmed: Mine (his calendar and Joint Chaos) plus the work
+ * calendar, without office days and pay days. Victoria: Joint Chaos (her own calendar isn't shared
+ * with VERA). Family and other shared calendars are awareness only (Dec 23).
  */
 function webGetTodaysEvents_() {
   try {
     var tz = Session.getScriptTimeZone();
+    var cfg = {}; try { cfg = getConfigValues() || {}; } catch (e) {}
+    var owner = typeof _veraWho_ === 'undefined' || !_veraWho_ || !!_veraWho_.owner;
 
-    var targetCal = null;
-    CalendarApp.getAllCalendars().forEach(function(c) {
-      if (c.getName().toLowerCase().indexOf('joint chaos') !== -1) targetCal = c;
+    var all = CalendarApp.getAllCalendars(), me = veraMeCalNames_();
+    var cals = all.filter(function(c) {
+      var n = c.getName();
+      if (!owner) return n.toLowerCase().indexOf('joint chaos') !== -1;
+      return veraIsMineCal_(n, cfg, me) || veraIsWorkCal_(n, cfg);
     });
-    if (!targetCal) return { ok: true, events: [], calendarFound: false };
+    if (!cals.length) return { ok: true, events: [], calendarFound: false };
 
     var today      = new Date();
     var startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 0, 0);
     var endOfDay   = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59);
 
-    var events = targetCal.getEvents(startOfDay, endOfDay).map(function(ev) {
+    var evs = [], seen = {};
+    cals.forEach(function(c) {
+      var list = []; try { list = c.getEvents(startOfDay, endOfDay); } catch (e) { return; }
+      list.forEach(function(ev) {
+        if (veraWorkQuiet_(ev.getTitle(), c.getName(), cfg)) return;
+        var k = String(ev.getTitle() || '').trim().toLowerCase() + '|' + ev.getStartTime().getTime();   // one invite on two calendars
+        if (seen[k]) return; seen[k] = true; evs.push(ev);
+      });
+    });
+    var events = evs.map(function(ev) {
       var allDay = ev.isAllDayEvent();
       return {
         title:     (ev.getTitle()    || '(No title)').trim(),

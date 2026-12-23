@@ -28,6 +28,44 @@ var _upcomingEventsCache_ = {};
 // enabled". Read in Phase 2 below.
 var _calendarAdvancedUnavailable_ = false;
 
+// ---- Whose calendar is it (Dec 23) ------------------------------------------------------
+// "Mine" = the calendars for things Ahmed does: Config life_calendars (Settings › Config, Mine
+// column), else his own calendar and Joint Chaos. The work calendar (calendar_name, Verizon) is
+// awareness: office days, pay days, vacations. Every other calendar (family, holidays) is awareness
+// only: birthdays and weddings come through Important Dates, never as something to do.
+// PTO, vacation and free time keep their own settings (gap_calendars, pto_*): not changed here.
+var VERA_WORK_QUIET_RE_ = /^\s*(office[\s-]*schedule|pay\s*day)\b/i;
+
+function veraCalList_(s) { return String(s || '').split(',').map(function(x) { return x.trim().toLowerCase(); }).filter(Boolean); }
+
+/** Pure: is this calendar one of Mine? me = Ahmed's own calendar name(s). */
+function veraIsMineCal_(name, cfg, me) {
+  var n = String(name || '').trim().toLowerCase();
+  if (!n || veraCalList_((cfg || {}).skip_calendars).indexOf(n) !== -1) return false;
+  var want = veraCalList_((cfg || {}).life_calendars);
+  if (want.length) return want.indexOf(n) !== -1;
+  return (me || []).map(function(x) { return String(x || '').toLowerCase(); }).indexOf(n) !== -1 || n.indexOf('joint chaos') !== -1;
+}
+/** Pure: is this the work calendar (Config calendar_name, Verizon by default)? */
+function veraIsWorkCal_(name, cfg) {
+  return String(name || '').trim().toLowerCase() === String((cfg || {}).calendar_name || 'Verizon Calendar').trim().toLowerCase();
+}
+/** Pure: a work event that is only routine (office day, pay day): kept for planning, not listed in Today. */
+function veraWorkQuiet_(title, calName, cfg) { return veraIsWorkCal_(calName, cfg) && VERA_WORK_QUIET_RE_.test(String(title || '')); }
+
+/** Ahmed's own calendar name: the default calendar. */
+function veraMeCalNames_() {
+  var me = [];
+  try { me.push(CalendarApp.getDefaultCalendar().getName()); } catch (e) {}
+  return me;
+}
+/** Mine: the calendars for things to do (health, gym, Life). */
+function veraMineCalendars_() {
+  var cfg = {}; try { cfg = getConfigValues() || {}; } catch (e) {}
+  var me = veraMeCalNames_();
+  return CalendarApp.getAllCalendars().filter(function(c) { return veraIsMineCal_(c.getName(), cfg, me); });
+}
+
 /** Drops the memo. Called by TestBench to time a cold scan against a warm one. */
 function invalidateUpcomingEvents_() { _upcomingEventsCache_ = {}; }
 
@@ -166,6 +204,7 @@ function getUpcomingEvents(daysAheadOverride) {
     // ---- Phase 1: Filter calendars -----------------------------------------
     // Separate the filtering pass so we can batch-fetch timezone info in parallel.
     const activeCalendars = [];   // [{ calendar, calNameRaw, calLabel }]
+    const meCals = veraMeCalNames_();
     CalendarApp.getAllCalendars().forEach(function(calendar) {
       const calNameRaw   = calendar.getName();
       const calNameLower = calNameRaw.toLowerCase();
@@ -174,6 +213,9 @@ function getUpcomingEvents(daysAheadOverride) {
         Logger.log('Skipping calendar (skip_calendars): "' + calNameRaw + '"');
         return;
       }
+      // Dec 23: Mine and the work calendar only. Family and other shared calendars are awareness
+      // (birthdays, weddings come through Important Dates), never something on Ahmed's plate.
+      if (!veraIsMineCal_(calNameRaw, cfg, meCals) && !veraIsWorkCal_(calNameRaw, cfg)) return;
 
       let calLabel;
       if (calendarLabels[calNameLower]) {

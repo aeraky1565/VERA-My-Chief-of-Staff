@@ -407,9 +407,9 @@ function lgCalendars_() {
   var want = String(cfg['life_calendars'] || '').split(',').map(function(s) { return s.trim().toLowerCase(); }).filter(Boolean);
   var skip = String(cfg['skip_calendars'] || '').split(',').map(function(s) { return s.trim().toLowerCase(); }).filter(Boolean);
   var work = String(cfg['calendar_name'] || 'Verizon Calendar').toLowerCase(), vera = String(cfg['vera_calendar'] || 'Vera').toLowerCase();
+  if (want.length) return veraMineCalendars_();
   return CalendarApp.getAllCalendars().filter(function(c) {
     var n = c.getName().toLowerCase();
-    if (want.length) return want.indexOf(n) !== -1;
     return skip.indexOf(n) === -1 && n !== work && n !== vera;
   });
 }

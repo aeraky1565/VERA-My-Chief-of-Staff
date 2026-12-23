@@ -91,7 +91,8 @@ function getHealthAppointments_() {
   var atSkip = typeof atSkipList_ === 'function' ? atSkipList_() : [];   // ApptTitles.js (#295): 'Not a doctor visit'
   var looseEnd = new Date(today.getTime() + (typeof AT_AHEAD_DAYS_ === 'number' ? AT_AHEAD_DAYS_ : 90) * 86400000);
 
-  CalendarApp.getAllCalendars().forEach(function(calendar) {
+  // Mine only (Dec 23): family and other shared calendars are awareness, never Ahmed's visits.
+  veraMineCalendars_().forEach(function(calendar) {
     if (skipList.indexOf(calendar.getName().toLowerCase()) !== -1) return;
 
     var events;

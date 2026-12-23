@@ -57,11 +57,8 @@ function atStandard_(title) { return /^dr:\s*\S/i.test(atText_(title)); }
 
 function atSkipList_() { try { var x = JSON.parse(veraStoreGet_(AT_SKIP_KEY_) || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
 
-/** The calendars Appointments reads: every one but Config skip_calendars. */
-function atCalendars_() {
-  var skip = String((getConfigValues() || {}).skip_calendars || '').split(',').map(function(s) { return atText_(s).toLowerCase(); }).filter(Boolean);
-  return CalendarApp.getAllCalendars().filter(function(c) { return skip.indexOf(c.getName().toLowerCase()) === -1; });
-}
+/** The calendars Appointments reads: Mine (Calendar.js veraMineCalendars_), never the shared awareness ones. */
+function atCalendars_() { return veraMineCalendars_(); }
 
 /**
  * Nightly: one Low flag per upcoming loosely named doctor visit (the next AT_AHEAD_DAYS_ days).

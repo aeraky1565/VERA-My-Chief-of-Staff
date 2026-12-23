@@ -242,7 +242,7 @@ const PROPS = {
   await page.evaluate(() => { window.apiGet = (u, t, q) => Promise.resolve(q.action === 'get_todays_events' ? { ok: true, events: [], calendarFound: false } : { ok: true });
     document.body.innerHTML = '<div id="p"></div>'; ReactDOM.createRoot(document.getElementById('p')).render(React.createElement(FhToday, { apiUrl: 'u', apiToken: 't', upcoming: [], todayStr: '2027-03-15' })); });
   await wait(150);
-  check('Today says when it can’t find the Joint Chaos calendar', /Couldn’t find the Joint Chaos calendar/.test(await page.$eval('#p', n => n.innerText)));
+  check('Today says when it can’t find your calendars', /Couldn’t find your calendars/.test(await page.$eval('#p', n => n.innerText)));
   await browser.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

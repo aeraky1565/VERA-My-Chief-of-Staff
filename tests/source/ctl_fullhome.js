@@ -13,7 +13,7 @@ const css = (from, to) => b => ({ 'docs/index.html': swap(b['docs/index.html'], 
 const T = 'test_fullhome_ui.js';
 const CONTROLS = [
   ['Today reads another calendar route', ui("{action:'get_todays_events'}", "{action:'todays_events_off'}")],
-  ['Today hides a missing calendar', ui("d.calendarFound===false?h('div',{className:'fh-none'},'Couldn’t find the Joint Chaos calendar')", "false?null")],
+  ['Today hides a missing calendar', ui("d.calendarFound===false?h('div',{className:'fh-none'},'Couldn’t find your calendars')", "false?null")],
   ['the trip chip ignores a trip underway', ui("if(on){var n=days(on.endDate||on.startDate);", "if(false){var n=0;")],
   ['Coming up shows past events', ui("var cs=(c.cards||[]).filter(function(x){return !x.after;});", "var cs=(c.cards||[]);")],
   ['practice is never behind', ui("return need>0&&need>=left;", "return false;")],

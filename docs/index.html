@@ -11421,7 +11421,7 @@ function FfOffSheet({f,mode,all,onClose,onConfirm}){var h=React.createElement;va
 // ---- Config ---------------------------------------------------------------------------------
 // The calendar roles (one grid instead of six comma lists).
 var CF_CALCOLS=[{k:'skip_calendars',l:'Skip',s:'never read'},{k:'gap_calendars',l:'Free time',s:'& conflicts'},{k:'victoria_calendars',l:'Victoria’s',s:'plans'},
-  {k:'life_calendars',l:'Life',s:'Coming up'},{k:'bill_calendars',l:'Bills',s:'searched'},{k:'weekend_planner_narrative_calendars',l:'Weekend',s:'story'}];
+  {k:'life_calendars',l:'Mine',s:'things I do'},{k:'bill_calendars',l:'Bills',s:'searched'},{k:'weekend_planner_narrative_calendars',l:'Weekend',s:'story'}];
 // Every Config entry that belongs to no single feature: how it's edited, what uses it (features: f,
 // screens: u), what it needs (n: other entries, nt: outside things), and its row(s).
 var CF_GROUPS=[
@@ -22115,7 +22115,7 @@ function liteNeedsYou_(d, now) {
 function liteDueText_(n) { return n < 0 ? (-n) + 'd overdue' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n + ' days'; }
 // ---- /NeedsYou ----
 // ---- Full Home (computer layout): Today, At a glance, Needs you, and the enriched tiles ----
-// Left: Today (the Joint Chaos calendar), the travel card, ARIA, the grocery run and Away mode, Easy Mode
+// Left: Today (your calendar, Joint Chaos and work, without office and pay days), the travel card, ARIA, the grocery run and Away mode, Easy Mode
 // and At a glance. Right: Needs you. Below: every tile, four across on a wide window, one per row on a phone.
 var FH_RAILS=['#f87171','#c4b5fd','#fcd34d','#34d399','#8ab4f8'];
 function fhDate_(ymd){var s=String(ymd||'');return /^\d{4}-\d{2}-\d{2}/.test(s)?new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)):null;}
@@ -22130,7 +22130,7 @@ function FhToday({apiUrl,apiToken,upcoming,todayStr}){var h=React.createElement;
   React.useEffect(function(){if(!apiUrl||!apiToken)return;apiGet(apiUrl,apiToken,{action:'get_todays_events'}).then(function(r){setD(r||{});}).catch(function(){setD({error:true});});},[apiUrl,apiToken]);
   var chip=fhTripChip_(upcoming,todayStr);var t=fhDate_(todayStr)||new Date();
   var title='📅 Today · '+t.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short'});
-  var body=!d?h('div',{className:'fh-none'},'Loading…'):d.error?h('div',{className:'fh-none'},'Couldn’t load today’s calendar'):d.calendarFound===false?h('div',{className:'fh-none'},'Couldn’t find the Joint Chaos calendar')
+  var body=!d?h('div',{className:'fh-none'},'Loading…'):d.error?h('div',{className:'fh-none'},'Couldn’t load today’s calendar'):d.calendarFound===false?h('div',{className:'fh-none'},'Couldn’t find your calendars')
     :!(d.events||[]).length?h('div',{className:'fh-none'},'Nothing on the calendar today')
     :(d.events||[]).map(function(ev,i){return h('div',{key:i,className:'fh-ev',style:{'--c':FH_RAILS[i%FH_RAILS.length]}},h('div',null,h('b',null,ev.title),h('span',null,ev.allDay?'All day':(ev.startTime+(ev.endTime?' – '+ev.endTime:'')),ev.location?' · '+ev.location:'')));});
   return h('section',{className:'fh-today','aria-label':'Today'},h('div',{className:'fh-today-d'},title),body,chip&&h('span',{className:'fh-chip'},chip));}

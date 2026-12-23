@@ -27,6 +27,7 @@ function ctx(sheet, events, cfg) {
     getSpreadsheet: () => ({ getSheetByName: () => sheet }), getConfigValues: () => cfg || {}, veraLocked_: f => f(), writeFlags: f => flags.push.apply(flags, f), sendSlackLog_() {},
     Session: { getScriptTimeZone: () => 'UTC' }, Utilities: { formatDate: (d, tz, f) => f === 'HHmmss' ? '090000' : f === 'yyyy-MM-dd HH:mm' ? isoOf(d) + ' 09:00' : isoOf(d) },
     CalendarApp: { getAllCalendars: () => [{ getName: () => 'Me', getEvents: () => (events || []).map(e => ({ getTitle: () => e.title, getDescription: () => e.desc || '', getStartTime: () => e.start, getEndTime: () => e.end })) }] } };
+  c.veraMineCalendars_ = () => c.CalendarApp.getAllCalendars();   // Calendar.js: Mine
   vm.createContext(c); vm.runInContext(WK + '\n' + GT + '\n' + fnSrc(WEB, 'webGetGymLog_'), c); return c;
 }
 

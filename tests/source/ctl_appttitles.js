@@ -15,7 +15,7 @@ const CONTROLS = [
   ['the DR tag kept in the name', b => ({ [T]: swap(b[T], "  what = what.replace(/^DR\\b\\.?\\s*/, '').trim();\n", '') })],
   ['the person ignored', b => ({ [T]: swap(b[T], "function atWho_(title) { return /(^|[^a-z])(victoria|vic)(?=$|[^a-z])/i.test(title) ? 'Victoria' : 'Ahmed'; }", "function atWho_(title) { return 'Ahmed'; }") })],
   ['past visits flagged too', b => ({ [T]: swap(b[T], "try { evs = cal.getEvents(now, end); }", "try { evs = cal.getEvents(new Date(0), end); }") })],
-  ['skipped calendars read', b => ({ [T]: swap(b[T], "  return CalendarApp.getAllCalendars().filter(function(c) { return skip.indexOf(c.getName().toLowerCase()) === -1; });", "  return CalendarApp.getAllCalendars();") })],
+  ['shared calendars read for visits', b => ({ [H]: swap(b[H], "  veraMineCalendars_().forEach(function(calendar) {", "  CalendarApp.getAllCalendars().forEach(function(calendar) {") })],
   ['Not a doctor visit forgotten', b => ({ [T]: swap(b[T], "      if (wanted[key] || skip.indexOf(id) !== -1) return;", "      if (wanted[key]) return;") })],
   ['a rename without DR: allowed', b => ({ [T]: swap(b[T], "  if (!atStandard_(title)) return { ok: false, error:", "  if (false) return { ok: false, error:") })],
   ['the edited title ignored', b => ({ [T]: swap(b[T], "  var title = atText_(p.title) || info.suggested;", "  var title = info.suggested;") })],

@@ -30,6 +30,7 @@ function ctx(opts) {
   const c = { String, Number, Math, JSON, Date, parseInt, isNaN, Object, Array, Logger: { log() {} },
     TABS: { HOME_ITEMS: 'Home Items' }, Session: { getScriptTimeZone: () => 'UTC' },
     Utilities: { formatDate: d => new Date(d).toISOString().slice(0, 10) },
+    veraMineCalendars_: () => cals,   // Calendar.js: Mine (the test's calendars are all Ahmed's or joint)
     CalendarApp: { getAllCalendars: () => cals, getDefaultCalendar: () => mk('Ahmed (default)'), getCalendarsByName: n => cals.filter(x => x.getName().toLowerCase() === String(n).toLowerCase()) },
     getSpreadsheet: () => ({ getSheetByName: () => sheet }), hsSyncTask_: () => {},
     getConfigValues: () => ({ victoria_calendars: opts.vicCals == null ? 'Victoria Personal' : opts.vicCals, skip_calendars: '' }),

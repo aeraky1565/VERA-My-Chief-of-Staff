@@ -23,11 +23,10 @@ function checkGymSessions_() {
   var windowStart = new Date(now.getTime() - lookbackHrs * 60 * 60 * 1000);
 
   // ---- Scan all calendars for EXERCISE events that have already ended -------
-  // CalendarApp.getAllCalendars() returns ALL calendars — personal (Ahmed) and
-  // shared (e.g. "Joint Chaos"). Only skips whatever is in the skip_calendars
-  // config row (default: "Holidays in United States").
+  // Mine only (Calendar.js veraMineCalendars_): Ahmed's own calendar and Joint
+  // Chaos (Config life_calendars). Family and other shared calendars are awareness.
   var skipCals  = (cfg['skip_calendars'] || '').split(',').map(function(s) { return s.trim().toLowerCase(); });
-  var calendars = CalendarApp.getAllCalendars();
+  var calendars = veraMineCalendars_();   // Mine only (Dec 23): workouts on shared calendars aren't Ahmed's
   var candidates = [];
 
   for (var ci = 0; ci < calendars.length; ci++) {
@@ -378,7 +377,7 @@ function backfillGymSessions_(lookbackDays) {
   var start = new Date(now.getTime() - lookbackDays * 24 * 60 * 60 * 1000);
 
   var skipCals  = (cfg['skip_calendars'] || '').split(',').map(function(s) { return s.trim().toLowerCase(); });
-  var calendars = CalendarApp.getAllCalendars();
+  var calendars = veraMineCalendars_();   // Mine only (Dec 23): workouts on shared calendars aren't Ahmed's
   var candidates = [];
 
   for (var ci = 0; ci < calendars.length; ci++) {

@@ -143,7 +143,8 @@ function harness(opts) {
     Session: { getScriptTimeZone: () => 'America/New_York' },
     Utilities: { formatDate: fakeFormatDate },
     CONFIG: { CALENDAR_DAYS_AHEAD: 7 },
-    getConfigValues: () => opts.config || {},
+    // Every fake calendar is one of Mine (Config life_calendars), so the scan reads them all.
+    getConfigValues: () => Object.assign({ life_calendars: calendars.map(c => c.getName()).join(',') }, opts.config || {}),
     recordApiHealth_: (source, ok, detail, code) => calls.health.push({ source, ok, detail, code }),
     CalendarApp: {
       getAllCalendars() {
@@ -178,6 +179,7 @@ function harness(opts) {
   [extractFn(AH,  'googleApiNotEnabled_'),
    // The timezone pass is its own function now, shared with webGetItinerary_.
    extractFn(CAL, 'fetchEventTimezoneMap_'),
+   extractFn(CAL, 'veraCalList_'), extractFn(CAL, 'veraIsMineCal_'), extractFn(CAL, 'veraIsWorkCal_'), extractFn(CAL, 'veraMeCalNames_'),
    extractFn(CAL, 'getUpcomingEvents'),
    extractFn(CAL, 'getUpcomingEventsCached_'),
    extractFn(CAL, 'invalidateUpcomingEvents_'),

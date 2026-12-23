@@ -33,7 +33,7 @@ function ctx(cals, skipCals) {
   const store = {}, flags = fakeFlags(), raised = [];
   const c = { String, Number, Math, Object, Date, JSON, Array, RegExp, isNaN, Logger: { log() {} },
     Session: { getScriptTimeZone: () => 'X' }, Utilities: { formatDate: fmt },
-    CalendarApp: { getAllCalendars: () => cals, getCalendarById: id => cals.find(x => x.getId() === id) || null },
+    CalendarApp: { getAllCalendars: () => cals, getDefaultCalendar: () => cals.find(x => x.getName() === 'Ahmed') || cals[0], getCalendarById: id => cals.find(x => x.getId() === id) || null },
     getConfigValues: () => ({ skip_calendars: skipCals || '' }),
     getSpreadsheet: () => ({ getSheetByName: () => flags }),
     TABS: { FLAGS: 'Flags' }, FLAG_HEADERS: flags.grid[0],
@@ -43,6 +43,7 @@ function ctx(cals, skipCals) {
   };
   c.__store = store; c.__flags = flags; c.__raised = raised;
   vm.createContext(c);
+  vm.runInContext(read('Calendar.js'), c);
   vm.runInContext(read('ApptTitles.js'), c);
   return c;
 }
@@ -111,8 +112,8 @@ console.log('\nAppointments counts them');
 console.log('\nold events on shared calendars (Dec 23 bug)');
 {
   // Invented: a shared calendar with year-old bookings that only say "appointment", one real DR: visit, one upcoming loose visit.
-  const shared = fakeCal('Family shared', [fakeEv('S1', 'Tailor fitting appointment', new Date(now - 400 * DAY)), fakeEv('S2', 'Northside motors appointment', new Date(now - 380 * DAY))]);
-  const mine = fakeCal('Ahmed', [fakeEv('D1', 'DR: Ahmed - Dentist', new Date(now - 300 * DAY)), fakeEv('L1', 'Weight Management Appt 11am', new Date(now + 17 * DAY)),
+  const shared = fakeCal('Family shared', [fakeEv('S1', 'Tailor fitting appointment', new Date(now - 400 * DAY)), fakeEv('S2', 'Northside motors appointment', new Date(now - 380 * DAY)), fakeEv('S3', 'DR: Ahmed - Cardiology', new Date(now - 500 * DAY))]);
+  const mine = fakeCal('Ahmed', [fakeEv('T1', 'Tailor fitting appointment', new Date(now - 400 * DAY)), fakeEv('D1', 'DR: Ahmed - Dentist', new Date(now - 300 * DAY)), fakeEv('L1', 'Weight Management Appt 11am', new Date(now + 17 * DAY)),
     fakeEv('L2', 'Ortho appointment', new Date(now + 200 * DAY))]);
   const c = ctx([shared, mine], '');
   const written = [];
@@ -124,6 +125,7 @@ console.log('\nold events on shared calendars (Dec 23 bug)');
   check('an upcoming loose title (next 90 days) is still counted, as scheduled, no last visit', appts.some(a => a.type === 'Weight management' && a.loose && a.scheduledNext && !a.lastVisit), J(appts));
   check('…one more than 90 days out is not', !names.some(n => /ortho/i.test(n)), J(names));
   check('a standard DR: visit still counts', appts.some(a => a.type === 'Dentist' && a.lastVisit), J(appts));
+  check('nothing on a shared family calendar counts, even a DR: title', !names.some(n => /cardiology/i.test(n)), J(names));
   // An open flag left from before the fix, plus a snoozed-then-resolved one that must stay untouched.
   c.__flags.grid.push(['F9', '', 'Health Tracker', 'Tailor fitting (Ahmed) is overdue by 35 days', '', 'High', 'No', '', 'No', 'health_appt_ahmed_tailor_fitting', '', '']);
   c.__flags.grid.push(['F10', '', 'Appointments', 'Looks like a doctor visit', '', 'Low', 'No', '', 'No', 'APPTNAME|L1', '', '']);
