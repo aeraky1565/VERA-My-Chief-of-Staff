@@ -22,6 +22,10 @@ const CONTROLS = [
   ["Add to ladder opens a blank form", swapIn(FULL, "onClick:function(){onAdd({title:s.title,level:s.level,track:s.track,moveType:'external',status:'future'});}", "onClick:function(){onAdd({});}")],
   ["Inside filter shows everything", swapIn(FULL, "function carMapShown(s,f){return f==='all'||", "function carMapShown(s,f){return true||")],
   ["no floor warning", swapIn(FULL, "pay&&floor&&pay<floor&&carH(\"p\",{className:'car-map-floor'", "false&&carH(\"p\",{className:'car-map-floor'")],
+  ["no Career OS stations", swapIn(FULL, "  var st=carMapStations(ladder,market,osMap.stations);", "  var st=carMapStations(ladder,market,[]);")],
+  ["a Career OS role uses the track's readiness", swapIn(FULL, "    var rr=s.kind==='os'?carMapRoleReady(s.criteria,data.readiness):null;", "    var rr=null;")],
+  ["no why on a Career OS role", swapIn(FULL, "s.why&&carH(\"p\",{style:Object.assign({},small,{color:'#c9cfe3'})},'Why: '+s.why)", "false")],
+  ["the market wins over the Career OS", swapIn(FULL, "  (market||[]).forEach(function(m,ix){if(!CAR_MAP_COL[m.track]||taken[key(m.track,m.title)])return;", "  (market||[]).forEach(function(m,ix){if(!CAR_MAP_COL[m.track])return;")],
   ["no TESS note", swapIn(FULL, "'TESS isn’t connected, so only your ladder is on the map.'", "''")],
 ];
 const T = 'test_career_map.js';

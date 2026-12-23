@@ -64,7 +64,11 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
         readiness: { fpa: { pct: 70, verdict: 'stretch', criteria: [crit('a', 'proven', 'Planning'), crit('b', 'partial', 'Investment decisions'), crit('c', 'gap', 'People leadership')] },
           tx: { pct: 50, verdict: 'not-ready', criteria: [crit('d', 'gap', 'Data & AI enablement'), crit('e', 'partial', 'Change & adoption'), crit('f', 'partial', 'Automation roadmap'), crit('g', 'gap', 'Strategic direction')] },
           pmo: { pct: 40, verdict: 'not-ready', criteria: [] }, bp: { pct: 30, verdict: 'not-ready', criteria: [] } },
-        package: { base: '148000' }, constraints: { values: { baseFloor: '160000' } }, intents: [], criteria: [] };
+        package: { base: '148000' }, constraints: { values: { baseFloor: '160000' } }, intents: [], criteria: [],
+        careerOs: withTess ? { map: { date: '2026-12-23', stations: [
+          { track: 'fpa', title: 'VP, FP&A', level: 'VP', move: 'external', payLo: 260000, payHi: 320000, criteria: ['People leadership', 'Investment decisions'], why: 'Where the FP&A line tops out.' },
+          { track: 'tx', title: 'Transformation Director · fintech', level: 'Director', move: 'external', stretch: true, industry: 'Fintech', criteria: [], why: 'Same skills, faster industry.' },
+          { track: 'tx', title: 'Director, Finance Transformation', move: 'external', criteria: [], why: 'dup of a rung' }] } } : { map: { stations: [] } } };
       const pipe = withTess ? { ok: true, configured: true, benchmarks: [{ track: 'tx', level: 'Director', count: 4, lo: 190000, hi: 230000, mid: 210000 }],
         marketStations: [{ track: 'tx', title: 'Senior Director, Transformation', level: 'Senior Director', count: 3, lo: 220000, hi: 260000 }] } : { ok: true, configured: false };
       window.__posts = [];
@@ -79,8 +83,22 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     const txt = () => page.evaluate(() => document.body.innerText);
     check('North Star opens on the Map', await page.$eval('.car-ns-map', n => n.getAttribute('aria-pressed')) === 'true' && !!(await page.$('.car-map svg')));
     const ids = await page.$$eval('.car-map-st', ns => ns.map(n => n.dataset.id + ':' + (n.dataset.kind || 'you')));
-    check('your three rungs, one market station and you', J(ids.sort()) === J(['m-0:market', 'r-e:rung', 'r-f:rung', 'r-n:rung', 'you:you']), J(ids));
+    check('your three rungs, two Career OS roles (not the one already a rung), one market station and you', J(ids.sort()) === J(['m-0:market', 'o-0:os', 'o-1:os', 'r-e:rung', 'r-f:rung', 'r-n:rung', 'you:you']), J(ids));
+    const dedupe = await page.evaluate(() => carMapStations([], [{ track: 'tx', title: 'Head of X (Remote)', count: 2 }], [{ track: 'tx', title: 'head of x' }]).map(x => x.kind));
+    check('a Career OS role wins over the same TESS title', J(dedupe) === J(['os']), J(dedupe));
     check('you first: base and floor', /Senior Manager, FP&A/.test(await page.$eval('.car-map-panel', n => n.innerText)) && /\$148k/.test(await txt()) && /\$160k/.test(await txt()));
+    await page.click('.car-map-st[data-id="o-0"]'); await page.waitForTimeout(80);
+    let po = await page.$eval('.car-map-panel', n => n.innerText);
+    check('a Career OS role: readiness on the criteria it asks for, its pay range, and why', /25% ready/.test(po) && /Pay range mid\s*\$290k/i.test(po) && /Career OS range: \$260k–\$320k\./.test(po) && /Why: Where the FP&A line tops out\./.test(po) && /From the Career OS map of 2026-12-23\. Not on your ladder\./.test(po) && /the 2 criteria this role asks for/i.test(po), po);
+    check('…its gaps are its own criteria, partial first', J(await page.$$eval('.car-map-gaps li', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ').trim()))) === J(['Partial Investment decisions', 'Gap People leadership']));
+    await page.click(".car-map-os .car-map-add"); await page.waitForTimeout(120);
+    const osForm = await page.evaluate(() => { const d = document.querySelector('.modal'); return d ? Array.from(d.querySelectorAll('input,select,textarea')).map(n => n.value) : null; });
+    check('+ Add to ladder from a Career OS role: title, level, track, outside, its pay range, its why', osForm && osForm[0] === 'VP, FP&A' && osForm.includes('fpa') && osForm.includes('external') && osForm.includes('$260k–$320k') && osForm.includes('Where the FP&A line tops out.'), J(osForm));
+    await page.click('.modal .btn-ghost:has-text("Cancel")'); await page.waitForTimeout(80);
+    await page.click('.car-map-st[data-id="o-1"]'); await page.waitForTimeout(80);
+    po = await page.$eval('.car-map-panel', n => n.innerText);
+    check('a stretch shows as one, with its industry', /Stretch/.test(po) && /Fintech/.test(po), po);
+    check('the map says which Career OS map it shows', /Career OS map: 2026-12-23 · 2 roles\./.test(await txt()) || /Career OS map: 2026-12-23 · 3 roles\./.test(await txt()));
     await page.click('.car-map-st[data-id="r-n"]'); await page.waitForTimeout(80);
     let p = await page.$eval('.car-map-panel', n => n.innerText);
     check('a rung with a pay target: readiness, the target against base, the change', /70% ready/.test(p) && /Pay target\s*\$175k/i.test(p) && /\+18%/.test(p) && /Next on your ladder/.test(p) && /Inside/.test(p), p);
@@ -103,7 +121,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check('saving sends it as a rung', sent && sent.a === 'career_save_rung' && sent.b.rung.title === 'Senior Director, Transformation' && sent.b.rung.moveType === 'external');
     await page.click('.car-map-f:has-text("Inside")'); await page.waitForTimeout(80);
     const dim = await page.$$eval('.car-map-st.dim', ns => ns.map(n => n.dataset.id).sort());
-    check('Inside dims the outside and market stations; either stays', J(dim) === J(['m-0', 'r-f']), J(dim));
+    check('Inside dims the outside, Career OS and market stations; either stays', J(dim) === J(['m-0', 'o-0', 'o-1', 'r-f']), J(dim));
     await page.click('.car-map-f:has-text("Outside")'); await page.waitForTimeout(80);
     check('Outside dims the inside ones', J(await page.$$eval('.car-map-st.dim', ns => ns.map(n => n.dataset.id).sort())) === J(['r-n']));
     await page.click('.car-ns-ladder'); await page.waitForTimeout(80);
@@ -111,6 +129,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check('no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
     await render(false); await page.waitForTimeout(250);
     check('without TESS: the ladder only, and it says so', !(await page.$('.car-map-st.market')) && /TESS isn’t connected, so only your ladder is on the map\./.test(await txt()));
+    check('no Career OS map yet: it says where it comes from', /No Career OS map yet\. The first-Sunday session writes career-os\/outbox\/map\.md/.test(await txt()));
     check('no page errors', !errs.length, errs.join(' | '));
     await page.screenshot({ path: path.join(__dirname, 'zz_career_map_' + width + '.png'), fullPage: true });
     await page.close();

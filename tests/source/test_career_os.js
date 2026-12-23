@@ -48,8 +48,9 @@ function drive(opts) {
     getFolderById: id => { if (id !== FOLDER) throw new Error('no access'); return folder; },
     getFileById: id => { if (!files[id]) throw new Error('no file'); return files[id]; } };
   const addOutbox = text => { const box = os.folders.find(x => x.name === 'outbox') || os.createFolder('outbox'); return box.createFile('outbox.md', text, 'text/markdown'); };
+  const addMap = text => { const box = os.folders.find(x => x.name === 'outbox') || os.createFolder('outbox'); return box.createFile('map.md', text, 'text/markdown'); };
   const snapshots = () => { const inp = os && os.folders.find(x => x.name === 'inputs'); return inp ? inp.files.filter(f => f.getName() === 'vera-snapshot.md') : []; };
-  return { DriveApp, folder, os, files, addOutbox, snapshots };
+  return { DriveApp, folder, os, files, addOutbox, addMap, snapshots };
 }
 function world(cfg, d) {
   const fmt = (dt, tz, f) => { const p = n => String(n).padStart(2, '0');
@@ -188,6 +189,29 @@ console.log('\njobs by title, for the map');
   check('at most 15 titles a track, and the rest are counted', M.length === 16 && M[15] === 'Program & Project Management: 3 more titles not listed.', J(M.slice(-2)));
   S.D = { tracks: [], ladder: [], jobs90: [], jobsNote: 'TESS isn’t linked.' };
   check('no jobs: the section says why', run(S, 'cosSnapshotSections_(D)').find(x => x.h === 'TESS jobs by title, last 90 days').lines[0] === 'TESS isn’t linked.');
+}
+
+console.log('\nthe Career OS map');
+{
+  const S = world({}, drive());
+  const MAP = (date, stations) => '# Career map\n\nnotes\n\nCAREER-MAP v1 | ' + date + '\n' + J({ stations });
+  S.T = 'CAREER-MAP v1 | 2026-11-01\n' + J({ stations: [{ track: 'fpa', title: 'Old role' }] }) + '\n\n' + MAP('2026-12-23', [
+    { track: 'fpa', title: 'VP, FP&A', move: 'external', payLo: '$260k', payHi: 320000, criteria: ['People leadership', 'core-direction'], why: 'Where the line tops out.' },
+    { track: 'tx', title: 'Transformation Director · fintech', stretch: true, industry: 'Fintech', move: 'sideways' },
+    { track: 'ops', title: 'Head of Ops' }, { title: '' }, { track: 'fpa', title: 'vp, fp&a' }]);
+  const p = run(S, 'cosParseMap_(T)');
+  check('the newest block counts, dated', p.date === '2026-12-23' && !p.stations.some(x => x.title === 'Old role'));
+  check('a station keeps its fields; the level comes from the title; pay parses from text', J(p.stations[0]) === J({ id: 'os-1', track: 'fpa', title: 'VP, FP&A', level: 'VP', move: 'external', stretch: false, industry: '', payLo: 260000, payHi: 320000, criteria: ['People leadership', 'core-direction'], why: 'Where the line tops out.' }), J(p.stations[0]));
+  check('a stretch keeps its industry; an unknown move becomes external', p.stations[1].stretch === true && p.stations[1].industry === 'Fintech' && p.stations[1].move === 'external');
+  check('an unknown track and a missing title are refused by name; the same title twice counts once', p.stations.length === 2 && p.errors.length === 2 && /needs a track/.test(p.errors[0]) && /needs a title/.test(p.errors[1]), J(p.errors));
+  check('v2 and a bad date are refused', /v2 isn’t supported/.test(run(S, 'cosParseMap_("CAREER-MAP v2 | 2027-01-01\\n{}")').errors[0]) && /needs a YYYY-MM-DD date/.test(run(S, 'cosParseMap_("CAREER-MAP v1 | soon\\n{}")').errors[0]));
+  check('no block: no stations, no errors', J(run(S, 'cosParseMap_("# Career map")')) === J({ date: '', stations: [], errors: [] }));
+  const d = drive(), M = world({ career_os_folder: FOLDER }, d);
+  d.addMap(MAP('2026-12-23', [{ track: 'bp', title: 'BU CFO', criteria: ['Commercial insight'], why: 'Where the partner track leads.' }]));
+  check('the nightly run reads career-os/outbox/map.md', /map: 1 station\(s\)/.test(run(M, 'carCareerOs_(new Date(2027, 0, 8, 23))')));
+  const v = run(M, 'webGetCareer_()').careerOs.map;
+  check('…and the career view carries it', v.date === '2026-12-23' && v.stations.length === 1 && v.stations[0].title === 'BU CFO');
+  check('Write snapshot now reads the map too, and says so', /Career map: 1 role read\./.test(run(M, 'webCareerOsSnapshot_()').message));
 }
 
 console.log('\nwiring');

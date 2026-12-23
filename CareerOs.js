@@ -11,7 +11,10 @@
  *        {"items":[{"id":"","kind":"win|ladder|network|intent", ...}]}
  *      VERA reads it nightly and lists each item in Career › Exchange to accept or decline.
  *      VERA never writes the Outbox, and nothing reaches VERA's tabs without a tap.
- *   3. A weekend memo line when a Sunday session is due.
+ *   3. Map: the Career OS keeps career-os/outbox/map.md (one CAREER-MAP v1 block, rewritten monthly):
+ *      roles from my profile, the industry and the market. VERA reads it nightly and draws them on the
+ *      career map as advice (no Accept); "+ Add to ladder" makes one a rung.
+ *   4. A weekend memo line when a Sunday session is due.
  *
  * Decisions are kept in Career State ('os_decisions') and go back out in the next snapshot,
  * so Claude doesn't propose the same item twice.
@@ -21,6 +24,8 @@ var COS_SNAPSHOT_TITLE_ = 'VERA Career snapshot';
 var COS_DIR_            = 'career-os';           // the Career OS folder structure, inside the linked folder
 var COS_SNAPSHOT_PATH_  = ['inputs', 'vera-snapshot.md'];
 var COS_OUTBOX_PATH_    = ['outbox', 'outbox.md'];
+var COS_MAP_PATH_       = ['outbox', 'map.md'];    // CAREER-MAP v1: the Career OS's stations for VERA's career map
+var COS_MAP_MAX_        = 30;
 var COS_KINDS_          = ['win', 'ladder', 'network', 'intent'];
 var COS_DUE_DAYS_       = 12;   // a session is due 12+ days after the last Outbox block
 var COS_TITLES_DAYS_    = 90;    // the snapshot's jobs-by-title section looks back this far
@@ -94,6 +99,53 @@ function cosParseOutbox_(text) {
 }
 
 /** Pure: items not yet decided, oldest first. */
+/** Pure: one map station, checked and trimmed. → {station} | {error} */
+function cosCleanStation_(x, fallbackId) {
+  var s = function(v, n) { return String(v == null ? '' : v).trim().slice(0, n || 120); };
+  if (!x || typeof x !== 'object') return { error: 'not an object' };
+  var st = { id: s(x.id, 60) || fallbackId, track: s(x.track, 10), title: s(x.title, 120) };
+  if (!st.title) return { error: 'a station needs a title' };
+  if (carTrackIds_().indexOf(st.track) === -1) return { error: '"' + st.title + '" needs a track (fpa, pmo, tx or bp)' };
+  st.level = s(x.level, 60) || carLevelOf_({ title: st.title });
+  st.move = ['internal', 'external'].indexOf(s(x.move, 10)) !== -1 ? s(x.move, 10) : 'external';
+  st.stretch = x.stretch === true;
+  st.industry = s(x.industry, 60);
+  var num = function(v) { var n = typeof v === 'number' ? v : (carParseRange_(v) || [null])[0]; return n && n >= 1000 ? Math.round(n) : null; };
+  st.payLo = num(x.payLo); st.payHi = num(x.payHi);
+  if (st.payLo && !st.payHi) st.payHi = st.payLo;
+  if (st.payHi && !st.payLo) st.payLo = st.payHi;
+  st.criteria = (Array.isArray(x.criteria) ? x.criteria : []).map(function(c) { return s(c, 40); }).filter(String).slice(0, 12);
+  st.why = s(x.why, 300);
+  return { station: st };
+}
+
+/** Pure: map.md's text → the newest CAREER-MAP v1 block. → {date, stations, errors} */
+function cosParseMap_(text) {
+  var lines = String(text || '').replace(/\r/g, '').split('\n'), starts = [];
+  lines.forEach(function(l, i) { if (/^\s*CAREER-MAP\s+v\d+\s*\|/.test(l)) starts.push(i); });
+  var out = { date: '', stations: [], errors: [] };
+  if (!starts.length) return out;
+  var st = starts[starts.length - 1];
+  var h = carParseHeader_(lines.slice(st).join('\n'));
+  if (!h || h.name !== 'CAREER-MAP') { out.errors.push('The block’s first line isn’t "CAREER-MAP v1 | YYYY-MM-DD".'); return out; }
+  if (h.version !== 1) { out.errors.push('CAREER-MAP v' + h.version + ' isn’t supported; VERA reads v1.'); return out; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(h.period)) { out.errors.push('The map dated "' + h.period + '" needs a YYYY-MM-DD date.'); return out; }
+  var j = carParseJsonBody_(h);
+  if (j.error) { out.errors.push(j.error); return out; }
+  out.date = h.period;
+  var seen = {};
+  (Array.isArray(j.data.stations) ? j.data.stations : []).forEach(function(x, i) {
+    if (out.stations.length >= COS_MAP_MAX_) return;
+    var c = cosCleanStation_(x, 'os-' + (i + 1));
+    if (c.error) { out.errors.push('station ' + (i + 1) + ': ' + c.error); return; }
+    var key = c.station.track + '|' + c.station.title.toLowerCase();
+    if (seen[key]) return;
+    seen[key] = true;
+    out.stations.push(c.station);
+  });
+  return out;
+}
+
 function cosPending_(blocks, decisions) {
   var done = {};
   (decisions || []).forEach(function(d) { done[d.id] = true; });
@@ -279,6 +331,22 @@ function cosWriteSnapshot_(why, now) {
   return { ok: true, url: file.getUrl(), at: at, message: 'Snapshot written to Drive (' + sections.length + ' sections).' };
 }
 
+/** Read career-os/outbox/map.md into Career State 'os_map'. → {read, stations, errors} */
+function cosReadMap_() {
+  var folderId = cosFolderId_();
+  if (!folderId) return { read: false, why: 'no folder' };
+  var text = '';
+  try {
+    var dir = cosOsDir_(DriveApp.getFolderById(folderId));
+    if (!dir) return { read: false, why: 'no career-os folder' };
+    var box = cosSub_(dir, COS_MAP_PATH_[0], false), f = box ? cosFindDoc_(box, COS_MAP_PATH_[1]) : null;
+    if (f) text = f.getBlob().getDataAsString();
+  } catch (e) { return { read: false, why: e.message }; }
+  var p = cosParseMap_(text);
+  carStateSet_('os_map', { at: new Date().toISOString(), date: p.date, stations: p.stations, errors: p.errors });
+  return { read: true, stations: p.stations.length, errors: p.errors };
+}
+
 /** Read career-os/outbox/outbox.md and keep what's still to decide. → {read, pending, errors} */
 function cosReadOutbox_() {
   var folderId = cosFolderId_();
@@ -307,6 +375,8 @@ function carCareerOs_(now) {
   if (!cosOn_()) return 'off';
   var out = [], r = cosReadOutbox_();
   out.push(r.read ? 'outbox: ' + r.pending + ' to review' + (r.errors && r.errors.length ? ', ' + r.errors.length + ' problem(s)' : '') : 'outbox not read (' + r.why + ')');
+  var mp = cosReadMap_();
+  if (mp.read && (mp.stations || mp.errors.length)) out.push('map: ' + mp.stations + ' station(s)' + (mp.errors.length ? ', ' + mp.errors.length + ' problem(s)' : ''));
   var day = Number(Utilities.formatDate(now, Session.getScriptTimeZone(), 'u'));   // 6 = Saturday
   if (day === 6) {
     var w = cosWriteSnapshot_('saturday', now);
@@ -325,9 +395,10 @@ function cosMemoLineFor_(sundayIso) {
 function cosView_() {
   var on = !!cosFolderId_();
   if (!on) return { configured: false };
-  var box = carStateGet_('os_outbox') || {}, snap = carStateGet_('os_snapshot') || {};
+  var box = carStateGet_('os_outbox') || {}, snap = carStateGet_('os_snapshot') || {}, mp = carStateGet_('os_map') || {};
   var pending = cosPending_([{ items: box.items || [] }], carStateGet_('os_decisions'));
   return { configured: true, snapshot: snap.at ? { at: snap.at, by: snap.by } : null, readAt: box.at || '', lastBlock: box.lastBlock || '',
+           map: { date: mp.date || '', stations: mp.stations || [], errors: mp.errors || [] },
            errors: box.errors || [], pending: pending.map(function(it) {
              var body = Object.assign({}, it); delete body.id; delete body.kind; delete body.date;
              return Object.assign({}, it, { text: cosItemText_(it), marks: carSanitizeHighlights_(carPayloadStrings_(body)) });
@@ -379,6 +450,9 @@ function webCareerOsDecide_(body) {
 /** POST career_os_snapshot → write it now. */
 function webCareerOsSnapshot_() {
   var r = cosWriteSnapshot_('button');
-  if (r.ok) try { cosReadOutbox_(); } catch (e) {}
+  if (r.ok) {
+    try { cosReadOutbox_(); } catch (e) {}
+    try { var m = cosReadMap_(); if (m.read && m.stations) r.message += ' Career map: ' + m.stations + ' role' + (m.stations === 1 ? '' : 's') + ' read.'; } catch (e) {}
+  }
   return r;
 }
