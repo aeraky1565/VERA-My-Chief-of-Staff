@@ -232,7 +232,7 @@ const saveModal = page => page.evaluate(() => Array.from(document.querySelectorA
     check('How it connects: no sideways scroll (wide tables scroll inside their card)', await noScroll(page));
     await clickText(page, 'button', 'Back to Career');
     await wait(60);
-    check('Back returns to the subtab', (await text(page)).includes('Paste in') && !(await text(page)).includes('Every crossing'));
+    check('Back returns to the subtab', (await text(page)).includes('Paste this month’s PIES-BRIEF') && !(await text(page)).includes('Every crossing'));
     await page.close();
   }
   await browser.close();

@@ -20,28 +20,36 @@ const J = JSON.stringify;
 const run = (S, code) => vm.runInContext(code, S);
 const FOLDER = 'F'.repeat(28);
 
-// A fake Drive folder and Docs.
-function drive() {
-  const files = {}, folder = { id: FOLDER, files: [], getFilesByName: n => { const l = folder.files.filter(f => f.getName() === n); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; } };
+// A fake Drive: the linked folder, with career-os/ inside it (unless noOs), holding plain files.
+function drive(opts) {
+  opts = opts || {};
   let seq = 0, clock = 1;
-  const mkDoc = (title, text) => {
-    const id = 'D' + (++seq) + 'x'.repeat(24), paras = text ? [{ t: text }] : [];
-    const doc = { id, title, paras, trashed: false, updated: clock++,
-      getId: () => id, getUrl: () => 'https://docs.example/' + id, saveAndClose() {},
-      getBody: () => ({ clear() { paras.length = 0; }, getText: () => paras.map(p => p.t).join('\n'),
-        appendParagraph: t => { const p = { t, kind: 'p' }; paras.push(p); return { setHeading: h => { p.h = h; return p; } }; },
-        appendListItem: t => { const p = { t, kind: 'li' }; paras.push(p); return { setGlyphType: () => p }; } }) };
-    const file = { getId: () => id, getName: () => title, isTrashed: () => doc.trashed, getLastUpdated: () => new Date(doc.updated), moveTo: f => { f.files.push(file); }, doc };
+  const files = {};
+  const mkFolder = (name, id) => {
+    const f = { id: id || ('P' + (++seq) + 'y'.repeat(24)), name, files: [], folders: [],
+      getName: () => name,
+      getFilesByName: n => { const l = f.files.filter(x => x.getName() === n); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
+      getFoldersByName: n => { const l = f.folders.filter(x => x.name === n); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
+      createFolder: n => { const c = mkFolder(n); f.folders.push(c); return c; },
+      createFile: (n, content, mime) => { const x = mkFile(n, content, mime); f.files.push(x); return x; } };
+    return f;
+  };
+  const mkFile = (name, content, mime) => {
+    const id = 'D' + (++seq) + 'x'.repeat(24), st = { content: content || '', mime, updated: clock++, writes: 0 };
+    const file = { st, getId: () => id, getName: () => name, getUrl: () => 'https://drive.example/' + id, isTrashed: () => false,
+      getLastUpdated: () => new Date(st.updated), setContent: c => { st.content = c; st.updated = clock++; st.writes++; },
+      getBlob: () => ({ getDataAsString: () => st.content }) };
     files[id] = file;
     return file;
   };
+  const folder = mkFolder(opts.rootName || 'Career OS', FOLDER);
+  const os = opts.noOs ? null : (opts.rootName === 'career-os' ? folder : folder.createFolder('career-os'));
   const DriveApp = {
     getFolderById: id => { if (id !== FOLDER) throw new Error('no access'); return folder; },
     getFileById: id => { if (!files[id]) throw new Error('no file'); return files[id]; } };
-  const DocumentApp = { create: t => mkDoc(t).doc, openById: id => files[id].doc,
-    ParagraphHeading: { TITLE: 'TITLE', HEADING2: 'H2' }, GlyphType: { BULLET: 'BULLET' } };
-  const addOutbox = text => { const f = mkDoc('Career OS Outbox', text); folder.files.push(f); return f; };
-  return { DriveApp, DocumentApp, folder, files, addOutbox };
+  const addOutbox = text => { const box = os.folders.find(x => x.name === 'outbox') || os.createFolder('outbox'); return box.createFile('outbox.md', text, 'text/markdown'); };
+  const snapshots = () => { const inp = os && os.folders.find(x => x.name === 'inputs'); return inp ? inp.files.filter(f => f.getName() === 'vera-snapshot.md') : []; };
+  return { DriveApp, folder, os, files, addOutbox, snapshots };
 }
 function world(cfg, d) {
   const fmt = (dt, tz, f) => { const p = n => String(n).padStart(2, '0');
@@ -50,7 +58,7 @@ function world(cfg, d) {
     if (f === 'yyyy-MM-dd HH:mm') return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate()) + ' ' + p(dt.getHours()) + ':' + p(dt.getMinutes());
     if (f === 'u') return String(dt.getDay() === 0 ? 7 : dt.getDay());
     throw new Error('unknown format ' + f); };
-  const S = sandbox({ getConfigValues: () => cfg || {}, Utilities: { formatDate: fmt }, DriveApp: d.DriveApp, DocumentApp: d.DocumentApp,
+  const S = sandbox({ getConfigValues: () => cfg || {}, Utilities: { formatDate: fmt }, DriveApp: d.DriveApp,
     featureOn_: () => true, recordApiHealth_: () => {} });
   vm.runInContext(COS, S);
   run(S, 'carMigrateV1_()');
@@ -100,7 +108,7 @@ console.log('\nthe weekend memo line');
 console.log('\nnightly, the snapshot, and Exchange');
 {
   const d = drive(), off = world({}, d);
-  check('no folder: off, nothing read or written', run(off, 'carCareerOs_(new Date(2027, 0, 9, 23))') === 'off' && d.folder.files.length === 0);
+  check('no folder: off, nothing read or written', run(off, 'carCareerOs_(new Date(2027, 0, 9, 23))') === 'off' && d.snapshots().length === 0 && d.os.folders.length === 0);
   const S = world({ career_os_folder: 'https://drive.google.com/drive/folders/' + FOLDER }, d);
   run(S, 'webCareerSaveContact_({ contact: { name: "Priya Example", role: "peer", tracks: ["bp"], lastTouch: "2026-12-14" } })');
   run(S, 'webCareerSaveEvidence_({ evidence: { statement: "Automated 9 of 14 reports", month: "2026-12" } })');
@@ -111,7 +119,7 @@ console.log('\nnightly, the snapshot, and Exchange');
     { id: 'i1', kind: 'intent', text: 'Publish a 4-quarter automation roadmap', track: 'tx' }, { id: 'w9', kind: 'win', statement: 'Not this one' },
     { id: 'Project Bluefin note', kind: 'intent', text: 'Mentor one analyst' }]));
   let r = run(S, 'carCareerOs_(new Date(2027, 0, 8, 23))');
-  check('a Friday night reads the Outbox and writes no snapshot', r === 'outbox: 7 to review' && !d.folder.files.some(f => f.getName() === 'VERA Career snapshot'), r);
+  check('a Friday night reads the Outbox and writes no snapshot', r === 'outbox: 7 to review' && d.snapshots().length === 0, r);
   let g = run(S, 'webGetCareer_()').careerOs;
   check('Exchange gets the items, each with a line of text', g.configured && g.pending.length === 7 && g.pending[0].text === 'Drafted variance commentary with AI, saving $40k a year | 25 min vs 2 h' && g.lastBlock === '2027-01-03');
   check('…with figures marked for a check before accepting', g.pending[0].marks.some(m => m.kind === 'figure' && /\$40k/.test(m.text)), J(g.pending[0].marks));
@@ -138,10 +146,10 @@ console.log('\nnightly, the snapshot, and Exchange');
   run(S, 'carCareerOs_(new Date(2027, 0, 8, 23))');
   check('the next night’s read doesn’t bring them back', run(S, 'webGetCareer_()').careerOs.pending.length === 0);
   r = run(S, 'carCareerOs_(new Date(2027, 0, 9, 23))');
-  const snaps = () => d.folder.files.filter(f => f.getName() === 'VERA Career snapshot');
-  const heads = () => snaps()[0].doc.paras.filter(p => p.h === 'H2').map(p => p.t);
-  const textOf = () => snaps()[0].doc.paras.map(p => p.t).join('\n');
-  check('Saturday night writes the snapshot into the folder', /snapshot written/.test(r) && snaps().length === 1, r);
+  const snaps = () => d.snapshots();
+  const textOf = () => snaps()[0].st.content;
+  const heads = () => textOf().split('\n').filter(l => /^## /.test(l)).map(l => l.slice(3));
+  check('Saturday night writes career-os/inputs/vera-snapshot.md, as Markdown', /snapshot written/.test(r) && snaps().length === 1 && snaps()[0].st.mime === 'text/markdown' && /^# VERA Career snapshot\n\n## How to read this\n- Written by VERA/.test(textOf()), r);
   check('…with every section', J(heads()) === J(['How to read this', 'North star and ladder', 'Readiness per track', 'Evidence, last 3 months', 'Package', 'Network', 'TESS jobs, last 14 days', 'TESS jobs by title, last 90 days', 'Latest from PIES (sanitized)', 'Outbox decisions']), J(heads()));
   check('…the four tracks, readiness for each, the new rung and the network', /Four equal tracks: FP&A, Program & Project Management, Transformation, Business partner\./.test(textOf()) &&
         /Business partner: .*Commercial insight/.test(textOf()) && /future: Director, Finance Transformation · Transformation · external/.test(textOf()) && /Priya Example .*last touch 2026-12-14 · next: Coffee/.test(textOf()), textOf().slice(0, 900));
@@ -149,10 +157,15 @@ console.log('\nnightly, the snapshot, and Exchange');
   check('…and the decisions, so Claude won’t ask again', /accepted · win · Drafted variance commentary/.test(textOf()) && /declined · win · Not this one \(id w9\)/.test(textOf()));
   run(S, 'webCareerSaveEvidence_({ evidence: { statement: "Ran the January close review", month: "2027-01" } })');
   r = run(S, 'webCareerOsSnapshot_()');
-  check('“Write snapshot now” rewrites the same doc and says so', r.ok && r.message === 'Snapshot written to Drive (10 sections).' && snaps().length === 1 && /Ran the January close review/.test(textOf()), J(r));
+  check('“Write snapshot now” rewrites the same file and says so', r.ok && r.message === 'Snapshot written to Drive (10 sections).' && snaps().length === 1 && snaps()[0].st.writes === 1 && /- 2027-01 · Ran the January close review/.test(textOf()), J(r));
   check('…and Exchange shows when and how it was written', run(S, 'webGetCareer_()').careerOs.snapshot.by === 'button');
   const W = world({ career_os_folder: 'G'.repeat(28) }, drive());
   check('a folder VERA can’t open says so', /can’t open the Career OS folder/.test(run(W, 'webCareerOsSnapshot_()').error));
+  const nd = drive({ noOs: true }), N = world({ career_os_folder: FOLDER }, nd);
+  check('no career-os folder inside: the snapshot says so, and the Outbox isn’t read', /no career-os folder inside the Career OS folder/.test(run(N, 'webCareerOsSnapshot_()').error) && run(N, 'cosReadOutbox_()').read === false);
+  const kd = drive({ rootName: 'career-os' }), K = world({ career_os_folder: FOLDER }, kd);
+  kd.addOutbox(OUTBOX('2027-01-03', [{ id: 'w1', kind: 'win', statement: 'Shipped it' }]));
+  check('linking the career-os folder itself works too', run(K, 'webCareerOsSnapshot_()').ok && kd.snapshots().length === 1 && run(K, 'cosReadOutbox_()').pending === 1);
 }
 
 console.log('\njobs by title, for the map');
@@ -184,7 +197,7 @@ console.log('\nwiring');
   check('CAREER-OS is a payload, and Exchange lists it in How it connects', /careerOs: 'CAREER-OS' \}/.test(CAR) && APP.indexOf("what:'CAREER-OS v1 (wins, ladder steps, network touches, intents)'") !== -1);
   check('the Career OS folder parses as a linked file', /t\.match\(\/\\\/folders\\\/\(\[A-Za-z0-9_-\]\{20,\}\)\/\)/.test(FEAT));
   check('GET career carries the Career OS view', /careerOs: typeof cosView_ === 'function' \? cosView_\(\) : \{ configured: false \}/.test(CAR));
-  check('both built files have the Exchange box', [APP, INDEX].every(s => s.indexOf('function CarOsBox({cos,busy,onDecide,onSnapshot})') !== -1 && s.indexOf('carH(CarOsBox,{cos:cos,busy:b,onDecide:osDecide,onSnapshot:osSnapshot})') !== -1));
+  check('both built files have the Exchange box', [APP, INDEX].every(s => s.indexOf('function CarOsBox({cos,busy,onDecide,onSnapshot})') !== -1 && s.indexOf('carH(CarOsBox,{cos:cos,busy:b,onDecide:osDecide,onSnapshot:osSnapshot})') !== -1 && s.indexOf('function CarPasteFlow(') !== -1));
 }
 
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
@@ -209,6 +222,14 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     });
     await page.waitForTimeout(300);
     const box = await page.$eval('#t .car-os', n => n.innerText);
+    const order = await page.$$eval('#t section', ns => ns.map(n => n.getAttribute('aria-label') || (n.querySelector('h3') || {}).textContent));
+    check('two bridges in order: PIES, then Career OS, then the outside role and the log', J(order) === J(['PIES', 'Career OS', 'A role found outside the job alerts', 'Exchange log']), J(order));
+    const steps = sel => page.$$eval(sel + ' .car-step h4', ns => ns.map(n => n.textContent));
+    check('PIES steps in the order you do them', J(await steps('#t .car-ex-pies')) === J(['Paste this month’s PIES-BRIEF', 'Check and import', 'Copy VERA-INTENTS to PIES']));
+    check('Career OS steps in order, VERA’s own steps marked as automatic', J(await steps('#t .car-os')) === J(['VERA writes the snapshot', 'Run a session', 'VERA reads the Outbox', 'From Career OS: 2 to review']) &&
+          J(await page.$$eval('#t .car-os .car-step-n', ns => ns.map(n => n.classList.contains('auto')))) === J([true, false, true, false]));
+    check('…naming the two files in career-os/', /career-os\/inputs\/vera-snapshot\.md/.test(box) && /career-os\/outbox\/outbox\.md/.test(box));
+    check('each paste box has its own Preview', await page.$$eval('#t textarea#car-paste, #t textarea#car-paste-role', ns => ns.length) === 2);
     check('the box says how many are waiting, when the snapshot was written, and the last session', /From Career OS: 2 to review/.test(box) && /Snapshot: 2027-01-09 23:00 \(Saturday\)/.test(box) && /last Sunday session: 2027-01-03/.test(box), box.slice(0, 200));
     check('each item shows its kind, date and text, and what to check', J(await page.$$eval('#t .car-os-item', ns => ns.map(n => n.dataset.kind))) === J(['win', 'network']) && /Win → Evidence/.test(box) && /Check before accepting: \$40k/.test(box));
     await page.click('#t .car-os-item[data-kind="win"] .car-os-accept'); await page.waitForTimeout(150);

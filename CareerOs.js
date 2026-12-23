@@ -4,9 +4,9 @@
  * The Career OS is a Claude Project on a Drive folder (Settings › Linked files › Career OS
  * folder). VERA stays the source of career facts and links to it in three ways:
  *
- *   1. Career snapshot: a Google Doc "VERA Career snapshot" in that folder, rewritten every
- *      Saturday night (and on "Write snapshot now" in Career › Exchange). Headings, not tabs.
- *   2. Outbox: each "Sunday" session appends a block to the Doc "Career OS Outbox":
+ *   1. Career snapshot: a Markdown file career-os/inputs/vera-snapshot.md in that folder,
+ *      rewritten every Saturday night (and on "Write snapshot now" in Career › Exchange).
+ *   2. Outbox: each session appends a block to career-os/outbox/outbox.md:
  *        CAREER-OS v1 | YYYY-MM-DD
  *        {"items":[{"id":"","kind":"win|ladder|network|intent", ...}]}
  *      VERA reads it nightly and lists each item in Career › Exchange to accept or decline.
@@ -18,7 +18,9 @@
  */
 
 var COS_SNAPSHOT_TITLE_ = 'VERA Career snapshot';
-var COS_OUTBOX_TITLE_   = 'Career OS Outbox';
+var COS_DIR_            = 'career-os';           // the Career OS folder structure, inside the linked folder
+var COS_SNAPSHOT_PATH_  = ['inputs', 'vera-snapshot.md'];
+var COS_OUTBOX_PATH_    = ['outbox', 'outbox.md'];
 var COS_KINDS_          = ['win', 'ladder', 'network', 'intent'];
 var COS_DUE_DAYS_       = 12;   // a session is due 12+ days after the last Outbox block
 var COS_TITLES_DAYS_    = 90;    // the snapshot's jobs-by-title section looks back this far
@@ -165,6 +167,16 @@ function cosJobsByTitle_(rows) {
   return lines;
 }
 
+/** Pure: the snapshot sections as one Markdown file. */
+function cosSnapshotMarkdown_(sections) {
+  var out = ['# ' + COS_SNAPSHOT_TITLE_];
+  (sections || []).forEach(function(s) {
+    out.push('', '## ' + s.h);
+    s.lines.forEach(function(l) { out.push('- ' + String(l).replace(/\r?\n/g, ' ')); });
+  });
+  return out.join('\n') + '\n';
+}
+
 /** Pure: the snapshot as sections [{h, lines}] from what VERA holds. */
 function cosSnapshotSections_(d) {
   var tz = d.tz || 'UTC', fmtMoney = function(n) { return n == null || n === '' ? 'not set' : String(n); };
@@ -218,11 +230,24 @@ function cosSnapshotSections_(d) {
 function cosFolderId_() { try { return cosFolderIdFrom_((getConfigValues() || {}).career_os_folder); } catch (e) { return ''; } }
 function cosOn_() { return !!cosFolderId_() && (typeof featureOn_ !== 'function' || featureOn_('career')); }
 
-/** The newest file with that title in the folder, or null. */
+/** The newest file with that name in the folder, or null. */
 function cosFindDoc_(folder, title) {
   var it = folder.getFilesByName(title), best = null;
   while (it.hasNext()) { var f = it.next(); if (!best || f.getLastUpdated() > best.getLastUpdated()) best = f; }
   return best;
+}
+
+/** A subfolder by name, or null; made when `make` is true. */
+function cosSub_(folder, name, make) {
+  var it = folder.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return make ? folder.createFolder(name) : null;
+}
+
+/** The career-os folder: the linked folder itself when it's named that, else the one inside it. */
+function cosOsDir_(folder) {
+  if (folder.getName() === COS_DIR_) return folder;
+  return cosSub_(folder, COS_DIR_, false);
 }
 
 /** Everything the snapshot shows, read from VERA. */
@@ -247,42 +272,37 @@ function cosSnapshotData_(now) {
            briefLast: carStateGet_('pies_brief_last'), decisions: carStateGet_('os_decisions') || [] };
 }
 
-/** Write (or rewrite) the snapshot doc. why: 'saturday' | 'button'. → {ok, url, message} | {ok:false, error} */
+/** Write (or rewrite) career-os/inputs/vera-snapshot.md. why: 'saturday' | 'button'. → {ok, url, message} | {ok:false, error} */
 function cosWriteSnapshot_(why, now) {
   now = now || new Date();
   var folderId = cosFolderId_();
   if (!folderId) return { ok: false, error: 'Set the Career OS folder in Settings › Linked files first.' };
   var folder;
   try { folder = DriveApp.getFolderById(folderId); } catch (e) { return { ok: false, error: 'VERA can’t open the Career OS folder (check it’s shared with the account VERA runs as).' }; }
+  var dir = cosOsDir_(folder);
+  if (!dir) return { ok: false, error: 'There’s no career-os folder inside the Career OS folder.' };
   var sections = cosSnapshotSections_(cosSnapshotData_(now));
-  var file = null, was = carStateGet_('os_snapshot') || {};
-  if (was.id) { try { file = DriveApp.getFileById(was.id); if (file.isTrashed()) file = null; } catch (e) { file = null; } }
-  if (!file) file = cosFindDoc_(folder, COS_SNAPSHOT_TITLE_);
-  var doc;
-  if (file) doc = DocumentApp.openById(file.getId());
-  else { doc = DocumentApp.create(COS_SNAPSHOT_TITLE_); DriveApp.getFileById(doc.getId()).moveTo(folder); }
-  var body = doc.getBody();
-  body.clear();
-  body.appendParagraph(COS_SNAPSHOT_TITLE_).setHeading(DocumentApp.ParagraphHeading.TITLE);
-  sections.forEach(function(s) {
-    body.appendParagraph(s.h).setHeading(DocumentApp.ParagraphHeading.HEADING2);
-    s.lines.forEach(function(l) { body.appendListItem(l).setGlyphType(DocumentApp.GlyphType.BULLET); });
-  });
-  doc.saveAndClose();
+  var md = cosSnapshotMarkdown_(sections);
+  var inputs = cosSub_(dir, COS_SNAPSHOT_PATH_[0], true);
+  var file = cosFindDoc_(inputs, COS_SNAPSHOT_PATH_[1]);
+  if (file) file.setContent(md);
+  else file = inputs.createFile(COS_SNAPSHOT_PATH_[1], md, 'text/markdown');
   var at = Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
-  carStateSet_('os_snapshot', { id: doc.getId(), at: at, by: why });
-  return { ok: true, url: doc.getUrl(), at: at, message: 'Snapshot written to Drive (' + sections.length + ' sections).' };
+  carStateSet_('os_snapshot', { id: file.getId(), at: at, by: why });
+  return { ok: true, url: file.getUrl(), at: at, message: 'Snapshot written to Drive (' + sections.length + ' sections).' };
 }
 
-/** Read the Outbox doc and keep what's still to decide. → {read, pending, errors} */
+/** Read career-os/outbox/outbox.md and keep what's still to decide. → {read, pending, errors} */
 function cosReadOutbox_() {
   var folderId = cosFolderId_();
   if (!folderId) return { read: false, why: 'no folder' };
   var text = '';
   try {
-    var f = cosFindDoc_(DriveApp.getFolderById(folderId), COS_OUTBOX_TITLE_);
+    var dir = cosOsDir_(DriveApp.getFolderById(folderId));
+    if (!dir) return { read: false, why: 'no career-os folder' };
+    var box = cosSub_(dir, COS_OUTBOX_PATH_[0], false), f = box ? cosFindDoc_(box, COS_OUTBOX_PATH_[1]) : null;
     if (!f) { carStateSet_('os_outbox', { at: new Date().toISOString(), items: [], errors: [], lastBlock: '' }); return { read: true, pending: 0, errors: [] }; }
-    text = DocumentApp.openById(f.getId()).getBody().getText();
+    text = f.getBlob().getDataAsString();
   } catch (e) { return { read: false, why: e.message }; }
   var p = cosParseOutbox_(text);
   var last = p.blocks.length ? p.blocks.map(function(b) { return b.date; }).sort().slice(-1)[0] : '';
