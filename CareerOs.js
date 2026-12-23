@@ -21,6 +21,8 @@ var COS_SNAPSHOT_TITLE_ = 'VERA Career snapshot';
 var COS_OUTBOX_TITLE_   = 'Career OS Outbox';
 var COS_KINDS_          = ['win', 'ladder', 'network', 'intent'];
 var COS_DUE_DAYS_       = 12;   // a session is due 12+ days after the last Outbox block
+var COS_TITLES_DAYS_    = 90;    // the snapshot's jobs-by-title section looks back this far
+var COS_TITLES_MAX_     = 15;    // titles listed per track in that section
 var COS_DECISIONS_MAX_  = 100;   // kept in one Career State cell (50,000 characters)
 
 // ---- pure ----------------------------------------------------------------------------
@@ -123,6 +125,46 @@ function cosMemoLine_(sundayIso, lastBlockIso) {
   return 'Career: Sunday session due (' + adds.join(' + ') + ').';
 }
 
+/** Pure: '$165k' from 165000. */
+function cosK_(n) { return '$' + Math.round(n / 1000) + 'k'; }
+
+/**
+ * Pure: TESS's jobs grouped by track and title, for the Career map's outside stations.
+ * One line per title: how many were found, the pay range seen across them, and how far they got.
+ * Most-found titles first, at most COS_TITLES_MAX_ per track.
+ */
+function cosJobsByTitle_(rows) {
+  var APPLIED = ['Applied', 'Interviewing', 'Offer', 'Hired', 'Declined', 'Not offered'];
+  var groups = {}, order = [];
+  (rows || []).forEach(function(r) {
+    var title = String(r.title || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!title) return;
+    var track = r.track || 'unassigned', key = track + '|' + title.toLowerCase();
+    if (!groups[key]) { groups[key] = { track: track, title: title, n: 0, lo: null, hi: null, saved: 0, applied: 0 }; order.push(key); }
+    var g = groups[key], range = carParseRange_(r.salaryRange);
+    g.n++;
+    if (range) { g.lo = g.lo === null ? range[0] : Math.min(g.lo, range[0]); g.hi = g.hi === null ? range[1] : Math.max(g.hi, range[1]); }
+    if (r.status === 'Saved') g.saved++;
+    if (APPLIED.indexOf(r.status) !== -1) g.applied++;
+  });
+  var byTrack = {};
+  order.forEach(function(k) { var g = groups[k]; (byTrack[g.track] = byTrack[g.track] || []).push(g); });
+  var lines = [];
+  Object.keys(byTrack).sort().forEach(function(t) {
+    var name = carTrackName_(t) || (t === 'both' ? 'FP&A and PMO' : 'Track not set');
+    var gs = byTrack[t].slice().sort(function(a, b) { return b.n - a.n; });
+    gs.slice(0, COS_TITLES_MAX_).forEach(function(g) {
+      var bits = [g.n + ' found'];
+      if (g.lo !== null) bits.push(g.lo === g.hi ? cosK_(g.lo) : cosK_(g.lo) + '–' + cosK_(g.hi));
+      if (g.saved) bits.push(g.saved + ' saved');
+      if (g.applied) bits.push(g.applied + ' applied');
+      lines.push(name + ' · ' + g.title + ': ' + bits.join(', '));
+    });
+    if (gs.length > COS_TITLES_MAX_) lines.push(name + ': ' + (gs.length - COS_TITLES_MAX_) + ' more titles not listed.');
+  });
+  return lines;
+}
+
 /** Pure: the snapshot as sections [{h, lines}] from what VERA holds. */
 function cosSnapshotSections_(d) {
   var tz = d.tz || 'UTC', fmtMoney = function(n) { return n == null || n === '' ? 'not set' : String(n); };
@@ -160,6 +202,7 @@ function cosSnapshotSections_(d) {
     return name + ': ' + rs.length + ' found, ' + rs.filter(function(r) { return r.status === 'Saved' || r.status === 'Applied' || r.status === 'Interviewing'; }).length + ' saved or further, ' +
       rs.filter(function(r) { return r.status === 'Passed'; }).length + ' passed. ' + rs.map(function(r) { return r.title + ' (' + r.company + (r.salaryRange ? ', ' + r.salaryRange : '') + ', ' + r.status + ')'; }).join('; ');
   }) : [d.jobsNote || 'No new jobs.'] });
+  sections.push({ h: 'TESS jobs by title, last 90 days', lines: (d.jobs90 || []).length ? cosJobsByTitle_(d.jobs90) : [d.jobsNote || 'No jobs in the last 90 days.'] });
   var b = d.briefLast;
   sections.push({ h: 'Latest from PIES (sanitized)', lines: b ? ['Period ' + b.period + '.'].concat(
     (b.scopeThemes || []).map(function(x) { return 'Scope: ' + x; }), (b.visibilityChanges || []).map(function(x) { return 'Visibility: ' + x; }),
@@ -187,16 +230,20 @@ function cosSnapshotData_(now) {
   var g = webGetCareer_(), tz = Session.getScriptTimeZone();
   var todayIso = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
   var fromIso = Utilities.formatDate(new Date(now.getTime() - 14 * 86400000), tz, 'yyyy-MM-dd');
-  var jobs = [], jobsNote = '';
+  var from90Iso = Utilities.formatDate(new Date(now.getTime() - COS_TITLES_DAYS_ * 86400000), tz, 'yyyy-MM-dd');
+  var jobs = [], jobs90 = [], jobsNote = '';
   var sheetId = carAgentSheetId_();
   if (sheetId) {
     var res = carReadTracker_(sheetId);
-    if (res.status === 'ok') jobs = res.rows.filter(function(r) { return r.dateFound >= fromIso; });
+    if (res.status === 'ok') {
+      jobs = res.rows.filter(function(r) { return r.dateFound >= fromIso; });
+      jobs90 = res.rows.filter(function(r) { return r.dateFound >= from90Iso; });
+    }
     else jobsNote = 'Couldn’t read TESS’s Tracker: ' + res.reason;
   } else jobsNote = 'TESS isn’t linked.';
   return { todayIso: todayIso, tz: tz, tracks: g.tracks, ladder: g.ladder, constraints: g.constraints, readiness: g.readiness,
            evidence: g.evidence, evidenceSince: carMonthKey_(new Date(now.getFullYear(), now.getMonth() - 2, 1)),
-           pkg: g.package, contacts: g.contacts, jobs: jobs, jobsNote: jobsNote,
+           pkg: g.package, contacts: g.contacts, jobs: jobs, jobs90: jobs90, jobsNote: jobsNote,
            briefLast: carStateGet_('pies_brief_last'), decisions: carStateGet_('os_decisions') || [] };
 }
 

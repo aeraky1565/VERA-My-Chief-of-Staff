@@ -142,17 +142,39 @@ console.log('\nnightly, the snapshot, and Exchange');
   const heads = () => snaps()[0].doc.paras.filter(p => p.h === 'H2').map(p => p.t);
   const textOf = () => snaps()[0].doc.paras.map(p => p.t).join('\n');
   check('Saturday night writes the snapshot into the folder', /snapshot written/.test(r) && snaps().length === 1, r);
-  check('…with every section', J(heads()) === J(['How to read this', 'North star and ladder', 'Readiness per track', 'Evidence, last 3 months', 'Package', 'Network', 'TESS jobs, last 14 days', 'Latest from PIES (sanitized)', 'Outbox decisions']), J(heads()));
+  check('…with every section', J(heads()) === J(['How to read this', 'North star and ladder', 'Readiness per track', 'Evidence, last 3 months', 'Package', 'Network', 'TESS jobs, last 14 days', 'TESS jobs by title, last 90 days', 'Latest from PIES (sanitized)', 'Outbox decisions']), J(heads()));
   check('…the four tracks, readiness for each, the new rung and the network', /Four equal tracks: FP&A, Program & Project Management, Transformation, Business partner\./.test(textOf()) &&
         /Business partner: .*Commercial insight/.test(textOf()) && /future: Director, Finance Transformation · Transformation · external/.test(textOf()) && /Priya Example .*last touch 2026-12-14 · next: Coffee/.test(textOf()), textOf().slice(0, 900));
   check('…TESS not linked is said, not hidden', /TESS isn’t linked\./.test(textOf()));
   check('…and the decisions, so Claude won’t ask again', /accepted · win · Drafted variance commentary/.test(textOf()) && /declined · win · Not this one \(id w9\)/.test(textOf()));
   run(S, 'webCareerSaveEvidence_({ evidence: { statement: "Ran the January close review", month: "2027-01" } })');
   r = run(S, 'webCareerOsSnapshot_()');
-  check('“Write snapshot now” rewrites the same doc and says so', r.ok && r.message === 'Snapshot written to Drive (9 sections).' && snaps().length === 1 && /Ran the January close review/.test(textOf()), J(r));
+  check('“Write snapshot now” rewrites the same doc and says so', r.ok && r.message === 'Snapshot written to Drive (10 sections).' && snaps().length === 1 && /Ran the January close review/.test(textOf()), J(r));
   check('…and Exchange shows when and how it was written', run(S, 'webGetCareer_()').careerOs.snapshot.by === 'button');
   const W = world({ career_os_folder: 'G'.repeat(28) }, drive());
   check('a folder VERA can’t open says so', /can’t open the Career OS folder/.test(run(W, 'webCareerOsSnapshot_()').error));
+}
+
+console.log('\njobs by title, for the map');
+{
+  const S = world({}, drive());
+  S.R = [
+    { title: 'Director, Finance Transformation', track: 'tx', salaryRange: '$165,000 - $180,000', status: 'Saved' },
+    { title: 'Director, Finance Transformation (Remote)', track: 'tx', salaryRange: '$170k–$190k', status: 'Applied' },
+    { title: 'director,  finance transformation', track: 'tx', salaryRange: '', status: 'Passed' },
+    { title: 'Transformation Lead', track: 'tx', salaryRange: '$150k', status: 'New' },
+    { title: 'Associate Director, FP&A', track: 'fpa', salaryRange: 'not stated', status: 'Interviewing' },
+    { title: '', track: 'fpa', status: 'New' }];
+  const L = run(S, 'cosJobsByTitle_(R)');
+  check('the same title is one line, ignoring case, spacing and (notes)', L.filter(l => /Director, Finance Transformation/i.test(l)).length === 1, J(L));
+  check('…with the count, the pay range across them, saved and applied', L.indexOf('Transformation · Director, Finance Transformation: 3 found, $165k–$190k, 1 saved, 1 applied') !== -1, J(L));
+  check('one pay figure shows once; no pay shows no range; Interviewing counts as applied', L.indexOf('Transformation · Transformation Lead: 1 found, $150k') !== -1 && L.indexOf('FP&A · Associate Director, FP&A: 1 found, 1 applied') !== -1, J(L));
+  check('tracks in order, most-found title first, a blank title skipped', J(L) === J(['FP&A · Associate Director, FP&A: 1 found, 1 applied', 'Transformation · Director, Finance Transformation: 3 found, $165k–$190k, 1 saved, 1 applied', 'Transformation · Transformation Lead: 1 found, $150k']), J(L));
+  S.M = Array.from({ length: 18 }, (_, i) => ({ title: 'Role ' + i, track: 'pmo', status: 'New' }));
+  const M = run(S, 'cosJobsByTitle_(M)');
+  check('at most 15 titles a track, and the rest are counted', M.length === 16 && M[15] === 'Program & Project Management: 3 more titles not listed.', J(M.slice(-2)));
+  S.D = { tracks: [], ladder: [], jobs90: [], jobsNote: 'TESS isn’t linked.' };
+  check('no jobs: the section says why', run(S, 'cosSnapshotSections_(D)').find(x => x.h === 'TESS jobs by title, last 90 days').lines[0] === 'TESS isn’t linked.');
 }
 
 console.log('\nwiring');
