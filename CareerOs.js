@@ -26,7 +26,7 @@ var COS_SNAPSHOT_PATH_  = ['inputs', 'vera-snapshot.md'];
 var COS_OUTBOX_PATH_    = ['outbox', 'outbox.md'];
 var COS_MAP_PATH_       = ['outbox', 'map.md'];    // CAREER-MAP v1: the Career OS's stations for VERA's career map
 var COS_MAP_MAX_        = 30;
-var COS_KINDS_          = ['win', 'ladder', 'network', 'intent'];
+var COS_KINDS_          = ['win', 'ladder', 'network', 'intent', 'criterion', 'grade'];
 var COS_DUE_DAYS_       = 12;   // a session is due 12+ days after the last Outbox block
 var COS_TITLES_DAYS_    = 90;    // the snapshot's jobs-by-title section looks back this far
 var COS_TITLES_MAX_     = 15;    // titles listed per track in that section
@@ -60,6 +60,17 @@ function cosCleanItem_(x, fallbackId) {
     it.name = s(x.name, 80); it.nextIntent = s(x.nextIntent, 200); it.track = s(x.track, 10);
     if (!it.name || !it.nextIntent) return { error: 'a network touch needs a name and a next intent' };
     if (it.track && carTrackIds_().indexOf(it.track) === -1) it.track = '';
+  } else if (kind === 'criterion') {
+    it.action = s(x.action, 10).toLowerCase(); it.name = s(x.name, 100); it.group = s(x.group || x.track, 10); it.meaning = s(x.meaning, 200);
+    it.newName = s(x.newName, 100); it.why = s(x.why, 300);
+    if (['add', 'retire', 'reword'].indexOf(it.action) === -1) return { error: 'a criterion change needs an action: add, retire or reword' };
+    if (!it.name) return { error: 'a criterion change needs the criterion’s name' };
+    if (it.action === 'add' && carGroups_().indexOf(it.group) === -1) return { error: 'a new criterion needs a group: core, fpa, pmo, tx or bp' };
+    if (it.action === 'reword' && !it.newName && !it.meaning) return { error: 'a reword needs a new name or meaning' };
+  } else if (kind === 'grade') {
+    it.criterion = s(x.criterion, 100); it.to = s(x.to, 10).toLowerCase(); it.evidence = s(x.evidence, 300); it.why = s(x.why, 300);
+    if (!it.criterion) return { error: 'a grade change needs the criterion' };
+    if (CAR_STATUSES_.indexOf(it.to) === -1) return { error: 'a grade change needs "to": proven, partial or gap' };
   } else {
     it.text = s(x.text, 300); it.track = s(x.track, 10);
     if (!it.text) return { error: 'an intent needs text' };
@@ -115,6 +126,12 @@ function cosCleanStation_(x, fallbackId) {
   if (st.payLo && !st.payHi) st.payHi = st.payLo;
   if (st.payHi && !st.payLo) st.payLo = st.payHi;
   st.criteria = (Array.isArray(x.criteria) ? x.criteria : []).map(function(c) { return s(c, 40); }).filter(String).slice(0, 12);
+  st.payBasis = s(x.payBasis, 80);
+  st.rubric = (Array.isArray(x.rubric) ? x.rubric : []).slice(0, 8).map(function(r) {
+    r = r || {};
+    var g = s(r.grade, 10).toLowerCase();
+    return { name: s(r.name, 100), from: s(r.from, 100), grade: CAR_STATUSES_.indexOf(g) !== -1 ? g : '', note: s(r.note, 160) };
+  }).filter(function(r) { return r.name; });
   st.why = s(x.why, 300);
   return { station: st };
 }
@@ -133,6 +150,13 @@ function cosParseMap_(text) {
   var j = carParseJsonBody_(h);
   if (j.error) { out.errors.push(j.error); return out; }
   out.date = h.period;
+  var f = j.data.focus;
+  if (f && typeof f === 'object') {
+    var t = function(v, n) { return String(v == null ? '' : v).trim().slice(0, n); };
+    out.focus = { month: t(f.month, 7), items: (Array.isArray(f.items) ? f.items : []).slice(0, 5).map(function(x) { x = x || {}; return { trend: t(x.trend, 200), chase: t(x.chase, 200), evidence: t(x.evidence, 160) }; }).filter(function(x) { return x.trend; }),
+                  sources: (Array.isArray(f.sources) ? f.sources : []).slice(0, 10).map(function(x) { x = x || {}; return { name: t(x.name, 100), url: /^https?:\/\//.test(t(x.url, 300)) ? t(x.url, 300) : '' }; }).filter(function(x) { return x.name; }) };
+    if (!out.focus.items.length) delete out.focus;
+  }
   var seen = {};
   (Array.isArray(j.data.stations) ? j.data.stations : []).forEach(function(x, i) {
     if (out.stations.length >= COS_MAP_MAX_) return;
@@ -159,6 +183,10 @@ function cosItemText_(it) {
   if (it.kind === 'win') return it.statement + (it.scale ? ' | ' + it.scale : '');
   if (it.kind === 'ladder') return it.title + (it.track ? ' · ' + carTrackName_(it.track) : '') + (it.moveType ? ' · ' + it.moveType : '');
   if (it.kind === 'network') return it.name + ': ' + it.nextIntent;
+  if (it.kind === 'criterion') return (it.action === 'add' ? 'Add “' + it.name + '”' + (it.group ? ' to ' + (it.group === 'core' ? 'the shared core' : carTrackName_(it.group)) : '') + (it.meaning ? ': ' + it.meaning : '')
+                                    : it.action === 'retire' ? 'Retire “' + it.name + '”'
+                                    : 'Reword “' + it.name + '”' + (it.newName ? ' as “' + it.newName + '”' : '') + (it.meaning ? ': ' + it.meaning : '')) + (it.why ? ' | Why: ' + it.why : '');
+  if (it.kind === 'grade') return it.criterion + ' → ' + it.to + (it.evidence ? ' | Evidence: ' + it.evidence : '') + (it.why ? ' | ' + it.why : '');
   return (it.track ? carTrackName_(it.track) + ': ' : '') + it.text;
 }
 
@@ -269,6 +297,13 @@ function cosSnapshotSections_(d) {
 function cosFolderId_() { try { return cosFolderIdFrom_((getConfigValues() || {}).career_os_folder); } catch (e) { return ''; } }
 function cosOn_() { return !!cosFolderId_() && (typeof featureOn_ !== 'function' || featureOn_('career')); }
 
+/** Files in a folder whose names match re. */
+function cosFilesMatching_(folder, re) {
+  var out = [], it = folder.getFiles();
+  while (it.hasNext()) { var f = it.next(); if (re.test(f.getName()) && !(f.isTrashed && f.isTrashed())) out.push(f); }
+  return out;
+}
+
 /** The newest file with that name in the folder, or null. */
 function cosFindDoc_(folder, title) {
   var it = folder.getFilesByName(title), best = null;
@@ -339,11 +374,13 @@ function cosReadMap_() {
   try {
     var dir = cosOsDir_(DriveApp.getFolderById(folderId));
     if (!dir) return { read: false, why: 'no career-os folder' };
-    var box = cosSub_(dir, COS_MAP_PATH_[0], false), f = box ? cosFindDoc_(box, COS_MAP_PATH_[1]) : null;
+    // map.md, or a newer map-<YYYY-MM>.md from the monthly calibration: the newest one counts.
+    var box = cosSub_(dir, COS_MAP_PATH_[0], false), f = null;
+    if (box) cosFilesMatching_(box, /^map(-[A-Za-z0-9._-]+)?\.md$/).forEach(function(x) { if (!f || x.getLastUpdated() > f.getLastUpdated()) f = x; });
     if (f) text = f.getBlob().getDataAsString();
   } catch (e) { return { read: false, why: e.message }; }
   var p = cosParseMap_(text);
-  carStateSet_('os_map', { at: new Date().toISOString(), date: p.date, stations: p.stations, errors: p.errors });
+  carStateSet_('os_map', { at: new Date().toISOString(), date: p.date, stations: p.stations, focus: p.focus || null, errors: p.errors });
   return { read: true, stations: p.stations.length, errors: p.errors };
 }
 
@@ -351,15 +388,24 @@ function cosReadMap_() {
 function cosReadOutbox_() {
   var folderId = cosFolderId_();
   if (!folderId) return { read: false, why: 'no folder' };
-  var text = '';
+  var texts = [];
   try {
     var dir = cosOsDir_(DriveApp.getFolderById(folderId));
     if (!dir) return { read: false, why: 'no career-os folder' };
-    var box = cosSub_(dir, COS_OUTBOX_PATH_[0], false), f = box ? cosFindDoc_(box, COS_OUTBOX_PATH_[1]) : null;
+    // outbox.md, plus any outbox-<anything>.md a scheduled run created (it can add files, not edit them).
+    var box = cosSub_(dir, COS_OUTBOX_PATH_[0], false);
+    var fs = box ? cosFilesMatching_(box, /^outbox(-[A-Za-z0-9._-]+)?\.md$/).sort(function(a, b) { return a.getName() < b.getName() ? -1 : 1; }) : [];
+    var f = fs.length ? fs[0] : null;
     if (!f) { carStateSet_('os_outbox', { at: new Date().toISOString(), items: [], errors: [], lastBlock: '' }); return { read: true, pending: 0, errors: [] }; }
-    text = f.getBlob().getDataAsString();
+    texts = fs.map(function(x) { return x.getBlob().getDataAsString(); });
   } catch (e) { return { read: false, why: e.message }; }
-  var p = cosParseOutbox_(text);
+  // Each file parses on its own (a heading in one mustn't run into a block in another); an id seen once counts once.
+  var p = { blocks: [], errors: [] }, seenIds = {};
+  texts.forEach(function(t) {
+    var q = cosParseOutbox_(t);
+    p.errors = p.errors.concat(q.errors);
+    q.blocks.forEach(function(b) { b.items = b.items.filter(function(it) { if (seenIds[it.id]) return false; seenIds[it.id] = 1; return true; }); p.blocks.push(b); });
+  });
   var last = p.blocks.length ? p.blocks.map(function(b) { return b.date; }).sort().slice(-1)[0] : '';
   // Only what's still to decide is kept (one Career State cell), newest 50.
   var pending = cosPending_(p.blocks, carStateGet_('os_decisions')).slice(-50);
@@ -398,7 +444,7 @@ function cosView_() {
   var box = carStateGet_('os_outbox') || {}, snap = carStateGet_('os_snapshot') || {}, mp = carStateGet_('os_map') || {};
   var pending = cosPending_([{ items: box.items || [] }], carStateGet_('os_decisions'));
   return { configured: true, snapshot: snap.at ? { at: snap.at, by: snap.by } : null, readAt: box.at || '', lastBlock: box.lastBlock || '',
-           map: { date: mp.date || '', stations: mp.stations || [], errors: mp.errors || [] },
+           map: { date: mp.date || '', stations: mp.stations || [], focus: mp.focus || null, errors: mp.errors || [] },
            errors: box.errors || [], pending: pending.map(function(it) {
              var body = Object.assign({}, it); delete body.id; delete body.kind; delete body.date;
              return Object.assign({}, it, { text: cosItemText_(it), marks: carSanitizeHighlights_(carPayloadStrings_(body)) });
@@ -438,6 +484,28 @@ function webCareerOsDecide_(body) {
                : webCareerSaveContact_({ contact: { name: it.name, nextIntent: it.nextIntent, tracks: it.track ? [it.track] : [], source: 'manual' } });
     if (!nr.ok) return nr;
     msg = c ? 'Next intent saved for ' + c.name + '.' : 'Added ' + it.name + ' to Network.';
+  } else if (it.kind === 'criterion') {
+    var all = carReadCriteria_(), cur = all.filter(function(c) { return carNorm_(c.name) === carNorm_(it.name) || c.id === it.name; })[0];
+    if (it.action === 'add') {
+      if (cur) return { ok: false, error: '“' + it.name + '” is already a criterion. Decline this one.' };
+      var ar = webCareerSaveCriterion_({ criterion: { group: it.group, name: it.name, meaning: it.meaning, source: 'Career OS' } });
+      if (!ar.ok) return ar;
+      msg = 'Added “' + it.name + '” to ' + (it.group === 'core' ? 'the shared core' : carTrackName_(it.group)) + ' in Readiness.';
+    } else {
+      if (!cur) return { ok: false, error: 'There’s no criterion called “' + it.name + '”. Decline this one.' };
+      var upd = { id: cur.id, group: cur.group, name: cur.name, meaning: cur.meaning, active: cur.active !== false };
+      if (it.action === 'retire') upd.active = false;
+      else { if (it.newName) upd.name = it.newName; if (it.meaning) upd.meaning = it.meaning; }
+      var ur = webCareerSaveCriterion_({ criterion: upd });
+      if (!ur.ok) return ur;
+      msg = it.action === 'retire' ? 'Retired “' + cur.name + '” in Readiness.' : 'Reworded “' + cur.name + '” in Readiness.';
+    }
+  } else if (it.kind === 'grade') {
+    var gc = carReadCriteria_().filter(function(c) { return carNorm_(c.name) === carNorm_(it.criterion) || c.id === it.criterion; })[0];
+    if (!gc) return { ok: false, error: 'There’s no criterion called “' + it.criterion + '”. Decline this one.' };
+    var gr = webCareerSetOverride_({ id: gc.id, status: it.to, note: 'Career OS: ' + (it.evidence || it.why || '').slice(0, 200) });
+    if (!gr.ok) return gr;
+    msg = gc.name + ' set to ' + it.to + ' in Readiness (an override you can clear there).';
   } else {
     var ir = webCareerSaveIntent_({ intent: { text: it.text, track: it.track, setQuarter: carQuarterKey_(new Date()) } });
     if (!ir.ok) return ir;

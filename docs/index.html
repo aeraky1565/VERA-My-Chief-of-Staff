@@ -18106,18 +18106,27 @@ function carMapStations(ladder,market,os){
   var rank={next:0,future:1};
   var rungs=(ladder||[]).filter(function(r){return (r.status==='next'||r.status==='future')&&CAR_MAP_COL[r.track];}).slice().sort(function(a,b){return (rank[a.status]-rank[b.status])||String(a.targetDate||'9999').localeCompare(String(b.targetDate||'9999'));});
   var out=rungs.map(function(r){return {id:'r-'+r.id,kind:'rung',track:r.track,title:r.title,level:carLevelOfTitle(r),move:r.moveType||'',status:r.status,payTarget:r.payTarget||'',targetDate:r.targetDate||'',rung:r};});
-  var key=function(t,x){return t+'|'+String(x||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();},taken={};
-  out.forEach(function(x){taken[key(x.track,x.title)]=1;});
-  (os||[]).forEach(function(o,ix){if(!CAR_MAP_COL[o.track]||taken[key(o.track,o.title)])return;taken[key(o.track,o.title)]=1;
-    out.push({id:'o-'+ix,kind:'os',track:o.track,title:o.title,level:o.level||carLevelOfTitle(o),move:o.move||'external',stretch:!!o.stretch,industry:o.industry||'',lo:o.payLo,hi:o.payHi,criteria:o.criteria||[],why:o.why||''});});
-  (market||[]).forEach(function(m,ix){if(!CAR_MAP_COL[m.track]||taken[key(m.track,m.title)])return;out.push({id:'m-'+ix,kind:'market',track:m.track,title:m.title,level:m.level||carLevelOfTitle(m),move:'external',count:m.count,lo:m.lo,hi:m.hi});});
+  var key=function(t,x){return t+'|'+String(x||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();};
+  var rungAt={};out.forEach(function(x,i){rungAt[key(x.track,x.title)]=i;});
+  var mk={};(market||[]).forEach(function(m,ix){if(CAR_MAP_COL[m.track])mk[key(m.track,m.title)]={ix:ix,m:m};});
+  var osSeen={};
+  (os||[]).forEach(function(o,ix){if(!CAR_MAP_COL[o.track])return;var k=key(o.track,o.title);if(osSeen[k])return;osSeen[k]=1;
+    var ctx={kind:'os',title:o.title,level:o.level||carLevelOfTitle(o),move:o.move||'external',stretch:!!o.stretch,industry:o.industry||'',lo:o.payLo,hi:o.payHi,payBasis:o.payBasis||'',criteria:o.criteria||[],rubric:o.rubric||[],why:o.why||''};
+    var t=mk[k]?{lo:mk[k].m.lo,hi:mk[k].m.hi,count:mk[k].m.count}:null;
+    if(rungAt[k]!==undefined){out[rungAt[k]].os=ctx;if(t)out[rungAt[k]].tess=t;}   // your rung stays; the Career OS adds to it
+    else out.push(Object.assign({id:'o-'+ix,track:o.track,tess:t},ctx));
+    if(mk[k])mk[k].used=1;});
+  (market||[]).forEach(function(m,ix){var k=key(m.track,m.title);if(!CAR_MAP_COL[m.track]||rungAt[k]!==undefined||(mk[k]&&mk[k].used))return;out.push({id:'m-'+ix,kind:'market',track:m.track,title:m.title,level:m.level||carLevelOfTitle(m),move:'external',count:m.count,lo:m.lo,hi:m.hi});});
   return out;
 }
+/** Pure: a role's rubric rows (VERA criteria graded by VERA, Career OS criteria graded by the Career OS) and readiness. */
+function carMapRubric(os,readiness){var rows=[];if(!os)return {rows:rows};var by={};Object.keys(readiness||{}).forEach(function(t){((readiness[t]||{}).criteria||[]).forEach(function(c){by[String(c.id).toLowerCase()]=c;by[String(c.name||'').toLowerCase()]=c;});});
+  var seen={};(os.criteria||[]).forEach(function(w){var c=by[String(w).toLowerCase()];if(!c||seen[c.id])return;seen[c.id]=1;rows.push({name:c.name,from:'VERA criterion · graded by VERA',grade:c.status,vera:true});});
+  (os.rubric||[]).forEach(function(r){rows.push({name:r.name,from:'Added by the Career OS'+(r.from?' · '+r.from:'')+(r.grade?' · graded by the Career OS':''),grade:r.grade||'',note:r.note||''});});
+  var graded=rows.filter(function(r){return r.grade;});var pts=0;graded.forEach(function(r){pts+=r.grade==='proven'?2:r.grade==='partial'?1:0;});
+  var pct=graded.length?Math.round(pts/(graded.length*2)*100):0;var verdict=!graded.length?'not-ready':graded.some(function(r){return r.grade==='gap';})?'not-ready':graded.some(function(r){return r.grade==='partial';})?'stretch':'ready';
+  return {rows:rows,pct:pct,verdict:verdict};}
 function carMapShown(s,f){return f==='all'||s.move===f||((s.move==='either'||!s.move)&&s.kind==='rung');}
-/** Pure: readiness against a role's own criteria (ids or names), from the per-track readiness views. → {pct, gaps} | null */
-function carMapRoleReady(want,readiness){if(!want||!want.length)return null;var by={};Object.keys(readiness||{}).forEach(function(t){((readiness[t]||{}).criteria||[]).forEach(function(c){by[String(c.id).toLowerCase()]=c;by[String(c.name||'').toLowerCase()]=c;});});
-  var hit=want.map(function(w){return by[String(w).toLowerCase()];}).filter(Boolean);if(!hit.length)return null;var pts=0;hit.forEach(function(c){pts+=c.status==='proven'?2:c.status==='partial'?1:0;});
-  return {pct:Math.round(pts/(hit.length*2)*100),gaps:hit.filter(function(c){return c.status!=='proven';}).sort(function(a,b){return (a.status==='partial'?0:1)-(b.status==='partial'?0:1);}).slice(0,3),n:hit.length};}
 function CarMap({data,apiUrl,apiToken,onAdd}){
   var[pipe,setPipe]=React.useState(null);
   var[pipeErr,setPipeErr]=React.useState('');
@@ -18171,7 +18180,7 @@ function CarMap({data,apiUrl,apiToken,onAdd}){
       if(!list.length)lines.push(carH("text",{key:'e'+t.id,className:'car-map-empty',x:turn+34,y:y+5,style:{font:'500 14px system-ui',fill:'#8a9abf'}},'No '+(t.name||'')+' rungs yet'));});
   }
   var stations=st.map(function(s){var p=pos[s.id],L=lab[s.id],c=CAR_MAP_COL[s.track],on=sel===s.id,mk=s.kind==='market',ext=s.move==='external',shown=carMapShown(s,flt);
-    return carH("g",{key:s.id,className:'car-map-st'+(mk?' market':'')+(shown?'':' dim'),'data-id':s.id,'data-kind':s.kind,tabIndex:0,role:'button','aria-pressed':on?'true':'false','aria-label':s.title+(mk?', seen in the market':s.kind==='os'?', from the Career OS':', on your ladder'),transform:'translate('+p.x+' '+p.y+')',style:{cursor:'pointer',outline:'none',opacity:shown?(mk?.6:1):.15},
+    return carH("g",{key:s.id,className:'car-map-st'+(mk?' market':'')+(shown?'':' dim'),'data-id':s.id,'data-kind':s.kind,tabIndex:0,role:'button','aria-pressed':on?'true':'false','aria-label':s.title+(mk?', seen in the market':s.kind==='os'?', from the Career OS':', on your ladder'+(s.os?', with Career OS context':'')),transform:'translate('+p.x+' '+p.y+')',style:{cursor:'pointer',outline:'none',opacity:shown?(mk?.6:1):.15},
       onClick:function(){setSel(s.id);},onKeyDown:function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setSel(s.id);}}},
       carH("circle",{r:R+10,fill:'transparent'}),
       s.kind==='os'&&carH("circle",{r:R+4,fill:'none',stroke:c,strokeWidth:1.5,strokeDasharray:s.stretch?'2 3':null}),
@@ -18190,30 +18199,48 @@ function CarMap({data,apiUrl,apiToken,onAdd}){
       carH("div",{style:{display:'flex',gap:10,flexWrap:'wrap',margin:'10px 0'}},payRow('Base now',base?carMapK(base):'—'),payRow('Your floor',floor?carMapK(floor):'—')),
       carH("p",{style:small},"Tap a station to see how ready you are, the pay against your base and floor, and the closest gaps."));
   }else{
-    var v=(data.readiness||{})[s.track]||{pct:0,verdict:'not-ready',criteria:[]};
-    var gaps=(v.criteria||[]).filter(function(c){return c.status!=='proven';}).sort(function(a,b){return (a.status==='partial'?0:1)-(b.status==='partial'?0:1);}).slice(0,3);
-    var rr=s.kind==='os'?carMapRoleReady(s.criteria,data.readiness):null;
-    if(rr){v=Object.assign({},v,{pct:rr.pct,verdict:rr.gaps.length?(rr.gaps.some(function(c){return c.status!=='partial';})?'not-ready':'stretch'):'ready'});gaps=rr.gaps;}
+    // The Career OS context: its own role, or the role it shares with this rung.
+    var os=s.kind==='os'?s:(s.os||null);
+    var trackV=(data.readiness||{})[s.track]||{pct:0,verdict:'not-ready',criteria:[]};
+    var rub=carMapRubric(os,data.readiness);
+    var v=rub.rows.length?{pct:rub.pct,verdict:rub.verdict}:trackV;
+    var gapsFallback=(trackV.criteria||[]).filter(function(c){return c.status!=='proven';}).sort(function(a,b){return (a.status==='partial'?0:1)-(b.status==='partial'?0:1);}).slice(0,3);
+    // Pay: your target, then TESS (this title's postings, else the track-and-level median), then the Career OS estimate.
     var tgt=carMapNums(s.payTarget),b=bench.filter(function(x){return x.track===s.track&&x.level===s.level;})[0];
-    var osPay=s.kind==='os'&&s.lo?Math.round((s.lo+s.hi)/2):null;
-    var pay=tgt?Math.round((tgt[0]+tgt[1])/2):osPay?osPay:(b?b.mid:null),payLabel=tgt?'Pay target':osPay?'Pay range mid':(b?'Market median':'Pay');
+    var tess=s.kind==='market'&&s.lo?{lo:s.lo,hi:s.hi,count:s.count}:(s.tess&&s.tess.lo?s.tess:null);
+    var tessMid=tess?Math.round((tess.lo+tess.hi)/2):(b?b.mid:null);
+    var osR=os&&os.lo?{lo:os.lo,hi:os.hi,basis:os.payBasis||''}:null,osMid=osR?Math.round((osR.lo+osR.hi)/2):null;
+    var pay=tgt?Math.round((tgt[0]+tgt[1])/2):tessMid?tessMid:osMid;
+    var payLabel=tgt?'Pay target (yours)':tessMid?(tess?'TESS range mid':'TESS median'):osMid?'Career OS estimate':'Pay';
+    var rng=function(lo,hi){return lo===hi?carMapK(lo):carMapK(lo)+'–'+carMapK(hi);};
+    var srcLines=[];
+    if(tess)srcLines.push({k:'tess',t:'TESS: '+(tess.count?tess.count+' posting'+(tess.count===1?'':'s')+' for this title, ':'')+rng(tess.lo,tess.hi)+'.'});
+    else if(b)srcLines.push({k:'tess',t:'TESS: median of '+b.count+' posting'+(b.count===1?'':'s')+' for '+trackName(s.track)+', '+s.level+' ('+rng(b.lo,b.hi)+').'});
+    if(osR)srcLines.push({k:'os',t:'Career OS estimate: '+rng(osR.lo,osR.hi)+(osR.basis?' ('+osR.basis+')':'')+'.'+(tessMid&&!tgt?' TESS wins.':'')});
     var ch=pay&&base?Math.round((pay-base)/base*100):null;
     var moveWord=s.kind==='market'?'Outside':s.move==='internal'?'Inside':s.move==='external'?'Outside':s.move==='either'?'Inside or outside':'';
+    var addBtn=function(r){return carH("button",{className:'btn btn-ghost car-map-add',style:{fontSize:12,marginTop:8},onClick:function(){onAdd(r);}},"+ Add to ladder");};
     panel=carH("div",{className:'car-map-panel'},
       carH("h4",{style:{margin:'0 0 6px',fontSize:16}},s.title),
-      carH("div",{style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:8}},carChip(trackName(s.track),{background:CAR_MAP_COL[s.track],color:'#0d1b3e',border:'none'}),moveWord&&carChip(moveWord),carChip(s.kind==='market'?'Seen in the market':s.kind==='os'?'From the Career OS':s.status==='next'?'Next on your ladder':'On your ladder'),s.stretch&&carChip('Stretch'),s.industry&&carChip(s.industry)),
-      carH("div",{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'6px 0 10px'}},carH("div",{role:'progressbar','aria-valuenow':v.pct,'aria-valuemin':0,'aria-valuemax':100,'aria-label':'Readiness for '+trackName(s.track),style:{flex:'1 1 120px',height:8,borderRadius:4,background:'#1e3060',overflow:'hidden'}},carH("div",{style:{width:v.pct+'%',height:'100%',background:CAR_MAP_COL[s.track]}})),carH("strong",{className:'car-map-ready'},v.pct+'% ready'),carChip(CAR_VERDICT_WORD[v.verdict]||v.verdict,CAR_STATUS_STYLE[CAR_VERDICT_STATUS[v.verdict]])),
+      carH("div",{style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:8}},carChip(trackName(s.track),{background:CAR_MAP_COL[s.track],color:'#0d1b3e',border:'none'}),moveWord&&carChip(moveWord),
+        carChip(s.kind==='market'?'Seen in the market':s.kind==='os'?'From the Career OS':s.status==='next'?'Next on your ladder':'On your ladder'),s.kind==='rung'&&os&&carChip('+ Career OS context',{color:'#c58cff',borderColor:'#5b3d80',background:'#1d1433'}),os&&os.stretch&&carChip('Stretch'),os&&os.industry&&carChip(os.industry)),
+      carH("div",{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'6px 0 10px'}},carH("div",{role:'progressbar','aria-valuenow':v.pct,'aria-valuemin':0,'aria-valuemax':100,'aria-label':'Readiness for this role',style:{flex:'1 1 120px',height:8,borderRadius:4,background:'#1e3060',overflow:'hidden'}},carH("div",{style:{width:v.pct+'%',height:'100%',background:CAR_MAP_COL[s.track]}})),carH("strong",{className:'car-map-ready'},v.pct+'% ready'),carChip(CAR_VERDICT_WORD[v.verdict]||v.verdict,CAR_STATUS_STYLE[CAR_VERDICT_STATUS[v.verdict]])),
       carH("div",{className:'car-map-pay',style:{display:'flex',gap:10,flexWrap:'wrap'}},payRow(payLabel,pay?carMapK(pay):'—'),payRow('Base now',base?carMapK(base):'—'),payRow('Change',ch===null?'—':(ch>=0?'+':'')+ch+'%')),
       pay&&floor&&pay<floor&&carH("p",{className:'car-map-floor',style:{color:'#f5c542',fontSize:13,margin:'6px 0 0'}},'Below your floor of '+carMapK(floor)+'.'),
-      !pay&&carH("p",{style:Object.assign({},small,{marginTop:6})},"No pay target on this rung, and no TESS postings with pay for this track and level yet."),
-      osPay&&!tgt&&carH("p",{style:Object.assign({},small,{marginTop:6})},'Career OS range: '+(s.lo===s.hi?carMapK(s.lo):carMapK(s.lo)+'–'+carMapK(s.hi))+'.'),
-      b&&!tgt&&!osPay&&carH("p",{style:Object.assign({},small,{marginTop:6})},'Median of '+b.count+' TESS posting'+(b.count===1?'':'s')+' for '+trackName(s.track)+', '+s.level+'.'),
-      carH("p",{style:Object.assign({},CAR_LABEL,{marginTop:12})},rr?"Closest gaps · the "+rr.n+" criteria this role asks for":"Closest gaps · "+trackName(s.track)),
-      gaps.length?carH("ul",{className:'car-map-gaps',style:{listStyle:'none',margin:0,padding:0,display:'flex',flexDirection:'column',gap:6}},gaps.map(function(c){return carH("li",{key:c.id,style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',fontSize:14}},carStatusChip(c.status),c.name);})):carH("p",{style:small},(rr||(v.criteria||[]).length)?"No gaps: every criterion it asks for is proven.":"No criteria scored for this track yet (Career › Readiness)."),
-      s.kind==='os'&&carH("div",{className:'car-map-os',style:{marginTop:12,borderTop:'1px solid #1e3060',paddingTop:10}},s.why&&carH("p",{style:Object.assign({},small,{color:'#c9cfe3'})},'Why: '+s.why),carH("p",{style:Object.assign({},small,{marginTop:4})},'From the Career OS map'+(osMap.date?' of '+osMap.date:'')+'. Not on your ladder.'),
-        carH("button",{className:'btn btn-ghost car-map-add',style:{fontSize:12,marginTop:8},onClick:function(){onAdd({title:s.title,level:s.level,track:s.track,moveType:s.move,status:'future',payTarget:s.lo?(s.lo===s.hi?carMapK(s.lo):carMapK(s.lo)+'–'+carMapK(s.hi)):'',notes:s.why});}},"+ Add to ladder")),
-      s.kind==='market'&&carH("div",{style:{marginTop:12,borderTop:'1px solid #1e3060',paddingTop:10}},carH("p",{style:small},'TESS found it '+s.count+' times in the last 90 days'+(s.lo?', posted at '+(s.lo===s.hi?carMapK(s.lo):carMapK(s.lo)+'–'+carMapK(s.hi)):'')+'. Not on your ladder.'),
-        carH("button",{className:'btn btn-ghost car-map-add',style:{fontSize:12,marginTop:8},onClick:function(){onAdd({title:s.title,level:s.level,track:s.track,moveType:'external',status:'future'});}},"+ Add to ladder")),
+      !pay&&carH("p",{style:Object.assign({},small,{marginTop:6})},"No pay yet: no target on this rung, no TESS postings with pay, and no Career OS estimate."),
+      srcLines.length>0&&carH("div",{className:'car-map-src',style:{marginTop:6,display:'flex',flexDirection:'column',gap:2}},srcLines.map(function(l){return carH("p",{key:l.k,style:Object.assign({},small,{fontSize:12.5})},l.t);})),
+      rub.rows.length?carH(React.Fragment,null,
+        carH("p",{style:Object.assign({},CAR_LABEL,{marginTop:12})},"Rubric · "+rub.rows.length+" criteria"),
+        carH("table",{className:'car-map-rubric',style:{width:'100%',borderCollapse:'collapse',fontSize:13.5}},carH("tbody",null,rub.rows.map(function(r,ix){return carH("tr",{key:ix},
+          carH("td",{style:{padding:'6px 4px',borderTop:'1px solid #1e3060',verticalAlign:'top'}},r.name,carH("div",{style:{fontSize:11.5,color:'#8a9abf'}},r.from)),
+          carH("td",{style:{padding:'6px 4px',borderTop:'1px solid #1e3060',verticalAlign:'top',textAlign:'right',whiteSpace:'nowrap'}},r.grade?carStatusChip(r.grade):carChip('not graded'),r.note&&carH("div",{style:{fontSize:11.5,color:'#8a9abf',whiteSpace:'normal'}},r.note)));}))))
+      :carH(React.Fragment,null,carH("p",{style:Object.assign({},CAR_LABEL,{marginTop:12})},"Closest gaps · "+trackName(s.track)),
+        gapsFallback.length?carH("ul",{className:'car-map-gaps',style:{listStyle:'none',margin:0,padding:0,display:'flex',flexDirection:'column',gap:6}},gapsFallback.map(function(c){return carH("li",{key:c.id,style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',fontSize:14}},carStatusChip(c.status),c.name);})):carH("p",{style:small},(trackV.criteria||[]).length?"No gaps: every criterion on this track is proven.":"No criteria scored for this track yet (Career › Readiness).")),
+      os&&os.why&&carH(React.Fragment,null,carH("p",{style:Object.assign({},CAR_LABEL,{marginTop:12})},"Why it’s on the map"),carH("p",{className:'car-map-why',style:Object.assign({},small,{color:'#c9cfe3'})},os.why)),
+      s.kind==='os'&&carH("div",{className:'car-map-os',style:{marginTop:10,borderTop:'1px solid #1e3060',paddingTop:10}},carH("p",{style:small},'From the Career OS map'+(osMap.date?' of '+osMap.date:'')+'. Not on your ladder.'),
+        addBtn({title:s.title,level:s.level,track:s.track,moveType:s.move,status:'future',payTarget:osR?rng(osR.lo,osR.hi):'',notes:s.why})),
+      s.kind==='market'&&carH("div",{style:{marginTop:12,borderTop:'1px solid #1e3060',paddingTop:10}},carH("p",{style:small},'TESS found it '+s.count+' times in the last 90 days'+(s.lo?', posted at '+rng(s.lo,s.hi):'')+'. Not on your ladder.'),
+        addBtn({title:s.title,level:s.level,track:s.track,moveType:'external',status:'future'})),
       s.kind==='rung'&&s.targetDate&&carH("p",{style:Object.assign({},small,{marginTop:10})},'Target: '+s.targetDate+'.'));
   }
   var note=!apiUrl?'':pipeErr?'Market stations are off: '+pipeErr:pipe&&pipe.configured===false?'TESS isn’t connected, so only your ladder is on the map.':!pipe?'Loading what TESS has seen…':'';
@@ -18245,6 +18272,11 @@ function CarNorthStar({data,post,busy,apiUrl,apiToken}){
   function rungList(rows){return carH("ol",{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,210px),1fr))',gap:12,margin:0,padding:0,listStyle:'none'}},rows.map(function(r){return carH(CarRungCard,{key:r.id,r:r,busy:busy,verdict:r.status==='next'?(data.readiness||{})[r.track]:null,onEdit:setEditRung,onAdvance:function(x){if(confirm('Mark '+x.title+' reached? It becomes your current role and the ladder moves up.'))post('career_advance',{id:x.id});}});}));}
   return carH("div",null,
     carH("p",{style:Object.assign({},CAR_MUTED,{margin:'0 0 12px'})},"What am I going for, by when?"),
+    (function(){var f=data.careerOs&&data.careerOs.map&&data.careerOs.map.focus;if(!f||!(f.items||[]).length)return null;var mon=f.month&&/^\d{4}-\d{2}$/.test(f.month)?['January','February','March','April','May','June','July','August','September','October','November','December'][+f.month.slice(5)-1]+' '+f.month.slice(0,4):'';
+      return carH("section",{className:'car-focus',style:Object.assign({},CAR_CARD,{borderLeft:'4px solid #c58cff'}),'aria-label':'Focus this month'},
+        carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}},carH("h3",{style:{margin:0,fontSize:16}},"Focus this month"+(mon?' · '+mon:'')),carChip('From the Career OS'+(data.careerOs.map.date?' · '+data.careerOs.map.date:''),{color:'#c58cff',borderColor:'#5b3d80',background:'#1d1433'})),
+        carH("ol",{style:{margin:'8px 0 0',paddingLeft:20,display:'flex',flexDirection:'column',gap:6,fontSize:14,lineHeight:1.5}},f.items.map(function(x,ix){return carH("li",{key:ix},carH("strong",null,x.trend),x.evidence?' '+x.evidence:'',x.chase?carH("div",{style:{color:'#c9cfe3'}},'Chase: '+x.chase):null);})),
+        (f.sources||[]).length>0&&carH("p",{style:Object.assign({},CAR_MUTED,{margin:'8px 0 0',fontSize:12})},'Sources: ',f.sources.map(function(x,ix){return carH(React.Fragment,{key:ix},ix?' · ':'',x.url?carH("a",{href:x.url,target:'_blank',rel:'noopener noreferrer',style:{color:'#9fb8ff'}},x.name):x.name);})));})(),
     carH("section",{style:CAR_CARD,'aria-label':'Career ladder'},
       carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:12}},
         carH("div",{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},carH("h3",{style:{margin:0,fontSize:16}},"Career ladder"),
@@ -18614,7 +18646,7 @@ function CarExchange({data,busy,apiUrl,apiToken,onReload}){
 }
 
 // Exchange › Career OS (#308): the four steps — snapshot out, a session, the Outbox read, one tap each.
-var CAR_OS_KIND={win:'Win → Evidence',ladder:'Ladder step → North Star',network:'Network',intent:'Intent'};
+var CAR_OS_KIND={win:'Win → Evidence',ladder:'Ladder step → North Star',network:'Network',intent:'Intent',criterion:'Criterion → Readiness',grade:'Grade → Readiness'};
 function CarOsBox({cos,busy,onDecide,onSnapshot}){
   var sub=carH(React.Fragment,null,"The ",carH("code",null,"career-os")," folder in your Career OS Drive folder. VERA writes the facts in; you decide what comes back.");
   if(!cos||!cos.configured)return carExSection('car-os',CAR_EX_OS,'Career OS',sub,null,carH("p",{style:Object.assign({},CAR_MUTED,{margin:'12px 0 0'})},"Set the Career OS folder in Settings › Linked files to get the Saturday snapshot and the session Outbox here."));

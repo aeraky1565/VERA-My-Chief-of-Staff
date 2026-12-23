@@ -29,6 +29,7 @@ function drive(opts) {
     const f = { id: id || ('P' + (++seq) + 'y'.repeat(24)), name, files: [], folders: [],
       getName: () => name,
       getFilesByName: n => { const l = f.files.filter(x => x.getName() === n); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
+      getFiles: () => { const l = f.files.slice(); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
       getFoldersByName: n => { const l = f.folders.filter(x => x.name === n); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
       createFolder: n => { const c = mkFolder(n); f.folders.push(c); return c; },
       createFile: (n, content, mime) => { const x = mkFile(n, content, mime); f.files.push(x); return x; } };
@@ -201,7 +202,7 @@ console.log('\nthe Career OS map');
     { track: 'ops', title: 'Head of Ops' }, { title: '' }, { track: 'fpa', title: 'vp, fp&a' }]);
   const p = run(S, 'cosParseMap_(T)');
   check('the newest block counts, dated', p.date === '2026-12-23' && !p.stations.some(x => x.title === 'Old role'));
-  check('a station keeps its fields; the level comes from the title; pay parses from text', J(p.stations[0]) === J({ id: 'os-1', track: 'fpa', title: 'VP, FP&A', level: 'VP', move: 'external', stretch: false, industry: '', payLo: 260000, payHi: 320000, criteria: ['People leadership', 'core-direction'], why: 'Where the line tops out.' }), J(p.stations[0]));
+  check('a station keeps its fields; the level comes from the title; pay parses from text', J(p.stations[0]) === J({ id: 'os-1', track: 'fpa', title: 'VP, FP&A', level: 'VP', move: 'external', stretch: false, industry: '', payLo: 260000, payHi: 320000, criteria: ['People leadership', 'core-direction'], payBasis: '', rubric: [], why: 'Where the line tops out.' }), J(p.stations[0]));
   check('a stretch keeps its industry; an unknown move becomes external', p.stations[1].stretch === true && p.stations[1].industry === 'Fintech' && p.stations[1].move === 'external');
   check('an unknown track and a missing title are refused by name; the same title twice counts once', p.stations.length === 2 && p.errors.length === 2 && /needs a track/.test(p.errors[0]) && /needs a title/.test(p.errors[1]), J(p.errors));
   check('v2 and a bad date are refused', /v2 isn’t supported/.test(run(S, 'cosParseMap_("CAREER-MAP v2 | 2027-01-01\\n{}")').errors[0]) && /needs a YYYY-MM-DD date/.test(run(S, 'cosParseMap_("CAREER-MAP v1 | soon\\n{}")').errors[0]));
@@ -209,9 +210,48 @@ console.log('\nthe Career OS map');
   const d = drive(), M = world({ career_os_folder: FOLDER }, d);
   d.addMap(MAP('2026-12-23', [{ track: 'bp', title: 'BU CFO', criteria: ['Commercial insight'], why: 'Where the partner track leads.' }]));
   check('the nightly run reads career-os/outbox/map.md', /map: 1 station\(s\)/.test(run(M, 'carCareerOs_(new Date(2027, 0, 8, 23))')));
-  const v = run(M, 'webGetCareer_()').careerOs.map;
-  check('…and the career view carries it', v.date === '2026-12-23' && v.stations.length === 1 && v.stations[0].title === 'BU CFO');
+  const v = run(M, 'webGetCareer_()').careerOs.map || { stations: [] };
+  check('…and the career view carries it', v.date === '2026-12-23' && (v.stations || []).length === 1 && (v.stations[0] || {}).title === 'BU CFO');
   check('Write snapshot now reads the map too, and says so', /Career map: 1 role read\./.test(run(M, 'webCareerOsSnapshot_()').message));
+}
+
+console.log('\nrubric, focus and calibration');
+{
+  const S = world({}, drive());
+  S.T = 'CAREER-MAP v1 | 2027-01-01\n' + J({ focus: { month: '2027-01', items: [{ trend: 'AI in the forecast cycle', chase: 'One AI win in planning', evidence: '7 of 18 postings' }, { trend: '' }], sources: [{ name: 'Newsletter A', url: 'https://example.com/a' }, { name: 'Bad link', url: 'javascript:alert(1)' }] },
+    stations: [{ track: 'fpa', title: 'VP, FP&A', payLo: 260000, payHi: 320000, payBasis: 'DC area base, Dec 2026', rubric: [{ name: 'Board-level reporting', from: 'industry standard', grade: 'GAP' }, { name: 'AI-assisted forecasting', grade: 'great' }, { from: 'no name' }] }] });
+  const p = run(S, 'cosParseMap_(T)');
+  check('a station keeps its pay basis and its own rubric; a bad grade is no grade; a nameless row is dropped', p.stations[0].payBasis === 'DC area base, Dec 2026' && J(p.stations[0].rubric) === J([{ name: 'Board-level reporting', from: 'industry standard', grade: 'gap', note: '' }, { name: 'AI-assisted forecasting', from: '', grade: '', note: '' }]), J(p.stations[0].rubric));
+  check('the focus: month, trends with what to chase, sources (only web links kept)', !!p.focus && p.focus.month === '2027-01' && p.focus.items.length === 1 && p.focus.items[0].chase === 'One AI win in planning' && J(p.focus.sources) === J([{ name: 'Newsletter A', url: 'https://example.com/a' }, { name: 'Bad link', url: '' }]), J(p.focus));
+  S.C = [{ kind: 'criterion', action: 'add', name: 'AI-assisted forecasting', group: 'fpa', meaning: 'Uses AI in the plan and forecast', why: '7 of 18 postings' },
+    { kind: 'criterion', action: 'add', name: 'X', group: 'ops' }, { kind: 'criterion', action: 'promote', name: 'X' }, { kind: 'criterion', action: 'reword', name: 'X' },
+    { kind: 'grade', criterion: 'Executive visibility', to: 'proven', evidence: 'Presented at steering' }, { kind: 'grade', criterion: 'X', to: 'great' }];
+  const cl = run(S, 'C.map(function(x, i) { return cosCleanItem_(x, "c" + i); })');
+  check('a criterion change and a grade change come through', cl[0].item && cl[0].item.group === 'fpa' && cl[4].item && cl[4].item.to === 'proven');
+  check('…and bad ones are refused by name', /needs a group/.test(cl[1].error) && /needs an action/.test(cl[2].error) && /needs a new name or meaning/.test(cl[3].error) && /needs "to"/.test(cl[5].error), J(cl.map(c => c.error)));
+  check('each reads as one line in Exchange', run(S, 'cosItemText_(C[0])') === 'Add “AI-assisted forecasting” to FP&A: Uses AI in the plan and forecast | Why: 7 of 18 postings' && run(S, 'cosItemText_(C[4])') === 'Executive visibility → proven | Evidence: Presented at steering');
+
+  // The monthly calibration can only add files: outbox-<anything>.md and map-<YYYY-MM>.md are read too.
+  const d = drive(), M = world({ career_os_folder: FOLDER }, d);
+  d.addOutbox('# Outbox\n\n' + OUTBOX('2027-01-03', [{ id: 'w1', kind: 'win', statement: 'Shipped it' }]));
+  const box = d.os.folders.find(x => x.name === 'outbox');
+  box.createFile('outbox-2027-01-calibration.md', OUTBOX('2027-01-01', [{ id: 'k1', kind: 'criterion', action: 'add', name: 'AI-assisted forecasting', group: 'fpa', meaning: 'Uses AI in the plan and forecast' },
+    { id: 'g1', kind: 'grade', criterion: 'Executive visibility', to: 'proven', evidence: 'Presented at steering' }, { id: 'k2', kind: 'criterion', action: 'retire', name: 'Benefits realisation' }]), 'text/markdown');
+  box.createFile('notes.md', OUTBOX('2027-01-02', [{ id: 'zz', kind: 'win', statement: 'not read' }]), 'text/markdown');
+  d.addMap('CAREER-MAP v1 | 2026-12-23\n' + J({ stations: [{ track: 'fpa', title: 'Old map role' }] }));
+  box.createFile('map-2027-01.md', 'CAREER-MAP v1 | 2027-01-01\n' + J({ stations: [{ track: 'bp', title: 'BU CFO' }], focus: { month: '2027-01', items: [{ trend: 'T' }] } }), 'text/markdown');
+  run(M, 'carCareerOs_(new Date(2027, 0, 8, 23))');
+  const g = run(M, 'webGetCareer_()').careerOs;
+  check('the Outbox reads outbox.md and every outbox-*.md, nothing else', J(g.pending.map(i => i.id).sort()) === J(['g1', 'k1', 'k2', 'w1']), J(g.pending.map(i => i.id)) + ' ' + J(g.errors));
+  check('the newest map file counts, with its focus', !!g.map && g.map.date === '2027-01-01' && (g.map.stations[0] || {}).title === 'BU CFO' && !!g.map.focus && g.map.focus.items[0].trend === 'T');
+  let r = run(M, 'webCareerOsDecide_({ id: "k1", accept: true })');
+  const added = run(M, 'carReadCriteria_()').find(c => c.name === 'AI-assisted forecasting');
+  check('Accept a new criterion: it’s in Readiness, in its group, from the Career OS', r.ok && /Added “AI-assisted forecasting” to FP&A in Readiness\./.test(r.message) && added && added.group === 'fpa' && added.active !== false, J(r));
+  r = run(M, 'webCareerOsDecide_({ id: "g1", accept: true })');
+  const ev = run(M, 'carReadCriteria_()').find(c => c.name === 'Executive visibility');
+  check('Accept a grade: an override with the evidence, which you can clear', r.ok && /Executive visibility set to proven in Readiness/.test(r.message) && ev && ev.statusOverride === 'proven' && /Career OS: Presented at steering/.test(ev.overrideNote || ''), J(ev));
+  r = run(M, 'webCareerOsDecide_({ id: "k2", accept: true })');
+  check('Accept a retirement: the criterion is no longer active', r.ok && run(M, 'carReadCriteria_()').find(c => c.name === 'Benefits realisation').active === false, J(r));
 }
 
 console.log('\nwiring');
