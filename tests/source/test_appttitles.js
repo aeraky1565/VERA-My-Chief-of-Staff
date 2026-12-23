@@ -108,6 +108,33 @@ console.log('\nAppointments counts them');
   check('…marked loose, unless a standard title for the same visit exists', /loose:             !!looseHit,/.test(HT) && /if \(!looseHit\) apptMap\[key\]\.loose = false;/.test(HT) && /loose:          !!a\.loose,/.test(HT));
 }
 
+console.log('\nold events on shared calendars (Dec 23 bug)');
+{
+  // Invented: a shared calendar with year-old bookings that only say "appointment", one real DR: visit, one upcoming loose visit.
+  const shared = fakeCal('Family shared', [fakeEv('S1', 'Tailor fitting appointment', new Date(now - 400 * DAY)), fakeEv('S2', 'Northside motors appointment', new Date(now - 380 * DAY))]);
+  const mine = fakeCal('Ahmed', [fakeEv('D1', 'DR: Ahmed - Dentist', new Date(now - 300 * DAY)), fakeEv('L1', 'Weight Management Appt 11am', new Date(now + 17 * DAY)),
+    fakeEv('L2', 'Ortho appointment', new Date(now + 200 * DAY))]);
+  const c = ctx([shared, mine], '');
+  const written = [];
+  c.writeFlags = rows => rows.forEach(f => { written.push(f); c.__flags.grid.push(['F' + c.__flags.grid.length, '', f.source, f.flag, f.reason, f.urgency, 'No', '', 'No', f.key, '', '']); });
+  vm.runInContext(read('HealthTracker.js'), c);
+  const appts = c.getHealthAppointments_();
+  const names = appts.map(a => a.type).sort();
+  check('past loose titles are never a last visit', !names.some(n => /tailor|motors/i.test(n)), J(names));
+  check('an upcoming loose title (next 90 days) is still counted, as scheduled, no last visit', appts.some(a => a.type === 'Weight management' && a.loose && a.scheduledNext && !a.lastVisit), J(appts));
+  check('…one more than 90 days out is not', !names.some(n => /ortho/i.test(n)), J(names));
+  check('a standard DR: visit still counts', appts.some(a => a.type === 'Dentist' && a.lastVisit), J(appts));
+  // An open flag left from before the fix, plus a snoozed-then-resolved one that must stay untouched.
+  c.__flags.grid.push(['F9', '', 'Health Tracker', 'Tailor fitting (Ahmed) is overdue by 35 days', '', 'High', 'No', '', 'No', 'health_appt_ahmed_tailor_fitting', '', '']);
+  c.__flags.grid.push(['F10', '', 'Appointments', 'Looks like a doctor visit', '', 'Low', 'No', '', 'No', 'APPTNAME|L1', '', '']);
+  c.checkHealthAppointments_();
+  check('only the real overdue visit is flagged', J(written.map(f => f.key)) === '["health_appt_ahmed_dentist"]', J(written.map(f => f.key)));
+  check('an open flag that is no longer due is resolved', c.__flags.grid.find(r => r[9] === 'health_appt_ahmed_tailor_fitting')[8] === 'Yes');
+  check('…the real one stays open, other flags untouched', c.__flags.grid.find(r => r[9] === 'health_appt_ahmed_dentist')[8] === 'No' && c.__flags.grid.find(r => r[9] === 'APPTNAME|L1')[8] === 'No');
+  written.length = 0; c.checkHealthAppointments_();
+  check('the next night raises nothing twice', written.length === 0 && c.__flags.grid.find(r => r[9] === 'health_appt_ahmed_dentist')[8] === 'No');
+}
+
 console.log('\nwiring and the card');
 {
   const WA = read('WebApp.js'), NR = read('NightlyRunner.js'), app = read('docs/app.js');

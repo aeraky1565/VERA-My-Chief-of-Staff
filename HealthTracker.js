@@ -89,6 +89,7 @@ function getHealthAppointments_() {
   // key = "person_lower|type_lower"  →  aggregated appointment data
   var apptMap = {};
   var atSkip = typeof atSkipList_ === 'function' ? atSkipList_() : [];   // ApptTitles.js (#295): 'Not a doctor visit'
+  var looseEnd = new Date(today.getTime() + (typeof AT_AHEAD_DAYS_ === 'number' ? AT_AHEAD_DAYS_ : 90) * 86400000);
 
   CalendarApp.getAllCalendars().forEach(function(calendar) {
     if (skipList.indexOf(calendar.getName().toLowerCase()) !== -1) return;
@@ -109,6 +110,9 @@ function getHealthAppointments_() {
       if (title.substring(0, 3).toUpperCase() !== 'DR:') {
         looseHit = typeof atLoose_ === 'function' ? atLoose_(title) : null;
         if (!looseHit || atSkip.indexOf(event.getId()) !== -1) return;
+        // #295 is upcoming only: a past loose title (often an old event on a shared calendar) is never a last visit.
+        var looseDay = new Date(event.getStartTime()); looseDay.setHours(0, 0, 0, 0);
+        if (looseDay <= today || looseDay > looseEnd) return;
       }
 
       var rest    = title.substring(3).trim();
@@ -213,6 +217,13 @@ function getHealthAppointments_() {
   return results;
 }
 
+/** The Flags key for one appointment (person + type). */
+function healthApptFlagKey_(a) {
+  return 'health_appt_' +
+    a.person.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' +
+    a.type.toLowerCase().replace(/[^a-z0-9]/g, '_');
+}
+
 // ============================================================
 // Nightly flag generator
 // ============================================================
@@ -241,11 +252,13 @@ function checkHealthAppointments_() {
 
   var flagsGenerated = 0;
   var ss             = getSpreadsheet();
+  var stillDue       = {};   // keys that should have a flag tonight
 
   appointments.forEach(function(a) {
     if (!a.lastVisit)           return;  // never visited — can't compute due date
     if (a.daysUntil > leadDays) return;  // outside alerting window
     if (a.intervalMonths === 0) return;  // interval=0 means episodic (never flag)
+    stillDue[healthApptFlagKey_(a)] = true;
 
     var daysUntil = a.daysUntil;
     var lastStr   = a.lastVisit;
@@ -272,9 +285,7 @@ function checkHealthAppointments_() {
       reason   = 'Due date was ' + dueStr + '. Last visit: ' + lastStr + provStr + '.' + clearWindowText;
     }
 
-    var flagKey = 'health_appt_' +
-      a.person.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' +
-      a.type.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    var flagKey = healthApptFlagKey_(a);
 
     // Dedup: skip if an unresolved flag with this key already exists
     var flagSheet = ss.getSheetByName(TABS.FLAGS);
@@ -291,6 +302,16 @@ function checkHealthAppointments_() {
     writeFlags([{ source: 'Health Tracker', flag: flagText, reason: reason, urgency: urgency, key: flagKey }]);
     flagsGenerated++;
   });
+
+  // An open flag whose visit is no longer due or overdue (visited, or never a real visit) is resolved.
+  var cleared = 0, fs = ss.getSheetByName(TABS.FLAGS);
+  if (fs && fs.getLastRow() > 1) {
+    fs.getRange(2, 1, fs.getLastRow() - 1, FLAG_HEADERS.length).getValues().forEach(function(r, i) {
+      var k = String(r[9]).trim();
+      if (k.indexOf('health_appt_') === 0 && !stillDue[k] && String(r[8]).toLowerCase() !== 'yes') { fs.getRange(i + 2, 9).setValue('Yes'); cleared++; }
+    });
+  }
+  if (cleared) Logger.log('checkHealthAppointments_: ' + cleared + ' flag(s) no longer due, resolved.');
 
   Logger.log('checkHealthAppointments_: ' + flagsGenerated + ' flag(s) generated.');
   // Issue #158: Log to #vera-logs when appointments are flagged
