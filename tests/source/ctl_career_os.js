@@ -28,7 +28,7 @@ const CONTROLS = [
   ["the snapshot isn't Markdown", swapIn(CO, "    s.lines.forEach(function(l) { out.push('- ' + String(l)", "    s.lines.forEach(function(l) { out.push(String(l)")],
   ["a linked career-os folder isn't recognised", swapIn(CO, "  if (folder.getName() === COS_DIR_) return folder;\n", "")],
   ["the Outbox is read from the folder top", swapIn(CO, "var box = cosSub_(dir, COS_OUTBOX_PATH_[0], false), f = box ? cosFindDoc_(box, COS_OUTBOX_PATH_[1]) : null;", "var f = cosFindDoc_(dir, COS_OUTBOX_PATH_[1]);")],
-  ["titles aren't grouped", swapIn(CO, "key = track + '|' + title.toLowerCase();", "key = track + '|' + r.title;")],
+  ["titles aren't grouped", swapIn(['Career.js'], "key = track + '|' + title.toLowerCase();", "key = track + '|' + r.title;")],
   ["no pay range per title", swapIn(CO, "      if (g.lo !== null) bits.push(", "      if (false) bits.push(")],
   ["every title listed", swapIn(CO, "    gs.slice(0, COS_TITLES_MAX_).forEach(", "    gs.forEach(")],
   ["no 90-day section", swapIn(CO, "  sections.push({ h: 'TESS jobs by title, last 90 days'", "  if (false) sections.push({ h: 'TESS jobs by title, last 90 days'")],

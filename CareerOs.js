@@ -136,21 +136,8 @@ function cosK_(n) { return '$' + Math.round(n / 1000) + 'k'; }
  * Most-found titles first, at most COS_TITLES_MAX_ per track.
  */
 function cosJobsByTitle_(rows) {
-  var APPLIED = ['Applied', 'Interviewing', 'Offer', 'Hired', 'Declined', 'Not offered'];
-  var groups = {}, order = [];
-  (rows || []).forEach(function(r) {
-    var title = String(r.title || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!title) return;
-    var track = r.track || 'unassigned', key = track + '|' + title.toLowerCase();
-    if (!groups[key]) { groups[key] = { track: track, title: title, n: 0, lo: null, hi: null, saved: 0, applied: 0 }; order.push(key); }
-    var g = groups[key], range = carParseRange_(r.salaryRange);
-    g.n++;
-    if (range) { g.lo = g.lo === null ? range[0] : Math.min(g.lo, range[0]); g.hi = g.hi === null ? range[1] : Math.max(g.hi, range[1]); }
-    if (r.status === 'Saved') g.saved++;
-    if (APPLIED.indexOf(r.status) !== -1) g.applied++;
-  });
   var byTrack = {};
-  order.forEach(function(k) { var g = groups[k]; (byTrack[g.track] = byTrack[g.track] || []).push(g); });
+  carTitleGroups_(rows).forEach(function(g) { (byTrack[g.track] = byTrack[g.track] || []).push(g); });
   var lines = [];
   Object.keys(byTrack).sort().forEach(function(t) {
     var name = carTrackName_(t) || (t === 'both' ? 'FP&A and PMO' : 'Track not set');

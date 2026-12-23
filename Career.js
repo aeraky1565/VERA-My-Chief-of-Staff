@@ -1161,6 +1161,8 @@ function webGetCareerPipeline_() {
   out.rows = rows;
   out.pattern = carPatternRead_(rows);
   out.benchmarks = carBenchmarks_(rows);
+  out.marketStations = carMarketStations_(rows.filter(function(r) { return r.source === 'agent'; }), carReadLadder_(),
+    Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'));
   out.package = pkg;
   out.packageEst = carEstTotal_(pkg);
   out.calibration = calibration;
@@ -1785,6 +1787,60 @@ function carMedian_(xs) {
   if (!s.length) return null;
   var m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+}
+
+/**
+ * Pure: TESS rows grouped by track and title (case, spacing and parenthetical notes ignored).
+ * → [{track, title, n, lo, hi, saved, applied}] in first-seen order. Shared by the Career OS
+ * snapshot's jobs-by-title section and the Career map's market stations.
+ */
+function carTitleGroups_(rows) {
+  var APPLIED = ['Applied', 'Interviewing', 'Offer', 'Hired', 'Declined', 'Not offered'];
+  var groups = {}, order = [];
+  (rows || []).forEach(function(r) {
+    var title = carTitleKey_(r.title);
+    if (!title) return;
+    var track = r.track || 'unassigned', key = track + '|' + title.toLowerCase();
+    if (!groups[key]) { groups[key] = { track: track, title: title, n: 0, lo: null, hi: null, saved: 0, applied: 0 }; order.push(key); }
+    var g = groups[key], range = carParseRange_(r.salaryRange);
+    g.n++;
+    if (range) { g.lo = g.lo === null ? range[0] : Math.min(g.lo, range[0]); g.hi = g.hi === null ? range[1] : Math.max(g.hi, range[1]); }
+    if (r.status === 'Saved') g.saved++;
+    if (APPLIED.indexOf(r.status) !== -1) g.applied++;
+  });
+  return order.map(function(k) { return groups[k]; });
+}
+
+/** Pure: a job title tidied for grouping: parenthetical notes dropped, spacing collapsed. */
+function carTitleKey_(t) { return String(t || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+var CAR_MAP_LEVELS_ = ['Associate Director', 'Director', 'Senior Director', 'VP'];
+var CAR_MAP_DAYS_ = 90, CAR_MAP_MIN_FOUND_ = 2, CAR_MAP_PER_TRACK_ = 3;
+
+/**
+ * Pure: the Career map's faint "seen in the market" stations. TESS titles from the last 90 days,
+ * found at least twice, at Associate Director or above, on one of the four tracks, not already a
+ * ladder rung; the 3 most-found per track. → [{track, title, level, count, lo, hi}]
+ */
+function carMarketStations_(rows, ladder, todayIso) {
+  var from = new Date(new Date(todayIso + 'T12:00:00').getTime() - CAR_MAP_DAYS_ * 86400000);
+  var p = function(n) { return (n < 10 ? '0' : '') + n; };
+  var fromIso = from.getFullYear() + '-' + p(from.getMonth() + 1) + '-' + p(from.getDate());
+  var onLadder = {};
+  (ladder || []).forEach(function(r) { onLadder[carTitleKey_(r.title).toLowerCase()] = true; });
+  var tracks = carTrackIds_();
+  var recent = (rows || []).filter(function(r) { return String(r.dateFound || '') >= fromIso; });
+  var groups = carTitleGroups_(recent).filter(function(g) {
+    return tracks.indexOf(g.track) !== -1 && g.n >= CAR_MAP_MIN_FOUND_ && !onLadder[g.title.toLowerCase()] &&
+           CAR_MAP_LEVELS_.indexOf(carLevelOf_({ title: g.title })) !== -1;
+  });
+  var out = [];
+  tracks.forEach(function(t) {
+    groups.filter(function(g) { return g.track === t; }).sort(function(a, b) { return b.n - a.n; }).slice(0, CAR_MAP_PER_TRACK_).forEach(function(g) {
+      out.push({ track: t, title: g.title, level: carLevelOf_({ title: g.title }), count: g.n, lo: g.lo, hi: g.hi });
+    });
+  });
+  return out;
 }
 
 /** Pure: median posted ranges by track and level, from every match with stated pay. */

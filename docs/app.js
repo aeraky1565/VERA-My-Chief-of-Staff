@@ -15306,7 +15306,102 @@ function CarRungCard({r,verdict,onEdit,onAdvance,busy}){
       isNext&&carH("button",{className:"btn btn-ghost",style:{fontSize:12},disabled:busy,onClick:function(){onAdvance(r);}},"Mark reached")));
 }
 
-function CarNorthStar({data,post,busy}){
+// ---- Career map (North Star › Map): the four tracks as transit lines from your current role.
+// Your rungs are solid stations (filled inside, open outside); faint dashed ones are titles TESS
+// keeps finding (Career.js carMarketStations_), with "+ Add to ladder". Readiness is per track.
+var CAR_MAP_COL={fpa:'#ef6b6b',pmo:'#5b9cf5',tx:'#4cc38a',bp:'#e8b44a'};
+var CAR_MAP_TOP=['Associate Director','Director','Senior Director','VP'];
+function carLevelOfTitle(r){if(!r)return '';if(String(r.level||'').trim())return String(r.level).trim();var t=String(r.title||'').toLowerCase();
+  if(/associate director/.test(t))return 'Associate Director';if(/senior director|sr\.? director/.test(t))return 'Senior Director';if(/director/.test(t))return 'Director';if(/vice president|\bvp\b/.test(t))return 'VP';if(/senior manager|sr\.? manager/.test(t))return 'Senior Manager';if(/manager/.test(t))return 'Manager';return '';}
+function carMapNums(text){var nums=[];String(text||'').replace(/\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*([kKmM])?/g,function(m,n,u){var v=parseFloat(n.replace(/,/g,''));if(u&&/k/i.test(u))v*=1000;if(u&&/m/i.test(u))v*=1000000;if(v>=1000)nums.push(v);return m;});return nums.length?[Math.min.apply(null,nums),Math.max.apply(null,nums)]:null;}
+function carMapK(n){return '$'+Math.round(n/1000)+'k';}
+/** Pure: the map's stations from the ladder and the market list. */
+function carMapStations(ladder,market){
+  var rank={next:0,future:1};
+  var rungs=(ladder||[]).filter(function(r){return (r.status==='next'||r.status==='future')&&CAR_MAP_COL[r.track];}).slice().sort(function(a,b){return (rank[a.status]-rank[b.status])||String(a.targetDate||'9999').localeCompare(String(b.targetDate||'9999'));});
+  var out=rungs.map(function(r){return {id:'r-'+r.id,kind:'rung',track:r.track,title:r.title,level:carLevelOfTitle(r),move:r.moveType||'',status:r.status,payTarget:r.payTarget||'',targetDate:r.targetDate||'',rung:r};});
+  (market||[]).forEach(function(m,ix){if(CAR_MAP_COL[m.track])out.push({id:'m-'+ix,kind:'market',track:m.track,title:m.title,level:m.level||carLevelOfTitle(m),move:'external',count:m.count,lo:m.lo,hi:m.hi});});
+  return out;
+}
+function carMapShown(s,f){return f==='all'||s.move===f||((s.move==='either'||!s.move)&&s.kind==='rung');}
+function CarMap({data,apiUrl,apiToken,onAdd}){
+  var[pipe,setPipe]=React.useState(null);
+  var[pipeErr,setPipeErr]=React.useState('');
+  var[flt,setFlt]=React.useState('all');
+  var[sel,setSel]=React.useState('you');
+  React.useEffect(function(){if(!apiUrl)return;apiGet(apiUrl,apiToken,{action:'career_pipeline'}).then(function(r){setPipe(r);if(r&&r.error)setPipeErr(r.error);}).catch(function(e){setPipeErr(e.message);});},[]);// eslint-disable-line react-hooks/exhaustive-deps
+  var tracks=data.tracks||CAR_TRACK_OPTS.map(function(o){return{id:o[0],name:o[1]};});
+  var ladder=data.ladder||[];
+  var cur=ladder.filter(function(r){return r.status==='current';})[0];
+  var market=(pipe&&pipe.marketStations)||[];
+  var st=carMapStations(ladder,market);
+  var bench=(pipe&&pipe.benchmarks)||[];
+  var base=parseFloat(String((data.package||{}).base||'').replace(/[^0-9.]/g,''))||null;
+  var floor=parseFloat(String(((data.constraints||{}).values||{}).baseFloor||'').replace(/[^0-9.]/g,''))||null;
+  var trackName=function(id){return (tracks.filter(function(t){return t.id===id;})[0]||{}).name||id;};
+  // Layout: the hub on the left, one row per track.
+  var W=760,rowH=88,top=50,hubX=56,hubY=top+rowH*(tracks.length-1)/2,x0=250;
+  var perTrack={};st.forEach(function(s){(perTrack[s.track]=perTrack[s.track]||[]).push(s);});
+  var most=Math.max(1,Math.max.apply(null,tracks.map(function(t){return (perTrack[t.id]||[]).length;})));
+  var gap=most>1?Math.min(170,(W-130-x0)/(most-1)):170;
+  var pos={};tracks.forEach(function(t,i){(perTrack[t.id]||[]).forEach(function(s,k){pos[s.id]={x:x0+k*gap,y:top+i*rowH};});});
+  var H=top+rowH*(tracks.length-1)+56;
+  var short=function(t){t=String(t||'');return t.length>22?t.slice(0,21)+'…':t;};
+  var lines=tracks.map(function(t,i){var y=top+i*rowH,list=perTrack[t.id]||[];var endX=list.length?pos[list[list.length-1].id].x:x0;var dy=Math.abs(y-hubY);
+    var turn=Math.min(hubX+40+dy,x0-40);var d='M'+hubX+' '+hubY+' L'+(turn-dy)+' '+hubY+' L'+turn+' '+y+' L'+(list.length?endX:turn+30)+' '+y;
+    return carH("path",{key:t.id,d:d,fill:'none',stroke:CAR_MAP_COL[t.id],strokeWidth:8,strokeLinecap:'round',strokeLinejoin:'round',opacity:list.length?1:.35});});
+  var stations=st.map(function(s){var p=pos[s.id],k=(perTrack[s.track]||[]).indexOf(s),c=CAR_MAP_COL[s.track],on=sel===s.id,mk=s.kind==='market',ext=s.move==='external',shown=carMapShown(s,flt);
+    return carH("g",{key:s.id,className:'car-map-st'+(mk?' market':'')+(shown?'':' dim'),'data-id':s.id,'data-kind':s.kind,tabIndex:0,role:'button','aria-pressed':on?'true':'false','aria-label':s.title+(mk?', seen in the market':', on your ladder'),transform:'translate('+p.x+' '+p.y+')',style:{cursor:'pointer',outline:'none',opacity:shown?(mk?.6:1):.15},
+      onClick:function(){setSel(s.id);},onKeyDown:function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setSel(s.id);}}},
+      carH("circle",{r:12,fill:ext?'#0d1b3e':c,stroke:c,strokeWidth:5,strokeDasharray:mk?'4 4':null}),
+      on&&carH("circle",{r:19,fill:'none',stroke:'#e8b44a',strokeWidth:2,strokeDasharray:'3 3'}),
+      carH("text",{y:k%2?-22:32,textAnchor:'middle',style:{font:'600 15px system-ui',fill:'#e8ecf6'}},short(s.title)));});
+  var hub=carH("g",{className:'car-map-st you','data-id':'you',tabIndex:0,role:'button','aria-pressed':sel==='you'?'true':'false','aria-label':'You: '+(cur?cur.title:'current role'),transform:'translate('+hubX+' '+hubY+')',style:{cursor:'pointer',outline:'none'},onClick:function(){setSel('you');},onKeyDown:function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setSel('you');}}},
+    carH("circle",{r:20,fill:'#e8ecf6'}),carH("text",{y:5,textAnchor:'middle',style:{font:'800 13px system-ui',fill:'#0d1b3e'}},"You"));
+  var s=st.filter(function(x){return x.id===sel;})[0];
+  var panel;
+  var small=Object.assign({},CAR_MUTED,{margin:0,fontSize:13});
+  var payRow=function(label,v){return carH("div",{style:{flex:'1 1 90px'}},carH("p",{style:CAR_LABEL},label),carH("div",{className:'car-num',style:{fontSize:17}},v));};
+  if(!s){
+    panel=carH("div",{className:'car-map-panel'},carH("h4",{style:{margin:'0 0 4px',fontSize:16}},cur?cur.title:'Your current role'),carH("p",{style:small},cur?(trackName(cur.track)||'')+(cur.start?' · since '+cur.start:''):'Add your current role to the ladder.'),
+      carH("div",{style:{display:'flex',gap:10,flexWrap:'wrap',margin:'10px 0'}},payRow('Base now',base?carMapK(base):'—'),payRow('Your floor',floor?carMapK(floor):'—')),
+      carH("p",{style:small},"Tap a station to see how ready you are, the pay against your base and floor, and the closest gaps."));
+  }else{
+    var v=(data.readiness||{})[s.track]||{pct:0,verdict:'not-ready',criteria:[]};
+    var gaps=(v.criteria||[]).filter(function(c){return c.status!=='proven';}).sort(function(a,b){return (a.status==='partial'?0:1)-(b.status==='partial'?0:1);}).slice(0,3);
+    var tgt=carMapNums(s.payTarget),b=bench.filter(function(x){return x.track===s.track&&x.level===s.level;})[0];
+    var pay=tgt?Math.round((tgt[0]+tgt[1])/2):(b?b.mid:null),payLabel=tgt?'Pay target':(b?'Market median':'Pay');
+    var ch=pay&&base?Math.round((pay-base)/base*100):null;
+    var moveWord=s.kind==='market'?'Outside':s.move==='internal'?'Inside':s.move==='external'?'Outside':s.move==='either'?'Inside or outside':'';
+    panel=carH("div",{className:'car-map-panel'},
+      carH("h4",{style:{margin:'0 0 6px',fontSize:16}},s.title),
+      carH("div",{style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:8}},carChip(trackName(s.track),{background:CAR_MAP_COL[s.track],color:'#0d1b3e',border:'none'}),moveWord&&carChip(moveWord),carChip(s.kind==='market'?'Seen in the market':s.status==='next'?'Next on your ladder':'On your ladder')),
+      carH("div",{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'6px 0 10px'}},carH("div",{role:'progressbar','aria-valuenow':v.pct,'aria-valuemin':0,'aria-valuemax':100,'aria-label':'Readiness for '+trackName(s.track),style:{flex:'1 1 120px',height:8,borderRadius:4,background:'#1e3060',overflow:'hidden'}},carH("div",{style:{width:v.pct+'%',height:'100%',background:CAR_MAP_COL[s.track]}})),carH("strong",{className:'car-map-ready'},v.pct+'% ready'),carChip(CAR_VERDICT_WORD[v.verdict]||v.verdict,CAR_STATUS_STYLE[CAR_VERDICT_STATUS[v.verdict]])),
+      carH("div",{className:'car-map-pay',style:{display:'flex',gap:10,flexWrap:'wrap'}},payRow(payLabel,pay?carMapK(pay):'—'),payRow('Base now',base?carMapK(base):'—'),payRow('Change',ch===null?'—':(ch>=0?'+':'')+ch+'%')),
+      pay&&floor&&pay<floor&&carH("p",{className:'car-map-floor',style:{color:'#f5c542',fontSize:13,margin:'6px 0 0'}},'Below your floor of '+carMapK(floor)+'.'),
+      !pay&&carH("p",{style:Object.assign({},small,{marginTop:6})},"No pay target on this rung, and no TESS postings with pay for this track and level yet."),
+      b&&!tgt&&carH("p",{style:Object.assign({},small,{marginTop:6})},'Median of '+b.count+' TESS posting'+(b.count===1?'':'s')+' for '+trackName(s.track)+', '+s.level+'.'),
+      carH("p",{style:Object.assign({},CAR_LABEL,{marginTop:12})},"Closest gaps · "+trackName(s.track)),
+      gaps.length?carH("ul",{className:'car-map-gaps',style:{listStyle:'none',margin:0,padding:0,display:'flex',flexDirection:'column',gap:6}},gaps.map(function(c){return carH("li",{key:c.id,style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',fontSize:14}},carStatusChip(c.status),c.name);})):carH("p",{style:small},"No gaps: every criterion on this track is proven."),
+      s.kind==='market'&&carH("div",{style:{marginTop:12,borderTop:'1px solid #1e3060',paddingTop:10}},carH("p",{style:small},'TESS found it '+s.count+' times in the last 90 days'+(s.lo?', posted at '+(s.lo===s.hi?carMapK(s.lo):carMapK(s.lo)+'–'+carMapK(s.hi)):'')+'. Not on your ladder.'),
+        carH("button",{className:'btn btn-ghost car-map-add',style:{fontSize:12,marginTop:8},onClick:function(){onAdd({title:s.title,level:s.level,track:s.track,moveType:'external',status:'future'});}},"+ Add to ladder")),
+      s.kind==='rung'&&s.targetDate&&carH("p",{style:Object.assign({},small,{marginTop:10})},'Target: '+s.targetDate+'.'));
+  }
+  var note=!apiUrl?'':pipeErr?'Market stations are off: '+pipeErr:pipe&&pipe.configured===false?'TESS isn’t connected, so only your ladder is on the map.':!pipe?'Loading what TESS has seen…':'';
+  return carH("div",{className:'car-map'},
+    carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:10}},
+      carH("div",{style:{display:'flex',gap:6,flexWrap:'wrap'}},tracks.map(function(t){return carH(React.Fragment,{key:t.id},carChip(t.name,{background:CAR_MAP_COL[t.id],color:'#0d1b3e',border:'none'}));})),
+      carH("div",{role:'group','aria-label':'Show moves',style:{display:'flex',gap:6}},[['all','All'],['internal','Inside'],['external','Outside']].map(function(o){var on=flt===o[0];return carH("button",{key:o[0],className:'btn car-map-f'+(on?' btn-primary':' btn-ghost'),'aria-pressed':on?'true':'false',style:{fontSize:12},onClick:function(){setFlt(o[0]);}},o[1]);}))),
+    carH("div",{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,300px),1fr))',gap:12,alignItems:'start'}},
+      carH("div",{style:{minWidth:0}},carH("div",{style:{overflowX:'auto',border:'1px solid #1e3060',borderRadius:10,background:'#0a1430'}},
+        carH("svg",{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Transit-style map of your four career tracks',style:{display:'block',width:'100%',minWidth:520,height:'auto'}},lines,stations,hub)),
+        carH("p",{style:Object.assign({},small,{marginTop:6,fontSize:12})},"Filled: inside your company · open: outside · faint, dashed: seen in the market, not on your ladder yet."),
+        note&&carH("p",{className:'car-map-note',style:Object.assign({},small,{marginTop:4,fontSize:12})},note)),
+      carH("aside",{className:'car-map-side',style:Object.assign({},CAR_CARD,{background:'#0d1b3e',margin:0}),'aria-live':'polite'},panel)));
+}
+
+function CarNorthStar({data,post,busy,apiUrl,apiToken}){
+  var[view,setView]=React.useState('map');
   var[showEarlier,setShowEarlier]=React.useState(false);
   var[editRung,setEditRung]=React.useState(null);
   var[editNs,setEditNs]=React.useState(false);
@@ -15321,10 +15416,14 @@ function CarNorthStar({data,post,busy}){
   return carH("div",null,
     carH("p",{style:Object.assign({},CAR_MUTED,{margin:'0 0 12px'})},"What am I going for, by when?"),
     carH("section",{style:CAR_CARD,'aria-label':'Career ladder'},
-      carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:12}},carH("h3",{style:{margin:0,fontSize:16}},"Career ladder"),carH("button",{className:"btn btn-ghost",style:{fontSize:12},onClick:function(){setEditRung({});}},"+ Add rung")),
+      carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:12}},
+        carH("div",{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},carH("h3",{style:{margin:0,fontSize:16}},"Career ladder"),
+          carH("div",{role:'group','aria-label':'View',className:'car-ns-view',style:{display:'flex',gap:6}},[['map','Map · every path'],['ladder','Ladder · this company']].map(function(o){var on=view===o[0];return carH("button",{key:o[0],className:'btn car-ns-'+o[0]+(on?' btn-primary':' btn-ghost'),'aria-pressed':on?'true':'false',style:{fontSize:12},onClick:function(){setView(o[0]);}},o[1]);}))),
+        carH("button",{className:"btn btn-ghost",style:{fontSize:12},onClick:function(){setEditRung({});}},"+ Add rung")),
+      view==='map'?carH(CarMap,{data:data,apiUrl:apiUrl,apiToken:apiToken,onAdd:function(r){setEditRung(r);}}):carH(React.Fragment,null,
       reached.length>0&&carH("button",{className:"btn btn-ghost",style:{fontSize:12,marginBottom:12},'aria-expanded':showEarlier?'true':'false',onClick:function(){setShowEarlier(!showEarlier);}},showEarlier?'Hide earlier roles':'Earlier · '+reached.length+' role'+(reached.length===1?'':'s')),
       showEarlier&&carH("div",{style:{marginBottom:12}},rungList(reached)),
-      shown.length?rungList(shown):carH("div",{style:CAR_MUTED},"No rungs yet. Add your current role and your next step.")),
+      shown.length?rungList(shown):carH("div",{style:CAR_MUTED},"No rungs yet. Add your current role and your next step."))),
     carH("section",{className:'car-constraints',style:CAR_CARD},
       carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:6}},carH("h3",{style:{margin:0,fontSize:16}},"Constraints"),con.configured&&carH("button",{className:"btn btn-ghost",style:{fontSize:12},onClick:function(){setEditNs(true);}},"Edit")),
       !con.configured?carH("div",{style:CAR_MUTED},"Connect the job agent (Config: career_alert_sheet_id) to see and edit your constraints. They live in its Settings sheet."):carH(React.Fragment,null,
@@ -15844,7 +15943,7 @@ function CareerTab({career,loading,busy,apiUrl,apiToken,onReload,initialSub}){
     err&&carH("div",{className:"error-banner",role:'alert',style:{marginBottom:12}},err),
     loading&&carH("div",{className:"loading-text"},"Loading career data…"),
     showMap&&carH(CarConnects,{onClose:function(){setShowMap(false);}}),
-    !loading&&!showMap&&sub==='northstar'&&carH(CarNorthStar,{data:data,post:safePost,busy:b}),
+    !loading&&!showMap&&sub==='northstar'&&carH(CarNorthStar,{data:data,post:safePost,busy:b,apiUrl:apiUrl,apiToken:apiToken}),
     !loading&&!showMap&&sub==='readiness'&&carH(CarReadiness,{data:data,post:safePost,busy:b,apiUrl:apiUrl,apiToken:apiToken}),
     !loading&&!showMap&&sub==='evidence'&&carH(CarEvidence,{data:data,post:safePost,busy:b}),
     !showMap&&sub==='credentials'&&carH(CarCredentials,{apiUrl:apiUrl,apiToken:apiToken}),
