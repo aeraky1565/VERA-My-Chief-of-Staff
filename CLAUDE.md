@@ -1,5 +1,14 @@
 # VERA: how we work in this repo
 
+## Rule: understand first, then confirm (every request, before any change)
+
+Ahmed set this rule after changes were rushed on a misunderstanding. Don't start changing anything (code, Drive files, sheets, calendars, docs) until you fully understand what Ahmed means:
+
+1. **Play it back.** In a few plain lines, say what you understood: what changes, what stays, what it looks like when done, and anything you'd leave out. Include the parts you're unsure about as questions.
+2. **Wait for his OK.** Proceed only after Ahmed confirms. If he corrects you, play back the corrected version and confirm again.
+3. **Mid-task corrections reset the clock.** If a new message changes or questions the direction, stop, play back the new understanding, and confirm before continuing. Don't patch ahead on a guess.
+4. **Quick fixes too, when the intent isn't obvious.** A one-line bug fix with a clear cause can go ahead. Anything that could be read two ways gets played back first.
+
 ## Rule: design before building (every new feature or new behavior)
 
 Ahmed set this rule for everything in this workspace. Before writing code for any new feature, new functionality, or a change to how something works:
