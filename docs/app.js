@@ -4996,11 +4996,90 @@ function RbCooking({r,serv,onClose}){var h=React.createElement,C=RBC;var f=rbFac
     steps.length>0&&h('div',{style:{display:'flex',gap:10,marginTop:16}},
       h('button',{type:'button',className:'rb-cook-back',disabled:at<=0,onClick:function(){setAt(Math.max(0,at-1));},style:{flex:1,minHeight:52,borderRadius:12,border:'1px solid '+C.br,background:C.card,color:C.txt,fontSize:17}},'← Back'),
       h('button',{type:'button',className:'rb-cook-next',disabled:at>=steps.length-1,onClick:function(){setAt(Math.min(steps.length-1,at+1));},style:{flex:1,minHeight:52,borderRadius:12,border:0,background:C.acc,color:'#0b1020',fontWeight:700,fontSize:17}},'Next step →')));}
+// Kitchen › Recipes › Rolodex: the recipes as a cookbook card box. Divider tabs by cuisine (All,
+// each cuisine A–Z, Other for none), cards A–Z inside a tab. A cream index card: the front has the
+// photo, name, time, servings and when it was last made; a tap flips it to the ingredients (scaled
+// with − / +) and Add to the list, Cooking mode, Full recipe, Plan it and Edit. Swipe, the arrows or
+// ← → on the card box move between cards. The full dashboard switches Cards | Rolodex; lite is Rolodex only.
+var RB_ROLO_COLS=['#d9a441','#c8553d','#4f9a68','#7b8fd6','#b9739e','#4aa3a3','#c98a4b','#8f8f3a'];
+var RB_ROLO_TINTS=['#efdcb0','#efc9bd','#cfe3d2','#d8ddf1','#ecd3e3','#cde7e6','#f0d9c2','#e3e3c4'];
+var RB_HAND="Kalam,'Segoe Print','Bradley Hand','Comic Sans MS',cursive";
+// Pure: a recipe's tab: its cuisine, else Other.
+function rbRoloCuisine_(r){return String((r&&r.cuisine)||'').trim()||'Other';}
+// Pure: the divider tabs for these recipes: All, then each cuisine A–Z, Other last. → [{name, n}]
+function rbRoloTabs_(list){var n={};(list||[]).forEach(function(r){var c=rbRoloCuisine_(r);n[c]=(n[c]||0)+1;});
+  var names=Object.keys(n).filter(function(c){return c!=='Other';}).sort(function(a,b){return a.localeCompare(b);});if(n.Other)names.push('Other');
+  return [{name:'All',n:(list||[]).length}].concat(names.map(function(c){return {name:c,n:n[c]};}));}
+// Pure: the cards behind a tab, A–Z.
+function rbRoloList_(list,tab){return (list||[]).filter(function(r){return tab==='All'||rbRoloCuisine_(r)===tab;}).slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name));});}
+// Pure: a cuisine's colour slot, the same every time for the same name.
+function rbRoloSlot_(name){var s=String(name||''),h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h%RB_ROLO_COLS.length;}
+function rbRoloFont_(){try{if(document.getElementById('rb-hand-font'))return;var f=document.createElement('link');f.id='rb-hand-font';f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap';document.head.appendChild(f);}catch(e){}}
+function RbRolodex(props){var h=React.createElement,C=RBC,list=props.list||[];
+  var _t=React.useState('All'),tab=_t[0],setTab=_t[1];var _i=React.useState(0),idx=_i[0],setIdx=_i[1];var _f=React.useState(false),flip=_f[0],setFlip=_f[1];
+  var _s=React.useState({}),serv=_s[0],setServ=_s[1];var touch=React.useRef(null);
+  React.useEffect(rbRoloFont_,[]);
+  var tabs=rbRoloTabs_(list);if(!tabs.some(function(t){return t.name===tab;}))tab='All';
+  React.useEffect(function(){setIdx(0);setFlip(false);},[props.q,tab]);
+  var cards=rbRoloList_(list,tab),n=cards.length;
+  if(!n)return h('div',{className:'rbr-none',style:{color:C.mute,fontSize:13,padding:'12px 0'}},list.length?'No recipes in this tab.':'No recipes match.');
+  var i=((idx%n)+n)%n,r=cards[i],cu=rbRoloCuisine_(r),slot=rbRoloSlot_(cu),col=RB_ROLO_COLS[slot],tint=RB_ROLO_TINTS[slot];
+  var s=serv[r.row]||rbBase_(r.servings),f=rbFactor_(r,s),ings=rbIngs_(r),t=rbTotal_(r)||rcMinutes_(r.prepTime);
+  var go=function(d){setIdx(i+d);setFlip(false);};
+  var ink='#2a2620',ink2='#4a4235',ink3='#6b5f48',rule='#cfc3a4';
+  var pill={border:'1px solid '+rule,borderRadius:999,padding:'3px 9px'};
+  var bBtn={minHeight:42,padding:'0 12px',borderRadius:9,border:'1px solid '+rule,background:'#fffdf6',color:ink,fontSize:13,cursor:'pointer',fontFamily:'inherit'};
+  var made=r.nextPlanned?'Planned '+rcShort_(r.nextPlanned):r.lastMade?(function(){var a=rcAgo_(r.lastMade,new Date());return a===0?'Made today':a===1?'Made yesterday':a<14?'Made '+a+' days ago':a<60?'Made '+Math.round(a/7)+' weeks ago':'Made '+Math.round(a/30)+' months ago';})():'Not made yet';
+  var paper={backgroundColor:'#fbf6e8',backgroundImage:'linear-gradient(90deg,transparent 30px,#e9a9a3 30px,#e9a9a3 31px,transparent 31px),repeating-linear-gradient(180deg,transparent 0 27px,#e4dcc4 27px 28px)',backgroundPosition:'0 0,0 46px'};
+  var peek=function(d,side){var o=cards[((i+d)%n+n)%n];return n>1&&h('button',{type:'button',className:'rbr-peek rbr-'+side,onClick:function(){go(d);},'aria-label':(d<0?'Previous: ':'Next: ')+o.name,
+      style:{position:'absolute',top:46,[side]:0,width:'34%',height:300,borderRadius:12,border:0,background:'#e9e1cb',color:ink2,cursor:'pointer',transform:'rotate('+(d<0?-4:4)+'deg)',boxShadow:'0 8px 22px rgba(0,0,0,.4)',opacity:.85,
+        display:'flex',flexDirection:'column',justifyContent:'flex-end',alignItems:d<0?'flex-start':'flex-end',padding:14,boxSizing:'border-box',textAlign:d<0?'left':'right',fontFamily:'inherit'}},
+      h('span',{style:{fontSize:11,fontWeight:700,letterSpacing:'.08em',textTransform:'uppercase'}},d<0?'‹ Previous':'Next ›'),h('span',{style:{fontFamily:RB_HAND,fontSize:20,fontWeight:700,color:ink}},o.name));};
+  return h('div',{className:'rbr'},
+    h('div',{className:'rbr-tabs',role:'tablist','aria-label':'Cuisine',style:{display:'flex',gap:4,overflowX:'auto',paddingTop:4,justifyContent:'flex-start'}},tabs.map(function(x){var on=x.name===tab,c=x.name==='All'?C.acc:RB_ROLO_COLS[rbRoloSlot_(x.name)];
+      return h('button',{key:x.name,type:'button',role:'tab','aria-selected':on,className:'rbr-tab'+(on?' on':''),'data-tab':x.name,onClick:function(){setTab(x.name);},
+        style:{flex:'none',minHeight:40,padding:'0 14px',borderRadius:'10px 10px 0 0',border:0,cursor:'pointer',fontSize:13,fontWeight:600,fontFamily:'inherit',background:on?c:'#15254a',color:on?'#14120d':'#c4cde6',transform:on?'none':'translateY(6px)',boxShadow:on?'none':'inset 0 3px 0 '+c}},x.name+' ',h('span',{style:{opacity:.75,fontWeight:500}},x.n));})),
+    h('div',{className:'rbr-stage',tabIndex:0,'aria-label':'Recipe cards: left and right arrows move, Space flips',
+        onKeyDown:function(e){if(e.target!==e.currentTarget)return;if(e.key==='ArrowLeft'){e.preventDefault();go(-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(1);}else if(e.key===' '||e.key==='Enter'){e.preventDefault();setFlip(!flip);}},
+        onTouchStart:function(e){var p=e.touches&&e.touches[0];touch.current=p?{x:p.clientX,y:p.clientY}:null;},
+        onTouchEnd:function(e){var a=touch.current,p=e.changedTouches&&e.changedTouches[0];touch.current=null;if(!a||!p)return;var dx=p.clientX-a.x,dy=p.clientY-a.y;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5)go(dx<0?1:-1);},
+        style:{position:'relative',maxWidth:760,margin:'0 auto',minHeight:470,outline:'none'}},
+      peek(-1,'left'),peek(1,'right'),
+      h('div',{className:'rbr-card'+(flip?' back':' front'),'data-recipe':r.name,style:Object.assign({position:'relative',zIndex:1,margin:'0 auto',width:'min(100%, 500px)',minHeight:450,borderRadius:14,boxShadow:'0 14px 36px rgba(0,0,0,.55)',borderTop:'10px solid '+col,boxSizing:'border-box',color:ink,overflow:'hidden'},paper)},
+        !flip?h('button',{type:'button',className:'rbr-front',onClick:function(){setFlip(true);},'aria-label':r.name+': flip to the ingredients',style:{all:'unset',cursor:'pointer',display:'flex',flexDirection:'column',gap:10,padding:'14px 16px 14px 42px',boxSizing:'border-box',width:'100%',minHeight:440}},
+            h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:11,fontWeight:700,letterSpacing:'.08em',textTransform:'uppercase',color:ink3}},h('span',{className:'rbr-cuisine'},cu),h('span',{className:'rbr-pos'},(i+1)+' of '+n)),
+            r.photo?h('img',{src:r.photo,alt:'',loading:'lazy',referrerPolicy:'no-referrer',onError:function(e){e.target.style.display='none';},style:{width:'100%',height:190,objectFit:'cover',borderRadius:8}})
+              :h('div',{'aria-hidden':'true',style:{height:170,borderRadius:8,background:tint,display:'grid',placeItems:'center'}},h('svg',{width:74,height:58,viewBox:'0 0 74 58',fill:'none',stroke:ink3,strokeWidth:2,strokeLinecap:'round'},h('path',{d:'M6 30h62a31 22 0 0 1-62 0Z'}),h('path',{d:'M24 22c-3-5 3-7 0-13M37 20c-3-5 3-7 0-13M50 22c-3-5 3-7 0-13'}))),
+            h('div',{className:'rbr-name',style:{fontFamily:RB_HAND,fontSize:30,lineHeight:1.1,fontWeight:700,color:ink}},r.name),
+            h('div',{style:{display:'flex',flexWrap:'wrap',gap:6,fontSize:12,color:ink2}},t?h('span',{style:pill},rbDur_(t)):null,rbBase_(r.servings)?h('span',{style:pill},'Serves '+rbBase_(r.servings)):null,h('span',{className:'rbr-made',style:pill},made)),
+            r.notes?h('div',{style:{fontFamily:RB_HAND,fontSize:17,lineHeight:'28px',color:ink2,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}},r.notes):null,
+            h('div',{style:{marginTop:'auto',fontSize:12,color:ink3,textAlign:'right'}},'Tap to flip for the ingredients'))
+        :h('div',{className:'rbr-back',style:{display:'flex',flexDirection:'column',gap:8,padding:'14px 16px 14px 42px',boxSizing:'border-box',minHeight:440}},
+            h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}},h('span',{style:{fontFamily:RB_HAND,fontSize:22,fontWeight:700}},r.name),
+              h('button',{type:'button',className:'rbr-flipback',onClick:function(){setFlip(false);},style:Object.assign({},bBtn,{minHeight:36,background:'transparent'})},'Flip back')),
+            rbBase_(r.servings)>0&&h('div',{className:'rbr-serv',style:{display:'flex',alignItems:'center',gap:8,fontSize:13,color:ink2}},'Servings',
+              h('button',{type:'button',className:'rbr-less','aria-label':'Fewer servings',disabled:s<=1,onClick:function(){var o=Object.assign({},serv);o[r.row]=Math.max(1,s-1);setServ(o);},style:Object.assign({},bBtn,{minHeight:36,width:36,padding:0})},'−'),
+              h('b',{className:'rbr-count'},s),
+              h('button',{type:'button',className:'rbr-more','aria-label':'More servings',onClick:function(){var o=Object.assign({},serv);o[r.row]=s+1;setServ(o);},style:Object.assign({},bBtn,{minHeight:36,width:36,padding:0})},'+')),
+            ings.length?h('ul',{className:'rbr-ings',style:{margin:0,paddingLeft:18,fontFamily:RB_HAND,fontSize:17,lineHeight:'28px',color:ink}},ings.map(function(l,k){return h('li',{key:k},rbScaleLine_(l,f));}))
+              :h('div',{style:{fontSize:13,color:ink3}},'No ingredients saved yet. Edit adds them.'),
+            h('div',{className:'rbr-acts',style:{marginTop:'auto',display:'flex',flexWrap:'wrap',gap:6,paddingTop:6}},
+              ings.length>0&&h('button',{type:'button',className:'rbr-shop',disabled:props.busy,onClick:function(){props.onShop(r,s);},style:Object.assign({},bBtn,{border:0,background:'#2f5aa8',color:'#fff',fontWeight:600})},'Add '+ings.length+' to the list'),
+              h('button',{type:'button',className:'rbr-cook',onClick:function(){props.onCook(r,s);},style:bBtn},'Cooking mode'),
+              h('button',{type:'button',className:'rbr-full',onClick:function(){props.onFull(r);},style:bBtn},'Full recipe'),
+              props.onPlan&&h('button',{type:'button',className:'rbr-plan',onClick:function(){props.onPlan(r);},style:bBtn},'Plan it'),
+              h('button',{type:'button',className:'rbr-edit',onClick:function(){props.onEdit(r);},style:bBtn},'Edit'))))),
+    n>1&&h('div',{className:'rbr-nav',style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,maxWidth:500,margin:'10px auto 0'}},
+      h('button',{type:'button',className:'rbr-prev',onClick:function(){go(-1);},style:{minHeight:44,maxWidth:'42%',padding:'0 12px',borderRadius:10,border:'1px solid '+C.br,background:C.card,color:C.txt,fontSize:14,cursor:'pointer',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},'‹ '+cards[(i-1+n)%n].name),
+      h('span',{style:{fontSize:12,color:C.mute,textAlign:'center'}},(i+1)+' of '+n),
+      h('button',{type:'button',className:'rbr-next',onClick:function(){go(1);},style:{minHeight:44,maxWidth:'42%',padding:'0 12px',borderRadius:10,border:'1px solid '+C.br,background:C.card,color:C.txt,fontSize:14,cursor:'pointer',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},cards[(i+1)%n].name+' ›')));}
 function RecipeBook(props){var h=React.createElement,C=RBC;
   var _l=React.useState(null),list=_l[0],setList=_l[1];var _q=React.useState(''),q=_q[0],setQ=_q[1];var _o=React.useState(null),open=_o[0],setOpen=_o[1];
   var _sv=React.useState({}),serv=_sv[0],setServ=_sv[1];var _f=React.useState(null),form=_f[0],setForm=_f[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];
   var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _ck=React.useState(null),cook=_ck[0],setCook=_ck[1];var _pl=React.useState(null),plan=_pl[0],setPlan=_pl[1];
   var _u=React.useState(''),url=_u[0],setUrl=_u[1];var _c=React.useState('all'),chip=_c[0],setChip=_c[1];
+  // Rolodex first (lite: Rolodex only); Full recipe opens that one card's detail, with a way back.
+  var _v=React.useState('rolo'),view=_v[0],setView=_v[1];var _fu=React.useState(null),full=_fu[0],setFull=_fu[1];
   var asked=React.useRef(false);
   // A linked recipe with no photo yet: fetch the photos once, then show them.
   function load(){apiGet(props.apiUrl,props.apiToken,{action:'recipes'}).then(function(d){var l=(d&&d.recipes)||[];setList(l);
@@ -5028,6 +5107,7 @@ function RecipeBook(props){var h=React.createElement,C=RBC;
   if(!list)return h('div',{className:'rb-loading',style:{color:C.mute,fontSize:13,padding:12}},'Loading recipes…');
   var now=new Date(),shown=rcFilter_(list,q,chip,now).slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name));});
   var count=function(c){return rcFilter_(list,'',c,now).length;};
+  var rolo=(props.rolodexOnly||view==='rolo')&&!full;
   var chips=[['all','All · '+list.length],['quick','Quick ≤ '+RC_QUICK_MIN_+' min']].concat(rcCuisines_(list).map(function(c){return ['c:'+c,c];})).concat([['lately','Not made lately']]);
   var field=function(k,label,multi){var un=form.unsure.indexOf(k)!==-1;var v=form.f[k]||'';var set=function(e){var n=Object.assign({},form.f);n[k]=e.target.value;var u=form.unsure.filter(function(x){return x!==k;});setForm(Object.assign({},form,{f:n,unsure:u}));};
     return h('label',{key:k,className:'rb-field'+(un?' unsure':''),'data-field':k,style:{display:'grid',gap:4,fontSize:12,color:un?C.warn:C.mute,gridColumn:multi?'1 / -1':'auto',minWidth:0}},label+(un?' · check this':''),
@@ -5051,13 +5131,18 @@ function RecipeBook(props){var h=React.createElement,C=RBC;
         h('button',{type:'button',className:'rb-save',disabled:busy,onClick:save,style:pri},'Save'),
         form.row&&/^https?:\/\//i.test(form.f.link||'')?h('button',{type:'button',className:'rb-reread',disabled:busy,onClick:function(){var row=form.row;setBusy(true);apiPost(props.apiUrl,props.apiToken,{action:'recipe_read',url:form.f.link}).then(function(d){setForm({row:row,from:d.from,unsure:d.unsure||[],f:rbFromRead_(d.recipe||{})});setMsg('Read again from the link. Check it, then Save.');}).catch(function(e){setMsg(e.message);}).then(function(){setBusy(false);});},style:btn},'↻ Read the link again'):null,
         h('button',{type:'button',className:'rb-cancel',onClick:function(){setForm(null);},style:btn},'Cancel'))),
-    list.length>0&&h('input',{className:'rb-search',type:'search',value:q,placeholder:'🔎 Search recipes or ingredients','aria-label':'Search recipes or ingredients',onChange:function(e){setQ(e.target.value);},style:Object.assign({},inp,{marginBottom:10})}),
-    list.length>0&&h('div',{className:'rb-chips',role:'group','aria-label':'Filter',style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}},chips.map(function(c){var on=chip===c[0];
+    list.length>0&&!props.rolodexOnly&&h('div',{className:'rb-views',role:'tablist','aria-label':'View',style:{display:'flex',justifyContent:'flex-end',marginBottom:10}},h('div',{style:{display:'flex',border:'1px solid '+C.br,borderRadius:10,overflow:'hidden'}},[['cards','Cards'],['rolo','Rolodex']].map(function(v){var on=view===v[0]&&!full;
+      return h('button',{key:v[0],type:'button',role:'tab','aria-selected':on,className:'rb-view-'+v[0]+(on?' on':''),onClick:function(){setView(v[0]);setFull(null);},style:{minHeight:40,padding:'0 16px',border:0,background:on?C.acc:C.card,color:on?'#0b1020':C.soft,fontSize:14,fontWeight:on?700:400,cursor:'pointer',fontFamily:'inherit'}},v[1]);}))),
+    full&&h('button',{type:'button',className:'rb-back-rolo',onClick:function(){setFull(null);setOpen(null);},style:Object.assign({},btn,{marginBottom:10})},view==='rolo'||props.rolodexOnly?'‹ Back to the rolodex':'‹ All recipes'),
+    !full&&list.length>0&&h('input',{className:'rb-search',type:'search',value:q,placeholder:'🔎 Search recipes or ingredients','aria-label':'Search recipes or ingredients',onChange:function(e){setQ(e.target.value);},style:Object.assign({},inp,{marginBottom:10})}),
+    !rolo&&!full&&list.length>0&&h('div',{className:'rb-chips',role:'group','aria-label':'Filter',style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}},chips.map(function(c){var on=chip===c[0];
       return h('button',{key:c[0],type:'button',className:'rb-chip'+(on?' on':''),'aria-pressed':on,onClick:function(){setChip(on&&c[0]!=='all'?'all':c[0]);},
         style:{minHeight:34,padding:'0 11px',borderRadius:999,fontSize:12,cursor:'pointer',border:'1px solid '+(on?C.acc:C.br),background:on?C.acc:C.card,color:on?'#0b1020':C.soft}},c[1]+(c[0]!=='all'?' · '+count(c[0]):''));})),
-    list.length>0&&!shown.length&&h('div',{className:'rb-none',style:{color:C.mute,fontSize:13,marginBottom:8}},'No recipes match'+(q?' “'+q+'”':'')+'.'),
+    !rolo&&!full&&list.length>0&&!shown.length&&h('div',{className:'rb-none',style:{color:C.mute,fontSize:13,marginBottom:8}},'No recipes match'+(q?' “'+q+'”':'')+'.'),
     !list.length&&!form&&h('div',{className:'rb-empty',style:{color:C.mute,fontSize:13}},'No recipes yet. Add one above: a photo of a cookbook page, a PDF, a link, or type it in.'),
-    h('div',{className:'rb-list',style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(min(100%,300px),1fr))',gap:10,alignItems:'start'}},shown.map(function(r){
+    rolo&&list.length>0&&h(RbRolodex,{list:rcFilter_(list,q,'all',now),q:q,busy:busy,onShop:shop,onCook:function(r,s){setCook({r:r,s:s});},onFull:function(r){setFull(r.row);setOpen(r.row);try{window.scrollTo(0,0);}catch(e){}},
+      onPlan:props.PlanSheet?function(r){setPlan(r);}:null,onEdit:function(r){setForm({row:r.row,from:r.source||'',unsure:[],f:rbToForm_(r)});setMsg('');try{window.scrollTo(0,0);}catch(e){}}}),
+    !rolo&&h('div',{className:'rb-list',style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(min(100%,300px),1fr))',gap:10,alignItems:'start'}},(full?list.filter(function(x){return x.row===full;}):shown).map(function(r){
       var isOpen=open===r.row,s=serv[r.row]||rbBase_(r.servings),f=rbFactor_(r,s),t=rbTotal_(r),ings=rbIngs_(r),steps=rbSteps_(r),k=0;
       var tags=rbLines_(r.tags,/,/).slice(0,3);
       return h('div',{key:r.row,className:'rb-card','data-recipe':r.name,style:{background:C.card,border:'1px solid '+(isOpen?C.acc:C.br),borderRadius:12,overflow:'hidden',minWidth:0}},

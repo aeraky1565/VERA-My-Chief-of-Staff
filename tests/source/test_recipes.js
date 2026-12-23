@@ -204,6 +204,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
       ReactDOM.createRoot(document.getElementById('rc')).render(React.createElement(RecipeBook, { apiUrl: 'https://vera.test/exec', apiToken: 't',
         PlanSheet: typeof RecipePlanSheet === 'function' && !/lite/.test(location.href) ? RecipePlanSheet : null, onPlan: (r, ws, d) => window.__ev.push(['plan', r.name, ws, d]), onLoadWeeks: () => Promise.resolve(window.__weeks) })); });
     await page.waitForTimeout(400);
+    await page.click('#rc .rb-view-cards'); await page.waitForTimeout(60);   // the full dashboard opens on Rolodex; these pins are the Cards view
     const calls = () => page.evaluate(() => window.__calls.filter(c => c.action !== 'recipes'));
     const clear = () => page.evaluate(() => { window.__calls = []; });
     const chips = await page.$$eval('#rc .rb-chip', ns => ns.map(n => n.textContent));
@@ -278,7 +279,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check(L + ': no sideways scroll, no page errors', !(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) && !errs.length, errs.join(' | '));
     await page.close();
   }
-  check('lite’s Kitchen › Recipes shows the same block (no Plan it there)', /\{sub === 'recipes' && \(\s*<RecipeBook apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(read('docs/dashboard-lite.html')));
+  check('lite’s Kitchen › Recipes shows the same block, Rolodex only (no Plan it there)', /\{sub === 'recipes' && \(\s*<RecipeBook apiUrl=\{apiUrl\} apiToken=\{apiToken\} rolodexOnly=\{true\} \/>/.test(read('docs/dashboard-lite.html')));
   check('the two dashboards share RecipeBook word for word', (() => { const a = APP, l = read('docs/dashboard-lite.html'); const cut = s => s.slice(s.indexOf('// ---- RecipeBook (Kitchen'), s.indexOf('// ---- /RecipeBook ----')); return cut(a).length > 1000 && cut(a) === cut(l); })());
   await browser.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
