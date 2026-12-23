@@ -32,6 +32,12 @@ const CONTROLS = [
   ['fee mode asks for credits', ui("f.renewal==='credits'?field('Credits needed'", "f.renewal!=='none'?field('Credits needed'"), UI],
   ['the agent switch isn’t saved', ui("onChange:function(e){set('sendToAgent',e.target.checked);}", "onChange:function(e){}"), UI],
   ['a credential ID shows on the card', ui("[c.issuer,c.earned?'earned '+String(c.earned).slice(0,4):''].filter(Boolean)", "[c.issuer,c.credentialId,c.earned?'earned '+String(c.earned).slice(0,4):''].filter(Boolean)"), UI],
+  ['a membership is sent to the agent', srv("    sendToAgent: kind !== 'membership' && !/^(no|false|0)$/i", "    sendToAgent: !/^(no|false|0)$/i")],
+  ['membership dues get no reminder', srv("    if ((c.kind !== 'cert' && c.kind !== 'membership') || !c.expires) return;", "    if (c.kind !== 'cert' || !c.expires) return;")],
+  ['a membership saves with no date', srv("  if (kind === 'membership' && !expires) return { ok: false, error: 'When does the membership renew?' };\n", "")],
+  ['a membership counts as an active certification', srv("totals: { active: list.filter(function(c) { return c.kind !== 'membership' && ", "totals: { active: list.filter(function(c) { return ")],
+  ['a new membership defaults to the agent', ui("{renewal:'fee',sendToAgent:false}));}},'+ Membership')", "{renewal:'fee'}));}},'+ Membership')"), UI],
+  ['a membership offers the job-agent switch', ui("    f.kind!=='membership'&&carH(\"label\",{style:{display:'flex',alignItems:'center',gap:8,fontSize:13,minHeight:40}},carH(\"input\",{type:'checkbox',role:'switch',className:'car-cred-f-agent'", "    carH(\"label\",{style:{display:'flex',alignItems:'center',gap:8,fontSize:13,minHeight:40}},carH(\"input\",{type:'checkbox',role:'switch',className:'car-cred-f-agent'"), UI],
 ];
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
 let allBit = true;

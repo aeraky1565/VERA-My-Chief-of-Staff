@@ -114,6 +114,23 @@ check('a bad expiry, no name, or credits with no target are refused', run('webCa
 check('deleting sends the line again', run('webCareerDeleteCredential_({ id: ID })', { ID: id }).sync.written === true && !/Renewed/.test(SETTINGS.find(x => x[0] === 'Credentials held')[1]));
 check('Chat context: names and state, never an ID', run('carCredContextLines_()').every(l => !/CRED-|ID-/.test(l)) && run('carCredContextLines_()').some(l => /Bachelor of Engineering \(degree\)/.test(l)));
 
+console.log('\nprofessional memberships (#291)');
+{
+  const m = run('webCareerSaveCredential_({ credential: { kind: "membership", name: "Example PM Institute", issuer: "Example Institute", expires: "2027-03-01", fee: 139, renewal: "none", sendToAgent: true } })');
+  const row = run('carCredRows_()').find(c => c.id === m.id);
+  check('a membership saves: renews by its dues, never sent to the job agent', m.ok && row && row.kind === 'membership' && row.renewal === 'fee' && row.fee === 139 && row.sendToAgent === false, J(row));
+  check('…and stays off the agent’s line', !/Example PM Institute/.test(SETTINGS.find(x => x[0] === 'Credentials held')[1]) && !/Example PM Institute/.test(run('carCredentialsLine_(carCredRows_(), "2026-12-23")')));
+  check('a membership row never goes to the agent, whatever its column says', run('carCredFrom_(X).sendToAgent', { X: { ID: 'M1', Kind: 'Membership', Name: 'Club', 'Send To Agent': 'Yes' } }) === false && run('carCredFrom_(X).renewal', { X: { ID: 'M1', Kind: 'membership', Name: 'Club', Renewal: 'none' } }) === 'fee');
+  check('a membership needs a renewal date', run('webCareerSaveCredential_({ credential: { kind: "membership", name: "No Date Club" } })').ok === false);
+  const md = d => run('carCredRemindersDue_(X, T, [90,30,7], 4)', { X: [C({ kind: 'membership', name: 'Example PM Institute', expires: '2027-03-01', renewal: 'fee', fee: 139 })], T: d });
+  check('dues reminders at 90, 30 and 7 days, their own key and words', (md('2026-12-01')[0] || {}).key === 'career_member_example_pm_institute_2027-03-01_90' && String((md('2027-01-30')[0] || {}).key).endsWith('_30') && (md('2027-02-22')[0] || {}).urgency === 'High'
+    && /renews 2027-03-01/.test((md('2027-02-22')[0] || {}).flag) && /Pay the dues \(\$139\)/.test((md('2027-02-22')[0] || {}).reason) && md('2026-11-01').length === 0 && md('2027-03-02').length === 0, J(md('2027-02-22')));
+  const v = run('webCareerCredentials_()');
+  const mv = v.credentials.find(c => c.id === m.id);
+  check('the screen: “Dues by” when soon, a Memberships count, not counted as an active certification', v.totals.memberships === 1 && v.totals.active === v.credentials.filter(c => c.kind !== 'membership' && ['active', 'none', 'soon'].indexOf(c.state.status) !== -1).length && mv.state.label === 'Active' && run('carCredStatus_(X, "2027-02-01").label', { X: C({ kind: 'membership', expires: '2027-03-01' }) }) === 'Dues by 2027-03-01', J(v.totals));
+  run('webCareerDeleteCredential_({ id: ID })', { ID: m.id });
+}
+
 console.log('\nwiring');
 check('“Credentials held” is an owned label', /'Credentials held'\];/.test(CAR));
 check('the nightly run runs it, before the step that reads tonight’s flags', NR__.indexOf("S('carCredNightly_', ") !== -1 && NR__.indexOf("S('carCredNightly_', ") < NR__.indexOf("S('checkCrossPatternFlags_', "));

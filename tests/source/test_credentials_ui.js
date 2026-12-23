@@ -84,7 +84,17 @@ const PAYLOAD = { ok: true, today: '2026-11-02', agentConnected: true,
     check(L + ': the agent switch is saved', posts[2] && posts[2].action === 'career_credential_save' && posts[2].credential.sendToAgent === false && posts[2].credential.renewal === 'credits', JSON.stringify(posts[2]));
     await click('.car-cred-add-degree'); await wait(100);
     check(L + ': + Degree: school and field, no renewal', /School/.test(await txt('.car-cred-editor')) && await page.$('#ccprobe .car-cred-f-field') !== null && await page.$('#ccprobe .car-cred-renewal-fee') === null);
-    await click('.car-cred-cancel');
+    await click('.car-cred-cancel'); await wait(60);
+    // #291: professional memberships (PMI, Scaled Agile) live here too.
+    await click('.car-cred-add-member'); await wait(100);
+    check(L + ': + Membership: renews on and dues, no credits, no job-agent switch', await page.$('#ccprobe .car-cred-member .car-cred-f-expires') !== null && await page.$('#ccprobe .car-cred-f-fee') !== null
+      && await page.$('#ccprobe .car-cred-renewal-credits') === null && await page.$('#ccprobe .car-cred-f-agent') === null && await page.evaluate(() => document.querySelector('#ccprobe .car-cred-kind[aria-pressed="true"]').textContent) === 'Membership');
+    check(L + ': …saving waits for the renewal date', await page.evaluate(() => document.querySelector('#ccprobe .car-cred-save').disabled));
+    await page.fill('#ccprobe .car-cred-f-name', 'Example Institute'); await page.fill('#ccprobe .car-cred-member .car-cred-f-expires', '2027-03-01'); await page.fill('#ccprobe .car-cred-f-fee', '139'); await wait(50);
+    await click('.car-cred-save'); await wait(200);
+    posts = await page.evaluate(() => window.__posts);
+    const mp = posts[posts.length - 1];
+    check(L + ': …and sends a membership with its dues and date, never to the agent', mp.action === 'career_credential_save' && mp.credential.kind === 'membership' && mp.credential.renewal === 'fee' && mp.credential.expires === '2027-03-01' && String(mp.credential.fee) === '139' && mp.credential.sendToAgent === false, JSON.stringify(mp));
     check(L + ': buttons big enough to tap', await page.$$eval('#ccprobe .car-cred-kind, #ccprobe .car-cred-renewal, #ccprobe .car-cred-track', ns => ns.every(n => n.getBoundingClientRect().height >= 36)));
     check(L + ': no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
     check(L + ': no page errors', errs.length === 0, errs.join(' | '));

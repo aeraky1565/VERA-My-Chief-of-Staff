@@ -137,6 +137,7 @@ function doGet(e) {
       case 'ai_drill':          return jsonOut_(webAiDrill_());                      // AiDrill.js (#267): the monthly AI-off drill
       case 'ai_drill_set':      return jsonOut_(webAiDrillSet_(e.parameter));        // …move this month's drill to another night
       case 'ai_drill_tonight':  return jsonOut_(webAiDrillTonight_());               // …run it (or the re-test) tonight
+      case 'move_check':        return jsonOut_(webMoveCheck_(e.parameter));         // MoveChecklist.js (#291): tick a line after a move
       case 'pickup_add':        return jsonOut_(webPickupAdd_(e.parameter));          // Pickups.js (#287): watch a flight someone lands on
       case 'pickup_update':     return jsonOut_(webPickupUpdate_(e.parameter));       // …who drives, customs
       case 'pickup_stop':       return jsonOut_(webPickupStop_(e.parameter));         // …stop watching, off Joint Chaos
@@ -1260,6 +1261,10 @@ function webGetFlags_(e) {
     if (typeof teFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('TODOEV|') === 0 && !f.resolved) { var ti = teFlagInfo_(f.key); if (ti) f.todoEvent = ti; } });
   } catch (teErr) { Logger.log('webGetFlags_: to-do events (non-fatal) — ' + teErr.message); }
 
+  // A move's checklist carries its lines and ticks (MoveChecklist.js, #291).
+  try {
+    if (typeof mvcFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('MOVE|') === 0 && !f.resolved) { var mi = mvcFlagInfo_(f.key); if (mi) f.moveCheck = mi; } });
+  } catch (mvErr) { Logger.log('webGetFlags_: move checklist (non-fatal) — ' + mvErr.message); }
   // An AI-off drill flag carries quiet nights to pick, or the re-test (AiDrill.js, #267).
   try {
     if (typeof adFlagInfo_ === 'function') flags.forEach(function(f) { if (f.key.indexOf('AIDRILL|') === 0 && !f.resolved) { var di = adFlagInfo_(f.key); if (di) f.aiDrill = di; } });

@@ -180,6 +180,7 @@ function nightlySteps_() {
     S('cfNightly_', 3, function() { cfNightly_(); }),         // CardFees.js: card annual fees on the Bills calendar
     S('ystNightly_', 3, function() { ystNightly_(); }),       // YearlySteps.js (#311): Year-end and New year steps
     S('adNightly_', 3, function() { adNightly_(); }),         // AiDrill.js (#267): the monthly AI-off drill's plan and flags
+    S('mvcNightly_', 3, function() { mvcNightly_(); }),       // MoveChecklist.js (#291): the address-update checklist after a move
     S('carCareerFlags_', 3, function() { carCareerFlags_(); }),
     S('carCareerOs_', 3, function() { return carCareerOs_(); }),          // CareerOs.js (#308): read the Outbox; Saturdays, the snapshot
 

@@ -131,6 +131,25 @@ console.log('\nreminders');
   check('nothing for what has already run out', c.tpRemindersDue_([{ id: 'x', person: 'Sam', section: 'document', kind: 'passport', expiry: '2027-01-01' }], [], '2027-03-01', [], {}).length === 0);
 }
 
+console.log('\ndocument expiry (#291)');
+{
+  const c = ctx(), T = '2027-03-01';
+  const doc = (kind, expiry, extra) => Object.assign({ id: kind, person: 'Lee', section: 'document', kind, country: '', expiry }, extra || {});
+  const one = (kind, expiry) => c.tpRemindersDue_([doc(kind, expiry)], [], T, [], {}).filter(d => /^tp_doc_/.test(d.key));
+  const at = (kind, days) => { const d = new Date(Date.UTC(2027, 2, 1 + days)).toISOString().slice(0, 10); return one(kind, d); };
+  check('a Driver’s license type in Documents', c.TP_SECTIONS_[0].kinds.some(k => k[0] === 'drivers_license' && k[1] === 'Driver’s license'));
+  check('lead times: residence 274 d, visa and National ID 183, license and Real ID 90, ESTA/ETA 30', J(c.TP_DOC_LEAD_) === J({ residence: 274, visa: 183, national_id: 183, drivers_license: 90, real_id: 90, esta: 30, eta: 30, evisa: 30 }));
+  check('each fires on its lead day and not the day before', ['residence', 'visa', 'national_id', 'drivers_license', 'real_id', 'esta', 'eta'].every(k => at(k, c.TP_DOC_LEAD_[k]).length === 1 && at(k, c.TP_DOC_LEAD_[k] + 1).length === 0));
+  const lic = at('drivers_license', 25)[0];
+  check('High in the last third, Medium before', lic && lic.urgency === 'High' && at('drivers_license', 60)[0].urgency === 'Medium', J(lic));
+  check('the words: whose, what, the date, how to renew, where to update', lic && lic.flag === 'Lee’s Driver’s license runs out 2027-03-26' && /renew online/.test(lic.reason) && /Travel › Travelers › Profiles/.test(lic.reason), J(lic));
+  check('the state or country in brackets when there is one', /Residence card \(United States\) runs out/.test(c.tpRemindersDue_([doc('residence', '2027-06-01', { country: 'United States' })], [], T, [], {})[0].flag));
+  check('nothing for one already expired, or a passport by this rule', at('drivers_license', -1).length === 0 && one('passport', '2027-03-20').length === 0);
+  check('the key carries the expiry, so a renewal starts over', lic && lic.key === 'tp_doc_drivers_license_2027-03-26');
+  const lic4 = c.tpClean_({ person: 'Lee', section: 'document', kind: 'drivers_license', label: 'VA license', last4: 'T12-345-6789', expiry: '2029-01-01' });
+  check('a license keeps the last 4 only', lic4 && (lic4.item || lic4).last4 === '6789', J(lic4));
+}
+
 console.log('\nchildren');
 {
   const c = ctx();

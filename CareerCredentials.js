@@ -49,15 +49,15 @@ function carCredParseAgent_(text) {
 /** Pure: a row from the tab → a credential. */
 function carCredFrom_(r) {
   var g = function(h) { return r[h] == null ? '' : r[h]; };
-  var kind = carCredText_(g('Kind')).toLowerCase() === 'degree' ? 'degree' : 'cert';
-  var ren = carCredText_(g('Renewal')).toLowerCase();
+  var k0 = carCredText_(g('Kind')).toLowerCase(), kind = k0 === 'degree' ? 'degree' : k0 === 'membership' ? 'membership' : 'cert';
+  var ren = kind === 'membership' ? 'fee' : carCredText_(g('Renewal')).toLowerCase();   // #291: a membership renews by its dues
   return { id: carCredText_(g('ID')), kind: kind, name: carCredText_(g('Name')), issuer: carCredText_(g('Issuer')), field: carCredText_(g('Field')),
     earned: carCredIso_(g('Earned')) || carCredText_(g('Earned')), expires: kind === 'degree' ? '' : carCredIso_(g('Expires')),
     renewal: kind === 'degree' ? 'none' : (ren === 'credits' || ren === 'fee' ? ren : 'none'),
     creditsNeeded: carCredNum_(g('Credits Needed')), creditsEarned: carCredNum_(g('Credits Earned')) || 0, fee: carCredNum_(g('Fee')),
     credentialId: carCredText_(g('Credential ID')), verifyUrl: carCredText_(g('Verify URL')),
     tracks: carCredText_(g('Tracks')).split(',').map(function(t) { return carCredText_(t); }).filter(Boolean),
-    sendToAgent: !/^(no|false|0)$/i.test(carCredText_(g('Send To Agent'))), notes: carCredText_(g('Notes')), updated: carCredText_(g('Updated')), _row: r._row };
+    sendToAgent: kind !== 'membership' && !/^(no|false|0)$/i.test(carCredText_(g('Send To Agent'))), notes: carCredText_(g('Notes')), updated: carCredText_(g('Updated')), _row: r._row };
 }
 
 /** Pure: a credential's state today. → { status: degree|none|active|soon|expired, daysLeft, label } */
@@ -67,7 +67,7 @@ function carCredStatus_(c, today, soonDays) {
   if (!c.expires) return { status: 'none', daysLeft: null, label: 'No expiry' };
   var d = carCredDays_(today, c.expires);
   if (d < 0) return { status: 'expired', daysLeft: d, label: 'Expired ' + carCredYear_(c.expires) };
-  if (d <= soonDays) return { status: 'soon', daysLeft: d, label: 'Renew by ' + c.expires };
+  if (d <= soonDays) return { status: 'soon', daysLeft: d, label: (c.kind === 'membership' ? 'Dues by ' : 'Renew by ') + c.expires };
   return { status: 'active', daysLeft: d, label: 'Active' };
 }
 
@@ -116,13 +116,19 @@ function carCredRemindersDue_(rows, today, leads, paceMax) {
   var out = [];
   paceMax = paceMax == null ? 4 : paceMax;
   (rows || []).forEach(function(c) {
-    if (c.kind !== 'cert' || !c.expires) return;
+    if ((c.kind !== 'cert' && c.kind !== 'membership') || !c.expires) return;
     var d = carCredDays_(today, c.expires);
     if (d < 0) return;
     var slug = c.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
     var reached = leads.filter(function(n) { return d <= n; });
     if (reached.length) {
       var lead = reached[reached.length - 1];
+      if (c.kind === 'membership') {   // #291: professional memberships (PMI, Scaled Agile, associations)
+        out.push({ key: 'career_member_' + slug + '_' + c.expires + '_' + lead, urgency: lead <= 7 ? 'High' : lead <= 30 ? 'Medium' : 'Low',
+          flag: c.name + ' renews ' + c.expires + ' (' + d + ' day' + (d === 1 ? '' : 's') + ')',
+          reason: 'Pay the dues' + (c.fee ? ' ($' + c.fee + ')' : '') + ', or let it lapse, then record the new renewal date in Career › Credentials.' });
+        return;
+      }
       out.push({ key: 'career_cert_' + slug + '_' + c.expires + '_' + lead, urgency: lead <= 7 ? 'High' : lead <= 30 ? 'Medium' : 'Low',
         flag: c.name + ' expires ' + c.expires + ' (' + d + ' day' + (d === 1 ? '' : 's') + ')',
         reason: c.renewal === 'credits' ? 'Log the renewal credits and renew in Career › Credentials.' : c.renewal === 'fee' ? 'Renew it' + (c.fee ? ' (' + '$' + c.fee + ')' : '') + ' and record the new expiry in Career › Credentials.' : 'Renew it and record the new expiry in Career › Credentials.' });
@@ -194,8 +200,8 @@ function webCareerCredentials_() {
   var list = rows.map(function(c) { var o = Object.assign({}, c); delete o._row; o.state = carCredStatus_(c, today); o.pace = carCredPace_(c, today); return o; });
   var last = carStateGet_('cred_sync_last') || null;
   return { ok: true, today: today, credentials: list, line: carCredentialsLine_(rows, today), lastSent: last,
-    totals: { active: list.filter(function(c) { return c.state.status === 'active' || c.state.status === 'none' || c.state.status === 'soon'; }).length,
-              soon: list.filter(function(c) { return c.state.status === 'soon'; }).length, degrees: list.filter(function(c) { return c.kind === 'degree'; }).length },
+    totals: { active: list.filter(function(c) { return c.kind !== 'membership' && c.state.status === 'active' || c.state.status === 'none' || c.state.status === 'soon'; }).length,
+              soon: list.filter(function(c) { return c.kind !== 'membership' && c.state.status === 'soon'; }).length, memberships: list.filter(function(c) { return c.kind === 'membership'; }).length, degrees: list.filter(function(c) { return c.kind === 'degree'; }).length },
     agentConnected: !!carAgentSheetId_() };
 }
 
@@ -208,11 +214,12 @@ function carCredAfterChange_(out) {
 /** POST career_credential_save { credential } */
 function webCareerSaveCredential_(body) {
   var c = body && body.credential || {};
-  var kind = c.kind === 'degree' ? 'degree' : 'cert';
+  var kind = c.kind === 'degree' ? 'degree' : c.kind === 'membership' ? 'membership' : 'cert';
   var name = carCredText_(c.name).slice(0, 120);
   if (!name) return { ok: false, error: 'Give it a name.' };
-  var ren = kind === 'degree' ? 'none' : (c.renewal === 'credits' || c.renewal === 'fee' ? c.renewal : 'none');
+  var ren = kind === 'degree' ? 'none' : kind === 'membership' ? 'fee' : (c.renewal === 'credits' || c.renewal === 'fee' ? c.renewal : 'none');
   var expires = kind === 'degree' ? '' : carCredText_(c.expires);
+  if (kind === 'membership' && !expires) return { ok: false, error: 'When does the membership renew?' };
   if (expires && !/^\d{4}-\d{2}-\d{2}$/.test(expires)) return { ok: false, error: 'An expiry date is YYYY-MM-DD.' };
   var earned = carCredText_(c.earned);
   if (earned && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(earned)) return { ok: false, error: 'Earned is a year or a date.' };
@@ -221,7 +228,7 @@ function webCareerSaveCredential_(body) {
   var row = { kind: kind, name: name, issuer: carCredText_(c.issuer).slice(0, 120), field: carCredText_(c.field).slice(0, 120), earned: earned, expires: expires, renewal: ren,
     creditsNeeded: need, creditsEarned: ren === 'credits' ? Math.max(0, carCredNum_(c.creditsEarned) || 0) : null, fee: ren === 'fee' ? carCredNum_(c.fee) : null,
     credentialId: carCredText_(c.credentialId).slice(0, 80), verifyUrl: /^https?:\/\//i.test(carCredText_(c.verifyUrl)) ? carCredText_(c.verifyUrl).slice(0, 300) : '',
-    tracks: (Array.isArray(c.tracks) ? c.tracks : String(c.tracks || '').split(',')).map(carCredText_).filter(Boolean).slice(0, 6), sendToAgent: c.sendToAgent !== false, notes: carCredText_(c.notes).slice(0, 500) };
+    tracks: (Array.isArray(c.tracks) ? c.tracks : String(c.tracks || '').split(',')).map(carCredText_).filter(Boolean).slice(0, 6), sendToAgent: kind !== 'membership' && c.sendToAgent !== false, notes: carCredText_(c.notes).slice(0, 500) };
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     var sheet = carCredSheet_(), rows = carCredRows_(), id = carCredText_(c.id);

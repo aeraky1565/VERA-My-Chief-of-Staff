@@ -43,7 +43,7 @@ var TP_MIGRATED_PROP_ = 'TP_MIGRATED';
 
 var TP_SECTIONS_ = [
   { id: 'document', label: 'Documents', usedFor: 'Used for the visa and passport checks on every trip, and renewal reminders.',
-    kinds: [['passport', 'Passport'], ['visa', 'Visa'], ['esta', 'ESTA'], ['eta', 'ETA'], ['evisa', 'e-Visa'], ['national_id', 'National ID'], ['real_id', 'Real ID'], ['residence', 'Residence card']] },
+    kinds: [['passport', 'Passport'], ['visa', 'Visa'], ['esta', 'ESTA'], ['eta', 'ETA'], ['evisa', 'e-Visa'], ['national_id', 'National ID'], ['real_id', 'Real ID'], ['drivers_license', 'Driver’s license'], ['residence', 'Residence card']] },
   { id: 'trusted', label: 'Trusted traveller', usedFor: 'Used for renewal reminders, paired with the card perk that pays for it.',
     kinds: [['global_entry', 'Global Entry'], ['precheck', 'TSA PreCheck'], ['nexus', 'NEXUS']] },
   { id: 'membership', label: 'Memberships', usedFor: 'Used to spot a booking without your member number, and lounge access by status.',
@@ -60,6 +60,15 @@ var TP_SECTIONS_ = [
 
 // Documents that admit you to one country, and the country an ESTA is always for.
 var TP_HELD_KINDS_ = { visa: 'Visa', esta: 'ESTA', eta: 'ETA', evisa: 'e-Visa' };
+// #291: how far ahead each document's own expiry is flagged (days). Passports and trusted traveller keep theirs.
+var TP_DOC_LEAD_ = { residence: 274, visa: 183, national_id: 183, drivers_license: 90, real_id: 90, esta: 30, eta: 30, evisa: 30 };
+var TP_DOC_HOW_ = {
+  residence: 'Renewal can take months, so start now.',
+  visa: 'Renewing takes time; check the consulate’s wait.',
+  national_id: 'Renew it before it lapses.',
+  drivers_license: 'Most states let you renew online months ahead.',
+  real_id: 'Most states let you renew online months ahead.',
+  esta: 'A new one is quick online, but apply before your next trip there.', eta: 'A new one is quick online, but apply before your next trip there.', evisa: 'Apply again before your next trip there.' };
 
 // ---- pure ---------------------------------------------------------------------
 
@@ -223,6 +232,14 @@ function tpRemindersDue_(items, trips, today, perks, cfg) {
           flag: who + what + ' for ' + i.country + ' runs out before ' + t.label,
           reason: 'It runs out ' + i.expiry + '; the trip ends ' + end + '. Apply for a new one before you go.' });
       });
+    }
+    // #291: the document's own expiry, lead time by kind (High in the last third).
+    if (i.section === 'document' && TP_DOC_LEAD_[i.kind]) {
+      var lead = TP_DOC_LEAD_[i.kind], left = tpDays_(today, i.expiry);
+      if (left <= lead)
+        out.push({ key: 'tp_doc_' + i.id + '_' + i.expiry, due: i.expiry, urgency: left <= Math.round(lead / 3) ? 'High' : 'Medium',
+          flag: who + what + (i.country ? ' (' + i.country + ')' : '') + ' runs out ' + i.expiry,
+          reason: (TP_DOC_HOW_[i.kind] || 'Renew it before it lapses.') + ' Then update it in Travel › Travelers › Profiles.' });
     }
     if (i.section === 'trusted') {
       var d = tpDays_(today, i.expiry);

@@ -40,6 +40,11 @@ const CONTROLS = [
   ['a medication shows no prescription', both("bits.push(rx?'Rx: '+rx.medication", "bits.push(false?'Rx: '+rx.medication")],
   ['× doesn’t remove', both("{action:'tp_delete',id:i.id}", "{action:'tp_nothing',id:i.id}")],
   ['a passport months from expiry looks fine', both("if(d<180)return ['bad','Expires '+ymd];", '')],
+  ['no Driver’s license type', srv("['drivers_license', 'Driver’s license'], ", ""), SRV],
+  ['documents get no expiry reminder', srv("    if (i.section === 'document' && TP_DOC_LEAD_[i.kind]) {", "    if (false) {"), SRV],
+  ['a license warned 9 months out', srv("drivers_license: 90, real_id: 90,", "drivers_license: 274, real_id: 90,"), SRV],
+  ['never High', srv("urgency: left <= Math.round(lead / 3) ? 'High' : 'Medium',", "urgency: 'Medium',"), SRV],
+  ['an expired document flagged', srv("    if (!i.expiry || i.expiry < today) return;", "    if (!i.expiry) return;"), SRV],
 ];
 
 const HAS_BROWSER = (() => {
