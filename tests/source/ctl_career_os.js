@@ -42,6 +42,8 @@ const CONTROLS = [
   ["a grade accept writes nothing", swapIn(CO, "    var gr = webCareerSetOverride_(", "    var gr = { ok: true } || webCareerSetOverride_(")],
   ["the focus is dropped", swapIn(CO, "    if (!out.focus.items.length) delete out.focus;", "    delete out.focus;")],
   ["a station's rubric is dropped", swapIn(CO, "  st.rubric = (Array.isArray(x.rubric) ? x.rubric : [])", "  st.rubric = ([])")],
+  ["focus evidence cut short", swapIn(CO, "evidence: t(x.evidence, 400)", "evidence: t(x.evidence, 160)")],
+  ["proposal reasons cut short", swapIn(CO, "it.newName = s(x.newName, 100); it.why = s(x.why, 600);", "it.newName = s(x.newName, 100); it.why = s(x.why, 300);")],
   ["no decisions in the snapshot", swapIn(CO, "  sections.push({ h: 'Outbox decisions', lines:", "  if (false) sections.push({ h: 'Outbox decisions', lines:")],
   ["a win loses its criterion", swapIn(CO, "criterionIds: crit ? [crit.id] : [], source: 'Career OS' }", "criterionIds: [], source: 'Career OS' }")],
   ["a network touch wipes the contact", swapIn(CO, "contact: { id: c.id, name: c.name, title: c.title, org: c.org, role: c.role, tracks: c.tracks, canDo: c.canDo,\n                                                   warmth: c.warmth, lastTouch: c.lastTouch, nextIntent", "contact: { id: c.id, name: c.name, nextIntent")],

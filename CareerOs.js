@@ -62,13 +62,13 @@ function cosCleanItem_(x, fallbackId) {
     if (it.track && carTrackIds_().indexOf(it.track) === -1) it.track = '';
   } else if (kind === 'criterion') {
     it.action = s(x.action, 10).toLowerCase(); it.name = s(x.name, 100); it.group = s(x.group || x.track, 10); it.meaning = s(x.meaning, 200);
-    it.newName = s(x.newName, 100); it.why = s(x.why, 300);
+    it.newName = s(x.newName, 100); it.why = s(x.why, 600);
     if (['add', 'retire', 'reword'].indexOf(it.action) === -1) return { error: 'a criterion change needs an action: add, retire or reword' };
     if (!it.name) return { error: 'a criterion change needs the criterion’s name' };
     if (it.action === 'add' && carGroups_().indexOf(it.group) === -1) return { error: 'a new criterion needs a group: core, fpa, pmo, tx or bp' };
     if (it.action === 'reword' && !it.newName && !it.meaning) return { error: 'a reword needs a new name or meaning' };
   } else if (kind === 'grade') {
-    it.criterion = s(x.criterion, 100); it.to = s(x.to, 10).toLowerCase(); it.evidence = s(x.evidence, 300); it.why = s(x.why, 300);
+    it.criterion = s(x.criterion, 100); it.to = s(x.to, 10).toLowerCase(); it.evidence = s(x.evidence, 600); it.why = s(x.why, 600);
     if (!it.criterion) return { error: 'a grade change needs the criterion' };
     if (CAR_STATUSES_.indexOf(it.to) === -1) return { error: 'a grade change needs "to": proven, partial or gap' };
   } else {
@@ -126,7 +126,7 @@ function cosCleanStation_(x, fallbackId) {
   if (st.payLo && !st.payHi) st.payHi = st.payLo;
   if (st.payHi && !st.payLo) st.payLo = st.payHi;
   st.criteria = (Array.isArray(x.criteria) ? x.criteria : []).map(function(c) { return s(c, 40); }).filter(String).slice(0, 12);
-  st.payBasis = s(x.payBasis, 80);
+  st.payBasis = s(x.payBasis, 200);
   st.rubric = (Array.isArray(x.rubric) ? x.rubric : []).slice(0, 8).map(function(r) {
     r = r || {};
     var g = s(r.grade, 10).toLowerCase();
@@ -153,7 +153,7 @@ function cosParseMap_(text) {
   var f = j.data.focus;
   if (f && typeof f === 'object') {
     var t = function(v, n) { return String(v == null ? '' : v).trim().slice(0, n); };
-    out.focus = { month: t(f.month, 7), items: (Array.isArray(f.items) ? f.items : []).slice(0, 5).map(function(x) { x = x || {}; return { trend: t(x.trend, 200), chase: t(x.chase, 200), evidence: t(x.evidence, 160) }; }).filter(function(x) { return x.trend; }),
+    out.focus = { month: t(f.month, 7), items: (Array.isArray(f.items) ? f.items : []).slice(0, 5).map(function(x) { x = x || {}; return { trend: t(x.trend, 200), chase: t(x.chase, 200), evidence: t(x.evidence, 400) }; }).filter(function(x) { return x.trend; }),
                   sources: (Array.isArray(f.sources) ? f.sources : []).slice(0, 10).map(function(x) { x = x || {}; return { name: t(x.name, 100), url: /^https?:\/\//.test(t(x.url, 300)) ? t(x.url, 300) : '' }; }).filter(function(x) { return x.name; }) };
     if (!out.focus.items.length) delete out.focus;
   }
