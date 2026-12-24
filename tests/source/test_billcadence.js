@@ -26,10 +26,10 @@ function extractFn(src, name) {
   throw new Error('unbalanced: ' + name);
 }
 
-const E = vm.createContext({});
+const E = vm.createContext({ Logger: { log() {} } });
 vm.runInContext(APP.slice(APP.indexOf('// ---- BudgetEngine'), APP.indexOf('// ---- /BudgetEngine ----')), E);
 vm.runInContext(BS.slice(BS.indexOf('var BS_TAB_'), BS.indexOf('// ---- reading and writing')), E);
-['bsWhen_', 'bsRowDue_', 'bsTogglePaidDate_', 'bsSetPaid_', 'webSaveBillSchedule_', 'bsTextCells_'].forEach(n => vm.runInContext(extractFn(BS, n), E));
+['bsWhen_', 'bsRowDue_', 'bsTogglePaidDate_', 'bsSetPaid_', 'bsScheduleRow_', 'webSaveBillSchedule_', 'bsTextCells_'].forEach(n => vm.runInContext(extractFn(BS, n), E));
 vm.runInContext(extractFn(NOTIFY, 'eveningUnpaid_'), E);
 const due = (o, m) => J(E.bsDueDates_(o, m));
 

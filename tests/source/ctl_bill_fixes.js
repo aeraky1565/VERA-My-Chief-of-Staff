@@ -9,7 +9,7 @@ const swapIn = (files, from, to) => b => { const out = {}; files.forEach(f => { 
   if (!Object.keys(out).length) throw new Error('anchor moved: ' + from.slice(0, 70)); return out; };
 const W = ['WebApp.js'], B = ['BillSchedule.js'], C = ['Claude.js'], CH = ['Chat.js'], A = ['docs/app.js'];
 const CONTROLS = [
-  ['sync writes the old sheet again', swapIn(W, "  if (bsRows) return bsSyncPaidFromTx_(", "  if (false) return bsSyncPaidFromTx_(")],
+  ['sync writes the old sheet again', swapIn(W, "  if (bsRows) {\n    var txs = getTransactionMatchMap_(currMonth)", "  if (false) {\n    var txs = getTransactionMatchMap_(currMonth)")],
   ['sync re-marks a bill already paid', swapIn(W, "if (!bill || String(row[6] || '').trim() === month || !matched[idx]) return;", "if (!bill || !matched[idx]) return;")],
   ['sync marks a bill every 2 weeks', swapIn(W, "    if (/bi-?weekly/i.test(String(row[3] || ''))) return;\n", '')],
   ['the sync toast says only a count', swapIn(A, "showToast(result.synced?'💳 Marked paid from this month’s transactions: '+((result.bills||[]).join(', ')||result.synced+' bill'+(result.synced!==1?'s':''))+'.':'No new bills found paid in this month’s transactions.');", "showToast('💳 '+result.synced+' marked paid');")],

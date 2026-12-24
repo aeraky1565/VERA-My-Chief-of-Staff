@@ -17514,7 +17514,7 @@ function BudgetTab(props){var h=React.createElement;
           if(String(v[f[0]]).trim()!==String(f[1]==null?'':f[1]).trim())edits.push({key:form.key,field:f[0],value:f[0]==='amount'?String(v.amount).replace(/[$,\s]/g,''):v[f[0]]});});
         if(!edits.length){setBusy(false);setForm(null);return;}
         apiPost(props.apiUrl,props.apiToken,{action:'budget_write',edits:edits}).then(function(){setBusy(false);setForm(null);flash('Saved '+v.name+' to Household Split.');return load();}).catch(function(e){setBusy(false);setForm(Object.assign({},form,{err:e.message}));});}
-      else apiPost(props.apiUrl,props.apiToken,Object.assign({action:'budget_add_bill'},v,{amount:String(v.amount).replace(/[$,\s]/g,'')})).then(function(r){setBusy(false);setForm(null);flash('Added '+v.name+' to Household Split (row '+r.row+').');return load();})
+      else apiPost(props.apiUrl,props.apiToken,Object.assign({action:'budget_add_bill'},v,{amount:String(v.amount).replace(/[$,\s]/g,'')})).then(function(r){setBusy(false);setForm(null);flash(r&&r.lines&&r.lines.length?'Done: '+sfLinesText_(r.lines).join('; ')+'.':'Added '+v.name+' to Household Split (row '+r.row+').');return load();})
         .catch(function(e){setBusy(false);setForm(Object.assign({},form,{err:e.message}));});};
     formEl=sheet('bg-bill-form',form.key?'Edit '+form.orig.name:'Add a bill',form.key?'Changes this bill’s row in Household Split › 2. Bills.':'Adds a row to Household Split › 2. Bills, above Total bills. The sheet’s totals and split recalculate.',
       [field('Bill',tin('Bill',fv.name,function(x){setF('name',x);})),
@@ -17676,6 +17676,7 @@ function BillsCashflowTab(props){var h=React.createElement;var C=BGC;
   var inp={minHeight:40,padding:'0 10px',borderRadius:8,background:C.deep,border:'1px solid '+C.br,color:C.txt,fontSize:14,boxSizing:'border-box'};
   var row=function(key,left,meta,right,extra){return h('div',{key:key,className:'bs-row',style:{display:'grid',gridTemplateColumns:'48px minmax(0,1fr) auto',gap:10,alignItems:'center',minHeight:52,padding:'6px 12px',background:C.card,border:'1px solid '+C.br,borderRadius:12}},
     h('span',{style:{fontSize:13,fontWeight:700,color:C.acc,textAlign:'center'}},left),h('span',{style:{display:'flex',flexDirection:'column',gap:2,minWidth:0}},meta[0],meta[1]),h('span',{style:{display:'flex',alignItems:'center',gap:8}},right,extra));};
+  var bsEditBody=function(b,e,kind){return {action:'bills_schedule_save',line:b.line,dueDay:e.dueDay,account:e.account,autopay:e.autopay,cardLink:e.cardLink||'',kind:kind==='card'?'card payment':'bill',notes:e.notes,cadence:kind==='card'?'monthly':(e.cadence||'monthly'),starts:e.starts||''};};
   var editor=function(b,kind){var e=edit;return h('div',{className:'bs-edit',style:{display:'flex',flexDirection:'column',gap:8,padding:12,borderRadius:12,background:C.deep,border:'1px solid '+C.acc}},
     h('span',{style:{fontSize:13,fontWeight:600}},b.line),
     h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},
@@ -17690,8 +17691,9 @@ function BillsCashflowTab(props){var h=React.createElement;var C=BGC;
     h('label',{style:{display:'flex',alignItems:'center',gap:8,fontSize:13,minHeight:40}},h('input',{type:'checkbox',className:'bs-edit-autopay',checked:!!e.autopay,onChange:function(ev){setEdit(Object.assign({},e,{autopay:ev.target.checked}));},style:{width:20,height:20}}),'On autopay'),
     kind==='card'?h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:12,color:C.mute}},'Card (as in Cards)',h('input',{type:'text',className:'bs-edit-card',value:e.cardLink,onChange:function(ev){setEdit(Object.assign({},e,{cardLink:ev.target.value}));},style:inp})):null,
     h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:12,color:C.mute}},'Notes',h('input',{type:'text',className:'bs-edit-notes',value:e.notes,onChange:function(ev){setEdit(Object.assign({},e,{notes:ev.target.value}));},style:inp})),
+    h(SavePreview,{apiUrl:props.apiUrl,apiToken:props.apiToken,body:bsEditBody(b,e,kind)}),
     h('div',{style:{display:'flex',gap:8}},
-      h('button',{type:'button',className:'bs-edit-save',style:btn(true),disabled:busy,onClick:function(){post({action:'bills_schedule_save',line:b.line,dueDay:e.dueDay,account:e.account,autopay:e.autopay,cardLink:e.cardLink||'',kind:kind==='card'?'card payment':'bill',notes:e.notes,cadence:kind==='card'?'monthly':(e.cadence||'monthly'),starts:e.starts||''},function(){setEdit(null);setMsg('Saved.');load();});}},'Save'),
+      h('button',{type:'button',className:'bs-edit-save',style:btn(true),disabled:busy,onClick:function(){post(bsEditBody(b,e,kind),function(r){setEdit(null);var t=r&&r.lines&&r.lines.length?'Saved. '+sfLinesText_(r.lines).join('; ')+'.':'Saved.';setMsg(t);sfSay_({msg:t});load();});}},'Save'),
       h('button',{type:'button',className:'bs-edit-cancel',style:btn(false),onClick:function(){setEdit(null);}},'Cancel')));};
   var startEdit=function(b){setEdit({line:b.line,dueDay:b.dueFrom==='set'||b.dueFrom===undefined?(b.dueDay||''):'',account:b.account&&b.account!==b.trackerAccount?b.account:'',autopay:!!b.autopay,cardLink:b.cardLink||'',notes:b.notes||'',cadence:b.cadence||'monthly',starts:b.starts||''});};
   var editBtn=function(b){return h('button',{type:'button',className:'bs-edit-btn','aria-label':'Edit '+b.line,onClick:function(){startEdit(b);},style:{minHeight:36,minWidth:36,borderRadius:8,cursor:'pointer',background:'transparent',border:'1px solid '+C.line,color:C.soft,fontSize:12}},'Edit');};

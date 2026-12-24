@@ -591,17 +591,41 @@ function webBudgetWrite_(body) {
 }
 
 /** POST budget_add_bill { name, amount, type, forWho, paidBy, keptAs, category } → { ok, row }. */
+/**
+ * Pure (#316): adding a bill to Household Split, in words. plan: bgAddBillPlan_; computed: budgetCompute_
+ * before; model: for the names. → lines ({t, warn} when it can't be added).
+ */
+function bgAddBillLines_(plan, computed, model) {
+  if (!plan || !plan.ok) return [{ t: (plan && plan.error) || 'It can’t be added.', warn: true }];
+  var b = plan.bill, amt = Number(b.amount) || 0, money = function(n) { return '$' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+  var out = ['Adds “' + b.name + '” to Household Split in your tracker, row ' + plan.row + (b.type ? ' (' + b.type + ')' : '')];
+  var ppl = (model && model.people) || [], split = computed && computed.split != null ? computed.split : 0.5;
+  if (/^shared$/i.test(String(b.forWho)) && ppl.length >= 2) {
+    out.push('Shared ' + Math.round(split * 100) + ' / ' + Math.round((1 - split) * 100) + ': ' + ppl[0].name + ' ' + money(amt * split) + ', ' + ppl[1].name + ' ' + money(amt * (1 - split)) + ' a month');
+    var before = computed && computed.shared ? Number(computed.shared.total) || 0 : 0;
+    out.push('Shared costs go from ' + money(before) + ' to ' + money(before + amt) + ' a month');
+  } else out.push('For ' + b.forWho + ': ' + money(amt) + ' a month');
+  out.push('Next: set its due day in Bills & cashflow, so nudges and Joint Checking include it');
+  return out;
+}
+
 function webBudgetAddBill_(body) {
   var s = bgSplitSheet_();
   if (s.error) return { ok: false, error: s.error };
+  if (body && body.preview) {   // #316: the same plan as the save, written nowhere
+    var pm = budgetModel_(s.sheet.getDataRange().getValues()), pp = bgAddBillPlan_(pm, body);
+    var pc = null; try { pc = pm.ok ? budgetCompute_(pm, {}, bgCategoryMap_()) : null; } catch (e) {}
+    return { ok: true, preview: true, lines: bgAddBillLines_(pp, pc, pm) };
+  }
   return tiLocked_(function() {
     var model = budgetModel_(s.sheet.getDataRange().getValues());
     var plan = bgAddBillPlan_(model, body);
     if (!plan.ok) return plan;
+    var addLines = []; try { addLines = bgAddBillLines_(plan, budgetCompute_(model, {}, bgCategoryMap_()), model); } catch (e) {}
     if (plan.insertAfter) s.sheet.insertRowAfter(plan.insertAfter);
     var done = bgApplyWrites_(s.sheet, plan.values.map(function(v) { return { row: plan.row, col: v.col, value: v.value, what: plan.bill.name }; }));
     if (!done.ok) return done;
     try { veraLog_('budget_add_bill', 'Budget', 'Success', 'Household Split: added ' + plan.bill.name + ' (' + plan.bill.forWho + ', ' + plan.bill.amount + ' a month) in row ' + plan.row); } catch (e) {}
-    return { ok: true, row: plan.row, bill: plan.bill };
+    return { ok: true, row: plan.row, bill: plan.bill, lines: addLines };
   });
 }

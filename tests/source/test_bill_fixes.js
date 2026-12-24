@@ -29,8 +29,8 @@ console.log('\nsync marks Bill Schedule, not the old sheet');
   check('…and the reply names it', r.ok && r.synced === 1 && J(r.bills) === J(['Internet']), J(r));
   check('already paid, every 2 weeks, or no match: left alone', !marked.some(m => /Water|Gym|Phone/.test(m[0])));
   const sync = fnSrc(WEB, 'webSyncBillsFromTransactions_');
-  check('the route takes the tracker’s bills first and writes through bsSetPaid_', /var bsRows = typeof bsBillRows_ === 'function' \? bsBillRows_\(currMonth\) : null;\s+if \(bsRows\) return bsSyncPaidFromTx_\(bsRows, getTransactionMatchMap_\(currMonth\), getConfigAliases_\(\), currMonth, bsSetPaid_\);/.test(sync)
-    && sync.indexOf('if (bsRows) return') < sync.indexOf('sheet.getRange(idx + 2, 7)'));
+  check('the route takes the tracker’s bills first and writes through bsSetPaid_', /var bsRows = typeof bsBillRows_ === 'function' \? bsBillRows_\(currMonth\) : null;/.test(sync) && /\n  if \(bsRows\) \{\n/.test(sync) && /var done = bsSyncPaidFromTx_\(bsRows, txs, al, currMonth, bsSetPaid_\);/.test(sync)
+    && sync.indexOf('var done = bsSyncPaidFromTx_') < sync.indexOf('sheet.getRange(idx + 2, 7)'));
   check('the toast names the bills, or says none were found', /'💳 Marked paid from this month’s transactions: '\+\(\(result\.bills\|\|\[\]\)\.join\(', '\)/.test(APP) && /'No new bills found paid in this month’s transactions\.'/.test(APP));
 }
 

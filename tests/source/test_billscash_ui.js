@@ -72,7 +72,7 @@ const REC = Object.assign({ ok: true }, vm.runInContext('bsReconcile_(C, LIST, T
           if (p.action === 'bills_schedule') return Promise.resolve(JSON.parse(JSON.stringify(PAYLOAD)));
           if (p.action === 'bills_reconcile') return Promise.resolve(p.quarter === '2026-Q2' ? { ok: true, quarter: '2026-Q2', noUploads: true, error: 'The transactions sheet isn’t connected.' } : JSON.parse(JSON.stringify(REC)));
           return Promise.resolve({ ok: false }); };
-        window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(b.action === 'bills_schedule_migrate' ? { ok: true, written: 2 } : { ok: true }); };
+        window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); if (b.preview) return Promise.resolve({ ok: true, preview: true, lines: ['Next due: Wed Dec 9, then Sat Jan 9', { t: 'Dec 9 is during “Lisbon” (Dec 8 – Dec 12): pay it before you go, or turn on autopay', warn: true }] }); return Promise.resolve(b.action === 'bills_schedule_save' ? { ok: true, lines: ['Next due: Wed Dec 9, then Sat Jan 9'] } : b.action === 'bills_schedule_migrate' ? { ok: true, written: 2 } : { ok: true }); };
         document.querySelectorAll('#bsprobe').forEach(n => n.remove());
         const host = document.createElement('div'); host.id = 'bsprobe'; host.style.padding = '0 12px'; document.body.prepend(host);
         ReactDOM.createRoot(host).render(React.createElement(BillsCashflowTab, { apiUrl: 'https://vera.test/exec', apiToken: 't' }));
@@ -95,9 +95,14 @@ const REC = Object.assign({ ok: true }, vm.runInContext('bsReconcile_(C, LIST, T
       check(L + ': Bring them over', posts[0] && posts[0].action === 'bills_schedule_migrate' && posts[0].apply === true && /Brought over 2/.test(await txt('.bs-msg')));
       await page.evaluate(() => document.querySelector('#bsprobe .bs-edit-btn[aria-label="Edit Internet"]').click()); await wait(100);
       await fill('.bs-edit-due', '9'); await click('.bs-edit-autopay'); await fill('.bs-edit-notes', 'paperless'); await wait(50);
+      await wait(900);
+      const card = await txt('.bs-edit');
+      posts = await page.evaluate(() => window.__posts);
+      check(L + ': the edit shows what saving changes, from a preview of the same request (#316)', /What happens when you save/.test(card) && /Next due: Wed Dec 9/.test(card) && /during “Lisbon”/.test(card) && posts.some(p => p.action === 'bills_schedule_save' && p.preview === '1' && p.dueDay === '9'), card);
       await click('.bs-edit-save'); await wait(150);
       posts = await page.evaluate(() => window.__posts);
-      const sv = posts.find(p => p.action === 'bills_schedule_save') || {};
+      const sv = posts.find(p => p.action === 'bills_schedule_save' && !p.preview) || {};
+      check(L + ': …and Saved says the same', /Saved\. Next due: Wed Dec 9, then Sat Jan 9\./.test(await txt('.bs-msg')), await txt('.bs-msg'));
       check(L + ': editing a bill saves its schedule, never an amount', sv.line === 'Internet' && sv.dueDay === '9' && sv.autopay === true && sv.notes === 'paperless' && sv.kind === 'bill' && !('amount' in sv), JSON.stringify(sv));
       await page.evaluate(() => Array.from(document.querySelectorAll('#bsprobe .bs-view')).find(b => b.textContent === 'Timeline').click()); await wait(150);
       const evs = await page.$$eval('#bsprobe .bs-ev', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ').trim()));

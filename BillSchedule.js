@@ -496,21 +496,82 @@ function webGetBillsSchedule_() {
  * Upserts by line. cadence: monthly | biweekly | quarterly | semiannual | annual; starts: the first due
  * month (yyyy-MM) for the three longer ones, or one payment date (yyyy-MM-dd) for every 2 weeks.
  */
-function webSaveBillSchedule_(body) {
-  body = body || {};
+/** Pure: a bills_schedule_save body → { line, row } (Bill Schedule's columns), or { error }. */
+function bsScheduleRow_(body) {
   var line = bsText_(body.line).slice(0, 120);
-  if (!line) return { ok: false, error: 'Which bill?' };
+  if (!line) return { error: 'Which bill?' };
   var due = body.dueDay === '' || body.dueDay == null ? '' : bsDay_(body.dueDay);
-  if (due === null) return { ok: false, error: 'A due day is 1 to 31.' };
+  if (due === null) return { error: 'A due day is 1 to 31.' };
   var cadence = bsCadence_(body.cadence), starts = bsText_(body.starts);
   if (cadence === 'biweekly') {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(starts)) return { ok: false, error: 'Pick a date you paid it.' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(starts)) return { error: 'Pick a date you paid it.' };
   } else if (BS_CADENCE_MONTHS_[cadence]) {
-    if (!/^\d{4}-\d{2}/.test(starts)) return { ok: false, error: 'Pick when it’s next due.' };
+    if (!/^\d{4}-\d{2}/.test(starts)) return { error: 'Pick when it’s next due.' };
     starts = starts.slice(0, 7);
   } else starts = '';
-  var row = [line, due, bsText_(body.account).slice(0, 60), !!body.autopay, bsText_(body.cardLink).slice(0, 80), /card/i.test(bsText_(body.kind)) ? 'card payment' : 'bill', bsText_(body.notes).slice(0, 300), '',
-    cadence === 'monthly' ? '' : BS_CADENCE_LABEL_[cadence], starts];
+  var autopay = !(body.autopay === false || /^(false|0|no|off)?$/i.test(String(body.autopay == null ? '' : body.autopay)));
+  return { line: line, row: [line, due, bsText_(body.account).slice(0, 60), autopay, bsText_(body.cardLink).slice(0, 80), /card/i.test(bsText_(body.kind)) ? 'card payment' : 'bill', bsText_(body.notes).slice(0, 300), '',
+    cadence === 'monthly' ? '' : BS_CADENCE_LABEL_[cadence], starts] };
+}
+
+/**
+ * Pure (#316): what a bill's new schedule changes, in words. before/after: the bill as bsBills_ makes
+ * it (before may be null); tlBefore/tlAfter: bsTimeline_ this month; trips: [{label, start, end}] Ahmed
+ * is on; today: yyyy-MM-dd. → lines ({t, warn} for a due date during a trip).
+ */
+function bsEditLines_(before, after, tlBefore, tlAfter, trips, today) {
+  if (!after) return [];
+  var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var nice = function(iso) { var p = String(iso).split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return D[d.getUTCDay()] + ' ' + M[+p[1] - 1] + ' ' + (+p[2]); };
+  var short = function(iso) { var p = String(iso).split('-'); return M[+p[1] - 1] + ' ' + (+p[2]); };
+  var add = function(iso, n) { var p = iso.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10); };
+  var money = function(n) { return (n < 0 ? '−' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('en-US'); };
+  var ord = function(n) { return n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'); };
+  var entry = { cadence: after.cadence, starts: after.starts, dueDay: after.dueDay }, out = [];
+  var n1 = bsNextDue_(entry, today), n2 = n1 ? bsNextDue_(entry, add(n1, 1)) : '';
+  if (!n1) out.push('No due day yet: it isn’t in the nudges or Joint Checking');
+  else out.push('Next due: ' + nice(n1) + (n2 ? ', then ' + nice(n2) : ''));
+  if (n1) out.push(after.autopay ? 'On autopay: no reminder, and it counts as paid when it’s due' : 'VERA’s “due tomorrow” nudge comes ' + nice(add(n1, -1)));
+  if (before && bsText_(before.account) !== bsText_(after.account)) out.push('Comes out of ' + (after.account || 'the tracker’s account') + ' from now on (was ' + (before.account || 'the tracker’s account') + ')');
+  var lb = tlBefore && tlBefore.low, la = tlAfter && tlAfter.low;
+  if (la && (!lb || lb.balance !== la.balance || lb.day !== la.day)) out.push('Joint Checking’s lowest point this month: ' + money(la.balance) + ' on the ' + ord(la.day) + (lb ? ' (was ' + money(lb.balance) + ' on the ' + ord(lb.day) + ')' : ''));
+  if (n1 && !after.autopay) (trips || []).forEach(function(t) {
+    if (t && t.start <= n1 && n1 <= t.end) out.push({ t: short(n1) + ' is during “' + t.label + '” (' + short(t.start) + ' – ' + short(t.end) + '): pay it before you go, or turn on autopay', warn: true });
+  });
+  return out;
+}
+
+/** The lines for saving `row` (bsScheduleRow_) for `line`, from the tracker, Bill Schedule and the calendars. */
+function bsEditPreview_(line, row) {
+  var plan = bsPlan_();
+  if (plan.error) return [];
+  var sched = bsReadSchedule_(), key = line.toLowerCase(), after = {};
+  Object.keys(sched).forEach(function(k) { after[k] = sched[k]; });
+  var was = sched[key] || {}, next = bsScheduleMap_([row])[key] || {};
+  next.paid = was.paid || '';
+  after[key] = next;
+  var when = bsWhen_(), cfg = {};
+  try { cfg = getConfigValues() || {}; } catch (e) {}
+  var o = { transferDay: cfg['bills_transfer_day'], opening: cfg['joint_opening_balance'] };
+  var lb = bsBills_(plan.computed, sched, when), la = bsBills_(plan.computed, after, when);
+  var find = function(list) { return list.bills.concat(list.cards).filter(function(b) { return bsText_(b.line).toLowerCase() === key; })[0] || null; };
+  var b = find(lb), a = find(la);
+  if (a && a.cadence === undefined) bsWithCadence_(a, next, when);
+  var trips = [];
+  try { trips = (getUpcomingTravel_(readPTOConfig_()) || []).filter(function(t) { return t && !t.isExtendedFamily && (typeof tdAhmedIn_ !== 'function' || tdAhmedIn_(typeof tripDetails_ === 'function' ? tripDetails_(t.startDate + '|' + t.label).traveler : '')); })
+    .map(function(t) { return { label: t.label, start: t.startDate, end: t.endDate || t.startDate }; }); } catch (e) { Logger.log('bill lines trips: ' + e.message); }
+  return bsEditLines_(b, a, bsTimeline_(lb, plan.computed, o), bsTimeline_(la, plan.computed, o), trips, when.today);
+}
+
+function webSaveBillSchedule_(body) {
+  body = body || {};
+  var built = bsScheduleRow_(body);
+  if (built.error) return { ok: false, error: built.error };
+  var line = built.line, row = built.row, cadence = bsCadence_(body.cadence);
+  // #316: what saving would change (the next dates, the nudge, Joint Checking, a trip), written nowhere.
+  var lines = [];
+  try { lines = bsEditPreview_(line, row); } catch (e) { Logger.log('bills_schedule_save lines: ' + e.message); }
+  if (body.preview) return { ok: true, preview: true, lines: lines };
   return tiLocked_(function() {
     var sheet = bsSheet_(), rows = tiRows_(sheet, BS_HEADERS_.length), at = -1;
     for (var i = 0; i < rows.length; i++) if (bsText_(rows[i][0]).toLowerCase() === line.toLowerCase()) {
@@ -523,7 +584,7 @@ function webSaveBillSchedule_(body) {
     if (at === -1) { sheet.appendRow(row.slice(0, 7).concat(['', '', ''])); at = sheet.getLastRow(); }
     else sheet.getRange(at, 1, 1, 7).setValues([row.slice(0, 7)]);
     bsTextCells_(sheet, at).setValues([[row[7], row[8], row[9]]]);
-    return { ok: true, entry: bsScheduleMap_([row])[line.toLowerCase()] };
+    return { ok: true, entry: bsScheduleMap_([row])[line.toLowerCase()], lines: lines };
   });
 }
 
@@ -554,10 +615,14 @@ function webSaveBillAccount_(body) {
   var line = bsText_(body.line).slice(0, 120);
   if (!line) return { ok: false, error: 'Which bill?' };
   var account = bsText_(body.account).slice(0, 60);
+  // #316: the same lines as a bill's edit (which account, Joint Checking's lowest point), before and after.
+  var lines = [];
+  try { lines = bsEditPreview_(line, bsWithAccount_(tiRows_(bsSheet_(), BS_HEADERS_.length), line, account).row); } catch (e) { Logger.log('bills_schedule_account lines: ' + e.message); }
+  if (body.preview) return { ok: true, preview: true, lines: lines };
   return tiLocked_(function() {
     var sheet = bsSheet_(), rows = tiRows_(sheet, BS_HEADERS_.length), w = bsWithAccount_(rows, line, account);
     if (w.at === -1) sheet.appendRow(w.row); else sheet.getRange(w.at + 2, 1, 1, BS_HEADERS_.length).setValues([w.row]);
-    return { ok: true, entry: bsScheduleMap_([w.row])[line.toLowerCase()] };
+    return { ok: true, entry: bsScheduleMap_([w.row])[line.toLowerCase()], lines: lines };
   });
 }
 

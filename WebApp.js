@@ -208,7 +208,7 @@ function doGet(e) {
       case 'bills_toggle':          return jsonOut_(webToggleBill_(e));
       case 'calendar_bills':          return jsonOut_(webGetCalendarBills_());
       case 'bills_toggle_cal':        return jsonOut_(webToggleCalBill_(e));
-      case 'bills_sync_transactions': return jsonOut_(webSyncBillsFromTransactions_());
+      case 'bills_sync_transactions': return jsonOut_(webSyncBillsFromTransactions_(e.parameter));
       case 'tx_list':                 return jsonOut_(webGetTxList_());
       case 'recent_transactions':     return jsonOut_(webGetRecentTransactions_());
       case 'dest_weather':            return jsonOut_(webGetDestWeather_(e));
@@ -3009,6 +3009,19 @@ function webToggleBill_(e) {
  * every 2 weeks is skipped, since a match doesn't say which of its dates it paid.
  * setPaid: bsSetPaid_ (passed in, so a test can watch it). → { ok, synced, bills: [names] }.
  */
+/** Pure (#316): a sync in words. rows: bsBillRows_; names: the bills it marks. */
+function bsSyncLines_(rows, names, month) {
+  var money = function(n) { return n === '' || n == null || isNaN(n) ? '' : ' ($' + (Math.round(Number(n) * 100) / 100).toLocaleString('en-US') + ')'; };
+  var byName = {}; (rows || []).forEach(function(r) { byName[String(r[0] || '').trim()] = r; });
+  var out = [];
+  if (names && names.length) out.push('Marks ' + names.length + ' bill' + (names.length === 1 ? '' : 's') + ' paid: ' + names.map(function(n) { return n + money((byName[n] || [])[1]); }).join(', '));
+  else out.push('No unpaid bills found in this month’s transactions');
+  var left = (rows || []).filter(function(r) { return String(r[0] || '').trim() && String(r[6] || '').trim() === month; }).length;
+  if (left) out.push('Already paid or on autopay: ' + left + ', left alone');
+  if ((rows || []).some(function(r) { return /bi-?weekly/i.test(String(r[3] || '')) && String(r[6] || '').trim() !== month; })) out.push('Bills every 2 weeks are left for you to tick');
+  return out;
+}
+
 function bsSyncPaidFromTx_(rows, txList, aliasMap, month, setPaid) {
   var matched = buildTxMatchMap_(rows, txList || [], aliasMap || {}), names = [];
   (rows || []).forEach(function(row, idx) {
@@ -3021,7 +3034,8 @@ function bsSyncPaidFromTx_(rows, txList, aliasMap, month, setPaid) {
   return { ok: true, synced: names.length, bills: names };
 }
 
-function webSyncBillsFromTransactions_() {
+function webSyncBillsFromTransactions_(p) {
+  p = p || {};
   var ss    = getSpreadsheet();
   var sheet = ss.getSheetByName(TABS.BILLS);
 
@@ -3031,7 +3045,17 @@ function webSyncBillsFromTransactions_() {
   // every bill reader uses. This used to mark the old Bills sheet, so a sync said "3 marked paid" and
   // nothing on the page changed. The old sheet is only used when the tracker can't be read.
   var bsRows = typeof bsBillRows_ === 'function' ? bsBillRows_(currMonth) : null;
-  if (bsRows) return bsSyncPaidFromTx_(bsRows, getTransactionMatchMap_(currMonth), getConfigAliases_(), currMonth, bsSetPaid_);
+  if (!bsRows && p.preview) return { ok: true, preview: true, lines: ['The tracker can’t be read just now, so VERA can’t check'] };
+  if (bsRows) {
+    var txs = getTransactionMatchMap_(currMonth), al = getConfigAliases_();
+    // #316: the preview runs the same match and marks nothing; the save says the same.
+    var dry = bsSyncPaidFromTx_(bsRows, txs, al, currMonth, function() {});
+    var lines = bsSyncLines_(bsRows, dry.bills, currMonth);
+    if (p.preview) return { ok: true, preview: true, lines: lines };
+    var done = bsSyncPaidFromTx_(bsRows, txs, al, currMonth, bsSetPaid_);
+    done.lines = lines;
+    return done;
+  }
   if (!sheet || sheet.getLastRow() < 2) return { ok: true, synced: 0 };
   var numRows   = sheet.getLastRow() - 1;
   var numCols   = Math.min(sheet.getLastColumn(), BILL_HEADERS.length);
