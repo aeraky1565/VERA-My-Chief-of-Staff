@@ -122,7 +122,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.click('#rc .rb-cancel');
     if (mode === 'full') { await page.click('#rc .rb-view-cards'); await page.waitForTimeout(60); check(L + ': Cards shows the grid', !!(await page.$('#rc .rb-list')) && !(await page.$('#rc .rbr')) && !!(await page.$('#rc .rb-chips'))); }
     check(L + ': no sideways scroll, no page errors', !(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) && !errs.length, errs.join(' | '));
-    if (width === 390 && mode === 'lite') await page.screenshot({ path: path.join(__dirname, 'zz_rolodex_lite.png') });
+    if (process.env.ZZ_SHOTS && width === 390 && mode === 'lite') await page.screenshot({ path: path.join(__dirname, 'zz_rolodex_lite.png') });
     await page.close();
   }
   await browser.close();
