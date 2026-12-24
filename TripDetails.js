@@ -224,3 +224,71 @@ function webTripDetailsSave_(p) {
     return { ok: true, context: context, notes: notes, left: st.ask.length };
   });
 }
+
+// ---- #316: who's going, in words, before you save -----------------------------------
+//
+// The rules are the ones the rest of VERA already uses: Away mode and pacing skip a trip
+// set to Victoria without Ahmed (Pacing.js); the weekend memo stays quiet when he's away
+// from the Wednesday through the Sunday (WeekendPlanner.js); readiness checks whoever
+// trdIsPerson_ says is going; movement plans skip as mvSkip_ says; clashes as clCollect_.
+
+/** Pure: is Ahmed on a trip with this Traveler field? Blank counts as both (Pacing.js). */
+function tdAhmedIn_(tv) { var t = String(tv || '').trim(); return !(t && !/ahmed/i.test(t) && /victoria/i.test(t)); }
+
+/**
+ * Pure: what changing who's going does. trip {label, start, end}; ctx {plans: movement plans,
+ * clashes: [{flag}] the trip would have with the new traveller}. → lines ({t, warn} for a clash).
+ */
+function tdTravelerLines_(trip, oldTv, newTv, ctx) {
+  ctx = ctx || {}; trip = trip || {};
+  var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var short = function(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? M[+p[1] - 1] + ' ' + (+p[2]) : String(iso || ''); };
+  var start = String(trip.start || ''), end = String(trip.end || trip.start || ''), span = short(start) + ' → ' + short(end), out = [];
+  var person = function(tv, p) { return typeof trdIsPerson_ === 'function' ? trdIsPerson_(tv, p) : true; };
+  var same = String(oldTv || '').trim().toLowerCase() === String(newTv || '').trim().toLowerCase();
+  if (same || !start) return out;
+  var aOld = tdAhmedIn_(oldTv), aNew = tdAhmedIn_(newTv);
+  if (aOld !== aNew) {
+    out.push(aNew ? 'Away mode turns on for ' + span : 'Away mode won’t turn on for ' + span);
+    var add = function(iso, n) { var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.toISOString().slice(0, 10); };
+    var dow = function(iso) { var p = iso.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay(); };
+    for (var d = start; d <= end; d = add(d, 1)) {
+      if (dow(d) !== 6) continue;
+      if (add(d, -3) >= start && add(d, 1) <= end) out.push(aNew ? 'No weekend memo for ' + short(d) + ' – ' + short(add(d, 1)) + ': you’re away all weekend' : 'The weekend memo for ' + short(d) + ' – ' + short(add(d, 1)) + ' comes back');
+    }
+    out.push(aNew ? 'Counts toward Ahmed’s travel pacing' : 'No longer counts toward Ahmed’s travel pacing');
+  }
+  ['Ahmed', 'Victoria'].forEach(function(p) {
+    var was = person(oldTv, p), now = person(newTv, p);
+    if (was !== now) out.push(now ? 'Trip readiness checks ' + p + ' too: documents, loyalty numbers' : 'Trip readiness stops checking ' + p);
+  });
+  (ctx.plans || []).forEach(function(pl) {
+    if (!pl || pl.paused || !pl.skip || (pl.start && pl.start > end) || (pl.end && pl.end < start)) return;
+    var day = pl.start && pl.start > start ? pl.start : start;
+    var skips = function(tv) { return typeof mvSkip_ === 'function' && mvSkip_(pl, day, { trips: [{ start: start, end: end, who: tv }] }) === 'trip'; };
+    var was = skips(oldTv), now = skips(newTv);
+    if (was !== now) out.push(pl.who + '’s movement plan “' + pl.name + '” ' + (now ? 'skips ' : 'keeps going on ') + short(start) + ' – ' + short(end));
+  });
+  if (aNew && !aOld) (ctx.clashes || []).forEach(function(c) { out.push({ t: 'Clash: ' + c.flag, warn: true }); });
+  if (aOld && !aNew) out.push('Its clash flags, if any, close tonight');
+  return out;
+}
+
+/** What changing who's going on tripKey to newTv would do, from the trip, the plans and the calendars. */
+function tdTravelerPreview_(tripKey, newTv, oldTv) {
+  var start = String(tripKey || '').slice(0, 10), label = String(tripKey || '').slice(11), trip = { label: label, start: start, end: start };
+  try {
+    var t = (getUpcomingTravel_(readPTOConfig_()) || []).filter(function(x) { return x && x.startDate + '|' + x.label === tripKey; })[0];
+    if (t) trip = { label: t.label, start: t.startDate, end: t.endDate || t.startDate };
+  } catch (e) { Logger.log('tdTravelerPreview_ trip: ' + e.message); }
+  if (oldTv === undefined) oldTv = tripDetails_(tripKey).traveler;
+  var ctx = { plans: [], clashes: [] };
+  try { if (typeof mvPlans_ === 'function') ctx.plans = mvPlans_(); } catch (e) { Logger.log('tdTravelerPreview_ plans: ' + e.message); }
+  try {
+    if (tdAhmedIn_(newTv) && !tdAhmedIn_(oldTv) && typeof clCollect_ === 'function') {
+      var today = clToday_();
+      ctx.clashes = clCollect_(clSources_(today), [{ id: tripKey, key: tripKey, label: trip.label, start: trip.start, end: trip.end, who: newTv }], today);
+    }
+  } catch (e) { Logger.log('tdTravelerPreview_ clashes: ' + e.message); }
+  return tdTravelerLines_(trip, oldTv, newTv, ctx);
+}

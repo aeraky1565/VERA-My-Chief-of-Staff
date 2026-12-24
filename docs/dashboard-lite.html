@@ -8894,8 +8894,10 @@ const itinHoldStyle = item => isTentativeItem(item)
   ? { backgroundImage: 'repeating-linear-gradient(45deg, rgba(122,131,150,0.16) 0 4px, transparent 4px 8px)' }
   : {};
 
-function ItinItemRow({ item, onEdit, onDelete, onDecide, onReopen }) {
+function ItinItemRow({ item, onEdit, onDelete, onDecide, onReopen, apiUrl, apiToken, pickBody }) {
   const icon = ITIN_TYPE_ICON[item.type] || '📝';
+  const [pickAsk, setPickAsk] = React.useState(null);   // #316: an option is asked before it's picked
+  const [pickBusy, setPickBusy] = React.useState(false);
   let meta = {};
   try { meta = item.metadata ? JSON.parse(item.metadata) : {}; } catch(e) {}
   const time = item.startTime ? (item.endTime ? `${item.startTime}–${item.endTime}` : item.startTime) : null;
@@ -8966,13 +8968,27 @@ function ItinItemRow({ item, onEdit, onDelete, onDecide, onReopen }) {
                         )}
                       </span>
                       {!decided && onDecide && (
-                        <button className="itin-confirm-btn" onClick={() => onDecide(o)}
+                        <button className="itin-confirm-btn" onClick={() => pickBody ? setPickAsk(o) : onDecide(o)}
                           style={{fontSize:10,padding:'2px 8px',borderRadius:10,border:'1px solid #2a4070',
                             background:'none',color:'#8899cc',cursor:'pointer',whiteSpace:'nowrap'}}>Confirm</button>
                       )}
                     </div>
                   );
                 })}
+                {pickAsk && (
+                  <div className="itin-pick-ask" style={{marginTop:8,display:'flex',flexDirection:'column',gap:8,background:'#0d1b3e',
+                    border:'1px solid #1e3060',borderRadius:12,padding:12}}>
+                    <div style={{fontSize:14,fontWeight:600,color:'#e8eaed'}}>Pick {pickAsk.title}?</div>
+                    <SavePreview apiUrl={apiUrl} apiToken={apiToken} how="get" body={pickBody(pickAsk)} />
+                    <div style={{display:'flex',gap:8}}>
+                      <button type="button" className="itin-pick-cancel" onClick={() => setPickAsk(null)}
+                        style={{minHeight:44,flex:1,borderRadius:10,border:'1px solid #1e3060',background:'#0d1b3e',color:'#dde1f0',fontSize:14,cursor:'pointer'}}>Not yet</button>
+                      <button type="button" className="itin-pick-go" disabled={pickBusy}
+                        onClick={() => { setPickBusy(true); Promise.resolve(onDecide(pickAsk)).then(() => setPickAsk(null)).finally(() => setPickBusy(false)); }}
+                        style={{minHeight:44,flex:1,borderRadius:10,border:0,background:'#8ab4f8',color:'#0b1020',fontSize:14,fontWeight:700,cursor:'pointer'}}>Pick {pickAsk.title}</button>
+                    </div>
+                  </div>
+                )}
                 {recId && recWhy && (
                   <div className="itin-suggested-why" style={{marginTop:5,fontSize:11,color:'#7fb3d5',opacity:0.9}}>
                     ★ {recWhy}
@@ -11316,7 +11332,10 @@ function ItineraryDayView({ trip, itinerary, legs, meta, who, apiUrl, apiToken, 
                   onEdit={() => onEdit(item)}
                   onDelete={() => onDelete(item.id)}
                   onDecide={onDecide}
-                  onReopen={onReopen} />
+                  onReopen={onReopen}
+                  apiUrl={apiUrl} apiToken={apiToken}
+                  pickBody={o => { let g = ''; try { g = (JSON.parse(o.metadata || '{}') || {}).optionGroup || ''; } catch (e) {}
+                    return { action:'decide_trip_option', tripKey:`${trip.startDate}|${trip.label}`, groupKey:g, itemId:o.id, startDate:trip.startDate||'', endDate:trip.endDate||'' }; }} />
               ))
             )}
             {date !== '_undated' && <TsDayEnd date={date} summary={agendaSum} onAdd={onAdd} busy={busy} />}
@@ -11595,7 +11614,8 @@ function MyTripsPanel(props){
   if(view.mode==='detail'){var p=byId(view.id);if(!p)return wrap(h('button',{type:'button',style:mtBtn('plain'),onClick:back},'‹ My Trips'));
     return wrap(h(MtDetail,{trip:p,apiUrl:props.apiUrl,apiToken:props.apiToken,busy:busy,onBack:back,onEdit:function(){go({mode:'pencil',id:p.id});},
       onChoose:function(start,end){update(p.id,'choose',{start:start,end:end,label:p.title},function(r){var st=r.idea&&r.idea.settle;
-        if(st&&typeof tiSettleIcs_==='function')tiDownload_(tiIcsName_(st),tiSettleIcs_({id:p.id,title:p.title},null,st));});},
+        if(st&&typeof tiSettleIcs_==='function')tiDownload_(tiIcsName_(st),tiSettleIcs_({id:p.id,title:p.title},null,st));
+        sfSay_({msg:r&&r.lines&&r.lines.length?'Done: '+sfLinesText_(r.lines).join('; ')+'.':'✓ Dates chosen for '+p.title+'. The calendar file is downloading.'});});},
       onUnchoose:function(){update(p.id,'unchoose');},
       onDropMonth:function(ym){post({action:'my_trip_pencil',trip:{id:p.id,title:p.title,where:p.where,months:p.months.concat(p.passedMonths).filter(function(x){return x!==ym;}),
         days:p.days,travelers:p.travelers,note:p.note}});},
@@ -11760,6 +11780,7 @@ function MtDetail(props){var h=React.createElement,p=props.trip;
       h('div',{style:{display:'flex',flexDirection:'column',gap:6}},h('label',{htmlFor:'mt-c-to',style:{fontSize:12,color:MT_C.soft}},'Come back'),
         h('input',{id:'mt-c-to',type:'date',className:'mt-c-to',value:c.end,onChange:function(e){setChoosing(Object.assign({},c,{end:e.target.value}));},style:MT_INPUT}))),
     h('span',{style:{fontSize:12,color:MT_C.mute,lineHeight:1.5}},'VERA makes a calendar file for you to add. Once the trip is on your shared calendar, it moves to Upcoming and its itinerary, packing and budget open.'),
+    c.start&&c.end&&props.apiUrl?h(SavePreview,{apiUrl:props.apiUrl,apiToken:props.apiToken,body:{action:'my_trip_update',id:p.id,op:'choose',start:c.start,end:c.end,label:p.title}}):null,
     h('button',{type:'button',className:'mt-ics',disabled:props.busy||!c.start||!c.end||c.end<c.start,style:Object.assign(mtBtn('primary'),{minHeight:48}),onClick:function(){props.onChoose(c.start,c.end);setChoosing(null);}},'Download calendar file'),
     h('button',{type:'button',style:mtBtn('plain'),onClick:function(){setChoosing(null);}},'Not yet'));};
   return h('div',{className:'mt-detail',style:{display:'flex',flexDirection:'column',gap:20}},
@@ -13415,7 +13436,7 @@ function PackPlusPanel(props){var h=React.createElement,C=LU_C;
   var count=function(s){return items.filter(function(i){return i.status===s;}).length;};
   var people=[];items.forEach(function(i){if(people.indexOf(i.person)===-1)people.push(i.person);});
   var shown=person==='all'?items:items.filter(function(i){return i.person===person;});
-  var generate=function(){setBusy(true);setMsg('');apiGet(props.apiUrl,props.apiToken,Object.assign({action:'generate_packing'},base)).then(function(){setBusy(false);setView('list');changed();}).catch(function(e){setBusy(false);setMsg(e.message);});};
+  var generate=function(){setBusy(true);setMsg('');apiGet(props.apiUrl,props.apiToken,Object.assign({action:'generate_packing'},base)).then(function(r){setBusy(false);setView('list');changed();sfSay_({msg:r&&r.lines&&r.lines.length?'Done: '+sfLinesText_(r.lines).join('; ')+'.':'✓ The packing list is made.'});}).catch(function(e){setBusy(false);setMsg(e.message);});};
   var tile=function(s,n,bg,line,fg,lab,go){return h(go?'button':'div',{type:go?'button':undefined,className:'pk-tile','data-s':s,onClick:go,style:{background:bg,border:'1px solid '+line,borderRadius:10,padding:10,display:'flex',flexDirection:'column',gap:2,textAlign:'left',cursor:go?'pointer':'default',minHeight:56}},h('span',{style:{fontSize:20,fontWeight:700,color:fg}},n),h('span',{style:{fontSize:11,color:'#c4d4f4'}},lab));};
   var back=h('button',{key:'back',type:'button',className:'pk-back',onClick:function(){setView('list');},style:Object.assign({},LU_BTN,{alignSelf:'flex-start',background:'transparent',border:'1px solid '+C.edge,color:C.blue})},'‹ The list');
   var wrap=function(kids){return h('section',{className:'pk-panel','data-view':view,'aria-label':'Packing',style:{display:'flex',flexDirection:'column',gap:12,maxWidth:760}},msg?h('span',{role:'status',className:'pk-msg',style:{fontSize:13,color:C.red}},msg):null,kids);};
@@ -13466,6 +13487,7 @@ function PkStart(props){var h=React.createElement,C=LU_C;var b=props.base;
     h('div',{style:{display:'flex',flexDirection:'column',gap:4}},h('h2',{style:{margin:0,fontSize:18,fontWeight:700,color:C.text}},props.hasList?'Remake or copy the list':'Make the packing list'),
       h('span',{style:{fontSize:13,color:C.mute,lineHeight:1.5}},'VERA builds it as before: from the destination, dates, weather, trip type, briefing, itinerary, dress codes, who’s going and past lessons. Then it adds each traveller’s staples and counts the clothes. Remaking keeps what you’ve already packed.')),
     msg?h('span',{role:'status',className:'pk-start-msg',style:{fontSize:13,color:C.green}},msg):null,
+    props.hasList?h(SavePreview,{apiUrl:props.apiUrl,apiToken:props.apiToken,how:'get',body:Object.assign({action:'generate_packing'},b)}):null,
     h('button',{type:'button',className:'pk-generate',disabled:props.busy,onClick:props.onGenerate,style:Object.assign({},LU_BTN,{minHeight:48,borderRadius:12,background:C.gold,border:'none',color:'#14120a',fontWeight:700,fontSize:14,opacity:props.busy?0.6:1})},props.busy?'VERA is building the list…':props.hasList?'Remake the list':'Make the list'),
     h('section',{style:card,'aria-label':'Similar past trips'},h('h3',{style:{margin:0,fontSize:12,letterSpacing:'0.08em',textTransform:'uppercase',color:C.mute,fontWeight:700}},'Start from a past trip'),
       sim===null?h('span',{style:{fontSize:12,color:C.mute}},'Looking…'):(sim.trips||[]).length?null:h('span',{style:{fontSize:12,color:C.faint}},'No earlier trips with a packing list yet.'),
@@ -13749,6 +13771,8 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
   const [travelLegs, setTravelLegs]     = useState({});
   const [tripTabs, setTripTabs]         = useState({});
   const [travelerFilters, setTravelerFilters] = useState({});
+  const [tvAsks, setTvAsks] = useState({});   // #316: who's going, asked before it's saved
+  const [tvBusy, setTvBusy] = useState(false);
   const [expanded, setExpanded]     = useState(new Set());
   const [modal, setModal]           = useState(null);
   const [busy, setBusy]             = useState(false);
@@ -13874,14 +13898,23 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
     if (tab === 'packing' && !packingData[tripKey]) loadPacking(tripKey);
   }
 
-  async function handleSetTraveler(tripKey, traveler) {
+  // A tap filters at once and asks before saving who's going (#316): the card says what it changes.
+  function askTraveler(tripKey, traveler) {
     setTravelerFilters(prev => ({ ...prev, [tripKey]:traveler }));
     const meta = (tripMetas[tripKey] && tripMetas[tripKey]!=='loading') ? tripMetas[tripKey] : {};
+    setTvAsks(prev => ({ ...prev, [tripKey]: traveler !== (meta.traveler || 'Both') ? traveler : '' }));
+  }
+  async function handleSetTraveler(tripKey, traveler) {
+    const meta = (tripMetas[tripKey] && tripMetas[tripKey]!=='loading') ? tripMetas[tripKey] : {};
+    setTvBusy(true);
     try {
-      await apiGet(apiUrl, apiToken, { action:'set_trip_meta', tripKey,
+      const r = await apiGet(apiUrl, apiToken, { action:'set_trip_meta', tripKey,
         context:meta.context||'', notes:meta.notes||'', traveler });
       setTripMetas(prev => ({ ...prev, [tripKey]:{ ...meta, traveler } }));
-    } catch(e) {}
+      setTvAsks(prev => ({ ...prev, [tripKey]:'' }));
+      sfSay_({ msg: r && r.lines && r.lines.length ? 'Done: ' + sfLinesText_(r.lines).join('; ') + '.' : '✓ Saved: ' + traveler + (traveler === 'Both' ? ' are' : ' is') + ' going.' });
+    } catch(e) { sfSay_({ bad:true, msg:'Didn’t save: ' + ((e && e.message) || 'no answer') + '. Nothing changed.' }); }
+    setTvBusy(false);
   }
 
   async function handleSave(params) {
@@ -13903,8 +13936,8 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
     setBusy(true);
     try {
       const trip = trips.find(t => `${t.startDate}|${t.label}` === tripKey) || {};
-      await apiGet(apiUrl, apiToken, { action:'decide_trip_option', tripKey, groupKey: g, itemId: option.id, startDate: trip.startDate || '', endDate: trip.endDate || '' });
-      showToast('Confirmed');
+      const dr = await apiGet(apiUrl, apiToken, { action:'decide_trip_option', tripKey, groupKey: g, itemId: option.id, startDate: trip.startDate || '', endDate: trip.endDate || '' });
+      showToast(dr && dr.lines && dr.lines.length ? 'Done: ' + sfLinesText_(dr.lines).join('; ') + '.' : 'Confirmed');
       await refreshItin(tripKey);
     } catch (e) { setError(e.message || 'Could not confirm'); }
     setBusy(false);
@@ -14238,7 +14271,8 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
                       const c = tv==='Ahmed'?{on:'#5c9eff',bg:'#0d2040'}:tv==='Victoria'?{on:'#b87cff',bg:'#1a0d30'}:{on:'#4a9060',bg:'#0d1a10'};
                       return (
                         <button key={tv}
-                          onClick={e=>{e.stopPropagation();handleSetTraveler(tripKey,tv);}}
+                          className="it-traveler" data-tv={tv}
+                          onClick={e=>{e.stopPropagation();askTraveler(tripKey,tv);}}
                           style={{padding:'3px 8px',borderRadius:6,cursor:'pointer',fontSize:11,fontWeight:600,
                             border:traveler===tv?`2px solid ${c.on}`:'2px solid transparent',
                             background:traveler===tv?c.bg:'#1e2a3a',color:traveler===tv?c.on:'#6b7fa8'}}>
@@ -14248,6 +14282,23 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
                     })}
                   </div>
                 </div>
+                {tvAsks[tripKey] && (
+                  <div className="it-tv-ask" style={{margin:'10px 16px 0',display:'flex',flexDirection:'column',gap:8,background:'#0d1b3e',
+                    border:'1px solid #1e3060',borderRadius:12,padding:12}}>
+                    <div style={{fontSize:14,fontWeight:600,color:'#e8eaed'}}>Who’s going: {tvAsks[tripKey]}</div>
+                    <SavePreview apiUrl={apiUrl} apiToken={apiToken} how="get" body={{action:'set_trip_meta',tripKey,traveler:tvAsks[tripKey]}} />
+                    <div style={{display:'flex',gap:8}}>
+                      <button type="button" className="it-tv-cancel" onClick={()=>{const keep=(meta&&meta.traveler)||'Both';setTvAsks(prev=>({...prev,[tripKey]:''}));setTravelerFilters(prev=>({...prev,[tripKey]:keep}));}}
+                        style={{minHeight:44,flex:1,borderRadius:10,border:'1px solid #1e3060',background:'#0d1b3e',color:'#dde1f0',fontSize:14,cursor:'pointer'}}>
+                        Keep {(meta&&meta.traveler)||'Both'}
+                      </button>
+                      <button type="button" className="it-tv-save" disabled={tvBusy} onClick={()=>handleSetTraveler(tripKey,tvAsks[tripKey])}
+                        style={{minHeight:44,flex:1,borderRadius:10,border:0,background:'#8ab4f8',color:'#0b1020',fontSize:14,fontWeight:700,cursor:'pointer'}}>
+                        Save
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Subtab buttons */}
                 <div style={{padding:'8px 16px',display:'flex',gap:6,borderBottom:'1px solid #1a2a40'}}>

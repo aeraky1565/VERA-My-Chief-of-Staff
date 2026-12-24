@@ -45,7 +45,7 @@ const CONTROLS = [
   ['the checkout list is read as a trip list', lh("? 'away' : String(r[1] || '') === 'checkout' ? 'checkout' : 'trip',", "? 'away' : 'trip',"), SRVT],
   ['lessons are logged on every save', pk("if (!logged && typeof logTripLesson_ === 'function') {", "if (typeof logTripLesson_ === 'function') {"), SRVT],
   ['lessons aren’t tied to the trip type', pk("scope = traits.length ? 'trait:' + traits[0] : 'always:all'", "scope = 'always:all'"), SRVT],
-  ['making a list skips staples and counts', web("if (typeof pkAfterGenerate_ === 'function') packLock(function() { pkAfterGenerate_(", 'if (false) packLock(function() { pkAfterGenerate_('), SRVT],
+  ['making a list skips staples and counts', web("if (typeof pkAfterGenerate_ === 'function') after = packLock(function() { return pkAfterGenerate_(", 'if (false) after = packLock(function() { return pkAfterGenerate_('), SRVT],
   ['the old tick leaves Status behind', web("found.sheet.getRange(found.rowNum, 9).setValue(val === 'TRUE' ? 'bag' : 'ready');", ''), SRVT],
   ['the count isn’t in the weight', lu('var qty = Number(it.qty) > 0 && luQty_(it.item) === 1 ? Number(it.qty) : 1;', 'var qty = 1;'), SRVT],
   ['worn on the plane stays in the bag', lu("if (moves[i.key] === 'wear') {", 'if (false) {'), SRVT],

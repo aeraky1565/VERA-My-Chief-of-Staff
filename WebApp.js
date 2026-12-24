@@ -5429,7 +5429,26 @@ function webDecideTripOption_(e) {
     }
   } catch (wErr) { Logger.log('webDecideTripOption_: premise unavailable — ' + wErr.message); }
 
-  return tdWriteDecision_(tripKey, groupKey, chosen.date, 'Decided', itemId, '', premise);
+  // #316: the same lines before (preview, written nowhere) and after.
+  var lines = tdDecideLines_(chosen, members.length, premise);
+  if (p.preview) return { ok: true, preview: true, lines: lines };
+  var res = tdWriteDecision_(tripKey, groupKey, chosen.date, 'Decided', itemId, '', premise);
+  if (res && typeof res === 'object') res.lines = lines;
+  return res;
+}
+
+/** Pure (#316): picking `chosen` out of `count` options, in words. premise: the stored weather JSON, or ''. */
+function tdDecideLines_(chosen, count, premise) {
+  var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var d = String((chosen && chosen.date) || ''), p = d.split('-'), day = p.length === 3 ? M[+p[1] - 1] + ' ' + (+p[2]) : '';
+  var title = String((chosen && chosen.title) || 'This option').trim(), out = [];
+  out.push('“' + title + '” is the pick; the open-decision reminder for it stops');
+  var wx = ''; try { wx = (JSON.parse(premise || '{}') || {}).wx || ''; } catch (e) {}
+  var said = { fine: 'looks fine', wet: 'some rain', severe: 'bad weather' }[wx];
+  if (said) out.push('Today’s forecast' + (day ? ' for ' + day : '') + ' (' + said + ') is kept: if it turns, VERA tells you');
+  if (count > 1) out.push('The other ' + (count - 1 === 1 ? 'option isn’t' : (count - 1) + ' options aren’t') + ' removed: delete any holds you don’t need');
+  out.push('Undo any time: reopen the decision');
+  return out;
 }
 
 /** Quiet for N days without closing the decision. */
@@ -5679,6 +5698,8 @@ function webSetTripMeta_(e) {
   const p       = (e && e.parameter) ? e.parameter : {};
   const tripKey = tripKeyForWrite_((p.tripKey || '').trim());   // the trip's current key
   if (!tripKey) throw new Error('tripKey is required');
+  // #316: what changing who's going would do, written nowhere.
+  if (p.preview) return { ok: true, preview: true, lines: p.traveler !== undefined && typeof tdTravelerPreview_ === 'function' ? tdTravelerPreview_(tripKey, String(p.traveler || '').trim()) : [] };
 
   const ss    = getSpreadsheet();
   const sheet = ss.getSheetByName(TABS.TRIP_META);
@@ -5705,7 +5726,13 @@ function webSetTripMeta_(e) {
         // like setTripBriefing_ depends on.
         if (p.context  !== undefined) sheet.getRange(rowNum, 2).setValue((p.context  || '').trim());
         if (p.notes    !== undefined) sheet.getRange(rowNum, 3).setValue((p.notes    || '').trim());
-        if (p.traveler !== undefined) sheet.getRange(rowNum, 5).setValue((p.traveler || '').trim());
+        // #316: a change of who's going says what it did (the same lines as the preview).
+        var tvLines;
+        if (p.traveler !== undefined) {
+          var tvOld = String(sheet.getRange(rowNum, 5).getValues()[0][0] || '').trim(), tvNew = (p.traveler || '').trim();
+          if (tvOld.toLowerCase() !== tvNew.toLowerCase() && typeof tdTravelerPreview_ === 'function') { try { tvLines = tdTravelerPreview_(tripKey, tvNew, tvOld); } catch (tvErr) { Logger.log('set_trip_meta lines: ' + tvErr.message); } }
+          sheet.getRange(rowNum, 5).setValue(tvNew);
+        }
         if (p.outboundMode !== undefined) sheet.getRange(rowNum, 8).setValue((p.outboundMode || '').trim());
         if (p.returnMode   !== undefined) sheet.getRange(rowNum, 9).setValue((p.returnMode   || '').trim());
         // Guarded like the rest: a caller sending only { tripKey, notes } must not
@@ -5717,7 +5744,7 @@ function webSetTripMeta_(e) {
         const dc = sheet.getRange(rowNum, 4);
         dc.setNumberFormat('@');
         dc.setValue(today);
-        return { ok: true };
+        return tvLines ? { ok: true, lines: tvLines } : { ok: true };
       }
     }
   }
@@ -5743,7 +5770,9 @@ function webSetTripMeta_(e) {
     (p.characteristics || '').trim(),
     (typeof tripIdCell_ === 'function' ? tripIdCell_(tripKey) : ''),   // Trip ID (#239)
   ]]);
-  return { ok: true };
+  var tvFirst = (p.traveler || '').trim(), firstLines;   // #316: none set before counts as both
+  if (tvFirst && typeof tdTravelerPreview_ === 'function') { try { firstLines = tdTravelerPreview_(tripKey, tvFirst, ''); } catch (tvErr) { Logger.log('set_trip_meta lines: ' + tvErr.message); } }
+  return firstLines && firstLines.length ? { ok: true, lines: firstLines } : { ok: true };
 }
 
 /**
@@ -6393,6 +6422,48 @@ function parsePackingResponse_(rawContent) {
  * Generates a Claude-powered packing list (with weather context), saves to PackingItems tab.
  * Returns { ok, items: [...] }
  */
+/** This trip's packing rows as planPackingRegeneration_ reads them (#316: the preview reads the same). */
+function packRegenRows_(packSheet, tripKey) {
+  var tripRows = [];
+  if (packSheet && packSheet.getLastRow() >= 2) {
+    var allRows = packSheet.getRange(2, 1, packSheet.getLastRow() - 1, PACKING_ITEM_HEADERS.length).getValues();
+    for (var i = 0; i < allRows.length; i++) {
+      // The trip's rows by its Trip ID first, so a renamed trip's earlier rows are found too (#277, #239).
+      if (!tripRowIs_(allRows[i][1], allRows[i][PACKING_ITEM_HEADERS.length - 1], tripKey)) continue;
+      tripRows.push({
+        rowNum:  i + 2,
+        id:      String(allRows[i][0]).trim(),
+        person:  String(allRows[i][2]).trim(),
+        item:    String(allRows[i][4]).trim(),
+        checked: String(allRows[i][5]).toUpperCase() === 'TRUE',
+        source:  String(allRows[i][6]).trim(),
+      });
+    }
+  }
+  return tripRows;
+}
+
+/**
+ * Pure (#316): a regeneration in words. Before (added === undefined): what stays, what is replaced,
+ * staples. After: the same, past tense, with the counts the save made.
+ */
+function packRegenLines_(rows, nights, added, staples) {
+  var plan = planPackingRegeneration_(rows || [], []), replaced = plan.deleteRows.length;
+  var kept = (rows || []).length - replaced, ticked = (rows || []).filter(function(r) { return !(r.source === 'ai' && !r.checked) && r.checked; }).length;
+  var others = kept - ticked, n = function(x, one, many) { return x + ' ' + (x === 1 ? one : many); };
+  var len = nights > 0 ? ' for ' + n(nights, 'night', 'nights') : '', out = [];
+  var after = added !== undefined;
+  if (kept) out.push('Kept: ' + (ticked ? n(ticked, 'ticked item', 'ticked items') : '') + (ticked && others ? ' and ' : '') + (others ? n(others, 'other', 'others') + ' (yours, staples, outfits)' : ''));
+  if (after) {
+    out.push((replaced ? 'Replaced ' + n(replaced, 'unticked suggestion', 'unticked suggestions') + ' by a new list' : 'A new list') + len + ': ' + n(added, 'item', 'items') + ' added');
+    if (staples) out.push(n(staples, 'staple', 'staples') + ' added from your profile');
+  } else {
+    out.push(replaced ? 'Replaced: ' + n(replaced, 'unticked suggestion', 'unticked suggestions') + ', by a new list' + len : (kept ? 'A new list' + len + ' is added; nothing is removed' : 'VERA makes the list' + len));
+    out.push('Your staples are added if they’re missing');
+  }
+  return out;
+}
+
 function webGeneratePacking_(e) {
   const p         = (e && e.parameter) ? e.parameter : {};
   const tripKey   = tripKeyForWrite_((p.tripKey || '').trim());   // the trip's current key
@@ -6402,6 +6473,10 @@ function webGeneratePacking_(e) {
   const _dates    = genTripDates_(tripKey, (p.startDate || '').trim(), (p.endDate || '').trim());
   const startDate = _dates.startDate;
   const endDate   = _dates.endDate;
+  if (p.preview) {   // #316: what remaking would change, worked out without the AI and written nowhere
+    var pvNights = 0; try { pvNights = Math.max(0, Math.round((new Date(endDate + 'T00:00:00') - new Date(startDate + 'T00:00:00')) / 86400000)) || 0; } catch (pvErr) {}
+    return { ok: true, preview: true, lines: packRegenLines_(packRegenRows_(getSpreadsheet().getSheetByName(TABS.PACKING_ITEMS), tripKey), pvNights) };
+  }
 
   // Step 1 — Parse trip label from tripKey ("YYYY-MM-DD|Label")
   const pipeIdx  = tripKey.indexOf('|');
@@ -6585,22 +6660,7 @@ function webGeneratePacking_(e) {
   // generations at once (a double tap, Chat and the dashboard) can't both add the whole list.
   var packLock = typeof pkLocked_ === 'function' ? pkLocked_ : function(fn) { return fn(); };
   var regen = packLock(function() {
-  var tripRows = [];
-  if (packSheet.getLastRow() >= 2) {
-    const allRows = packSheet.getRange(2, 1, packSheet.getLastRow() - 1, PACKING_ITEM_HEADERS.length).getValues();
-    for (let i = 0; i < allRows.length; i++) {
-      // The trip's rows by its Trip ID first, so a renamed trip's earlier rows are found too (#277, #239).
-      if (!tripRowIs_(allRows[i][1], allRows[i][PACKING_ITEM_HEADERS.length - 1], tripKey)) continue;
-      tripRows.push({
-        rowNum:  i + 2,
-        id:      String(allRows[i][0]).trim(),
-        person:  String(allRows[i][2]).trim(),
-        item:    String(allRows[i][4]).trim(),
-        checked: String(allRows[i][5]).toUpperCase() === 'TRUE',
-        source:  String(allRows[i][6]).trim(),
-      });
-    }
-  }
+  var tripRows = packRegenRows_(packSheet, tripKey);
   var proposed = [];
   [['ahmed', packingData.ahmed], ['victoria', packingData.victoria], ['shared', packingData.shared]]
     .forEach(function(pair) {
@@ -6609,6 +6669,7 @@ function webGeneratePacking_(e) {
       });
     });
   const regen = planPackingRegeneration_(tripRows, proposed);
+  regen.before = tripRows;
   regen.deleteRows.forEach(function(rowNum) { packSheet.deleteRow(rowNum); });
 
   // Step 10 — Batch-append new AI items
@@ -6677,11 +6738,13 @@ function webGeneratePacking_(e) {
 
   // #234: staples from the profiles, and counts for the clothes. Never fails the list.
   // Under the same lock, so a second generation's staples see the first one's (#277).
-  if (typeof pkAfterGenerate_ === 'function') packLock(function() { pkAfterGenerate_(tripKey, startDate, endDate, pkTempsFrom_(weatherSummary)); });
+  var after = {};
+  if (typeof pkAfterGenerate_ === 'function') after = packLock(function() { return pkAfterGenerate_(tripKey, startDate, endDate, pkTempsFrom_(weatherSummary)); }) || {};
 
   var packResult = webGetPacking_(e);
   packResult.characteristics        = traits;
   packResult.characteristicsMissing = !traits;
+  packResult.lines = packRegenLines_(regen.before || [], Number(durationNights) || 0, regen.append.length, after.staples || 0);   // #316
   packResult.characteristicsSuggested = traits
     ? [] : suggestTripCharacteristics_(briefing, activityTypes);
   return packResult;

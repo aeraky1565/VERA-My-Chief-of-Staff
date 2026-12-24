@@ -24,7 +24,7 @@ console.log('\nthe crash');
 {
   check('the itinerary panel no longer calls App’s handlers directly', !/\{handleDecideTripOption\(tripKey,opt\);\}/.test(APP) && !/\{handleReopenTripDecision\(tripKey,rep\);\}/.test(APP));
   check('it takes them as props and uses them', /function TravelItineraryPanel\(\{[^}]*onDecideTripOption,onReopenTripDecision[^}]*\}\)/.test(APP)
-    && /onDecideOption:function\(opt\)\{if\(onDecideTripOption\)onDecideTripOption\(tripKey,opt\);\}/.test(APP) && /onReopenDecision:function\(rep\)\{if\(onReopenTripDecision\)onReopenTripDecision\(tripKey,rep\);\}/.test(APP));
+    && /onDecideOption:function\(opt\)\{if\(onDecideTripOption\)return onDecideTripOption\(tripKey,opt\);\}/.test(APP) && /onReopenDecision:function\(rep\)\{if\(onReopenTripDecision\)onReopenTripDecision\(tripKey,rep\);\}/.test(APP));
   check('the Travel tab passes them down, and App hands over its handlers', /function TravelTab\(\{[^}]*onDecideTripOption,onReopenTripDecision[^}]*\}\)/.test(APP)
     && /React\.createElement\(TravelItineraryPanel,\{[^}]*onDecideTripOption:onDecideTripOption,onReopenTripDecision:onReopenTripDecision/.test(APP)
     && /onDecideTripOption:handleDecideTripOption,onReopenTripDecision:handleReopenTripDecision/.test(APP));
@@ -73,7 +73,7 @@ try {
       return { items: [{ id: 'S1', date: '2027-04-06', metadata: JSON.stringify({ optionGroup: '2027-04-06|10:00' }) }].concat(withCal ? [{ id: 'cal_9', date: '2027-04-06', metadata: JSON.stringify({ optionGroup: '2027-04-06|10:00' }) }] : []) }; },
     weatherVerdictFor_: () => null, tdForecastDayFor_: () => null, tdForecastForItems_: () => null,
     tdWriteDecision_: (k, g, date, st, id) => { wrote.push([k, g, date, st, id]); return { ok: true }; } };
-  vm.createContext(d); vm.runInContext(decide, d);
+  vm.createContext(d); vm.runInContext(decide + '\n' + fnSrc(WEB, 'tdDecideLines_'), d);
   const r = d.webDecideTripOption_({ parameter: { tripKey: '2027-04-03|Lisbon', groupKey: '2027-04-06|10:00', itemId: 'cal_9' } });
   check('a confirm with no dates still reads the trip with its range, so a calendar hold can be chosen', r.ok && reads[0].startDate === '2027-04-03' && reads[0].endDate === '2027-04-10' && J(wrote[0]) === J(['2027-04-03|Lisbon', '2027-04-06|10:00', '2027-04-06', 'Decided', 'cal_9']), J(reads));
 } catch (e) { check('the confirm’s range works', false, e.message); }

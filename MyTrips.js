@@ -324,6 +324,7 @@ function webMyTripUpdate_(body) {
   var id = tiStr_(body.id, 40), op = tiStr_(body.op, 20);
   var idea = id ? tiGetIdea_(id) : null;
   if (!idea) return { ok: false, error: 'That trip no longer exists' };
+  if (body.preview && op !== 'choose') return { ok: true, preview: true, lines: [] };   // only choosing has a card; never save on a preview
   if (op === 'pull') {
     if (!idea.months.length && !idea.exactStart) return { ok: false, error: 'Give it months in Trip Ideas first' };
     idea.pulledIn = true;
@@ -331,6 +332,8 @@ function webMyTripUpdate_(body) {
   else if (op === 'roll') idea = mtRollForward_(idea);
   else if (op === 'drop') { idea.status = 'archived'; idea.pulledIn = false; }
   else if (op === 'choose') {
+    if (body.preview) return { ok: true, preview: true, lines: mtChooseLinesFor_(idea, body.start, body.end) };   // #316: written nowhere
+    var chooseLines = mtChooseLinesFor_(idea, body.start, body.end);
     var settle = tiCleanSettle_({ optionId: idea.chosenOption || '', start: body.start, end: body.end,
       label: body.label || idea.title, at: new Date().toISOString() });
     if (!settle) return { ok: false, error: 'Those dates don’t work: the return must be after leaving, within 90 nights' };
@@ -352,7 +355,9 @@ function webMyTripUpdate_(body) {
     }
     return res;
   } else return { ok: false, error: 'Unknown change' };
-  return webSaveTripIdea_({ idea: idea });
+  var saved = webSaveTripIdea_({ idea: idea });
+  if (op === 'choose' && saved && saved.ok) saved.lines = chooseLines;   // #316: the toast says what the card said
+  return saved;
 }
 
 /** Pure: who is going, as the trip's Traveler field has it, or '' when the text says something else. */
@@ -389,4 +394,47 @@ function myTripsSyncFlags_() {
   var wanted = mtFlagsWanted_(mtPencilled_(ideas, {}, today), today);
   upsertKeyedFlags_(flags, MT_FLAG_PREFIX_, 'Travel', wanted, today);
   return { wanted: Object.keys(wanted).length };
+}
+
+// ---- #316: choosing a pencilled trip's dates, in words, before you save ----------------
+
+/**
+ * Pure: what choosing start → end for a pencilled trip does. trip: mtPencilled_'s entry (title,
+ * pickBy, travelers); ctx {today, people: tiPtoPerson_ results, busy: [{label, start, end}]}.
+ * → lines; {t, warn} for an overlap, a PTO overdraw or dates that don't work.
+ */
+function mtChooseLines_(trip, start, end, ctx) {
+  ctx = ctx || {}; trip = trip || {};
+  var settle = tiCleanSettle_({ start: start, end: end, label: trip.title || 'trip' });
+  if (!settle) return [{ t: 'Those dates don’t work: the return must be after leaving, within 90 nights', warn: true }];
+  var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var short = function(iso) { var p = String(iso).split('-'); return M[+p[1] - 1] + ' ' + (+p[2]); };
+  var flagUp = !!trip.pickBy && !!ctx.today && ctx.today >= trip.pickBy;
+  var out = ['Saved as ' + (trip.title || 'the trip') + '’s dates' + (flagUp ? '; its “pick dates” flag closes tonight' : ''),
+    'Nothing goes on the calendar by itself: add it from the file VERA gives you'];
+  var nights = Math.round((Date.parse(settle.end) - Date.parse(settle.start)) / 864e5), who = mtTraveler_(trip.travelers);
+  var parts = [], over = [];
+  (ctx.people || []).forEach(function(p) {
+    if (!p || p.found === false) return;
+    if (who && who !== 'Both' && who !== p.name) return;
+    var cost = tiPtoCost_(settle.start, nights, p.holidays || {}), left = p.remaining && p.remaining[settle.start.slice(0, 4)];
+    parts.push(cost.days + ' day' + (cost.days === 1 ? '' : 's') + ' for ' + p.name + (left == null ? '' : ' (' + (left - cost.days) + ' left in ' + settle.start.slice(0, 4) + ')'));
+    if (left != null && left - cost.days < 0) over.push(p.name);
+  });
+  if (parts.length) out.push('PTO: ' + parts.join(', '));
+  over.forEach(function(n) { out.push({ t: n + ' would be short of PTO for these dates', warn: true }); });
+  (ctx.busy || []).forEach(function(b) {
+    if (b && b.start <= settle.end && b.end >= settle.start) out.push({ t: 'Overlaps “' + b.label + '” (' + short(b.start) + ' – ' + short(b.end) + ') already on the calendar', warn: true });
+  });
+  return out;
+}
+
+/** The lines for choosing dates for pencilled idea `idea`, from the PTO calendars and the trips on the calendars. */
+function mtChooseLinesFor_(idea, start, end) {
+  var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  var trip = mtPencilled_([Object.assign({}, idea, { settle: null })], {}, today)[0] || { title: idea.title, travelers: idea.travelers };
+  var ys = [String(start || today).slice(0, 4)], ctx = { today: today, people: [], busy: [] };
+  try { ctx.people = [tiPtoPerson_('Ahmed', readPTOConfig_, ys.map(Number)), tiPtoPerson_('Victoria', readVictoriaPTOConfig_, ys.map(Number))]; } catch (e) { Logger.log('mtChooseLinesFor_ PTO: ' + e.message); }
+  try { ctx.busy = (getUpcomingTravel_(readPTOConfig_()) || []).filter(function(t) { return t && !t.isExtendedFamily; }).map(function(t) { return { label: t.label, start: t.startDate, end: t.endDate || t.startDate }; }); } catch (e) { Logger.log('mtChooseLinesFor_ trips: ' + e.message); }
+  return mtChooseLines_(trip, start, end, ctx);
 }

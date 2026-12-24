@@ -692,8 +692,8 @@ console.log('\nwiring');
   check('the weather lookup takes an already-resolved place', /const geo = preGeo \|\| geocodePackingDestination_\(destination\);/.test(WEB));
   check('…the month-only season is gone', !/var mo = parseInt\(startDate\.substring\(5, 7\), 10\);/.test(pack));
   check('…keeps checkmarks via the plan', /planPackingRegeneration_\(tripRows, proposed\)/.test(pack));
-  check('…reads, replaces and appends under one lock, reading the list again inside it (#277)', /var regen = packLock\(function\(\) \{\s+var tripRows = \[\];/.test(pack) && /return regen;\s+\}\);/.test(pack) && /typeof pkLocked_ === 'function' \? pkLocked_/.test(pack));
-  check('…finds the trip’s rows by its Trip ID first, so a renamed trip’s rows count (#277)', /if \(!tripRowIs_\(allRows\[i\]\[1\], allRows\[i\]\[PACKING_ITEM_HEADERS\.length - 1\], tripKey\)\) continue;/.test(pack) && !/tripKeyMatches_\(allRows\[i\]\[1\], tripKey\)/.test(pack));
+  check('…reads, replaces and appends under one lock, reading the list again inside it (#277)', /var regen = packLock\(function\(\) \{\s+var tripRows = packRegenRows_\(packSheet, tripKey\);/.test(pack) && /return regen;\s+\}\);/.test(pack) && /typeof pkLocked_ === 'function' \? pkLocked_/.test(pack));
+  check('…finds the trip’s rows by its Trip ID first, so a renamed trip’s rows count (#277)', /if \(!tripRowIs_\(allRows\[i\]\[1\], allRows\[i\]\[PACKING_ITEM_HEADERS\.length - 1\], tripKey\)\) continue;/.test(extractFn(WEB, 'packRegenRows_')) && !/tripKeyMatches_\(allRows\[i\]\[1\], tripKey\)/.test(pack + extractFn(WEB, 'packRegenRows_')));
   check('…numbers new IDs past today’s highest, never by a count (#277)', /if \(m && Number\(m\[1\]\) >= seq\) seq = Number\(m\[1\]\) \+ 1;/.test(pack) && !/\) === 0\) seq\+\+;/.test(pack));
   check('…and records what it used', /recordGenerationInputs_\('packing', tripKey, packingInputFactors_\(/.test(pack));
   check('Discover does the same', /genTripDates_\(tripKey/.test(recs) && /recordGenerationInputs_\('discover', tripKey, discoverInputFactors_\(/.test(recs) &&

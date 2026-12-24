@@ -286,7 +286,7 @@ console.log('\nwiring');
   check('PackingItems gains Status, Qty, Why, By, At, then the Trip ID (#239)', J(H.PackingItems.slice(8)) === J(['Status', 'Qty', 'Why', 'By', 'At', 'Trip ID']));
   check('the writers fill all 13 columns', /'FALSE', 'manual', addedDate, 'ready', '', '', '', '',/.test(WEB) && /'ready', '', '', '', '',   \/\/ Status, Qty, Why, By, At/.test(WEB));
   check('the old tick keeps Status in step', /found\.sheet\.getRange\(found\.rowNum, 9\)\.setValue\(val === 'TRUE' \? 'bag' : 'ready'\)/.test(WEB));
-  check('making a list adds staples and counts (under the list’s lock, #277)', /if \(typeof pkAfterGenerate_ === 'function'\) packLock\(function\(\) \{ pkAfterGenerate_\(tripKey, startDate, endDate, pkTempsFrom_\(weatherSummary\)\); \}\);/.test(WEB) && WEB.indexOf('pkAfterGenerate_(tripKey') < WEB.indexOf('var packResult = webGetPacking_(e);'));
+  check('making a list adds staples and counts (under the list’s lock, #277)', /if \(typeof pkAfterGenerate_ === 'function'\) after = packLock\(function\(\) \{ return pkAfterGenerate_\(tripKey, startDate, endDate, pkTempsFrom_\(weatherSummary\)\); \}\) \|\| \{\};/.test(WEB) && WEB.indexOf('pkAfterGenerate_(tripKey') < WEB.indexOf('var packResult = webGetPacking_(e);'));
   check('the list returns the new fields', /status:    typeof pkStatusOf_ === 'function'/.test(WEB) && /qty:       Number\(row\[9\]\)/.test(WEB));
   check('Always pack on the profile', /\['always_pack', 'Always pack'\]/.test(TP));
   check('the two new tabs', /TRIP_OUTFITS:\s*'Trip Outfits'/.test(CODE) && /PACKING_REVIEWS:\s*'Packing Reviews'/.test(CODE));
