@@ -53,7 +53,7 @@ const FLAGS = [
     await page.click(B + ' .btn-clash-task'); await wait(200);
     const c1 = (await page.evaluate(() => window.__calls.filter(c => c.action === 'flag_to_task')))[0] || {};
     check(L + ': ＋ Task makes the suggested Task, due on the fix-by day, from this flag', c1.id === 'F1' && c1.task === 'Refill Invented-statin before the trip' && c1.dueDate === '2026-12-18', JSON.stringify(c1));
-    check(L + ': …and says so', /Task made/.test(await page.evaluate(() => document.body.innerText)));
+    check(L + ': …and says so', /Task added: .*The flag resolves when you tick it\./.test(await page.evaluate(() => document.body.innerText)));
     check(L + ': no sideways scroll', !(await page.evaluate(() => Array.from(document.querySelectorAll('.flag-card *')).some(n => n.getBoundingClientRect().right > window.innerWidth + 1))));
     check(L + ': no page errors', errs.length === 0, errs.join(' | '));
     await page.close();

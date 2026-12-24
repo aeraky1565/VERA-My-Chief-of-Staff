@@ -19,6 +19,7 @@ const SRV = ['TripReadiness.js', 'Luggage.js', 'LeavingHome.js', 'PackPlus.js'].
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b); return i === -1 || j === -1 ? '' : s.slice(i, j + b.length); };
 const LUB = s => cut(s, '// ---- LuggageLeave (', '// ---- /LuggageLeave ----');
 const PKB = s => cut(s, '// ---- PackPlus (', '// ---- /PackPlus ----');
+const SFB = s => cut(s, '// ---- SaveFeedback (', '// ---- /SaveFeedback ----');   // the toast and its sentences (sfFx_)
 const H = n => (CODE.match(new RegExp('const ' + n + '\\s*=\\s*(\\[[^\\]]*\\])')) || [])[1];
 
 console.log('\nthe source');
@@ -113,7 +114,7 @@ const CARD = "{padding:12,borderRadius:12,display:'flex',flexDirection:'column',
   const open = async (width, o, el, sel, today) => {
     const page = await browser.newPage({ viewport: { width, height: 1000 } });
     const errs = []; page.on('pageerror', e => errs.push(e.message));
-    const probe = server(o) + LUB(APP) + '\n' + PKB(APP) + "\ntry{localStorage.removeItem('vera_lu_unit');}catch(e){}\n" + (today ? 'window.VERA_TODAY=' + JSON.stringify(today) + ';\n' : '') + "ReactDOM.createRoot(document.getElementById('root')).render(" + el + ');';
+    const probe = server(o) + SFB(APP) + '\n' + LUB(APP) + '\n' + PKB(APP) + "\ntry{localStorage.removeItem('vera_lu_unit');}catch(e){}\n" + (today ? 'window.VERA_TODAY=' + JSON.stringify(today) + ';\n' : '') + "ReactDOM.createRoot(document.getElementById('root')).render(" + el + ');';
     await page.route('**/*', r => { const u = new URL(r.request().url()).pathname.slice(1);
       if (vendor[u]) return r.fulfill({ contentType: 'application/javascript', body: vendor[u] }); return r.fulfill({ contentType: 'text/html', body: shell(probe) }); });
     await page.goto('http://probe.local/'); await page.waitForSelector(sel, { timeout: 5000 }).catch(() => {}); await wait(200);
@@ -172,7 +173,7 @@ const CARD = "{padding:12,borderRadius:12,display:'flex',flexDirection:'column',
     check(L + ': planned from the itinerary: days, looks, notes', (await page.$$('.pk-day')).length === 2 && /Dinner at Belcanto[\s\S]*Linen shirt, Chinos, Loafers[\s\S]*smart casual/.test(await text(page, '.pk-outfits')) && (await page.evaluate(() => CLAUDE.length)) === 1);
     check(L + ': what they add up to', /Chinos · T-shirt · Walking shoes · Linen shirt · Loafers/.test(await text(page, '.pk-pieces')), await text(page, '.pk-pieces'));
     await tap(page, '.pk-outfits-add');
-    check(L + ': add to my list', /^Added 4\.$/.test(await text(page, '.pk-outfits-msg')), await text(page, '.pk-outfits-msg'));
+    check(L + ': add to my list', /^👕 4 packing items added for the outfits\.$/.test(await text(page, '.pk-outfits-msg')), await text(page, '.pk-outfits-msg'));
     await tap(page, '.pk-outfit-person[data-v="Victoria"]');
     check(L + ': Victoria’s outfits', /Jumpsuit, Sneakers/.test(await text(page, '.pk-outfits')) && /Add these to Victoria’s list/.test(await text(page, '.pk-outfits-add')));
     await tap(page, '.pk-back');
