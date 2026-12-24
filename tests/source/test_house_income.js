@@ -16,7 +16,7 @@ vm.runInContext(fnSrc(WH, 'whMonthsIn_') + '\n' + fnSrc(FS, 'fsHouseIncome_'), c
 console.log('\nthe full year expected');
 {
   // Ahmed paid twice a month ($3,925 a paycheck → $7,850 a month, 24 a year); Victoria every 2 weeks ($2,500 a paycheck, 2 a month, 26 a year).
-  const computed = { people: [{ key: 'a', takeHome: 7850, perMonth: 2, perYear: 24 }, { key: 'v', takeHome: 5000, perMonth: 2, perYear: 26 }] };
+  const computed = { people: [{ key: 'a', takeHome: 7850, perMonth: 2, perYear: 24, grossPer: 5000 }, { key: 'v', takeHome: 5000, perMonth: 2, perYear: 26, grossPer: 3200 }] };
   const model = { bonus: { bonus: { a: 12000, v: '' } } };
   const rentals = [{ rent: 2000, mgmtPct: 0.08, rentedSince: '2024-05' }, { rent: 1500, mgmtPct: 0.1, rentedSince: '2026-07' }, { rent: 1800, mgmtPct: 0, rentedSince: '2027-02' }];
   const r = c.fsHouseIncome_(computed, model, rentals, 2026);
@@ -25,6 +25,10 @@ console.log('\nthe full year expected');
   check('bonus deposits are in; a blank one counts as none', r.bonus === 12000, r.bonus);
   check('rent less management, for the months each place is rented this year; one not rented yet counts nothing', r.rent === 30180, r.rent);
   check('the total, and the month under it', r.year === 201380 && r.month === Math.round(201380 / 12) && r.rentRead === true, J(r));
+  // gross pay 5000×24 + 3200×26 = 120,000 + 83,200 = 203,200; plus the same bonus and rent = 245,380.
+  check('gross: each paycheck’s gross × paychecks a year', r.grossPay === 203200, r.grossPay);
+  check('gross total adds the same bonus and rent, with its month', r.gross === 245380 && r.grossMonth === Math.round(245380 / 12), J(r));
+  check('gross paid monthly with no paycheck count: a paycheck × 12', c.fsHouseIncome_({ people: [{ takeHome: 6000, grossPer: 9000 }] }, null, [], 2026).gross === 108000);
   const off = c.fsHouseIncome_(computed, model, null, 2026);
   check('WILLA unread: take-home and bonuses only, and it says so', off.year === 171200 && off.rent === null && off.rentRead === false, J(off));
   check('no rentals in WILLA: nothing added, nothing to warn about', c.fsHouseIncome_(computed, {}, [], 2026).rentRead === true && c.fsHouseIncome_(computed, {}, [], 2026).year === 159200);
@@ -38,7 +42,7 @@ console.log('\nwho sees it, and where');
   check('WILLA failing leaves the tracker’s part and marks it', /catch \(e\) \{ Logger\.log\('house income: WILLA unread: ' \+ e\.message\); rentals = null; \}/.test(now));
   check('the summary route sends it with the tiles', /income: fsTry_\(function\(\) \{ return fsHouseIncomeNow_\(S\.budget, S\.today\); \}\) \},/.test(FS));
   const blk = s => s.slice(s.indexOf('// ---- FinSummary ('), s.indexOf('// ---- /FinSummary ----'));
-  check('the tile sits with Net worth, the year big and the month under it; shared word for word', /T\.income&&!T\.income\.error\?tile\('income','House income',fsuMoney_\(T\.income\.year\),fsuMoney_\(T\.income\.month\)\+' a month · take-home'/.test(APP) && blk(APP).length > 1000 && blk(APP) === blk(LITE));
+  check('the tile sits with Net worth, gross big and take-home (year and month) under it; shared word for word', /T\.income&&!T\.income\.error\?tile\('income','House income',fsuMoney_\(T\.income\.gross!=null\?T\.income\.gross:T\.income\.year\),\(T\.income\.gross!=null\?'Gross'/.test(APP) && /' · take-home '\+fsuMoney_\(T\.income\.year\)\+' · '\+fsuMoney_\(T\.income\.month\)\+' a month'/.test(APP) && blk(APP).length > 1000 && blk(APP) === blk(LITE));
   check('WILLA unread shows in amber on the tile', /T\.income\.rentRead\?null:h\('span',\{className:'fsu-income-warn',style:\{fontSize:11,color:'#f6d27a'/.test(APP));
 }
 

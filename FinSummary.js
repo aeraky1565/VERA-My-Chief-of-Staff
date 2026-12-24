@@ -419,8 +419,11 @@ function fsHouseIncome_(computed, model, rentals, year) {
     var mo = whMonthsIn_(year, r.rentedSince || '', year + '-12'), rr = Number(r.rent) || 0;
     return s + mo * (rr - Math.round(rr * (Number(r.mgmtPct) || 0)));
   }, 0);
+  // Gross (Dec 24): each paycheck's gross × paychecks a year (a regular month × 12 when the year count is blank).
+  var grossPay = people.reduce(function(s, p) { var py = Number(p.perYear) || 0, pm = Number(p.perMonth) || 1; return s + (Number(p.grossPer) || 0) * (py || pm * 12); }, 0);
   var total = Math.round(pay + bonus + (rent || 0));
-  return { year: total, month: Math.round(total / 12), pay: Math.round(pay), bonus: Math.round(bonus), rent: rent == null ? null : Math.round(rent), rentRead: rentals !== null };
+  var gross = Math.round(grossPay + bonus + (rent || 0));
+  return { year: total, month: Math.round(total / 12), gross: gross, grossMonth: Math.round(gross / 12), grossPay: Math.round(grossPay), pay: Math.round(pay), bonus: Math.round(bonus), rent: rent == null ? null : Math.round(rent), rentRead: rentals !== null };
 }
 
 /** The tile's figures now, for the owner only (WILLA is his); null for anyone else or when the tracker can't be read. */

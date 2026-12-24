@@ -16,7 +16,10 @@ const CONTROLS = [
   ['WILLA unread looks like no rentals', swapIn(F, "rentRead: rentals !== null };", "rentRead: true };")],
   ['Victoria gets it too', swapIn(F, "  if (typeof peopleOwnerOnly_ === 'function' && peopleOwnerOnly_()) return null;\n", '')],
   ['the summary doesn’t send it', swapIn(F, "      income: fsTry_(function() { return fsHouseIncomeNow_(S.budget, S.today); }) },", " },")],
-  ['the tile shows the month big', swapIn(A, "tile('income','House income',fsuMoney_(T.income.year),fsuMoney_(T.income.month)+' a month", "tile('income','House income',fsuMoney_(T.income.month),fsuMoney_(T.income.year)+' a month")],
+  ['the tile shows take-home big, not gross', swapIn(A, "fsuMoney_(T.income.gross!=null?T.income.gross:T.income.year)", "fsuMoney_(T.income.year)")],
+  ['the take-home line under it is dropped', swapIn(A, "+' · take-home '+fsuMoney_(T.income.year)+' · '+fsuMoney_(T.income.month)+' a month'", "")],
+  ['gross counts a regular month × 12, missing extra paychecks', swapIn(F, "(Number(p.grossPer) || 0) * (py || pm * 12)", "(Number(p.grossPer) || 0) * pm * 12")],
+  ['gross leaves out bonus and rent', swapIn(F, "var gross = Math.round(grossPay + bonus + (rent || 0));", "var gross = Math.round(grossPay);")],
   ['lite’s summary drifts', swapIn(L, "tile('income','House income',", "tile('income','Household income',")],
 ];
 let allBit = true;
