@@ -9627,12 +9627,27 @@ function webImportCalendarBirthdays_(e) {
   var entries = JSON.parse((e.parameter && e.parameter.entries) || '[]');
   var ss      = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet   = ss.getSheetByName(TABS.IMPORTANT_DATES);
+  // #278: an entry already in Important Dates (same person and label) is skipped, and the reply says which.
+  var have = {}, added = [], skipped = [];
+  if (sheet && sheet.getLastRow() >= 2) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues().forEach(function(r) { have[bdImportKey_(r[3], r[2])] = true; });
+  }
   entries.forEach(function(en) {
+    var key = bdImportKey_(en.person, en.label);
+    if (have[key]) { skipped.push(String(en.person || en.label || '')); return; }
+    have[key] = true;
     var id = 'id_' + Date.now() + '_' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);   // IdCheck.js
     sheet.appendRow([id, en.date, en.label, en.person, 'Yes', 30, '', '']);
+    added.push(String(en.person || en.label || ''));
     Utilities.sleep(50);
   });
-  return { ok: true, count: entries.length };
+  return { ok: true, count: added.length, added: added, skipped: skipped };
+}
+
+/** Pure: the same date for the import's duplicate check: person and label, case and spaces ignored. */
+function bdImportKey_(person, label) {
+  var t = function(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase(); };
+  return t(person) + '|' + t(label);
 }
 
 // ---- Chores (Issue #124) ----------------------------------------------------
