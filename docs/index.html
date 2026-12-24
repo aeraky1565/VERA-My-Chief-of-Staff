@@ -7764,24 +7764,34 @@ function rbFromRead_(x){var j=function(v){return (v||[]).join('\n');};return {na
   ingredients:j(x.ingredients),directions:j(x.directions),equipment:j(x.equipment),nutrition:j(x.nutrition),notes:x.notes||'',link:x.link||'',photo:x.photo||''};}
 function rbFormOut_(f){var l=function(v){return rbLines_(v,/\n/);};return {name:f.name,servings:f.servings,prep:f.prep,cook:f.cook,total:f.total,cuisine:f.cuisine,tags:rbLines_(f.tags,/,/),
   ingredients:l(f.ingredients),directions:l(f.directions),equipment:l(f.equipment),nutrition:l(f.nutrition),notes:f.notes,link:f.link,photo:f.photo};}
+// Cooking mode: one page at a time. First the ingredients (scaled, to tick off), then each step on
+// its own page; Back / Next stay at the bottom, a swipe works too, and each page starts at the top.
+// The screen is kept awake while it's open.
 function RbCooking({r,serv,onClose}){var h=React.createElement,C=RBC;var f=rbFactor_(r,serv),ings=rbIngs_(r),steps=rbSteps_(r).filter(function(l){return !/:$/.test(l);});
-  var _t=React.useState({}),tick=_t[0],setTick=_t[1];var _s=React.useState(0),at=_s[0],setAt=_s[1];
+  var first=ings.length?-1:0,last=steps.length-1;
+  var _t=React.useState({}),tick=_t[0],setTick=_t[1];var _s=React.useState(first),at=_s[0],setAt=_s[1];var box=React.useRef(null),touch=React.useRef(null);
   React.useEffect(function(){var lock=null;try{if(navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request('screen').then(function(l){lock=l;}).catch(function(){});}catch(e){}
     return function(){try{if(lock)lock.release();}catch(e){}};},[]);
+  React.useEffect(function(){try{if(box.current)box.current.scrollTop=0;}catch(e){}},[at]);
+  var go=function(d){setAt(Math.max(first,Math.min(Math.max(last,first),at+d)));};
   var tg=function(k){var n=Object.assign({},tick);n[k]=!n[k];setTick(n);};
   var big={fontSize:20,lineHeight:1.45,color:C.txt};
-  return h('div',{className:'rb-cook',role:'dialog','aria-label':'Cooking '+r.name,style:{position:'fixed',inset:0,zIndex:60,background:C.deep,overflowY:'auto',padding:'max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 32px max(16px, env(safe-area-inset-left, 0px))'}},
-    h('div',{style:{display:'flex',alignItems:'center',gap:8,marginBottom:12}},h('b',{style:{flex:1,fontSize:22,color:C.gold,minWidth:0}},r.name),
+  var onIngs=at<0,label=onIngs?'Ingredients'+(serv?' · '+serv+' servings':''):steps.length?'Step '+(at+1)+' of '+steps.length:'';
+  return h('div',{className:'rb-cook',role:'dialog','aria-label':'Cooking '+r.name,style:{position:'fixed',inset:0,zIndex:60,background:C.deep,display:'flex',flexDirection:'column'},
+      onTouchStart:function(e){var p=e.touches&&e.touches[0];touch.current=p?{x:p.clientX,y:p.clientY}:null;},
+      onTouchEnd:function(e){var a=touch.current,p=e.changedTouches&&e.changedTouches[0];touch.current=null;if(!a||!p)return;var dx=p.clientX-a.x,dy=p.clientY-a.y;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)go(dx<0?1:-1);}},
+    h('div',{style:{display:'flex',alignItems:'center',gap:8,padding:'max(12px, env(safe-area-inset-top, 0px)) 16px 8px'}},h('b',{style:{flex:1,fontSize:20,color:C.gold,minWidth:0}},r.name),
       h('button',{type:'button',className:'rb-cook-close',onClick:onClose,style:{minHeight:44,padding:'0 16px',borderRadius:10,border:'1px solid '+C.br,background:C.card,color:C.txt,fontSize:15}},'Done')),
-    h('div',{style:{fontSize:13,color:C.mute,marginBottom:6}},'Ingredients'+(serv?' · '+serv+' servings':'')),
-    h('div',{className:'rb-cook-ings',style:{display:'grid',gap:4,marginBottom:18}},ings.map(function(l,i){var on=!!tick['i'+i];return h('label',{key:i,style:Object.assign({},big,{display:'flex',gap:10,alignItems:'flex-start',opacity:on?0.45:1,textDecoration:on?'line-through':'none'})},
-      h('input',{type:'checkbox',checked:on,onChange:function(){tg('i'+i);},style:{width:22,height:22,marginTop:4}}),rbScaleLine_(l,f));})),
-    steps.length>0&&h('div',{style:{fontSize:13,color:C.mute,marginBottom:6}},'Directions · step '+(Math.min(at,steps.length-1)+1)+' of '+steps.length),
-    h('ol',{className:'rb-cook-steps',style:{margin:0,paddingLeft:24,display:'grid',gap:10}},steps.map(function(l,i){var cur=i===at;return h('li',{key:i,onClick:function(){setAt(i);},
-      style:Object.assign({},big,{fontSize:cur?24:19,padding:'8px 10px',borderRadius:10,background:cur?C.card:'transparent',border:'1px solid '+(cur?C.acc:'transparent'),opacity:i<at?0.5:1,cursor:'pointer'})},l);})),
-    steps.length>0&&h('div',{style:{display:'flex',gap:10,marginTop:16}},
-      h('button',{type:'button',className:'rb-cook-back',disabled:at<=0,onClick:function(){setAt(Math.max(0,at-1));},style:{flex:1,minHeight:52,borderRadius:12,border:'1px solid '+C.br,background:C.card,color:C.txt,fontSize:17}},'← Back'),
-      h('button',{type:'button',className:'rb-cook-next',disabled:at>=steps.length-1,onClick:function(){setAt(Math.min(steps.length-1,at+1));},style:{flex:1,minHeight:52,borderRadius:12,border:0,background:C.acc,color:'#0b1020',fontWeight:700,fontSize:17}},'Next step →')));}
+    h('div',{className:'rb-cook-where',style:{padding:'0 16px 8px',fontSize:13,color:C.mute}},label),
+    h('div',{ref:box,className:'rb-cook-page',style:{flex:1,overflowY:'auto',padding:'0 16px 16px'}},
+      onIngs?h('div',{className:'rb-cook-ings',style:{display:'grid',gap:6}},ings.map(function(l,i){var on=!!tick['i'+i];return h('label',{key:i,style:Object.assign({},big,{display:'flex',gap:10,alignItems:'flex-start',opacity:on?0.45:1,textDecoration:on?'line-through':'none'})},
+          h('input',{type:'checkbox',checked:on,onChange:function(){tg('i'+i);},style:{width:22,height:22,marginTop:4,flex:'none'}}),rbScaleLine_(l,f));}))
+      :steps.length?h('div',{className:'rb-cook-step',style:{fontSize:24,lineHeight:1.5,color:C.txt}},steps[at])
+      :h('div',{style:{fontSize:15,color:C.mute}},'No directions saved for this recipe.')),
+    h('div',{style:{display:'flex',gap:10,padding:'12px 16px max(16px, env(safe-area-inset-bottom, 0px))',borderTop:'1px solid '+C.line,background:C.deep}},
+      h('button',{type:'button',className:'rb-cook-back',disabled:at<=first,onClick:function(){go(-1);},style:{flex:1,minHeight:52,borderRadius:12,border:'1px solid '+C.br,background:C.card,color:C.txt,fontSize:17,opacity:at<=first?0.4:1}},at===0&&first<0?'← Ingredients':'← Back'),
+      at>=last?h('button',{type:'button',className:'rb-cook-finish',onClick:onClose,style:{flex:1,minHeight:52,borderRadius:12,border:0,background:C.ok,color:'#0b1020',fontWeight:700,fontSize:17}},'Finish ✓')
+        :h('button',{type:'button',className:'rb-cook-next',onClick:function(){go(1);},style:{flex:1,minHeight:52,borderRadius:12,border:0,background:C.acc,color:'#0b1020',fontWeight:700,fontSize:17}},onIngs?'Start cooking →':'Next step →')));}
 // Kitchen › Recipes › Rolodex: the recipes as a cookbook card box. Divider tabs by cuisine (All,
 // each cuisine A–Z, Other for none), cards A–Z inside a tab. A cream index card: the front has the
 // photo, name, time, servings and when it was last made; a tap flips it to the ingredients (scaled

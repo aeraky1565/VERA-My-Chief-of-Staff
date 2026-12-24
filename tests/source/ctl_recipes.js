@@ -45,6 +45,11 @@ const CONTROLS = [
   ['cooking mode counts headings as steps', swapIn(BOTH, "steps=rbSteps_(r).filter(function(l){return !/:$/.test(l);});", "steps=rbSteps_(r);")],
   ['an unsure field isn’t marked', swapIn(BOTH, "var un=form.unsure.indexOf(k)!==-1;", "var un=false;")],
   ['Edit saves as a new recipe', swapIn(BOTH, "setForm({row:r.row,from:r.source||''", "setForm({row:0,from:r.source||''")],
+  ['cooking mode shows every step at once', swapIn(BOTH, "h('div',{className:'rb-cook-step',style:{fontSize:24,lineHeight:1.5,color:C.txt}},steps[at])", "h('div',{className:'rb-cook-step',style:{fontSize:24,lineHeight:1.5,color:C.txt}},steps.join(' '))")],
+  ['cooking mode skips the ingredients page', swapIn(BOTH, "var first=ings.length?-1:0,last=steps.length-1;", "var first=0,last=steps.length-1;")],
+  ['cooking mode Back does nothing', swapIn(BOTH, "className:'rb-cook-back',disabled:at<=first,onClick:function(){go(-1);}", "className:'rb-cook-back',disabled:at<=first,onClick:function(){}")],
+  ['cooking mode ignores a swipe', swapIn(BOTH, "if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)go(dx<0?1:-1);", "")],
+  ['cooking mode has no Finish', swapIn(BOTH, "at>=last?h('button',{type:'button',className:'rb-cook-finish'", "false?h('button',{type:'button',className:'rb-cook-finish'")],
   ['the card shows details when closed', swapIn(BOTH, "isOpen&&h('div',{className:'rb-detail'", "h('div',{className:'rb-detail'")],
 ];
 const T = 'test_recipes.js';

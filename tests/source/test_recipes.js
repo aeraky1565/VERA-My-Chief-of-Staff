@@ -175,7 +175,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
   for (const [file, width] of [['docs/index.html', 390], ['docs/index.html', 1280]]) {
     const L = (/lite/.test(file) ? 'lite ' : '') + '@' + width;
     console.log('\n' + L);
-    const page = await browser.newPage({ viewport: { width, height: 1000 } });
+    const page = await browser.newPage({ viewport: { width, height: 1000 }, hasTouch: true });
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.addInitScript(({ list }) => {
       window.__calls = []; window.__ev = []; window.confirm = () => { window.__ev.push(['confirm']); return true; };
@@ -247,10 +247,24 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     await page.click(card + ' .rb-head'); await page.waitForTimeout(40);
     // cooking mode
     await page.click(card + ' .rb-cookb'); await page.waitForTimeout(60);
-    check(L + ': cooking mode: big text, the scaled ingredients to tick, step 1 of 2', !!(await page.$('.rb-cook')) && /step 1 of 2/.test(await page.$eval('.rb-cook', n => n.textContent)) && /2 1\/4 lbs chicken/.test(await page.$eval('.rb-cook-ings', n => n.textContent)));
+    const where = () => page.$eval('.rb-cook-where', n => n.textContent);
+    check(L + ': cooking mode opens on the ingredients alone, scaled, with no steps showing', !!(await page.$('.rb-cook')) && /^Ingredients · 6 servings$/.test(await where())
+      && /2 1\/4 lbs chicken/.test(await page.$eval('.rb-cook-ings', n => n.textContent)) && !(await page.$('.rb-cook-step')) && /Start cooking/.test(await page.$eval('.rb-cook-next', n => n.textContent)), await where());
+    await page.click('.rb-cook-ings label'); await page.waitForTimeout(30);
     await page.click('.rb-cook-next'); await page.waitForTimeout(40);
-    check(L + ': …Next step moves on', /step 2 of 2/.test(await page.$eval('.rb-cook', n => n.textContent)));
-    await page.click('.rb-cook-close'); await page.waitForTimeout(40);
+    check(L + ': …Start cooking shows step 1 of 2 by itself, no ingredients list', (await where()) === 'Step 1 of 2' && (await page.$eval('.rb-cook-step', n => n.textContent)) === 'Rub the chicken' && !(await page.$('.rb-cook-ings')));
+    await page.click('.rb-cook-next'); await page.waitForTimeout(40);
+    check(L + ': …Next step shows step 2 alone, and the last offers Finish', (await where()) === 'Step 2 of 2' && (await page.$eval('.rb-cook-step', n => n.textContent)) === 'Roast it' && !(await page.$('.rb-cook-next')) && !!(await page.$('.rb-cook-finish')));
+    await page.click('.rb-cook-back'); await page.waitForTimeout(40);
+    check(L + ': …Back goes to the step before', (await where()) === 'Step 1 of 2');
+    await page.click('.rb-cook-back'); await page.waitForTimeout(40);
+    check(L + ': …and back to the ingredients, still ticked', /^Ingredients/.test(await where()) && (await page.$eval('.rb-cook-ings input', n => n.checked)) === true && (await page.$eval('.rb-cook-back', n => n.disabled)) === true);
+    await page.evaluate(() => { const el = document.querySelector('.rb-cook'); const mk = (type, x) => { const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 }); el.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] })); }; mk('touchstart', 300); mk('touchend', 150); });
+    await page.waitForTimeout(40);
+    check(L + ': …a swipe left moves forward', (await where()) === 'Step 1 of 2');
+    await page.click('.rb-cook-next'); await page.waitForTimeout(40); await page.click('.rb-cook-finish'); await page.waitForTimeout(40);
+    check(L + ': …Finish closes it', !(await page.$('.rb-cook')));
+    await page.click(card + ' .rb-cookb'); await page.waitForTimeout(60); await page.click('.rb-cook-close'); await page.waitForTimeout(40);
     check(L + ': …Done closes it', !(await page.$('.rb-cook')));
     // edit
     await page.click(card + ' .rb-edit'); await page.waitForTimeout(60);
