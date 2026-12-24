@@ -125,9 +125,12 @@ async function mount(browser, file, width, props, resp) {
     check(L + ': tapping a day says why it’s marked', /Trip: Lisbon/.test(await page.$eval('#ps .ps-why', n => n.innerText)) && /Trip: Lisbon/.test(await page.$eval('#ps .ps-grid .ps-l', n => n.title)));
     // Accept
     const open = PLAN.picks.find(c => c.status === 'suggested');
-    await page.click('#ps .ps-pick[data-pick="' + open.id + '"] .ps-accept'); await wait(300);
+    await page.click('#ps .ps-pick[data-pick="' + open.id + '"] .ps-accept'); await wait(900);
     let c = await calls();
-    check(L + ': Accept posts the pick', c.some(x => x.action === 'pto_plan_accept' && x.id === open.id && x.year === 2027), JSON.stringify(c));
+    check(L + ': Accept asks first: a preview of the same request, nothing saved yet (#316)', c.some(x => x.action === 'pto_plan_accept' && x.id === open.id && x.preview === '1') && !c.some(x => x.action === 'pto_plan_accept' && !x.preview) && !!(await page.$('#ps .ps-pick[data-pick="' + open.id + '"] .ps-accept-ask')), JSON.stringify(c));
+    await page.click('#ps .ps-pick[data-pick="' + open.id + '"] .ps-accept-go'); await wait(300);
+    c = await calls();
+    check(L + ': Accept posts the pick', c.some(x => x.action === 'pto_plan_accept' && x.id === open.id && x.year === 2027 && !x.preview), JSON.stringify(c));
     await page.evaluate(() => { window.__calls = []; });
     await page.click('#ps .ps-pick[data-pick="' + open.id + '"] .ps-skip'); await wait(300);
     check(L + ': Skip posts the pick', (await calls()).some(x => x.action === 'pto_plan_skip' && x.id === open.id));
@@ -142,9 +145,12 @@ async function mount(browser, file, width, props, resp) {
     check(L + ': …pencil a trip (5+ days) and Away mode, through their routes', (thx.days < 5 || c.some(x => x.action === 'pto_plan_follow' && x.what === 'trip')) && c.some(x => x.action === 'pto_plan_follow' && x.what === 'away' && x.on === true), JSON.stringify(c));
     // strategies
     await page.evaluate(() => { window.__calls = []; });
-    await page.click('#ps .ps-preset:nth-of-type(2)'); await wait(300);
+    await page.click('#ps .ps-preset:nth-of-type(2)'); await wait(900);
     c = await calls();
-    check(L + ': a strategy pill saves and re-plans', c.some(x => x.action === 'pto_strategy_settings' && x.preset === 'value'), JSON.stringify(c));
+    check(L + ': a strategy pill shows what changes first, nothing saved yet (#316)', c.some(x => x.action === 'pto_strategy_settings' && x.preset === 'value' && x.preview === '1') && !c.some(x => x.action === 'pto_strategy_settings' && !x.preview), JSON.stringify(c));
+    await page.click('#ps .ps-preset-save'); await wait(300);
+    c = await calls();
+    check(L + ': a strategy pill saves and re-plans', c.some(x => x.action === 'pto_strategy_settings' && x.preset === 'value' && !x.preview), JSON.stringify(c));
     await page.click('#ps .ps-adv-wrap summary'); await wait(100);
     await page.fill('#ps #ps-maxPto', '3'); await page.fill('#ps #ps-blackouts-ahmed', '2027-03-22..2027-03-31');
     await page.evaluate(() => { window.__calls = []; });

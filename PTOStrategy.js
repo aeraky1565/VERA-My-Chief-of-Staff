@@ -659,9 +659,17 @@ function webPtoStrategySettings_(b) {
   b = b || {};
   var stored = { preset: PTS_PRESETS_[b.preset] ? b.preset : 'fill321', overrides: b.reset ? {} : (b.overrides && typeof b.overrides === 'object' ? b.overrides : {}) };
   var clean = ptsSettings_(stored);
+  // #316: the plan before and after, in words; a preview stops here and writes nothing.
+  var diff = [];
+  try {
+    var today = ptsToday_(), y = Number(b.year) || ptsDefaultYear_(today), names = {};
+    PTS_PEOPLE_.forEach(function(p) { names[p.id] = p.name; });
+    diff = ptsPlanDiffLines_(ptsPlan_(ptsInputs_(y, today, ptsSettingsRead_())), ptsPlan_(ptsInputs_(y, today, clean)), names);
+  } catch (e) { Logger.log('pto_strategy_settings lines: ' + e.message); }
+  if (b.preview) return { ok: true, preview: true, lines: diff };
   setConfigRow_('pto_strategy', JSON.stringify(stored));
   try { if (typeof _configCache_ !== 'undefined') _configCache_ = null; } catch (e) {}
-  return Object.assign(webPtoStrategy_({ year: b.year }), { saved: true, changed: clean.changed });
+  return Object.assign(webPtoStrategy_({ year: b.year }), { saved: true, changed: clean.changed, lines: diff });
 }
 
 /** Finds a pick in a fresh plan (or the leftovers card) by its id. */
@@ -679,7 +687,9 @@ function webPtoPlanAccept_(b) {
   var year = Number(b.year), id = String(b.id || '');
   if (!id || !year) return { ok: false, error: 'id and year required' };
   var c = ptsFindPick_(id, year);
+  if (b.preview) return { ok: true, preview: true, lines: ptsAcceptPreview_(id, year, c) };   // #316: written nowhere
   if (!c) return { ok: false, error: 'That break isn’t in the plan any more' };
+  var acceptLines = []; try { acceptLines = ptsAcceptPreview_(id, year, c); } catch (e) {}
   return veraLocked_(function() {
     var sh = ptsPlanSheet_(), saved = ptsSaved_(), eventId = '';
     if (saved[id] && saved[id].status === 'accepted') return { ok: true, id: id, already: true };
@@ -696,7 +706,7 @@ function webPtoPlanAccept_(b) {
     var row = [id, year, c.who, c.label, c.start, c.end, JSON.stringify(c.pto), 'accepted', '', eventId, ptsToday_()];
     if (saved[id]) sh.getRange(saved[id].row, 1, 1, PTS_PLAN_HEADERS_.length).setValues([row]);
     else sh.appendRow(row);
-    return { ok: true, id: id, onCalendar: !!eventId, label: c.label, days: c.days, longBreak: c.days >= 5 };
+    return { ok: true, id: id, onCalendar: !!eventId, label: c.label, days: c.days, longBreak: c.days >= 5, lines: eventId ? acceptLines : [{ t: 'The VERA calendar couldn’t be reached: it’s in the plan, but not on the calendar', warn: true }].concat(acceptLines.slice(1)) };
   });
 }
 
@@ -905,3 +915,61 @@ function ptsEmailSection_(opts) {
   return { html: html, text: 'Time off:\n' + lines.map(function(l) { return '  ' + l.replace(/<[^>]+>/g, ''); }).join('\n') };
 }
 function ptsEsc_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+// ---- #316: "What happens when you save" for the PTO planner -----------------------------
+
+var PTS_SLOT_WORDS_ = { longWeekend: ['long weekend', 'long weekends'], midSizeWeek: ['mid-size week', 'mid-size weeks'], bigPivot: ['big break', 'big breaks'] };
+function ptsShort_(iso) { var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p = String(iso || '').split('-'); return p.length === 3 ? M[+p[1] - 1] + ' ' + (+p[2]) : String(iso || ''); }
+
+/**
+ * Pure: accepting break `c`, in words. names: {id: name}; filled: {slot: accepted breaks already in it};
+ * trips: [{label, start, end}] on the calendars. → lines ({t, warn} for an overlap).
+ */
+function ptsAcceptLines_(c, names, filled, trips) {
+  if (!c) return [{ t: 'That break isn’t in the plan any more', warn: true }];
+  var out = ['🌴 “Time off: ' + c.label + '” goes on the VERA calendar, ' + ptsShort_(c.start) + ' – ' + ptsShort_(c.end)];
+  var ids = Object.keys(c.pto || {}).filter(function(k) { return (c.pto[k] || []).length; });
+  var same = ids.length > 1 && ids.every(function(k) { return JSON.stringify(c.pto[k]) === JSON.stringify(c.pto[ids[0]]); });
+  var list = function(d) { return d.map(ptsShort_).join(', '); }, n = function(x) { return x + ' day' + (x === 1 ? '' : 's'); };
+  if (same) out.push('PTO: ' + n(c.pto[ids[0]].length) + ' each (' + list(c.pto[ids[0]]) + ')');
+  else if (ids.length) out.push('PTO: ' + ids.map(function(k) { return ((names || {})[k] || k) + ' ' + n(c.pto[k].length) + ' (' + list(c.pto[k]) + ')'; }).join('; '));
+  else out.push('No PTO: the days off are weekends and holidays');
+  if (ids.length) out.push('It’s VERA’s note, not the request: ask for the days at work');
+  if (c.slot && PTS_SLOTS_[c.slot]) {
+    var have = ((filled || {})[c.slot] || 0) + 1, of = PTS_SLOTS_[c.slot], w = PTS_SLOT_WORDS_[c.slot];
+    out.push(have <= of ? 'Fills one of your ' + of + ' ' + w[of === 1 ? 0 : 1] + ' (' + have + ' of ' + of + ' now)' : 'One more ' + w[0] + ' than the 3-2-1 plans for (' + have + ' of ' + of + ')');
+  }
+  (trips || []).forEach(function(t) { if (t && t.start <= c.end && t.end >= c.start) out.push({ t: 'Overlaps “' + t.label + '” (' + ptsShort_(t.start) + ' – ' + ptsShort_(t.end) + ') already on the calendar', warn: true }); });
+  return out;
+}
+
+/** The lines for accepting pick `id` in `year`, from the plan, the PTO Plan tab and the calendars. */
+function ptsAcceptPreview_(id, year, c) {
+  var names = {}; PTS_PEOPLE_.forEach(function(p) { names[p.id] = p.name; });
+  var filled = {}; try { var pid = c && c.who !== 'joint' ? c.who : 'ahmed'; filled = ptsPlanFor_(ptsSaved_(), pid, year, []).slots; } catch (e) {}
+  var trips = [];
+  try { trips = (getUpcomingTravel_(readPTOConfig_()) || []).filter(function(t) { return t && !t.isExtendedFamily; }).map(function(t) { return { label: t.label, start: t.startDate, end: t.endDate || t.startDate }; }); } catch (e) { Logger.log('pto accept lines: trips unavailable'); }
+  return ptsAcceptLines_(c, names, filled, trips);
+}
+
+/** Pure: a plan before and after new settings, in words. Breaks already accepted are the same in both. */
+function ptsPlanDiffLines_(before, after, names) {
+  var ids = function(p) { var o = {}; ((p && p.picks) || []).forEach(function(c) { o[c.id] = c; }); return o; };
+  var b = ids(before), a = ids(after), added = [], dropped = [];
+  Object.keys(a).forEach(function(k) { if (!b[k]) added.push(a[k].label); });
+  Object.keys(b).forEach(function(k) { if (!a[k] && b[k].status !== 'accepted') dropped.push(b[k].label); });
+  var year = (after && after.year) || (before && before.year) || '';
+  if (!added.length && !dropped.length) return ['The ' + year + ' plan stays the same'];
+  var some = function(l) { return l.slice(0, 3).join(', ') + (l.length > 3 ? ' and ' + (l.length - 3) + ' more' : ''); };
+  var parts = [];
+  if (added.length) parts.push(added.length + ' break' + (added.length === 1 ? '' : 's') + ' added (' + some(added) + ')');
+  if (dropped.length) parts.push(dropped.length + ' dropped (' + some(dropped) + ')');
+  var out = ['The ' + year + ' plan changes: ' + parts.join(', ')];
+  var pto = function(p, pid) { return ((p && p.picks) || []).reduce(function(s, c) { return s + ((c.pto || {})[pid] || []).length; }, 0); };
+  var off = function(p) { return ((p && p.picks) || []).reduce(function(s, c) { return s + (c.days || 0); }, 0); };
+  var ppl = PTS_PEOPLE_.filter(function(p) { return pto(before, p.id) !== pto(after, p.id); });
+  if (ppl.length) out.push('PTO in the plan: ' + ppl.map(function(p) { return ((names || {})[p.id] || p.name) + ' ' + pto(before, p.id) + ' → ' + pto(after, p.id) + ' days'; }).join(', '));
+  if (off(before) !== off(after)) out.push('Days off from it: ' + off(before) + ' → ' + off(after));
+  out.push('Breaks you’ve already accepted stay as they are');
+  return out;
+}

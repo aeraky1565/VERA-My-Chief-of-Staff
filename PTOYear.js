@@ -275,6 +275,14 @@ function webPtoCloseSet_(body) {
   if (String(body.carry).trim() === '' || !isFinite(n) || n < 0 || n > 400) return { ok: false, error: 'Days carried over: a number from 0' };
   n = ptoR1_(n);
   var nowYear = ptoYearNow_(), all = ptoYearState_();
+  // #316: what setting it does, in words; a preview stops here and writes nothing.
+  var lines = [];
+  try {
+    var oldCarry = Number(ptoConfigRow_(p.rollKey)) || 0, total = null;
+    try { var cfg = ptsPerson_({ id: p.id, name: p.name }, nowYear, ptoTodayIso_()).cfg; total = (Number(cfg.vacationDays) || 0) + (Number(cfg.rolloverDays) || 0) + Math.round((Number(cfg.personalHours) || 0) / 8 * 10) / 10; } catch (e) {}
+    lines = ptoCloseLines_(p, nowYear, oldCarry, n, total);
+  } catch (e) { Logger.log('pto_close_set lines: ' + e.message); }
+  if (body.preview) return { ok: true, preview: true, lines: lines };
   setPTOConfigValue_(p.rollKey, String(n));
   if (p.id === 'victoria') {
     setPTOConfigValue_('victoria_pto_balance_hours', String(ptoR1_(n * 8)));
@@ -283,5 +291,19 @@ function webPtoCloseSet_(body) {
   all[p.id] = Object.assign({}, all[p.id] || {}, { closed: nowYear - 1, wrote: String(n), final: true });
   ptoYearStateSave_(all);
   try { veraLog_('ptoYear', 'PTO', 'Info', p.name + ': ' + (nowYear - 1) + ' carryover set to ' + n + ' day(s) by hand (final).', 0); } catch (e) {}
-  return webPtoClose_({});
+  return Object.assign(webPtoClose_({}), { lines: lines });
+}
+
+/**
+ * Pure (#316): setting last year's carryover by hand, in words. p: PTO_YEAR_PEOPLE_ entry; total: this
+ * year's days with the old carryover in (null when unknown).
+ */
+function ptoCloseLines_(p, nowYear, oldCarry, newCarry, total) {
+  var d = function(x) { return ptoR1_(x) + ' day' + (ptoR1_(x) === 1 ? '' : 's'); }, out = [];
+  if (ptoR1_(oldCarry) === ptoR1_(newCarry)) out.push(p.name + '’s carryover stays ' + d(newCarry));
+  else if (total != null) out.push(p.name + '’s ' + nowYear + ' days: ' + ptoR1_(total) + ' → ' + ptoR1_(total - oldCarry + newCarry) + ' (carryover ' + ptoR1_(oldCarry) + ' → ' + ptoR1_(newCarry) + ')');
+  else out.push(p.name + '’s carryover into ' + nowYear + ': ' + d(oldCarry) + ' → ' + d(newCarry));
+  out.push('Final from now on: VERA stops working out ' + (p.id === 'victoria' ? 'her' : 'his') + ' ' + (nowYear - 1) + ' close');
+  if (p.id === 'victoria') out.push('Her Dec 31 balance follows: ' + d(newCarry) + ' = ' + ptoR1_(newCarry * 8) + ' hours');
+  return out;
 }

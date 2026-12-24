@@ -16075,7 +16075,7 @@ function PsWhoPill({who}){var w=PS_WHO[who]||{label:who,col:PS_C.muted};return R
 var PS_BTN={fontSize:12,padding:'6px 10px',borderRadius:8,border:'1px solid #2a4080',background:'#0a1220',color:'#8ab4f8',cursor:'pointer',minHeight:32};
 var PS_BTN_ON=Object.assign({},PS_BTN,{background:'#8ab4f8',color:'#0b1020',borderColor:'#8ab4f8',fontWeight:600});
 var PS_CHIP={fontSize:11,padding:'1px 8px',borderRadius:999,border:'1px solid #1e2a44',background:'#141f38',color:'#dde1f0',whiteSpace:'nowrap'};
-function PsPick({c,plan,busy,act,compact}){var h=React.createElement;var days=psDays_(c),st=plan.settings||{},acc=c.status==='accepted';
+function PsPick({c,plan,busy,act,compact,apiUrl,apiToken}){var h=React.createElement;var days=psDays_(c),st=plan.settings||{},acc=c.status==='accepted';var[ask,setAsk]=React.useState(false);
   var names={};(plan.people||[]).forEach(function(p){names[p.id]=p.name;});
   return h('div',{className:'ps-pick'+(acc?' ps-accepted':''),'data-pick':c.id,style:{background:PS_C.card,border:'1px solid '+PS_C.line,borderLeft:'3px solid '+(acc?PS_C.accent:PS_C.pick),borderRadius:12,padding:'10px 12px',display:'flex',flexDirection:'column',gap:6}},
     h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},h(PsWhoPill,{who:c.who}),h('span',{style:{fontWeight:700,fontSize:15,flex:1,minWidth:0}},c.label),
@@ -16084,7 +16084,11 @@ function PsPick({c,plan,busy,act,compact}){var h=React.createElement;var days=ps
     !compact&&h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},Object.keys(c.pto||{}).map(function(k){return h('span',{key:k,style:PS_CHIP},(names[k]||k)+' '+c.pto[k].length);}),
       c.slot&&h('span',{style:PS_CHIP},'fills: '+PS_SLOT[c.slot]),c.reason==='use'&&h('span',{className:'ps-use',style:Object.assign({},PS_CHIP,{borderColor:'#f59e0b',color:'#fcd34d'})},'uses time that would expire'),c.reason==='cap'&&h('span',{className:'ps-cap',style:Object.assign({},PS_CHIP,{borderColor:'#f59e0b',color:'#fcd34d'})},'keeps an accrual from being lost'),
       c.assumed&&h('span',{style:Object.assign({},PS_CHIP,{borderColor:'#f59e0b',color:'#fcd34d'})},'holiday assumed')),
-    !acc&&h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},h('button',{className:'ps-accept',style:PS_BTN_ON,disabled:busy,onClick:function(){act('pto_plan_accept',{id:c.id,year:plan.year},'Accepted: on the VERA calendar');}},'Accept'),
+    // #316: Accept asks first, with what it changes (the server's preview of the same request).
+    !acc&&ask&&h('div',{className:'ps-accept-ask',style:{display:'flex',flexDirection:'column',gap:8}},h(SavePreview,{apiUrl:apiUrl,apiToken:apiToken,body:{action:'pto_plan_accept',id:c.id,year:plan.year}}),
+      h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},h('button',{className:'ps-accept-cancel',style:PS_BTN,onClick:function(){setAsk(false);}},'Not now'),
+        h('button',{className:'ps-accept-go',style:PS_BTN_ON,disabled:busy,onClick:function(){setAsk(false);act('pto_plan_accept',{id:c.id,year:plan.year},'Accepted: on the VERA calendar');}},'Accept'))),
+    !acc&&!ask&&h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},h('button',{className:'ps-accept',style:PS_BTN_ON,disabled:busy,onClick:function(){if(apiUrl)setAsk(true);else act('pto_plan_accept',{id:c.id,year:plan.year},'Accepted: on the VERA calendar');}},'Accept'),
       !compact&&h('button',{className:'ps-skip',style:PS_BTN,disabled:busy,onClick:function(){act('pto_plan_skip',{id:c.id,year:plan.year,label:c.label},'Skipped');}},'Skip')),
     acc&&!compact&&h('div',{className:'ps-follow',style:{display:'flex',flexDirection:'column',gap:6,borderTop:'1px solid '+PS_C.line,paddingTop:8,fontSize:12.5}},
       h('div',null,'📅 On the VERA calendar'),
@@ -16115,16 +16119,16 @@ function PsAdvanced({st,people,busy,onSave}){var h=React.createElement;var[f,set
     h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{className:'ps-adv-save',style:PS_BTN_ON,disabled:busy||!Object.keys(dirty).length,onClick:save},'Save and re-plan')));}
 function PtoStrategyView({apiUrl,apiToken,compact,me}){var h=React.createElement;
   var[data,setData]=React.useState(null),[err,setErr]=React.useState(''),[busy,setBusy]=React.useState(false),[year,setYear]=React.useState(null),[msg,setMsg]=React.useState('');
-  var[filter,setFilter]=React.useState(compact?(me||'all'):'all'),[showMore,setShowMore]=React.useState(false),[showSkipped,setShowSkipped]=React.useState(false),[showGrid,setShowGrid]=React.useState(!compact);
+  var[pend,setPend]=React.useState(null);var[filter,setFilter]=React.useState(compact?(me||'all'):'all'),[showMore,setShowMore]=React.useState(false),[showSkipped,setShowSkipped]=React.useState(false),[showGrid,setShowGrid]=React.useState(!compact);
   // The lite card: open unless you folded it (remembered on this device).
   var[open,setOpen]=React.useState(function(){try{return localStorage.getItem('vera_lite_timeoff_open')!=='0';}catch(e){return true;}});
   function flipOpen(){var n=!open;setOpen(n);try{localStorage.setItem('vera_lite_timeoff_open',n?'1':'0');}catch(e){}}
   // The lite card shows THIS year (the planner tab opens on next year from July).
   function load(y){setErr('');var q={action:'pto_strategy'};if(y)q.year=y;else if(compact)q.year=new Date().getFullYear();return apiGet(apiUrl,apiToken,q).then(function(d){setData(d);if(!y)setYear(d.plan.year);}).catch(function(e){setErr(e.message);});}
   React.useEffect(function(){if(apiUrl&&apiToken)load(null);},[apiUrl,apiToken]);
-  function act(action,body,done){setBusy(true);setMsg('');return apiPost(apiUrl,apiToken,Object.assign({action:action},body)).then(function(r){setMsg(done);return load(year);}).catch(function(e){setMsg('Couldn’t: '+e.message);}).finally(function(){setBusy(false);});}
+  function act(action,body,done){setBusy(true);setMsg('');return apiPost(apiUrl,apiToken,Object.assign({action:action},body)).then(function(r){setMsg(r&&r.lines&&r.lines.length?'Done: '+sfLinesText_(r.lines).join('; ')+'.':done);return load(year);}).catch(function(e){setMsg('Couldn’t: '+e.message);}).finally(function(){setBusy(false);});}
   function saveSettings(preset,overrides,reset){setBusy(true);setMsg('');var cur=(data&&data.settings)||{};
-    return apiPost(apiUrl,apiToken,{action:'pto_strategy_settings',preset:preset,overrides:overrides,reset:!!reset,year:year}).then(function(d){setData(d);setMsg(reset?'Back to the strategy’s own settings':'Re-planned');}).catch(function(e){setMsg('Couldn’t save: '+e.message);}).finally(function(){setBusy(false);});}
+    return apiPost(apiUrl,apiToken,{action:'pto_strategy_settings',preset:preset,overrides:overrides,reset:!!reset,year:year}).then(function(d){setData(d);setPend(null);setMsg(reset?'Back to the strategy’s own settings':d&&d.lines&&d.lines.length?'Re-planned: '+sfLinesText_(d.lines).join('; ')+'.':'Re-planned');}).catch(function(e){setMsg('Couldn’t save: '+e.message);}).finally(function(){setBusy(false);});}
   if(err)return h('div',{className:'ps-err',style:{color:'#f87171',fontSize:13}},err);
   if(!data)return compact?null:h('div',{className:'loading-text'},'Working out the year…');
   var plan=data.plan,st=data.settings||{},picks=(plan.picks||[]).filter(function(c){return psShows_(c,filter);});
@@ -16137,8 +16141,8 @@ function PtoStrategyView({apiUrl,apiToken,compact,me}){var h=React.createElement
       h('button',{type:'button',className:'ps-lite-head','aria-expanded':open,onClick:flipOpen,style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',width:'100%',background:'none',border:0,padding:0,color:'inherit',font:'inherit',textAlign:'left',cursor:'pointer',minHeight:36}},
         h('b',{style:{fontSize:15}},(open?'▾ ':'▸ ')+'🌴 Time off in '+plan.year),h('span',{style:{fontSize:12,color:PS_C.muted}},'from the household plan')),
       open&&h(React.Fragment,null,
-      ahead.map(function(c){return h(PsPick,{key:c.id,c:c,plan:plan,busy:busy,act:act,compact:true});}),
-      useLeft.map(function(c){return h(PsPick,{key:c.id,c:c,plan:{year:data.useIt.year,settings:st,people:plan.people},busy:busy,act:act,compact:true});}),
+      ahead.map(function(c){return h(PsPick,{key:c.id,c:c,plan:plan,busy:busy,act:act,compact:true,apiUrl:apiUrl,apiToken:apiToken});}),
+      useLeft.map(function(c){return h(PsPick,{key:c.id,c:c,plan:{year:data.useIt.year,settings:st,people:plan.people},busy:busy,act:act,compact:true,apiUrl:apiUrl,apiToken:apiToken});}),
       !ahead.length&&!useLeft.length&&h('div',{className:'ps-lite-none',style:{fontSize:13,color:PS_C.muted}},'Nothing left to plan for '+plan.year+'.'),
       assumed.length>0&&h('div',{style:{fontSize:12,color:PS_C.muted}},assumed.join(' and ')+(assumed.length===1?'’s':'’')+' holidays are assumed until the work calendar posts them.'),
       h('button',{className:'ps-grid-toggle',style:PS_BTN,onClick:function(){setShowGrid(!showGrid);},'aria-expanded':showGrid},showGrid?'Hide the year':'See the year'),showGrid&&h(PsYearGrid,{plan:plan,filter:filter}),
@@ -16151,12 +16155,15 @@ function PtoStrategyView({apiUrl,apiToken,compact,me}){var h=React.createElement
     u&&u.any&&h('div',{className:'ps-useit',style:Object.assign({},card,{borderColor:'#7a5a12',background:'#1a1408'})},
       h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},h('span',{style:{fontSize:11,fontWeight:700,padding:'2px 8px',borderRadius:999,background:'#fbbf24',color:'#0b1020'}},'Use it before Dec 31'),h('span',{style:{fontSize:12.5,color:PS_C.muted}},'it won’t roll into '+(u.year+1))),
       u.people.filter(function(r){return r.total;}).map(function(r){return h('div',{key:r.id,style:{fontSize:13}},h('b',null,r.name+': '),(r.personal?r.personal+' personal day'+(r.personal===1?'':'s'):'')+(r.personal&&r.overCap?' and ':'')+(r.overCap?r.overCap+' vacation over what rolls over':''));}),
-      u.picks.map(function(c){return h(PsPick,{key:c.id,c:c,plan:{year:u.year,settings:st,people:plan.people},busy:busy,act:act});})),
+      u.picks.map(function(c){return h(PsPick,{key:c.id,c:c,plan:{year:u.year,settings:st,people:plan.people},busy:busy,act:act,apiUrl:apiUrl,apiToken:apiToken});})),
     h('div',{className:'ps-strategy',style:card},
-      h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}},h('b',{style:{fontSize:15}},'Strategy'),h('span',{style:{fontSize:12,color:PS_C.muted}},'re-plans at once')),
-      h('div',{role:'radiogroup','aria-label':'Strategy',style:{display:'flex',gap:6,flexWrap:'wrap'}},Object.keys(data.presets||{}).map(function(k){var on=st.preset===k;
-        return h('button',{key:k,role:'radio','aria-checked':on,className:'ps-preset',style:on?PS_BTN_ON:PS_BTN,disabled:busy||on,onClick:function(){saveSettings(k,psKeepOverrides_(st),false);}},data.presets[k].label);})),
-      h('div',{style:{fontSize:12.5,color:PS_C.muted}},(data.presets[st.preset]||{}).about),
+      h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}},h('b',{style:{fontSize:15}},'Strategy'),h('span',{style:{fontSize:12,color:PS_C.muted}},'shows what changes before it re-plans')),
+      h('div',{role:'radiogroup','aria-label':'Strategy',style:{display:'flex',gap:6,flexWrap:'wrap'}},Object.keys(data.presets||{}).map(function(k){var on=(pend||st.preset)===k;
+        return h('button',{key:k,role:'radio','aria-checked':on,className:'ps-preset',style:on?PS_BTN_ON:PS_BTN,disabled:busy||st.preset===k&&!pend,onClick:function(){setPend(k);}},data.presets[k].label);})),
+      h('div',{style:{fontSize:12.5,color:PS_C.muted}},(data.presets[pend||st.preset]||{}).about),
+      pend&&h('div',{className:'ps-preset-ask',style:{display:'flex',flexDirection:'column',gap:8}},h(SavePreview,{apiUrl:apiUrl,apiToken:apiToken,body:{action:'pto_strategy_settings',preset:pend,overrides:psKeepOverrides_(st),year:year}}),
+        h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},h('button',{className:'ps-preset-cancel',style:PS_BTN,onClick:function(){setPend(null);}},'Keep '+((data.presets[st.preset]||{}).label||'this one')),
+          h('button',{className:'ps-preset-save',style:PS_BTN_ON,disabled:busy,onClick:function(){saveSettings(pend,psKeepOverrides_(st),false);}},'Save and re-plan'))),
       h('details',{className:'ps-adv-wrap'},h('summary',{style:{cursor:'pointer',color:PS_C.accent,fontSize:13}},'Advanced'+((st.changed||[]).length?' (changed: '+st.changed.join(', ')+')':'')),
         h(PsAdvanced,{st:st,people:plan.people,busy:busy,onSave:function(o){saveSettings(st.preset,psMergeOverrides_(psKeepOverrides_(st),o),false);}}),
         (st.changed||[]).length>0&&h('button',{className:'ps-reset',style:Object.assign({},PS_BTN,{marginTop:8}),disabled:busy,onClick:function(){saveSettings(st.preset,{},true);}},'Reset to '+((data.presets[st.preset]||{}).label||'the strategy')))),
@@ -16174,9 +16181,9 @@ function PtoStrategyView({apiUrl,apiToken,compact,me}){var h=React.createElement
       [['all','All'],['joint','Together'],['ahmed','Ahmed'],['victoria','Victoria']].map(function(x){return h('button',{key:x[0],style:filter===x[0]?PS_BTN_ON:PS_BTN,'aria-pressed':filter===x[0],onClick:function(){setFilter(x[0]);}},x[1]+' '+counts[x[0]]);}),
       h('button',{className:'ps-grid-toggle',style:PS_BTN,'aria-expanded':showGrid,onClick:function(){setShowGrid(!showGrid);}},showGrid?'Hide the year':'Show the year')),
     showGrid&&h('div',{className:'ps-grid',style:card},h(PsYearGrid,{plan:plan,filter:filter})),
-    picks.length?picks.map(function(c){return h(PsPick,{key:c.id,c:c,plan:plan,busy:busy,act:act});}):h('div',{className:'empty-state'},'No breaks to suggest for '+plan.year+' with these settings.'),
+    picks.length?picks.map(function(c){return h(PsPick,{key:c.id,c:c,plan:plan,busy:busy,act:act,apiUrl:apiUrl,apiToken:apiToken});}):h('div',{className:'empty-state'},'No breaks to suggest for '+plan.year+' with these settings.'),
     (plan.more||[]).length>0&&h('div',null,h('button',{className:'ps-more-toggle',style:PS_BTN,'aria-expanded':showMore,onClick:function(){setShowMore(!showMore);}},(showMore?'Hide':'More ideas')+' ('+plan.more.filter(function(c){return psShows_(c,filter);}).length+')'),
-      showMore&&h('div',{style:{display:'flex',flexDirection:'column',gap:8,marginTop:8}},plan.more.filter(function(c){return psShows_(c,filter);}).sort(function(a,b){return a.start<b.start?-1:1;}).map(function(c){return h(PsPick,{key:c.id,c:c,plan:plan,busy:busy,act:act});}))),
+      showMore&&h('div',{style:{display:'flex',flexDirection:'column',gap:8,marginTop:8}},plan.more.filter(function(c){return psShows_(c,filter);}).sort(function(a,b){return a.start<b.start?-1:1;}).map(function(c){return h(PsPick,{key:c.id,c:c,plan:plan,busy:busy,act:act,apiUrl:apiUrl,apiToken:apiToken});}))),
     (plan.skipped||[]).length>0&&h('div',null,h('button',{className:'ps-skipped-toggle',style:PS_BTN,'aria-expanded':showSkipped,onClick:function(){setShowSkipped(!showSkipped);}},'Skipped ('+plan.skipped.length+')'),
       showSkipped&&h('div',{style:{display:'flex',flexDirection:'column',gap:6,marginTop:8}},plan.skipped.map(function(c){return h('div',{key:c.id,style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',fontSize:13}},h(PsWhoPill,{who:c.who}),h('span',{style:{flex:1,minWidth:0}},c.label+' · '+psNice_(c.start)),
         h('button',{className:'ps-unskip',style:PS_BTN,disabled:busy,onClick:function(){act('pto_plan_skip',{id:c.id,year:plan.year,undo:true},'Back in the plan');}},'Bring back'));}))));}
@@ -16196,7 +16203,7 @@ function PtoYearClose({apiUrl,apiToken,me,today}){var h=React.createElement;
   var[d,setD]=React.useState(null),[prev,setPrev]=React.useState(null),[busy,setBusy]=React.useState(false),[edit,setEdit]=React.useState({}),[msg,setMsg]=React.useState('');
   React.useEffect(function(){if(mon!==1)return;apiGet(apiUrl,apiToken,{action:'pto_close'}).then(function(r){setD(r);}).catch(function(){});},[apiUrl,apiToken,mon]);
   function preview(){setBusy(true);setMsg('');apiGet(apiUrl,apiToken,{action:'pto_close',preview:'1'}).then(function(r){setPrev(r);}).catch(function(e){setMsg('Couldn’t preview: '+e.message);}).finally(function(){setBusy(false);});}
-  function save(id){setBusy(true);setMsg('');apiPost(apiUrl,apiToken,{action:'pto_close_set',person:id,carry:edit[id]}).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'not saved');setD(r);setEdit({});setMsg('Saved. That carryover is final now.');}).catch(function(e){setMsg('Couldn’t save: '+e.message);}).finally(function(){setBusy(false);});}
+  function save(id){setBusy(true);setMsg('');apiPost(apiUrl,apiToken,{action:'pto_close_set',person:id,carry:edit[id]}).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'not saved');setD(r);setEdit({});setMsg(r&&r.lines&&r.lines.length?'Saved: '+sfLinesText_(r.lines).join('; ')+'.':'Saved. That carryover is final now.');}).catch(function(e){setMsg('Couldn’t save: '+e.message);}).finally(function(){setBusy(false);});}
   var mine=function(list){return(list||[]).filter(function(p){return!me||p.id===me;});};
   var box={background:PS_C.card,border:'1px solid '+PS_C.line,borderRadius:12,padding:'14px 16px',margin:'0 0 14px'};
   var row={display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,padding:'8px 0',borderTop:'1px solid '+PS_C.line};
@@ -16227,7 +16234,8 @@ function PtoYearClose({apiUrl,apiToken,me,today}){var h=React.createElement;
         h('span',{style:{display:'flex',gap:6,marginLeft:'auto'}},
           h('input',{className:'pyc-in',type:'number',min:0,step:0.5,value:v,'aria-label':p.name+'’s days carried over',style:{width:70},onChange:function(e){var o={};o[p.id]=e.target.value;setEdit(o);}}),
           h('button',{className:'btn pyc-save',disabled:busy||String(v).trim()==='',onClick:function(){save(p.id);}},'Save'),
-          h('button',{className:'btn btn-ghost',onClick:function(){setEdit({});}},'Cancel')));}),
+          h('button',{className:'btn btn-ghost',onClick:function(){setEdit({});}},'Cancel')),
+        v!=null&&String(v).trim()!==''&&h('div',{className:'pyc-ask',style:{width:'100%'}},h(SavePreview,{apiUrl:apiUrl,apiToken:apiToken,body:{action:'pto_close_set',person:p.id,carry:v}})));}),
     msg&&h('div',{style:{fontSize:12,color:PS_C.muted,marginTop:6}},msg));
 }
 // ---- end PtoStrategyView ----
