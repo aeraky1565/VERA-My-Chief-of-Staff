@@ -300,7 +300,8 @@ function webGetCheckin_() {
     ok: true, today: S.today, quarter: S.quarter, month: S.month,
     tiles: { netWorth: now.netWorth, planStatus: now.planStatus, cash: now.cash, cashLow: S.planner.cashLow || null, cashLowWhen: S.planner.cashLowWhen || '', floor: S.planner.floor || null,
       spend: S.spendMonth.error ? null : { source: S.spendMonth.source, plan: S.spendMonth.total.plan, actual: S.spendMonth.total.actual },
-      goals: S.goals && !S.goals.error && S.goals.summary ? S.goals.summary : null },
+      goals: S.goals && !S.goals.error && S.goals.summary ? S.goals.summary : null,
+      income: fsTry_(function() { return fsHouseIncomeNow_(S.budget, S.today); }) },
     attention: att,
     health: { fsa: (health.fsa || []).map(function(f) { return { year: f.year, balance: f.balance, useBy: f.useBy, daysLeft: f.daysLeft, atRisk: f.atRisk }; }),
       hsa: health.hsa ? { year: health.hsa.year, balance: health.hsa.balance, limit: health.hsa.limit, room: health.hsa.room, plan: health.hsa.plan, put: health.hsa.soFar, toCome: health.hsa.toCome,
@@ -399,4 +400,42 @@ function fsNightly_() {
     if (typeof wasRecentlySent_ === 'function' && wasRecentlySent_(r.key, 60 * 24 * 30)) return;
     sendNudge_(r.key, r.subject, r.message, r.notif);
   });
+}
+
+// ---- House income (Dec 24): one total for the year, like Net worth -------------------------
+//
+// The full year expected, read only: both take-homes from the tracker (a regular month's × the
+// paychecks a year ÷ a month's, so a biweekly year's extra paychecks count), the tracker's bonus
+// deposits, and WILLA's rent less management for the months each place is rented this year.
+
+/** Pure: computed: budgetCompute_ output; model: bgModel_ (its bonus section); rentals: [{rent, mgmtPct, rentedSince}] or null (WILLA unread). */
+function fsHouseIncome_(computed, model, rentals, year) {
+  var people = (computed && computed.people) || [];
+  var pay = people.reduce(function(s, p) { var py = Number(p.perYear) || 0, pm = Number(p.perMonth) || 1; return s + (Number(p.takeHome) || 0) * (py ? py / pm : 12); }, 0);
+  var bonusBy = (model && model.bonus && model.bonus.bonus) || {};
+  var bonus = Object.keys(bonusBy).reduce(function(s, k) { var n = Number(bonusBy[k]); return s + (isFinite(n) && n > 0 ? n : 0); }, 0);
+  var rent = null;
+  if (rentals) rent = rentals.reduce(function(s, r) {
+    var mo = whMonthsIn_(year, r.rentedSince || '', year + '-12'), rr = Number(r.rent) || 0;
+    return s + mo * (rr - Math.round(rr * (Number(r.mgmtPct) || 0)));
+  }, 0);
+  var total = Math.round(pay + bonus + (rent || 0));
+  return { year: total, month: Math.round(total / 12), pay: Math.round(pay), bonus: Math.round(bonus), rent: rent == null ? null : Math.round(rent), rentRead: rentals !== null };
+}
+
+/** The tile's figures now, for the owner only (WILLA is his); null for anyone else or when the tracker can't be read. */
+function fsHouseIncomeNow_(budget, today) {
+  if (typeof peopleOwnerOnly_ === 'function' && peopleOwnerOnly_()) return null;
+  if (!budget || budget.error || !budget.computed) return null;
+  var rentals = [];
+  try {
+    var id = fsText_((getConfigValues() || {})['planner_sheet_id']);
+    if (id) {
+      var tabs = whRead_(id), R = tabs[WH_RENTALS_TAB_];
+      var blocks = whParse_(R ? R.grid : null, null);
+      rentals = blocks.properties.status === 'ok' ? blocks.properties.rows.filter(function(p) { return whText_(p.property); }).map(function(p) {
+        return { rent: nwNumber_(p.monthlyrent) || 0, mgmtPct: whPct_(p.management), rentedSince: whMonth_(p.rentedsince) }; }) : [];
+    }
+  } catch (e) { Logger.log('house income: WILLA unread: ' + e.message); rentals = null; }
+  return fsHouseIncome_(budget.computed, budget.model, rentals, +String(today).slice(0, 4));
 }

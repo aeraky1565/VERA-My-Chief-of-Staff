@@ -32,7 +32,8 @@ E.G = tracker();
 const MODEL = vm.runInContext('budgetModel_(G)', E);
 const CHECKIN = { ok: true, today: '2026-11-02', quarter: '2026-Q4', month: '2026-11',
   tiles: { netWorth: 800000, planStatus: 'Green: holds even in a weak market', cash: 90000, cashLow: 41500, cashLowWhen: 'Jun 27', floor: 20000,
-    spend: { source: 'expected', plan: 3150, actual: null }, goals: { count: 3, done: 1, setAside: 40000, toGo: 25000 } },
+    spend: { source: 'expected', plan: 3150, actual: null }, goals: { count: 3, done: 1, setAside: 40000, toGo: 25000 },
+    income: { year: 201380, month: 16782, pay: 159200, bonus: 12000, rent: 30180, rentRead: true } },
   attention: { items: [{ kind: 'bill', title: 'Internet $60', detail: 'due in 2 days', date: '2026-11-04', tab: 'billscash' }, { kind: 'cd', title: 'CD A matures', detail: 'decide whether to roll it over', date: '2026-11-20', tab: 'networth' }], unavailable: ['cards'] },
   health: { fsa: [{ year: 2026, balance: 300, useBy: '2026-12-31', daysLeft: 59, atRisk: 300 }], hsa: { year: 2026, balance: 9000, limit: 8550, room: 1200, plan: 7350, put: 5650, toCome: 1700, paid: 20, perYear: 26, started: true } },
   checkin: { since: '2026-Q4 snapshot, taken 2026-10-01',
@@ -115,6 +116,7 @@ const OLD_TB = { ok: true, configured: true, tab: 'Household Split',
       const tiles = await page.$$eval('#fsprobe .fsu-tile', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ').trim()));
       check(L + ': the tiles: net worth with plan status, cash with the low and floor, spending (expected), goals',
         /^Net worth \$800,000 Plan: Green/.test(tiles[0]) && tiles[1] === 'Cash & CDs $90,000 12-month low $41,500 (Jun 27) · floor $20,000' && /^Spent this month \$3,150 expected · nothing uploaded yet/.test(tiles[2]) && tiles[3] === 'Goals $40,000 set aside 1 of 3 done', JSON.stringify(tiles));
+      check(L + ': house income: the year big, the month under it (Dec 24)', tiles[4] === 'House income $201,380 $16,782 a month · take-home, bonuses + rentals', JSON.stringify(tiles));
       const sums = await page.$$eval('#fsprobe .fsu-line-sum', ns => ns.map(n => n.textContent));
       check(L + ': one line each: transfers from the Budget, groceries, checkpoints', sums[0] === 'Pat → Joint $1,690, savings $600 · Sam → Joint $650, savings $400' && sums[1] === '$612 of $800 · $188 left' && sums[2] === 'keep $2,300 from day 1 · keep $300 from day 8', JSON.stringify(sums));
       await page.evaluate(() => document.querySelectorAll('#fsprobe .fsu-details').forEach(b => b.click())); await wait(500);

@@ -17891,7 +17891,10 @@ function FinSummary(props){var h=React.createElement;var C=BGC;
     tile('networth','Net worth',fsuMoney_(T.netWorth),statusWord?null:'from the planner','networth',statusWord?h('span',{className:'fsu-status',style:{fontSize:11,fontWeight:700,color:statusCol}},'Plan: '+statusWord):null),
     tile('cash','Cash & CDs',fsuMoney_(T.cash),T.cashLow!=null?'12-month low '+fsuMoney_(T.cashLow)+(T.cashLowWhen?' ('+T.cashLowWhen+')':'')+(T.floor!=null?' · floor '+fsuMoney_(T.floor):''):'','networth'),
     tile('spend','Spent this month',sp?(sp.source==='actual'?fsuMoney_(sp.actual):fsuMoney_(sp.plan)):'—',sp?(sp.source==='actual'?'of '+fsuMoney_(sp.plan)+' budgeted':'expected · nothing uploaded yet'):'','budget'),
-    tile('goals','Goals',T.goals?fsuMoney_(T.goals.setAside)+' set aside':'—',T.goals?T.goals.done+' of '+T.goals.count+' done':'','goals'));
+    tile('goals','Goals',T.goals?fsuMoney_(T.goals.setAside)+' set aside':'—',T.goals?T.goals.done+' of '+T.goals.count+' done':'','goals'),
+    // House income (Dec 24): the full year expected, the month under it. The owner's only (the server sends it to him).
+    T.income&&!T.income.error?tile('income','House income',fsuMoney_(T.income.year),fsuMoney_(T.income.month)+' a month · take-home'+(T.income.bonus?', bonuses':'')+(T.income.rentRead?(T.income.rent?' + rentals':''):''),'budget',
+      T.income.rentRead?null:h('span',{className:'fsu-income-warn',style:{fontSize:11,color:'#f6d27a',lineHeight:1.35}},'WILLA couldn’t be read just now: no rentals in this')):null);
   var people=bm&&bm.ok&&bm.model?budgetCompute_(bm.model,{},bm.categoryMap||{}).people:null;
   var line=function(id,label,summary,el){var on=!!open[id];return h('div',{key:id,className:'fsu-line fsu-line-'+id,style:{display:'flex',flexDirection:'column',gap:8,background:C.card,border:'1px solid '+C.br,borderRadius:14,padding:'4px 14px'}},
     h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,minHeight:48,flexWrap:'wrap'}},
