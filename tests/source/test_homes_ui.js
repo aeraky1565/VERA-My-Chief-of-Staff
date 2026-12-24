@@ -111,7 +111,7 @@ const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
     await click('.hm-up-tidy-go'); await wait(150);
     check(L + ': Do it sends the home', JSON.stringify(await last()) === '{"action":"home_upkeep_tidy","home":"H1"}');
     await page.$$eval('#hmprobe .hm-up-done', ns => ns[0].click()); await wait(150);
-    check(L + ': ✓ Done sends the job', JSON.stringify(await last()) === '{"action":"home_upkeep_done","id":"U1"}' && /Logged today: Water plants/.test(await txt('.hm-msg')));
+    check(L + ': ✓ Done sends the job', JSON.stringify(await last()) === '{"action":"home_upkeep_done","id":"U1"}' && /Done: Water plants\. The next one is set\. Its Task is ticked\./.test(await txt('.hm-msg')));
     await page.$$eval('#hmprobe .hm-up-edit', ns => ns[0].click()); await wait(80);
     await page.selectOption('#hmprobe .hm-up-busy', 'Weekly'); await wait(40);
     check(L + ': a different pace starts in Apr–Oct', (await page.$eval('#hmprobe .hm-up-busym-from', n => n.value)) === '4' && (await page.$eval('#hmprobe .hm-up-busym-to', n => n.value)) === '10');

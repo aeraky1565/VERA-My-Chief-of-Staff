@@ -47,7 +47,7 @@ const CONTROLS = [
   ['no held-back list', ui("    held.length>0&&h(\"details\",{className:\"fq-held\"", "    false&&h(\"details\",{className:\"fq-held\""), UI],
   ['Raise it sends nothing', ui("act('flag_raise_held',{i:x.i}", "act('noop',{i:x.i}"), UI],
   ['no muted list', ui("    muted.length>0&&h(\"details\",{className:\"fq-muted\"", "    false&&h(\"details\",{className:\"fq-muted\""), UI],
-  ['the mute toast says resolved', ui("flag_mute:'🔕 Muted · VERA won’t raise this topic again',", ""), UI],
+  ['the mute toast says resolved', ui("flag_mute:sfFx_('flagMute',{topic:(flags.find(f=>f.id===id)||{}).flag}),", ""), UI],
 ];
 let allBit = true;
 // The dashboard controls drive a real browser. The CI job that runs controls has none (the

@@ -138,13 +138,13 @@ const PAUSED = { label: 'Invented lake trip', back: 'Jan 2', items: [{ id: 'TASK
     await page.click('.flag-card[data-flag="F2"] .btn-keep-note'); await wait(250);
     c = await calls();
     check(L + ': …Save as a note posts flag_to_note', c.some(x => x.action === 'flag_to_note' && x.id === 'F2') && !c.some(x => x.action === 'flag_to_idea'), JSON.stringify(c));
-    check(L + ': …and says so', /Saved as a note · flag resolved/.test(await page.evaluate(() => document.body.innerText)));
+    check(L + ': …and says so', /Saved in Notes\. The flag is resolved\./.test(await page.evaluate(() => document.body.innerText)));
     await wait(1700); await clearCalls();
     await tap('.flag-card[data-flag="F2"]', '.btn-keep'); await wait(80);
     await page.click('.flag-card[data-flag="F2"] .btn-keep-idea'); await wait(250);
     c = await calls();
     check(L + ': …Park an idea posts flag_to_idea', c.some(x => x.action === 'flag_to_idea' && x.id === 'F2') && !c.some(x => x.action === 'flag_to_note'), JSON.stringify(c));
-    check(L + ': …and says so', /Parked in Ideas · flag resolved/.test(await page.evaluate(() => document.body.innerText)));
+    check(L + ': …and says so', /Parked in Ideas\. The flag is resolved\./.test(await page.evaluate(() => document.body.innerText)));
     // One item, one place: a flag about a Task handles the Task
     await wait(1700); await clearCalls();
     const amex = '.flag-card[data-flag="F8"]';
@@ -178,7 +178,7 @@ const PAUSED = { label: 'Invented lake trip', back: 'Jan 2', items: [{ id: 'TASK
     await page.click('.flag-card[data-flag="F2"] .btn-mute-yes'); await wait(200);
     c = await calls();
     check(L + ': Mute it mutes the flag', c.some(x => x.action === 'flag_mute' && x.id === 'F2'), JSON.stringify(c));
-    check(L + ': …and says so', /Muted · VERA won’t raise this topic again/.test(await page.evaluate(() => document.body.innerText)));
+    check(L + ': …and says so', /Muted[^\n]*VERA won’t raise it again; unmute it under Muted topics/.test(await page.evaluate(() => document.body.innerText)));
     await wait(1700);
     // #258: held back last night, and muted topics
     const heldSum = await page.$eval('.fq-held summary', n => n.textContent).catch(() => '');
