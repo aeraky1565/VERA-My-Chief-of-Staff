@@ -97,7 +97,7 @@ const flush = () => new Promise(r => setImmediate(r));
       check(what + ': the card in both dashboards', re.test(APP) && re.test(LITE));
     check('Heading out: says the list and Away mode', /'🏝 Away mode turns on when you leave'/.test(APP) && /sfSay_\(\{msg:'Made your Heading out list \('/.test(APP));
     check('away mode, booking a visit, deleting a card: a green toast', /sfSay_\(\{msg:on\?'Away mode on'/.test(APP) && /sfSay_\(\{msg:r\.made\?'Task added: '/.test(APP) && /sfSay_\(\{msg:'Card deleted, with its perks and rewards\.'\}\)/.test(APP));
-    check('the card is only for real effects: none when nothing else changes', /function SaveEffects\(p\)\{var h=React\.createElement;var lines=sfLines_\(p\.lines\);if\(!lines\.length\)return null;/.test(B));
+    check('the card is only for real effects: none when nothing else changes', /function SaveEffects\(p\)\{var h=React\.createElement;var lines=sfFxLines_\(p\.lines\);if\(!lines\.length\)return null;/.test(B));
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -19,7 +19,7 @@ const CONTROLS = [
   ['a failure says nothing', b => both(b, ".catch(function(e){if(undoUi)undoUi();sfSay_({bad:true,", ".catch(function(e){if(undoUi)undoUi();({bad:true,")],
   ['a refused answer counts as saved', b => both(b, "if(x&&x.ok===false)throw new Error(x.error||'refused');", "")],
   ['closing the page loses it', b => both(b, "try{window.addEventListener('pagehide',sfFlush_);}catch(e){}", "")],
-  ['the card shows with nothing in it', b => both(b, "var lines=sfLines_(p.lines);if(!lines.length)return null;", "var lines=sfLines_(p.lines);")],
+  ['the card shows with nothing in it', b => both(b, "var lines=sfFxLines_(p.lines);if(!lines.length)return null;", "var lines=sfFxLines_(p.lines);")],
   ['full toasts bypass it', b => ({ [A]: swap(b[A], "sfSay_({msg:msg,bad:!!isError});}", "setToast({msg,isError:!!isError});}") })],
   ['lite toasts bypass it', b => ({ [L]: swap(b[L], "function showToast(msg, isError) { sfSay_({ msg: msg, bad: !!isError }); }", "function showToast(msg, isError) { setToast({ msg, isError: !!isError }); }") })],
   ['tick back to 5 s', b => ({ [A]: swap(b[A], "commitComplete(id),SF_UNDO_MS_)", "commitComplete(id),5000)") })],

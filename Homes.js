@@ -332,6 +332,8 @@ function webHomeMakeMain_(body) {
   if (!h) return { ok: false, error: 'That home is gone.' };
   if (h.kind === 'main') return { ok: true, id: id };
   var oldMain = hmMain_(homes);
+  if (body && body.preview) return { ok: true, preview: true, lines: hmMakeMainLines_(h, oldMain) };   // #316
+  var said = hmMakeMainLines_(h, oldMain);
   var r = tiLocked_(function() {
     var sh = hmSheet_(HM_TAB_, HM_HEADERS_, true);
     homes.forEach(function(x) {
@@ -344,7 +346,28 @@ function webHomeMakeMain_(body) {
   hmWriteThrough_(Object.assign({}, h, { kind: 'main' }));
   // The Household cheat sheet now shows the new home's lines; the old home keeps its own (#271 part 3).
   try { r.sheets = hmSwapSheets_(oldMain ? oldMain.id : '', id); } catch (e) { Logger.log('homes: sheet swap: ' + e.message); }
+  // #316: the Tasks follow the move at once: the old home's trash and upkeep Tasks end, the new home's begin.
+  try { if (oldMain) hmTrashSync_(oldMain.id); hmTrashSync_(id); } catch (e) { Logger.log('homes: trash after the move: ' + e.message); }
+  try { if (typeof huSyncTasks_ === 'function') huSyncTasks_(); } catch (e) { Logger.log('homes: upkeep after the move: ' + e.message); }
+  r.lines = said;
   return r;
+}
+
+/** What making `h` the main residence changes, in words (#316): the preview and the toast say the same. */
+function hmMakeMainLines_(h, oldMain) {
+  var rows = hmTaskRows_(), today = hmToday_(), away = hmTrashAwayNow_(), trash = hmTrash_(), out = [];
+  var city = h.address ? hmCity_(h.address) : '';
+  if (h.address) out.push('Home address' + (city ? ', weather and the weekend memo’s home city' : '') + ' switch to ' + (city || h.address));
+  out.push('The Household cheat sheet shows ' + h.name + '’s lines' + (oldMain ? '; ' + oldMain.name + ' keeps its own sheet' : ''));
+  if (oldMain) {
+    out = out.concat(hmTrashLines_(hmTrashPlan_(oldMain.id, trash[oldMain.id], false, rows, today, away), oldMain.name));
+    var up = rows.filter(function(r) { return hmText_(r[4]) === 'Open' && hmText_(r[6]).indexOf('VERA home upkeep:' + oldMain.id + '|') !== -1; }).length;
+    if (up) out.push(oldMain.name + ' becomes a past home: its ' + up + ' upkeep Task' + (up === 1 ? '' : 's') + ' end');
+    else out.push(oldMain.name + ' becomes a past home (kept)');
+  }
+  var mk = hmTrashLines_(hmTrashPlan_(h.id, trash[h.id], true, rows, today, away), h.name);
+  out = out.concat(mk.length ? mk : (trash[h.id] && trash[h.id].streams.length ? [] : [h.name + ' has no trash schedule yet: add one in Homes › Trash and its Tasks start']));
+  return out;
 }
 
 /** POST home_delete { id } — only a home with nothing linked; otherwise mark it past. */
@@ -411,6 +434,11 @@ function webHomeTrashSave_(body) {
   var hols = (Array.isArray(b.holidays) ? b.holidays : []).map(hmText_).filter(function(x) { return HM_HOLIDAYS_.indexOf(x) !== -1; });
   var binsOut = hmText_(b.binsOut).slice(0, 20);
   if (/^[=+@]/.test(binsOut)) return { ok: false, error: 'That time can’t start with =, + or @.' };
+  if (b.preview) {   // #316: what saving would change, written nowhere
+    var tp = { streams: streams.filter(function(x) { return x.days.length; }), binsOut: binsOut, rule: rule, holidays: hols, skipAway: !(String(b.skipAway) === 'false' || b.skipAway === false) };
+    var lines = h.kind === 'main' ? hmTrashLines_(hmTrashPlan_(home, tp, true, hmTaskRows_(), hmToday_(), hmTrashAwayNow_()), '') : [];
+    return { ok: true, preview: true, lines: lines.length ? lines : [h.kind === 'main' ? 'No Task changes: the trash Tasks already match.' : 'No Tasks: only the main residence gets trash Tasks.'] };
+  }
   tiLocked_(function() {
     var sh = hmSheet_(HM_TRASH_TAB_, HM_TRASH_HEADERS_, true);
     // Columns you added after Skip While Away (e.g. Category, Instructions) are kept, per stream.
@@ -426,8 +454,42 @@ function webHomeTrashSave_(body) {
     streams.forEach(function(s) { if (s.days.length) rows.push(pad([home, s.stream, s.days.map(function(d) { return HM_DAYS_[d]; }).join(', '), '', '', '', ''], s.stream)); });
     sh.getRange(sh.getLastRow() + 1, 1, rows.length, width).setNumberFormat('@').setValues(rows);
   });
-  var sync = h.kind === 'main' ? hmTrashSync_(home) : { made: 0, ended: 0 };
-  return { ok: true, made: sync.made, ended: sync.ended };
+  var sync = hmTrashSync_(home);   // a home that isn't the main residence keeps no trash Tasks
+  return { ok: true, made: sync.made, ended: sync.ended, lines: sync.lines };
+}
+
+/**
+ * Pure: what hmTrashSync_ will do for a home (#316: the preview and the save share it).
+ * t: { streams, binsOut, rule, holidays, skipAway }; isMain: only the main residence has trash Tasks.
+ * rows: Tasks rows. → { end: [{ i, task, due }], make: [{ text, due, night, recurring, tag }] }
+ */
+function hmTrashPlan_(home, t, isMain, rows, today, away) {
+  t = t || { streams: [] };
+  var nights = isMain ? hmTrashNights_(home, t.streams) : [], end = [], make = [];
+  var found = hmTrashFound_(home, nights, rows).map(function(f) { return f.night; });
+  (rows || []).forEach(function(r, i) {
+    var mt = hmText_(r[6]).match(/VERA home trash:([^|\s]+)\|[A-Z][a-z]{2}/);
+    if (!mt || mt[1] !== home || hmText_(r[4]) !== 'Open') return;
+    if (!nights.some(function(x) { return x.tag === mt[0]; })) end.push({ i: i, task: hmText_(r[1]), due: hmYmd_(r[3]), night: HM_DAYS_.indexOf(mt[0].slice(-3)) });
+  });
+  nights.forEach(function(x) {
+    var have = (rows || []).some(function(r, i) { return hmText_(r[6]).indexOf(x.tag) !== -1 && hmText_(r[4]) === 'Open' && !end.some(function(e) { return e.i === i; }); });
+    if (have || found.indexOf(x.night) !== -1) return;
+    var first = today; while (hmWeekday_(first) !== x.night) first = hmAddDays_(first, 1);
+    make.push({ text: x.text + (t.binsOut ? ' · bins out ' + t.binsOut : ''), due: hmTrashNextDue_(first, t.rule, t.holidays, away, t.skipAway), night: x.night, recurring: x.recurring, tag: x.tag });
+  });
+  return { end: end, make: make };
+}
+
+/** Pure: a trash plan in words, for the "What happens when you save" card and the toast. */
+function hmTrashLines_(plan, homeName) {
+  var out = [], made = plan.make || [], ended = plan.end || [];
+  var day = function(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return ''; var d = new Date(+m[1], +m[2] - 1, +m[3]); return HM_DAYS_[d.getDay()] + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getDate(); };
+  var at = homeName ? ' (' + homeName + ')' : '';
+  if (ended.length === 1 && made.length === 1 && ended[0].night >= 0) return ['“Take out” night moves from ' + HM_DAY_NAMES_[ended[0].night] + ' to ' + HM_DAY_NAMES_[made[0].night] + ' evening' + at + '; next: ' + day(made[0].due)];
+  made.forEach(function(m) { out.push('New Task' + at + ': “' + m.text + '”, ' + m.recurring.toLowerCase() + ', first ' + day(m.due)); });
+  ended.forEach(function(e) { out.push('Ends' + at + ': “' + e.task + '”' + (e.due ? ' (was due ' + day(e.due) + ')' : '')); });
+  return out;
 }
 
 /**
@@ -436,32 +498,26 @@ function webHomeTrashSave_(body) {
  * night no longer needed is removed (its done history stays). Tasks found by hand are left to Link.
  */
 function hmTrashSync_(home) {
-  var t = hmTrash_()[home] || { streams: [] }, nights = hmTrashNights_(home, t.streams), sheet = getSpreadsheet().getSheetByName(TABS.TASKS);
-  if (!sheet) return { made: 0, ended: 0 };
-  var rows = hmTaskRows_(), today = hmToday_(), made = 0, ended = 0, away = { on: false };
-  try { away = typeof haWindowNow_ === 'function' ? haTrashAway_(haWindowNow_()) : awayStatus_(); } catch (e) {}   // a trip you're on, else Away mode (HomeAway.js)
-  var found = hmTrashFound_(home, nights, rows).map(function(f) { return f.night; });
-  // Linked Tasks for nights the schedule no longer has.
-  for (var i = rows.length - 1; i >= 0; i--) {
-    var mt = hmText_(rows[i][6]).match(/VERA home trash:([^|\s]+)\|[A-Z][a-z]{2}/);
-    if (!mt || mt[1] !== home || hmText_(rows[i][4]) !== 'Open') continue;
-    var tag = mt[0];
-    if (!nights.some(function(x) { return x.tag === tag; })) { sheet.deleteRow(i + 2); ended++; }
-  }
-  rows = hmTaskRows_();
-  nights.forEach(function(x) {
-    var have = rows.some(function(r) { return hmText_(r[6]).indexOf(x.tag) !== -1 && hmText_(r[4]) === 'Open'; });
-    if (have || found.indexOf(x.night) !== -1) return;
-    var first = today; while (hmWeekday_(first) !== x.night) first = hmAddDays_(first, 1);
-    var due = hmTrashNextDue_(first, t.rule, t.holidays, away, t.skipAway);
+  var t = hmTrash_()[home] || { streams: [] }, sheet = getSpreadsheet().getSheetByName(TABS.TASKS);
+  if (!sheet) return { made: 0, ended: 0, lines: [] };
+  var rows = hmTaskRows_(), today = hmToday_(), away = hmTrashAwayNow_();
+  var h = hmHomes_().filter(function(x) { return x.id === home; })[0];
+  var plan = hmTrashPlan_(home, t, !!h && h.kind === 'main', rows, today, away), lines = hmTrashLines_(plan, '');
+  // Linked Tasks for nights the schedule no longer has (or a home that's no longer the main residence).
+  plan.end.slice().sort(function(a, b) { return b.i - a.i; }).forEach(function(e) { sheet.deleteRow(e.i + 2); });
+  plan.make.forEach(function(m) {
     veraLocked_(function() {
       var id = taskNextId_(sheet, today.replace(/-/g, ''));
-      sheet.getRange(sheet.getLastRow() + 1, 1, 1, TASK_HEADERS.length).setValues([[id, x.text + (t.binsOut ? ' · bins out ' + t.binsOut : ''), today, due, 'Open', x.recurring,
-        x.tag + ' (from Household › Homes › Trash)', '', '']]);
+      sheet.getRange(sheet.getLastRow() + 1, 1, 1, TASK_HEADERS.length).setValues([[id, m.text, today, m.due, 'Open', m.recurring,
+        m.tag + ' (from Household › Homes › Trash)', '', '']]);
     });
-    made++;
   });
-  return { made: made, ended: ended };
+  return { made: plan.make.length, ended: plan.end.length, lines: lines };
+}
+
+/** Away for the trash rules: a trip you're on, else Away mode (HomeAway.js). */
+function hmTrashAwayNow_() {
+  try { return typeof haWindowNow_ === 'function' ? haTrashAway_(haWindowNow_()) : awayStatus_(); } catch (e) { return { on: false }; }
 }
 
 /** POST home_trash_link { home } — tag the Tasks found by hand so the home keeps them; none are made again. */
@@ -495,6 +551,7 @@ function hmTrashAdjust_(notes, nextIso) {
 function webHomeSetup_(body) {
   var b = body || {};
   if (hmHomes_().length) return { ok: false, error: 'There’s already a home. Add another from Homes.' };
+  if (b.preview) return { ok: true, preview: true, lines: hmSetupLines_(b) };   // #316
   var r = webHomeSave_({ name: b.name || 'Our home', nickname: b.nickname, kind: 'main', how: b.how, address: b.address, since: b.since, victoria: true });
   if (!r.ok) return r;
   if (hmText_(b.leaseId)) webHomeContract_({ id: b.leaseId, home: r.id });
@@ -513,6 +570,40 @@ function webHomeSetup_(body) {
   }
   if (streams.length) { var s2 = webHomeTrashSave_({ home: r.id, streams: streams, binsOut: b.binsOut, rule: b.rule, holidays: b.holidays }); return { ok: true, id: r.id, linked: 0, made: s2.made }; }
   return { ok: true, id: r.id, linked: 0, made: 0 };
+}
+
+/** What a contract's new end date changes elsewhere, in words (#316); [] when it touches nothing else. */
+function hmContractEndLines_(id, newEnd) {
+  newEnd = hmYmd_(newEnd);
+  var contracts = hmContracts_(), c = contracts.filter(function(x) { return x.id === id; })[0];
+  if (!c || !c.home || !newEnd || newEnd === c.end) return [];
+  var h = hmHomes_().filter(function(x) { return x.id === c.home; })[0];
+  if (!h) return [];
+  var after = contracts.map(function(x) { return x.id === id ? Object.assign({}, x, { end: newEnd }) : x; }), lease = hmLease_(h.id, after), out = [];
+  var day = function(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso); var d = new Date(+m[1], +m[2] - 1, +m[3]); return HM_DAYS_[d.getDay()] + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getDate() + ', ' + m[1]; };
+  if (!lease || lease.id !== id) return [c.name + ' is linked to ' + h.name + ' but isn’t its lease: nothing else changes'];
+  if (h.kind !== 'main') return [h.name + ' isn’t the main residence: its lease date changes nothing else'];
+  out.push('The day after ' + day(newEnd) + ', VERA adds a Task: renewed, month to month, or moving?');
+  out.push('The trash Tasks keep going until you move');
+  if (c.rentOn || c.rentDay) out.push('Rent days on the calendar run to the new end date');
+  if (newEnd < hmToday_()) out.push({ t: 'That date has passed: the Task comes tonight', warn: true });
+  return out;
+}
+
+/** What setting up the first home changes, in words (#316). */
+function hmSetupLines_(b) {
+  var out = [], name = hmText_(b.nickname) || hmText_(b.name) || 'Our home', city = b.address ? hmCity_(b.address) : '';
+  out.push(name + ' becomes your main residence');
+  if (hmText_(b.address)) out.push('Home address' + (city ? ', weather and the weekend memo’s home city' : '') + ' use ' + (city || hmText_(b.address)));
+  if (hmText_(b.leaseId)) { var c = hmContracts_().filter(function(x) { return x.id === hmText_(b.leaseId); })[0]; out.push('The lease' + (c && c.name ? ' “' + c.name + '”' : '') + ' is linked: VERA asks what happens when it ends'); }
+  var streams = (Array.isArray(b.streams) ? b.streams : []).map(function(s) { return { stream: s.stream, days: Array.isArray(s.days) ? s.days : hmDays_(s.days) }; }).filter(function(s) { return s.days.length; });
+  if (streams.length) {
+    var rows = hmTaskRows_(), nights = hmTrashNights_('new', streams), found = hmTrashFound_('new', nights, rows);
+    if (b.link && found.length) out.push(found.length + ' trash Task' + (found.length === 1 ? '' : 's') + ' you already have will be linked, not made again');
+    var plan = hmTrashPlan_('new', { streams: streams, binsOut: hmText_(b.binsOut), rule: b.rule, holidays: b.holidays || [], skipAway: true }, true, b.link ? rows : [], hmToday_(), hmTrashAwayNow_());
+    out = out.concat(hmTrashLines_(plan, ''));
+  }
+  return out;
 }
 
 // ---- nightly ---------------------------------------------------------------------------------------

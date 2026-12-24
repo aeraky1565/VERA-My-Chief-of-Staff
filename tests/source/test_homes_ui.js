@@ -137,8 +137,11 @@ const FULL = { ok: true, today: '2026-12-10', holidays: EMPTY.holidays,
     await click('.hm-tab-over'); await wait(80);
     await page.fill('#hmprobe .hm-move input[aria-label="Move date"]', '2027-06-01'); await click('.hm-move-go'); await wait(150);
     check(L + ': Plan the move sends the home and the date', JSON.stringify(await last()) === '{"action":"home_move_project","home":"H2","date":"2027-06-01"}');
-    await click('.hm-make-main'); await wait(150);
-    check(L + ': Make this the main residence (after asking) sends the home', JSON.stringify(await last()) === '{"action":"home_make_main","id":"H2"}' && /Beach house is now the main residence/.test(await txt('.hm-msg')));
+    await click('.hm-make-main'); await wait(900);
+    const asked = await page.evaluate(() => window.__posts.filter(x => x.action === 'home_make_main'));
+    check(L + ': Make this the main residence asks first, with the card (a preview, nothing saved)', /Make it main/.test(await txt('.hm-make-main-confirm')) && asked.length >= 1 && asked.every(x => x.preview), JSON.stringify(asked));
+    await click('.hm-make-main-go'); await wait(200);
+    check(L + ': …then Make it main sends the home', JSON.stringify(await last()) === '{"action":"home_make_main","id":"H2"}' && /Beach house is now the main residence/.test(await txt('.hm-msg')));
     await click('.hm-back'); await wait(80); await page.$$eval('#hmprobe .hm-open', ns => ns[0].click()); await wait(100); await click('.hm-tab-sheet'); await wait(150);
     await click('.hm-sheet-fridge'); await wait(150);
     const fromHomes = await page.evaluate(() => window.__printed.slice(-1)[0] || '');

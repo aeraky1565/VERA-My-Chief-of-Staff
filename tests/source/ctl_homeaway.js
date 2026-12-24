@@ -29,7 +29,7 @@ const CONTROLS = [
   ["trash before you left is moved", A, "if (!due || due < win.start || due > win.end) return;", "if (!due || due > win.end) return;"],
   ["Off is ignored", A, "if (!t || !t.skipAway) return 0;", "if (!t) return 0;"],
   ["no nightly trash shift", U, "s.trashMoved = typeof haTrashShift_ === 'function' ? haTrashShift_() : 0;", "s.trashMoved = 0;"],
-  ["new trash Tasks ignore the trip", H, "try { away = typeof haWindowNow_ === 'function' ? haTrashAway_(haWindowNow_()) : awayStatus_(); } catch (e) {}   // a trip", "try { away = awayStatus_(); } catch (e) {}   // a trip"],
+  ["new trash Tasks ignore the trip", H, "try { return typeof haWindowNow_ === 'function' ? haTrashAway_(haWindowNow_()) : awayStatus_(); } catch (e) { return { on: false }; }", "try { return awayStatus_(); } catch (e) { return { on: false }; }"],
   ["chores stay in the list", A, "if (haIsChore_(t)) items.push(", "if (false) items.push("],
   ["no back date", A, "back: win.end ? haNice_(win.end) : ''", "back: ''"],
   ["the route doesn't fold them", "WebApp.js", "split = haSplitTasks_(tasks, haWindowNow_());", "split = { tasks: tasks, paused: null };"],

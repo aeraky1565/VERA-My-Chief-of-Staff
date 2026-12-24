@@ -9889,6 +9889,7 @@ function webUpdateContract_(e) {
   var p  = e.parameter || {};
   var id = (p.id || '').trim();
   if (!id) return { ok: false, error: 'id required' };
+  if (p.preview) return { ok: true, preview: true, lines: typeof hmContractEndLines_ === 'function' ? hmContractEndLines_(id, p.endDate) : [] };   // #316 (Homes.js)
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ss.getSheetByName(TABS.CONTRACTS);
   if (!sheet || sheet.getLastRow() < 2) return { ok: false, error: 'no data' };
