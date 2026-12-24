@@ -289,15 +289,52 @@ function webGetEyes_() {
     .map(function(a) { return { person: a.person, type: a.type, provider: a.provider, lastVisit: a.lastVisit, nextDue: a.nextDue, daysUntil: a.daysUntil, scheduledNext: a.scheduledNext }; }); } catch (e) {}
   exams.forEach(function(x) { add(x.person); });
   var tasks = eyTaskRows_(), ticks = eyTicks_(tasks), supply = {};
-  people.forEach(function(p) {
-    var rx = cur.current.filter(function(r) { return r.person === p && r.kind === 'contacts'; })[0];
-    var ex = exams.filter(function(x) { return x.person === p; })[0], rxExam = rx ? rx.exam : '';
-    // The next exam counts once it's on the calendar: booked ahead, or a visit after the current prescription's exam.
-    var on = ex ? (ex.scheduledNext || (ex.lastVisit && rxExam && ex.lastVisit > rxExam ? ex.lastVisit : '')) : '';
-    supply[p] = eySupply_(p, orders, usual, today, ticks, rx ? rx.expires : '', on ? { on: on } : null);
-  });
+  people.forEach(function(p) { supply[p] = eySupplyOf_(p, cur.current, orders, usual, exams, ticks, today); });
   return { ok: true, today: today, people: people, current: cur.current.map(function(r) { return Object.assign(r, { copy: eyCopyText_(r) }); }), history: cur.history,
     usual: usual, orders: orders.sort(function(a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 40), supply: supply, exams: exams };
+}
+
+/** One person's contacts supply from the current prescriptions, orders, usual brands, exams and ticks (the page, the previews and the saves alike). */
+function eySupplyOf_(p, current, orders, usual, exams, ticks, today) {
+  var rx = (current || []).filter(function(r) { return r.person === p && r.kind === 'contacts'; })[0];
+  var ex = (exams || []).filter(function(x) { return x.person === p; })[0], rxExam = rx ? rx.exam : '';
+  // The next exam counts once it's on the calendar: booked ahead, or a visit after the current prescription's exam.
+  var on = ex ? (ex.scheduledNext || (ex.lastVisit && rxExam && ex.lastVisit > rxExam ? ex.lastVisit : '')) : '';
+  return eySupply_(p, orders, usual, today, ticks, rx ? rx.expires : '', on ? { on: on } : null);
+}
+
+/**
+ * #316: a person's supply before and after a change, with the change applied by `mod(inp)` (it edits
+ * the copies of the orders, usual brands or current prescriptions it's given). → { before, after }.
+ */
+function eySupplyChange_(person, mod) {
+  var rows = eyRxRows_(), cur = eyCurrent_(rows), usual = eyUsualRows_(), orders = eyOrderRows_(), today = eyToday_(), exams = [];
+  try { exams = (getHealthAppointments_() || []).filter(function(a) { return /eye|optom|ophthal/i.test(a.type); })
+    .map(function(a) { return { person: a.person, type: a.type, lastVisit: a.lastVisit, scheduledNext: a.scheduledNext }; }); } catch (e) {}
+  var ticks = eyTicks_(eyTaskRows_());
+  var before = eySupplyOf_(person, cur.current, orders, usual, exams, ticks, today);
+  var inp = { current: cur.current.map(function(r) { return Object.assign({}, r); }), orders: orders.map(function(o) { return Object.assign({}, o); }), usual: usual.map(function(u) { return Object.assign({}, u); }) };
+  mod(inp);
+  return { before: before, after: eySupplyOf_(person, inp.current, inp.orders, inp.usual, exams, ticks, today) };
+}
+
+/**
+ * Pure (#316): a contacts supply before and after, in words. first: a line to lead with (or '').
+ * → lines ({t, warn} when the prescription runs out first).
+ */
+function eySupplyLines_(before, after, first) {
+  var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var nice = function(iso) { if (!iso) return ''; var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return D[d.getUTCDay()] + ' ' + M[+p[1] - 1] + ' ' + (+p[2]); };
+  var was = function(a, b) { return b && b !== a ? ' (was ' + nice(b) + ')' : ''; };
+  var out = first ? [first] : [], b = before && !before.onWay ? before : null;
+  if (!after) return out.concat(['Not counted yet: set the usual contacts’ lenses per pack, and log an order']);
+  if (after.onWay) return out.concat(['On the way: the count starts the day it arrives']);
+  if (after.queued > 0) out.push('It waits behind the lenses in use: it starts after ' + nice(after.lastsTo));
+  if (after.nextChange) out.push('Next “Change contacts” (pair ' + after.nextChange.k + ' of ' + after.nextChange.of + ') is due ' + nice(after.nextChange.due) + (b && b.nextChange ? was(after.nextChange.due, b.nextChange.due) : ''));
+  out.push('They run out around ' + nice(after.lastsTo) + (b ? was(after.lastsTo, b.lastsTo) : ''));
+  if (!after.ordered) out.push('Reorder Task and flag from ' + nice(after.reorderOn) + (b ? was(after.reorderOn, b.reorderOn) : '') + '; High from ' + nice(after.highOn));
+  if (after.rxFirst) out.push({ t: 'The prescription expires ' + nice(after.rxExpires) + ', before they run out: book the exam first', warn: true });
+  return out;
 }
 
 /** The Tasks tab's rows (ID, Task, Added, Due, Status, Recurring, Notes, Flagged, Completed), or [] when there's none. */
@@ -375,7 +412,18 @@ function webEyeSave_(body) {
   if (exam && !/^\d{4}-\d{2}-\d{2}$/.test(exam)) return { ok: false, error: 'The exam date isn’t a date.' };
   var clean = eyRxClean_(kind, b.values || {}, []);
   if (!(EY_FIELDS_[kind] || []).some(function(f) { return clean.values[f]; })) return { ok: false, error: 'Add at least the sphere (SPH or PWR) for one eye.' };
-  if (clean.unsure.length && !b.confirmed) return { ok: false, unsure: clean.unsure, error: 'Check the marked numbers, then save again.' };
+  if (clean.unsure.length && !b.confirmed && !b.preview) return { ok: false, unsure: clean.unsure, error: 'Check the marked numbers, then save again.' };
+  // #316: a contacts prescription moves the reorder (it comes earlier when the prescription runs out first).
+  var rxLines = [];
+  if (kind === 'contacts') {
+    try { var newExp = eyExpiry_(kind, exam, b.expires);
+      var ch = eySupplyChange_(person, function(inp) {
+        var cur = { id: eyText_(b.id) || 'new', person: person, kind: 'contacts', exam: exam, expires: newExp, updated: new Date().toISOString() };
+        inp.current = inp.current.filter(function(r) { return !(r.person === person && r.kind === 'contacts') || (exam && r.exam > exam); });
+        if (!inp.current.some(function(r) { return r.person === person && r.kind === 'contacts'; })) inp.current.push(cur); });
+      rxLines = eySupplyLines_(ch.before, ch.after, newExp ? 'This prescription expires ' + newExp : ''); } catch (e) { Logger.log('eye_save lines: ' + e.message); }
+  }
+  if (b.preview) return { ok: true, preview: true, lines: rxLines };
   var photo = eyText_(b.photo), photoError = '';
   if (b.imageBase64) {
     var f = eyCheckFile_(b); if (f.error) return { ok: false, error: f.error };
@@ -391,7 +439,7 @@ function webEyeSave_(body) {
     row.push(eyText_(b.lens).slice(0, 80), eyText_(b.wear).slice(0, 30), photo, eyText_(b.notes).slice(0, 300), new Date().toISOString());
     var at = tiRowOf_(sh, EY_RX_HEADERS_.length, id);
     sh.getRange(at === -1 ? sh.getLastRow() + 1 : at, 1, 1, EY_RX_HEADERS_.length).setNumberFormat('@').setValues([row]);
-    return { ok: true, id: id, photo: photo, expires: row[4], photoError: photoError };
+    return { ok: true, id: id, photo: photo, expires: row[4], photoError: photoError, lines: rxLines };
   });
 }
 
@@ -421,10 +469,20 @@ function webEyeUsualSave_(body) {
   var link = eyText_(b.link); if (link && !/^https?:\/\//i.test(link)) return { ok: false, error: 'The link should start with https://' };
   var lpp = eyText_(b.lensesPerPack); if (lpp && !(Number(lpp) > 0 && Number(lpp) <= 400)) return { ok: false, error: 'Lenses per pack is a number, like 6.' };
   var life = eyText_(b.lensLife); if (life && ['month', '2weeks', 'day'].indexOf(life) === -1) return { ok: false, error: 'Each lens lasts a month, 2 weeks or a day.' };
+  // #316: contacts are recounted with the new pack size or lens life, before it's written.
+  var lines = [];
+  if (/contact/i.test(what)) {
+    try { var ch = eySupplyChange_(person, function(inp) {
+        var nu = { id: eyText_(b.id) || 'new', person: person, what: what, brand: eyText_(b.brand), lensesPerPack: String(lpp).replace(/[^\d.]/g, ''), lensLife: life, store: eyText_(b.store), link: link, price: eyText_(b.price) };
+        var at = -1; inp.usual.forEach(function(u, i) { if (u.id === nu.id) at = i; });
+        if (at === -1) inp.usual.unshift(nu); else inp.usual[at] = nu; });
+      lines = eySupplyLines_(ch.before, ch.after, ''); } catch (e) { Logger.log('eye_usual_save lines: ' + e.message); }
+  }
+  if (b.preview) return { ok: true, preview: true, lines: lines };
   return tiLocked_(function() { var sh = eySheet_(EY_USUAL_TAB_, EY_USUAL_HEADERS_), id = eyText_(b.id) || tiMintId_('EU-');
     var row = [id, person, what, eyText_(b.brand).slice(0, 80), lpp, life, eyText_(b.store).slice(0, 60), link.slice(0, 300), eyText_(b.price).slice(0, 20)];
     var at = tiRowOf_(sh, EY_USUAL_HEADERS_.length, id); if (at === -1) sh.appendRow(row); else sh.getRange(at, 1, 1, row.length).setValues([row]);
-    return { ok: true, id: id }; });
+    return { ok: true, id: id, lines: lines }; });
 }
 function webEyeUsualDelete_(body) { return eyDelete_(EY_USUAL_TAB_, EY_USUAL_HEADERS_, body && body.id); }
 
@@ -445,12 +503,20 @@ function webEyeOrderReceived_(body) {
   var b = body || {}, id = eyText_(b.id), on = b.date === '' ? '' : (eyText_(b.date) || eyToday_());
   if (!id) return { ok: false, error: 'id required' };
   if (on && !/^\d{4}-\d{2}-\d{2}$/.test(on)) return { ok: false, error: 'Pick the day it arrived.' };
+  // #316: the count it starts, before it's written (the same supply planner the page and the Tasks use).
+  var lines = [];
+  try {
+    var who = (eyOrderRows_().filter(function(o) { return o.id === id; })[0] || {}).person;
+    if (who) { var ch = eySupplyChange_(who, function(inp) { inp.orders.forEach(function(o) { if (o.id === id) o.received = on; }); });
+      lines = eySupplyLines_(ch.before, ch.after, on ? 'Counting starts ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+on.slice(5, 7) - 1] + ' ' + (+on.slice(8, 10)) + (ch.after && ch.after.orderId === id ? ': ' + ch.after.pairs + ' pairs' : '') : 'Not received after all: the count goes back to what was there'); }
+  } catch (e) { Logger.log('eye_order_received lines: ' + e.message); }
+  if (b.preview) return { ok: true, preview: true, lines: lines };
   var r = tiLocked_(function() { var sh = eySheet_(EY_ORDER_TAB_, EY_ORDER_HEADERS_), at = tiRowOf_(sh, EY_ORDER_HEADERS_.length, id);
     if (at === -1) return { ok: false, error: 'That order is gone.' };
     var ordered = eyYmd_(sh.getRange(at, 3, 1, 1).getValues()[0][0]);
     if (on && ordered && on < ordered) return { ok: false, error: 'It can’t arrive before it was ordered (' + ordered + ').' };
     sh.getRange(at, 10, 1, 1).setNumberFormat('@').setValues([[on]]); return { ok: true, id: id, received: on }; });
-  if (r.ok) { try { eySyncTasks_(); } catch (e) { Logger.log('eye_order_received tasks: ' + e.message); } }
+  if (r.ok) { try { eySyncTasks_(); } catch (e) { Logger.log('eye_order_received tasks: ' + e.message); } r.lines = lines; }
   return r;
 }
 function webEyeOrderDelete_(body) { return eyDelete_(EY_ORDER_TAB_, EY_ORDER_HEADERS_, body && body.id); }

@@ -9644,19 +9644,25 @@ function webAddImportantDate_(e) {
   var addToCal  = (p.addToCalendar || '').trim();
   var calLead   = (p.calendarLeadDays || '').toString().trim();
   if (!label || !date) return { ok: false, error: 'label and date required' };
+  // #316: the next date, the reminders and the calendar, before it's written.
+  var lines = []; try { lines = idSavePreview_({ date: date, label: label, person: person, leadTime: p.leadTime || '', addToCalendar: addToCal, calendarLeadDays: calLead }, ''); } catch (err) { Logger.log('add_important_date lines: ' + err.message); }
+  if (p.preview) return { ok: true, preview: true, lines: lines };
   var id = 'id_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   ensureImportantDatesSchema_(ss.getSheetByName(TABS.IMPORTANT_DATES))
     .appendRow([id, date, label, person, recurring, leadTime, notes, '', addToCal, calLead, '']);
   return { ok: true, entry: { ID: id, Date: date, Label: label, Person: person,
                                Recurring: recurring, 'Lead Time Days': leadTime, Notes: notes, 'Last Actioned Year': '',
-                               'Add to Calendar': addToCal, 'Calendar Lead Days': calLead, 'Last Calendar Year': '' } };
+                               'Add to Calendar': addToCal, 'Calendar Lead Days': calLead, 'Last Calendar Year': '' }, lines: lines };
 }
 
 function webUpdateImportantDate_(e) {
   var p     = e.parameter || {};
   var id    = (p.id || '').trim();
   if (!id) return { ok: false, error: 'id required' };
+  // #316: the same lines before (preview, written nowhere) and after.
+  var lines = []; try { lines = idSavePreview_({ date: p.date, label: p.label, person: p.person, leadTime: p.leadTime, addToCalendar: p.addToCalendar, calendarLeadDays: p.calendarLeadDays }, id); } catch (err) { Logger.log('update_important_date lines: ' + err.message); }
+  if (p.preview) return { ok: true, preview: true, lines: lines };
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ensureImportantDatesSchema_(ss.getSheetByName(TABS.IMPORTANT_DATES));
   var rows  = sheet.getDataRange().getValues();
@@ -9687,7 +9693,7 @@ function webUpdateImportantDate_(e) {
     hdrs.forEach(function(h, ci) {
       if (fields[h] !== undefined) sheet.getRange(rowNum, ci + 1).setValue(fields[h]);
     });
-    return { ok: true, id: id };
+    return { ok: true, id: id, lines: lines };
   }
   return { ok: false, error: 'not found' };
 }

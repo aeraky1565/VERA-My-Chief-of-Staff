@@ -883,3 +883,46 @@ function testCheckImportantDates() {
   checkImportantDates_();
   Logger.log('=== done — check Flags tab ===');
 }
+
+// ---- #316: what saving an important date does, in words ---------------------------------
+
+/**
+ * Pure: f {date (MM-DD, YYYY-MM-DD or a rule), label, person, leadTime, addToCalendar, calendarLeadDays};
+ * rows: ruleRowsFromSheetValues_ (for "thanksgiving -6d"); today: a Date at midnight; o {medDays, highDays,
+ * calendarLead (default), wants (full reminders for this person)}. → lines ({t, warn} when the date can't be read).
+ */
+function idSaveLines_(f, rows, today, o) {
+  o = o || {};
+  var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var nice = function(d, yr) { return D[d.getDay()] + ' ' + M[d.getMonth()] + ' ' + d.getDate() + (yr ? ', ' + d.getFullYear() : ''); };
+  var less = function(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n); };
+  var occ = nextOccurrence_(f.date, today, rows || []);
+  if (!occ) return [{ t: 'VERA can’t read that date: use MM-DD, YYYY-MM-DD or a rule like “3rd sun of sep”', warn: true }];
+  var raw = String(f.date || '').trim(), isRule = !!parseDateRule_(raw), out = [];
+  out.push('Next: ' + nice(occ, true) + (isRule ? ' (worked out each year from “' + raw + '”)' : ''));
+  var lead = parseInt(f.leadTime, 10) || o.defaultLead || 30, med = o.medDays || 7, high = o.highDays || 1;
+  if (o.wants === false) out.push('Only a flag on the day: ' + (f.person || 'they') + ' has no card in Gift Ideas');
+  else out.push('A flag from ' + nice(less(occ, lead)) + ' (' + lead + ' days before); Medium from ' + nice(less(occ, Math.min(med, lead))) + '; High ' + (high === 1 ? 'the day before' : 'from ' + nice(less(occ, high))));
+  var cal = String(f.addToCalendar || '').trim();
+  if (cal && cal.toLowerCase() !== 'no') {
+    var cl = parseInt(f.calendarLeadDays, 10) || o.calendarLead || 60;
+    out.push('Goes on ' + (/^(yes|true)$/i.test(cal) ? 'the calendar' : cal) + ' for ' + nice(occ) + ', placed ' + cl + ' days ahead (' + nice(less(occ, cl)) + ')');
+  }
+  return out;
+}
+
+/** The lines for saving f (over the row with id, for an edit), from the sheet's rules and Config. */
+function idSavePreview_(f, id) {
+  var ss = getSpreadsheet(), sheet = ss.getSheetByName(TABS.IMPORTANT_DATES), all = sheet && sheet.getLastRow() >= 1 ? sheet.getDataRange().getValues() : [[]];
+  var hdrs = all[0] || [], col = {}; hdrs.forEach(function(h, i) { col[String(h).trim()] = i; });
+  var cur = id ? all.slice(1).filter(function(r) { return String(r[col.ID]).trim() === id; })[0] : null;
+  var pick = function(k, h) { return f[k] !== undefined && f[k] !== '' ? f[k] : cur && col[h] !== undefined ? cur[col[h]] : ''; };
+  var g = { date: pick('date', 'Date'), label: pick('label', 'Label'), person: pick('person', 'Person'), leadTime: pick('leadTime', 'Lead Time Days'),
+    addToCalendar: f.addToCalendar !== undefined ? f.addToCalendar : cur && col['Add to Calendar'] !== undefined ? cur[col['Add to Calendar']] : '', calendarLeadDays: pick('calendarLeadDays', 'Calendar Lead Days') };
+  if (g.date instanceof Date) g.date = toMmDd_(g.date);
+  var cfg = {}; try { cfg = getConfigValues() || {}; } catch (e) {}
+  var now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return idSaveLines_(g, ruleRowsFromSheetValues_(all), today, { defaultLead: parseInt(cfg['dates_default_lead_time'] || '30', 10) || 30,
+    medDays: parseInt(cfg['dates_medium_urgency_days'] || '7', 10) || 7, highDays: parseInt(cfg['dates_high_urgency_days'] || '1', 10) || 1,
+    calendarLead: parseInt(cfg['dates_calendar_lead_days'] || '60', 10) || 60, wants: importantDatesWantsReminders_(g.person, importantDatesGiftPeople_(ss)) });
+}

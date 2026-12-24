@@ -77,6 +77,8 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4G
     check(L + ': the strip shows each pair: used, this one, to come', JSON.stringify(await page.$$eval('#eyprobe .ey-pair', ns => ns.map(n => n.className.replace('ey-pair', '').trim() || '-'))) === '["used","now","-","-","-","-"]');
     check(L + ': the next order is logged, so the reorder says ordered; it waits on the way, and starts after these', /Reorder ordered ✓/.test(cc) && /On the way · ordered Nov 15, 2026\. It starts when these run out\./.test(cc) && /New prescription exam expected ≈ Nov 1, 2027 · book by Sep 1, 2027 → order ≈ Nov 28, 2027/.test(cc), cc);
     await click('.ey-contacts .ey-received'); await wait(150);
+    check(L + ': They arrived today asks first, with the card (#316)', !!(await page.$('#eyprobe .ey-received-ask')) || !!(await page.$('.ey-received-ask')));
+    await click('.ey-contacts .ey-received-go'); await wait(150);
     check(L + ': They arrived today marks the order received', JSON.stringify(await last()) === '{"action":"eye_order_received","id":"O2"}' && /Marked received/.test(await txt('.ey-msg')));
     check(L + ': Reorder opens the usual store', (await page.$eval('#eyprobe .ey-reorder', n => n.getAttribute('href') + '|' + n.innerText)) === 'https://shop.test/acme|Reorder · LensShop');
     await page.$eval('#eyprobe .ey-glasses .ey-copy', n => n.click()); await wait(100);

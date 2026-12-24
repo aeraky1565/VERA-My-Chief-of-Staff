@@ -811,12 +811,13 @@ function sfFxLines_(lines){return(lines||[]).map(function(l){return l&&typeof l=
 function sfLinesText_(lines){return sfFxLines_(lines).map(function(l){return l.t;});}
 // #316: "What happens when you save", worked out by the server before saving (the save's own code, writing
 // nothing). body: the save's request, or null for none; asked again SF_PREVIEW_MS_ after it last changed.
+// ask: a function(request) → promise, for a screen that talks to the server through its own helper.
 var SF_PREVIEW_MS_=600;
 function SavePreview(p){var h=React.createElement;var key=p.body?JSON.stringify(p.body):'';
   var _s=React.useState({state:key?'loading':'idle',lines:[]}),st=_s[0],setSt=_s[1];
   React.useEffect(function(){if(!key){setSt({state:'idle',lines:[]});return;}var dead=false;setSt(function(o){return {state:'loading',lines:o.lines};});
     var t=setTimeout(function(){var q=Object.assign({},p.body,{preview:'1'});
-      Promise.resolve(p.how==='get'?apiGet(p.apiUrl,p.apiToken,q):apiPost(p.apiUrl,p.apiToken,q)).then(function(r){if(dead)return;if(!r||r.ok===false||!Array.isArray(r.lines))throw new Error((r&&r.error)||'no preview');setSt({state:'ok',lines:r.lines});})
+      Promise.resolve(p.ask?p.ask(q):p.how==='get'?apiGet(p.apiUrl,p.apiToken,q):apiPost(p.apiUrl,p.apiToken,q)).then(function(r){if(dead)return;if(!r||r.ok===false||!Array.isArray(r.lines))throw new Error((r&&r.error)||'no preview');setSt({state:'ok',lines:r.lines});})
         .catch(function(){if(!dead)setSt({state:'err',lines:[]});});},SF_PREVIEW_MS_);
     return function(){dead=true;clearTimeout(t);};},[key]);
   var box={display:'flex',flexDirection:'column',gap:3,background:'#0a1220',border:'1px solid #1e2a44',borderRadius:12,padding:'10px 12px',fontSize:13,color:'#8a9abf',lineHeight:1.5};
@@ -5091,7 +5092,7 @@ function MbIdeas(props){var h=React.createElement,wk=props.week,call=props.call;
     .catch(function(e){setIng({error:e.message||String(e)});});}
   function addIng(){var p=mbIngPicked_(ing.stores,sel);if(!p.items.length||busy)return;setBusy(true);
     Promise.resolve(props.post({action:'meal_ingredients_add',items:p.items})).then(function(r){if(!r||r.ok===false)throw new Error((r&&r.error)||'That didn’t save.');
-      var per=Object.keys(r.perStore||{});props.say('Added '+(r.added||0)+(per.length?' to '+per.join(' and '):'')+(r.skipped?' · '+r.skipped+' already there':'')+'.');getIng();props.reload();})
+      var per=Object.keys(r.perStore||{});props.say(r.lines&&r.lines.length?'Done: '+sfLinesText_(r.lines).join('; ')+'.':'Added '+(r.added||0)+(per.length?' to '+per.join(' and '):'')+(r.skipped?' · '+r.skipped+' already there':'')+'.');getIng();props.reload();})
     .catch(function(e){props.say('Couldn’t add them: '+(e.message||e));}).then(function(){setBusy(false);});}
   function used(x){Promise.resolve(call('onhand_set',{id:x.id,status:'used'})).then(function(r){if(r&&r.ok===false)throw new Error(r.error||'That didn’t save.');props.say('Used: '+x.item+'.');props.reload();}).catch(function(e){props.say('Couldn’t change “'+x.item+'”: '+(e.message||e));});}
   var photos=mbPhotos_(props.recipes);
@@ -5142,6 +5143,7 @@ function MbIdeas(props){var h=React.createElement,wk=props.week,call=props.call;
               h('span',null,h('span',null,it.name),h('small',null,'For '+(it.for||[]).join(', '))),
               it.onList?h('span',{className:'mb-have'},'On list'):h('select',{'aria-label':'Store for '+it.name,value:c.tabId||s.tabId,onChange:function(e){var n=Object.assign({},sel);n[it.name]=Object.assign({},c,{tabId:e.target.value});setSel(n);}},
                 (ing.lists||[]).map(function(l){return h('option',{key:l.tabId,value:l.tabId},l.store);})));}));}):null,
+      ing&&ing.stores&&ing.stores.length&&picked.items.length?h(SavePreview,{ask:props.post,body:{action:'meal_ingredients_add',items:picked.items}}):null,
       ing&&ing.stores&&ing.stores.length?h('button',{type:'button',className:'mb-btn mb-gold mb-ing-add',disabled:busy||!picked.items.length,onClick:addIng},picked.items.length?'🛒 Add '+picked.items.length+' to '+picked.lists+' list'+(picked.lists===1?'':'s'):'Everything is on a list'):null);
   }
   return h('div',{className:'mb-col mb-ideas'},
@@ -15063,6 +15065,7 @@ function EyesTab(props){var h=React.createElement,C=EYC;
   var _v=React.useState('now'),view=_v[0],setView=_v[1];
   var _f=React.useState(null),form=_f[0],setForm=_f[1];       // {kind, values, unsure, exam, expires, doctor, lens, wear, file, reading, err, diff}
   var _u=React.useState(null),uform=_u[0],setUform=_u[1];
+  var _ra=React.useState(''),recAsk=_ra[0],setRecAsk=_ra[1];   // #316: “they arrived” asks first
   var _o=React.useState(null),oform=_o[0],setOform=_o[1];
   var _ph=React.useState(null),photo=_ph[0],setPhoto=_ph[1];
   var _cp=React.useState(''),copied=_cp[0],setCopied=_cp[1];
@@ -15116,7 +15119,11 @@ function EyesTab(props){var h=React.createElement,C=EYC;
   // Contacts in pairs, counted from the day they arrived (#270): pair N of M, the next change, a strip of the pairs, the reorder.
   var supplyEl=function(){var s=d.supply&&d.supply[who];
     if(!s)return h('span',{key:'s',className:'ey-supply ey-supply-none',style:{fontSize:13,color:C.mute}},'Set the usual contacts’ lenses per pack (Buying) and log an order to see how long they last.');
-    var recBtn=function(o){return h('button',{key:'r'+o.id,type:'button',className:'ey-received',disabled:busy,onClick:function(){post({action:'eye_order_received',id:o.id},function(){flash('Marked received: the count starts today.');});},style:Object.assign(btn(true),{alignSelf:'flex-start'})},'They arrived today');};
+    var recBtn=function(o){if(recAsk===o.id)return h('div',{key:'r'+o.id,className:'ey-received-ask',style:{display:'flex',flexDirection:'column',gap:8}},
+      h(SavePreview,{apiUrl:props.apiUrl,apiToken:props.apiToken,body:{action:'eye_order_received',id:o.id}}),
+      h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',className:'ey-received-cancel',onClick:function(){setRecAsk('');},style:btn(false)},'Not yet'),
+        h('button',{type:'button',className:'ey-received-go',disabled:busy,onClick:function(){setRecAsk('');post({action:'eye_order_received',id:o.id},function(r){flash(r&&r.lines&&r.lines.length?'Marked received. '+sfLinesText_(r.lines).join('; ')+'.':'Marked received: the count starts today.');});},style:btn(true)},'Mark received')));
+      return h('button',{key:'r'+o.id,type:'button',className:'ey-received',disabled:busy,onClick:function(){setRecAsk(o.id);},style:Object.assign(btn(true),{alignSelf:'flex-start'})},'They arrived today');};
     var pend=(s.pending||[]).map(function(o){return h('div',{key:'p'+o.id,className:'ey-onway',style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',fontSize:13,color:C.soft}},
       h('span',null,'📦 On the way · ordered '+eyDay_(o.date)+(o.days>=14?' · did it arrive?':'')+(s.onWay?'':'. It starts when these run out.')),recBtn(o));});
     if(s.onWay)return h('div',{key:'s',className:'ey-supply',style:{display:'flex',flexDirection:'column',gap:8}},h('span',{style:{fontSize:14,color:C.soft}},'The count starts the day they arrive.'),pend);
@@ -15157,7 +15164,7 @@ function EyesTab(props){var h=React.createElement,C=EYC;
   var save=function(withPhoto){var f=form;setBusy(true);
     apiPost(props.apiUrl,props.apiToken,{action:'eye_save',person:who,kind:f.kind,values:f.values,exam:f.exam,expires:f.expires,doctor:f.doctor,lens:f.lens,wear:f.wear,confirmed:true,
       imageBase64:withPhoto&&f.file?f.file.base64:undefined,mime:withPhoto&&f.file?f.file.mime:undefined}).then(function(r){setBusy(false);
-      if(!r||r.ok===false){setF('err',(r&&r.error)||'Not saved.');return;}setForm(null);flash(r.photoError?'Saved '+who+'’s '+f.kind+' prescription, but the photo didn’t go to Drive: '+r.photoError:'Saved '+who+'’s '+f.kind+' prescription'+(withPhoto&&f.file?' with the photo.':'.'));load();}).catch(function(e){setBusy(false);setF('err',e.message);});};
+      if(!r||r.ok===false){setF('err',(r&&r.error)||'Not saved.');return;}setForm(null);flash((r.photoError?'Saved '+who+'’s '+f.kind+' prescription, but the photo didn’t go to Drive: '+r.photoError:'Saved '+who+'’s '+f.kind+' prescription'+(withPhoto&&f.file?' with the photo.':'.'))+(r.lines&&r.lines.length?' '+sfLinesText_(r.lines).join('; ')+'.':''));load();}).catch(function(e){setBusy(false);setF('err',e.message);});};
   var formEl=null;
   if(form){var prev=cur(form.kind),cols=EY_GRID[form.kind],diff=prev?['od','os'].reduce(function(a,e){cols.forEach(function(c){var k=e+c[1],x=String(prev[k]||''),y=String(form.values[k]||'');if(y&&x!==y)a.push(e.toUpperCase()+' '+c[0]+' '+(x||'—')+' → '+y);});return a;},[]):[];
     formEl=card('ey-form',[title('New prescription · '+who),
@@ -15183,6 +15190,7 @@ function EyesTab(props){var h=React.createElement,C=EYC;
         input('Doctor',form.doctor,function(v){setF('doctor',v);})),
       diff.length?h('span',{key:'df',className:'ey-diff',style:Object.assign({fontSize:13,color:C.soft},mono)},'Changed: '+diff.join(' · ')):null,
       form.err?h('span',{key:'e',role:'alert',className:'ey-err',style:{fontSize:13,color:C.bad}},form.err):null,
+      form.kind==='contacts'&&form.exam?h(SavePreview,{key:'pv',apiUrl:props.apiUrl,apiToken:props.apiToken,body:{action:'eye_save',person:who,kind:form.kind,values:form.values,exam:form.exam,expires:form.expires,doctor:form.doctor,lens:form.lens,wear:form.wear}}):null,
       h('div',{key:'b',style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',onClick:function(){setForm(null);},style:btn(false)},'Cancel'),
         form.file?h('button',{type:'button',className:'ey-save-nophoto',disabled:busy||form.reading,onClick:function(){save(false);},style:btn(false)},'Save without the photo'):null,
         h('button',{type:'button',className:'ey-save',disabled:busy||form.reading,onClick:function(){save(!!form.file);},style:btn(true)},busy?'Saving…':form.file?'Save with the photo':'Save · it becomes the current one'))]);}
@@ -15207,9 +15215,10 @@ function EyesTab(props){var h=React.createElement,C=EYC;
         h('div',{role:'group','aria-label':'Each lens lasts',className:'ey-life',style:{display:'flex',flexDirection:'column',gap:3,fontSize:12,color:C.mute,gridColumn:'1 / -1'}},'Each lens lasts',
           h('div',{style:{display:'flex',gap:6}},[['month','A month'],['2weeks','2 weeks'],['day','A day']].map(function(o){return chip((uform.lensLife||'month')===o[0],'ey-life-'+o[0],o[1],function(){setU('lensLife',o[0]);});}))),
         input('Store',uform.store,function(v){setU('store',v);}),input('Link',uform.link,function(v){setU('link',v);}),input('Price',uform.price,function(v){setU('price',v);}),
-        h('div',{style:{display:'flex',gap:8,gridColumn:'1 / -1',flexWrap:'wrap'}},h('button',{type:'button',onClick:function(){setUform(null);},style:btn(false)},'Cancel'),
+        /contact/i.test(uform.what||'')?h('div',{key:'pv',className:'ey-usual-pv',style:{gridColumn:'1 / -1'}},h(SavePreview,{apiUrl:props.apiUrl,apiToken:props.apiToken,body:Object.assign({action:'eye_usual_save',person:who},uform)})):null,
+          h('div',{style:{display:'flex',gap:8,gridColumn:'1 / -1',flexWrap:'wrap'}},h('button',{type:'button',onClick:function(){setUform(null);},style:btn(false)},'Cancel'),
           uform.id?h('button',{type:'button',onClick:function(){post({action:'eye_usual_delete',id:uform.id},function(){setUform(null);});},style:btn(false)},'Remove'):null,
-          h('button',{type:'button',className:'ey-usual-save',disabled:busy,onClick:function(){post(Object.assign({action:'eye_usual_save',person:who},uform),function(){setUform(null);flash('Saved.');});},style:btn(true)},'Save')))
+          h('button',{type:'button',className:'ey-usual-save',disabled:busy,onClick:function(){post(Object.assign({action:'eye_usual_save',person:who},uform),function(r){setUform(null);flash(r&&r.lines&&r.lines.length?'Saved. '+sfLinesText_(r.lines).join('; ')+'.':'Saved.');});},style:btn(true)},'Save')))
         :h('button',{key:'a',type:'button',className:'ey-usual-add',onClick:function(){setUform({what:'Contacts',brand:'',lensesPerPack:'6',lensLife:'month',store:'',link:'',price:''});},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'＋ Add a brand or store')]),
     card('ey-orders',[title('Orders'),
       orders.map(function(o){return h('div',{key:o.id,className:'ey-order-row',style:{display:'flex',justifyContent:'space-between',gap:10,alignItems:'center',padding:'8px 0',borderTop:'1px solid '+C.line,fontSize:14}},

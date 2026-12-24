@@ -67,7 +67,9 @@ const ROWS = Object.keys(CFG).map(k => ({ key: k, value: CFG[k] })).concat([{ ke
       check(L + 'last activity from the run times', /Last ran 2 h ago/.test(await page.$eval('.ff-row[data-k="gym_tracker"]', n => n.innerText)) && /Last ran 4 min ago/.test(await page.$eval('.ff-row[data-k="flight_status"]', n => n.innerText)));
       check(L + 'who sees it, shown only', /Victoria sees it/.test(await page.$eval('.ff-row[data-k="pantry"]', n => n.innerText)) && /Owner only/.test(await page.$eval('.ff-row[data-k="notes"]', n => n.innerText)));
       await page.click('.ff-row[data-k="takeouts"] .ff-switch'); await wait(120);
-      check(L + 'a simple feature turns off at once', J(await last('__posts')) === J({ action: 'set_feature', key: 'takeouts', state: 'off' }) && /Takeouts is off/.test(await page.textContent('.ff-toast')));
+      check(L + 'even a simple feature asks first, with what stops (#316)', /Turn off Takeouts\?/.test(await page.textContent('.ff-sheet').catch(() => '')) && J(await last('__posts')) !== J({ action: 'set_feature', key: 'takeouts', state: 'off' }));
+      await page.click('.ff-sheet .ff-btn.primary'); await wait(120);
+      check(L + 'a simple feature turns off on Turn off', J(await last('__posts')) === J({ action: 'set_feature', key: 'takeouts', state: 'off' }) && /Takeouts is off/.test(await page.textContent('.ff-toast')));
       await page.click('.ff-toast button'); await wait(120);
       check(L + '…and Undo puts it back', J(await last('__posts')) === J({ action: 'set_feature', key: 'takeouts', state: 'on' }));
       await page.click('.ff-row[data-k="fitness"] .ff-switch'); await wait(120);

@@ -32,7 +32,7 @@ const CONTROLS = [
   ['any file type is read', srv(EY, "if (EY_MIMES_.indexOf(mime) === -1) return { error: 'That isn’t a photo or a PDF.' };", "")],
   ['a file over 10 MB is read', srv(EY, "if (b64.length > EY_MAX_B64_) return { error: 'That file is over 10 MB.' };", "")],
   // saving
-  ['marked numbers save without being checked', srv(EY, "if (clean.unsure.length && !b.confirmed) return", "if (false) return")],
+  ['marked numbers save without being checked', srv(EY, "if (clean.unsure.length && !b.confirmed && !b.preview) return", "if (false) return")],
   ['the photo isn’t kept', srv(EY, "photo = veraDriveSave_(EY_FOLDER_,", "veraDriveSave_(EY_FOLDER_,")],
   ['the oldest exam is the current one', srv(EY, "return (a.exam || '') < (b.exam || '') ? 1 : (a.exam || '') > (b.exam || '') ? -1 :", "return (a.exam || '') < (b.exam || '') ? -1 : (a.exam || '') > (b.exam || '') ? 1 :")],
   ['a formula-like name is saved', srv(EY, "if (/^[=+@]/.test(person) || /^[=+@]/.test(eyText_(b.doctor)) || /^[=+@]/.test(eyText_(b.lens))) return { ok: false, error: 'A name can’t start with =, + or @.' };", "")],

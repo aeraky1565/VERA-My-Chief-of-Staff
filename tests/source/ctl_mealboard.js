@@ -17,7 +17,7 @@ const CONTROLS = [
   ['on-hand foods still listed to buy', T, swapIn(M, "      if (have.some(function(x) { return mpCovers_(normalizeItemName_(x.item), l.food); })) return;\n", "")],
   ['cooked and skipped dinners still need ingredients', T, swapIn(M, " || MB_DONE_STATUSES_.indexOf(String(d.status || '').toLowerCase()) !== -1) return;", ") return;")],
   ['the usual store ignored', T, swapIn(M, "put(rlListFor_(lists, storeOf ? storeOf(food) : '') || lists[0],", "put(lists[0],")],
-  ['an item already on that list added again', T, swapIn(M, "      if (open.some(function(o) { return o.tabId === tabId && mpCovers_(o.food, food); })) { skipped++; return; }\n", "")],
+  ['an item already on that list added again', T, swapIn(M, "    if (have.some(function(o) { return o.tabId === tabId && mpCovers_(o.food, food); })) { skip.push(name); return; }\n", "")],
   ['meal_plan not enriched', T, swapIn(W, "  if (typeof mbEnrichWeeks_ === 'function') mbEnrichWeeks_(weeks);", "")],
   ['meal_ingredients_add loses its route', T, swapIn(W, "      case 'meal_ingredients_add':       return jsonOut_(webMealIngredientsAdd_(body));", "")],
   ['Lite’s copy drifts', T, swapIn(['docs/dashboard-lite.html'], "'🗓️ Plan'", "'🗓 Plan'")],

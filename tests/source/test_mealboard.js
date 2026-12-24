@@ -25,7 +25,7 @@ vm.runInContext(varSrc(OH, 'MP_STAPLES_') + varSrc(MB, 'MB_DONE_STATUSES_'), c);
 ['mpIngredient_', 'mpCovers_'].forEach(n => vm.runInContext(fnSrc(OH, n), c));
 vm.runInContext(fnSrc(PAN, 'normalizeItemName_'), c);
 vm.runInContext(fnSrc(LRN, 'rlListFor_'), c);
-['mbNorm_', 'mbRecipeIndex_', 'mbIngLines_', 'mbOpenItems_', 'mbOnList_', 'mbOnListCount_', 'mbEnrichDays_', 'mbWeekIngredients_', 'webMealIngredientsAdd_'].forEach(n => {
+['mbNorm_', 'mbRecipeIndex_', 'mbIngLines_', 'mbOpenItems_', 'mbOnList_', 'mbOnListCount_', 'mbEnrichDays_', 'mbWeekIngredients_', 'mbIngredientsPlan_', 'mbIngredientsLines_', 'webMealIngredientsAdd_'].forEach(n => {
   const s = fnSrc(MB, n); if (!s) check('MealBoard.js has ' + n, false); vm.runInContext(s, c); });
 
 const RECIPES = [

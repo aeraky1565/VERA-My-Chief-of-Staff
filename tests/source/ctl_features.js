@@ -34,7 +34,7 @@ const CONTROLS = [
   ['flight polling ignores the switch', on('FlightStatus.js', "&& typeof featureOn_ === 'function' && !featureOn_('flight_status')) {", '&& false) {'), SRV],
   ['away mode ignores the switch', on('Away.js', "if (typeof featureOn_ === 'function' && !featureOn_('away_mode'))", 'if (false)'), SRV],
   ['email parsing can’t come back on as TRUE', on('EmailParser.js', "if (String(enabled || '').trim().toLowerCase() !== 'true') {", "if (enabled !== 'true') {"), SRV],
-  ['the switch turns a big feature off without asking', ui("if(f.risky||deps.length||(f.notif||[]).length||(f.t||[]).length>2)return setSheet({f:f,mode:'off'});", '')],
+  ['the switch turns a feature off without asking', ui("    if(f.state==='on')return setSheet({f:f,mode:'off'});", "    if(f.state==='on')return send(f,{state:'off'},f.n+' is off',prev);")],
   ['no Undo', ui("showToast(msg,prev?function(){send(f,prev,f.n+' is back as it was',null);}:null);", 'showToast(msg,null);')],
   ['a blocked feature can be switched', ui("disabled:b||e==='blocked',onClick:function(){flip(f);}", 'disabled:b,onClick:function(){flip(f);}')],
   ['the sheet hides what needs it', ui("(all||[]).filter(function(d){return d.needs===f.k;}).forEach(function(d){out.push(d.n+' turns off too (it needs this)');});", '')],

@@ -155,18 +155,38 @@ function webMealIngredients_(e) {
 function webMealIngredientsAdd_(body) {
   var items = ((body || {}).items || []).filter(function(x) { return x && String(x.name || '').trim() && String(x.tabId || '').trim(); }).slice(0, 80);
   if (!items.length) return { ok: false, error: 'Nothing to add.' };
+  if ((body || {}).preview) { var ps = getShoppingList_(); return { ok: true, preview: true, lines: mbIngredientsLines_(mbIngredientsPlan_(items, ps, mbOpenItems_(ps))) }; }   // #316: written nowhere
   return veraLocked_(function() {
-    var stores = getShoppingList_(), open = mbOpenItems_(stores), added = 0, skipped = 0, per = {};
-    items.forEach(function(x) {
-      var tabId = String(x.tabId), name = String(x.name).trim().slice(0, 120), food = normalizeItemName_(name);
-      if (!stores.some(function(s) { return s.tabId === tabId; })) { skipped++; return; }
-      if (open.some(function(o) { return o.tabId === tabId && mpCovers_(o.food, food); })) { skipped++; return; }
-      addShoppingItem_(tabId, name);
-      open.push({ food: food, tabId: tabId });
-      added++;
-      var s = stores.filter(function(st) { return st.tabId === tabId; })[0];
-      per[s.storeName] = (per[s.storeName] || 0) + 1;
-    });
-    return { ok: true, added: added, skipped: skipped, perStore: per };
+    var stores = getShoppingList_(), plan = mbIngredientsPlan_(items, stores, mbOpenItems_(stores)), per = {};
+    plan.add.forEach(function(x) { addShoppingItem_(x.tabId, x.name); per[x.store] = (per[x.store] || 0) + 1; });
+    return { ok: true, added: plan.add.length, skipped: plan.skip.length + plan.unknown.length, perStore: per, lines: mbIngredientsLines_(plan) };
   });
+}
+
+/**
+ * Pure (#316): which ingredients go to which store's list, and which are left off because the same food is
+ * already on that list (or the store is gone). stores: getShoppingList_; open: mbOpenItems_.
+ * → { add: [{tabId, name, store}], skip: [name], unknown: [name] }
+ */
+function mbIngredientsPlan_(items, stores, open) {
+  var add = [], skip = [], unknown = [], have = (open || []).slice();
+  (items || []).forEach(function(x) {
+    var tabId = String(x.tabId), name = String(x.name).trim().slice(0, 120), food = normalizeItemName_(name);
+    var s = (stores || []).filter(function(st) { return st.tabId === tabId; })[0];
+    if (!s) { unknown.push(name); return; }
+    if (have.some(function(o) { return o.tabId === tabId && mpCovers_(o.food, food); })) { skip.push(name); return; }
+    add.push({ tabId: tabId, name: name, store: s.storeName });
+    have.push({ food: food, tabId: tabId });
+  });
+  return { add: add, skip: skip, unknown: unknown };
+}
+
+/** Pure (#316): an ingredients plan in words. */
+function mbIngredientsLines_(plan) {
+  var per = {}, order = [], out = [], some = function(l) { return l.slice(0, 4).join(', ') + (l.length > 4 ? ' and ' + (l.length - 4) + ' more' : ''); };
+  plan.add.forEach(function(x) { if (!per[x.store]) { per[x.store] = 0; order.push(x.store); } per[x.store]++; });
+  out.push(plan.add.length ? 'Adds ' + plan.add.length + ' item' + (plan.add.length === 1 ? '' : 's') + ': ' + order.map(function(k) { return k + ' ' + per[k]; }).join(', ') : 'Nothing new to add');
+  if (plan.skip.length) out.push('Already on a list, left off: ' + some(plan.skip));
+  if (plan.unknown.length) out.push({ t: 'Its store isn’t on your lists any more, left off: ' + some(plan.unknown), warn: true });
+  return out;
 }
