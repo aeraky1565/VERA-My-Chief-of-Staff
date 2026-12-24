@@ -137,6 +137,21 @@ function runWeekendPlanner_(opts) {
   var ptoStats  = computePTOStats_(ptoResult, ptoCfg, today);
 
   var travelCtx   = getTravelContextForPlanner_();
+
+  // Away on Wednesday and still away on that same trip all weekend: no memo, one log line (Dec 24).
+  // Home by Friday, or back on Saturday or Sunday, still gets one; so does a trip that starts later.
+  // Only Ahmed's trips count: the memo is his.
+  if (!isTest) {
+    var wpTz0 = Session.getScriptTimeZone(), wpSat0 = computeNextSaturday_(today);
+    var stillAway = wpAwayAllWeekend_((travelCtx && travelCtx.allTrips) || [], Utilities.formatDate(today, wpTz0, 'yyyy-MM-dd'),
+      Utilities.formatDate(wpSat0, wpTz0, 'yyyy-MM-dd'), Utilities.formatDate(new Date(wpSat0.getTime() + 86400000), wpTz0, 'yyyy-MM-dd'), wpAhmedOnTrip_);
+    if (stillAway) {
+      var why = 'Away through the weekend (' + (stillAway.label || 'trip') + ', back ' + stillAway.endDate + '), so no weekend memo this week';
+      Logger.log('runWeekendPlanner_: ' + why + (dryRun ? ' (dry run)' : ''));
+      veraLog_('runWeekendPlanner', 'Planning', 'Skipped', why, Date.now() - _wpStart);
+      return;
+    }
+  }
   var planHistory = readPlannerHistory_();
 
   Logger.log('runWeekendPlanner_: windows=' + windows.length +
@@ -1653,6 +1668,31 @@ function computeNextSaturday_(today) {
  * @param {Array}  trips   - travelCtx.allTrips
  * @param {string} dateStr - yyyy-MM-dd
  */
+/**
+ * Pure: the trip Ahmed is on today that also covers the coming Saturday and Sunday, else null.
+ * A trip of other family (isExtendedFamily) or one he isn't on (onTrip says no) doesn't count.
+ * Dates are yyyy-MM-dd; endDate is inclusive, as getUpcomingTravel_ stores it.
+ */
+function wpAwayAllWeekend_(trips, todayStr, satStr, sunStr, onTrip) {
+  var list = trips || [];
+  for (var i = 0; i < list.length; i++) {
+    var t = list[i];
+    if (!t || !t.startDate || !t.endDate || t.isExtendedFamily) continue;
+    if (!(String(t.startDate) <= todayStr && String(t.endDate) >= sunStr && String(t.endDate) >= satStr)) continue;
+    if (onTrip && !onTrip(t)) continue;
+    return t;
+  }
+  return null;
+}
+
+/** Is Ahmed on this trip? Its Traveler field (TripEmails.js); a trip with none set counts as both. */
+function wpAhmedOnTrip_(t) {
+  var who = [];
+  try { who = typeof teTravellersForKey_ === 'function' ? teTravellersForKey_(String(t.startDate) + '|' + String(t.label)) : []; } catch (e) { who = []; }
+  if (!who || !who.length) return true;
+  return who.some(function(n) { return /^ahmed\b/i.test(String(n || '').trim()); });
+}
+
 function weekendTripFor_(trips, dateStr) {
   if (!dateStr) return null;
   var list = trips || [];

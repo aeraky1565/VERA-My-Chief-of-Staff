@@ -61,6 +61,7 @@ function runPlanner(opts, o) {
     getGoals_: () => [], getSharedInterestLedger_: () => [],
     getPTOEvents_: () => ({}), computePTOStats_: () => ({}),
     getTravelContextForPlanner_: () => ({ allTrips: [], upcomingTrips: [], currentTrip: null }),
+    wpAwayAllWeekend_: () => null, wpAhmedOnTrip_: () => true,   // home this weekend (test_memo_away.js covers the skip)
     readPlannerHistory_: () => [],
     getWeekendCalendarEvents_: () => [], classifyWeekend_: () => ({ type: 'open', eventCount: 0, note: '' }),
     getHouseGuestStayDetail_: () => null,
