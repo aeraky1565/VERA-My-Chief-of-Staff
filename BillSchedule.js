@@ -652,6 +652,17 @@ function bsRowDue_(row, month, day) {
   return { due: true, day: pick, days: days, paid: paid, biweekly: bi, paidDates: bi ? bsPaidDates_(row[11]) : [] };
 }
 
+/**
+ * Pure: nothing to warn about for this bill this month (bsBillRows_ row; day: today's day of the month).
+ * Ahmed's rule (Dec 24): a bill whose due date has passed counts as paid, whether or not it was ticked;
+ * so does one with no due day, or none this month. Only a bill still to come and not ticked is unpaid.
+ */
+function bsCountsPaid_(row, month, day) {
+  var rd = bsRowDue_(row, month, day);
+  if (rd.paid || !rd.due || !rd.day) return true;
+  return !rd.days.some(function(d) { return d >= day; });
+}
+
 /** Pure: a bill-every-2-weeks Paid cell with one date ticked or unticked, keeping the last 60 days. */
 function bsTogglePaidDate_(cell, date, paid, today) {
   var got = bsPaidDates_(cell), has = got.indexOf(date) !== -1, on = paid == null ? !has : !!paid;

@@ -417,7 +417,7 @@ function buildChatSystemPrompt_(context) {
                (b.amount ? ' ' + fmtMoney_(b.amount) : '') +
                ' (' + b.frequency + ')' +
                (b.dueDay ? ' due day ' + b.dueDay : '') +
-               (b.paid ? ' ✓ PAID this month' : ' — UNPAID');
+               (b.paid ? ' ✓ PAID this month' : b.settled ? ' (due date passed or none: counts as paid)' : ' — UNPAID');
       }).join('\n');
 
   var recipeLines = (!context.recipes || context.recipes.length === 0)
@@ -1224,7 +1224,8 @@ function buildChatContext_() {
     var freshB = (typeof bsBillRows_ === 'function' && bsBillRows_(monCtx));
     if (freshB) bills = freshB.filter(function(r) { return String(r[0] || '').trim(); }).map(function(r) {
       return { row: null, bill: String(r[0]).trim(), amount: r[1] !== '' ? Number(r[1]) : null, dueDay: r[2] !== '' ? Number(r[2]) : null,
-               frequency: String(r[3] || 'Monthly').trim(), paid: String(r[6] || '').trim() === monCtx, isIncome: isIncomeBillRow_(r[8]) };
+               frequency: String(r[3] || 'Monthly').trim(), paid: String(r[6] || '').trim() === monCtx, isIncome: isIncomeBillRow_(r[8]),
+               settled: typeof bsCountsPaid_ === 'function' ? bsCountsPaid_(r, monCtx, new Date().getDate()) : false };
     });
     var billSheet = freshB ? null : ss.getSheetByName(TABS.BILLS);
     if (billSheet && billSheet.getLastRow() >= 2) {

@@ -162,6 +162,8 @@ function buildPrompt(events, tasks, summaries, ptoStats, ledger, suppressedPatte
           dueDay:    r[2] !== '' ? Number(r[2]) : null,
           frequency: String(r[3] || 'Monthly').trim(),
           paid:      paidVal === currMonth,
+          // Past its due date, no due day, or not due this month: counts as paid (BillSchedule.js).
+          settled:   typeof bsCountsPaid_ === 'function' ? bsCountsPaid_(r, currMonth, Number(Utilities.formatDate(new Date(), tz_b, 'yyyy-MM-dd').slice(8, 10))) : paidVal === currMonth,
           // How often it's due (BillSchedule.js): whether it's due this month at all, and when next.
           dueThisMonth: r.length <= 10 || String(r[10] || '') !== '',
           nextDue:   String(r[12] || ''),
@@ -180,7 +182,7 @@ function buildPrompt(events, tasks, summaries, ptoStats, ledger, suppressedPatte
           var money = fmtMoney_(b.amount);
           if (money) line += ' (' + money + ')';
           if (b.dueDay !== null) line += ' due day ' + b.dueDay;
-          line += b.paid ? ' [PAID this month]' : ' [UNPAID]';
+          line += b.paid ? ' [PAID this month]' : b.settled ? (b.dueDay === null ? ' [no due day: nothing to flag]' : ' [due date passed: counts as paid]') : ' [UNPAID]';
           if (b.frequency !== 'Monthly') line += ' [' + b.frequency + ']';
           return line;
         }).join('\n');
@@ -593,7 +595,7 @@ function buildPrompt(events, tasks, summaries, ptoStats, ledger, suppressedPatte
     '- The Bills section lists recurring household payments tracked by Ahmed.\n' +
     '- Flag any bill where dueDay falls within 7 days of today\'s date AND it is marked UNPAID this month.\n' +
     '  Urgency: ≤2 days = High, ≤5 days = Medium, ≤7 days = Low.\n' +
-    '- Do NOT flag bills marked PAID this month.\n' +
+    '- Do NOT flag bills marked PAID this month, bills whose due date has passed (they count as paid), or bills with no due day.\n' +
     '- Use source "Finance". Key format: bill_due_[bill_name_snake]. Add "due": the bill\'s due date as YYYY-MM-DD.\n\n' +
 
     'HOME MAINTENANCE INTELLIGENCE RULES:\n' +

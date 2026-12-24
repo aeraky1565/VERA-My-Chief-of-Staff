@@ -3003,13 +3003,36 @@ function webToggleBill_(e) {
  * Paid column. Idempotent — safe to call multiple times.
  * Returns { ok: true, synced: N }.
  */
+/**
+ * The tracker's bills (bsBillRows_ rows) marked paid in Bill Schedule where this month's
+ * transactions show them paid. Paid ones (and autopay, which reads as paid) are left alone; a bill
+ * every 2 weeks is skipped, since a match doesn't say which of its dates it paid.
+ * setPaid: bsSetPaid_ (passed in, so a test can watch it). → { ok, synced, bills: [names] }.
+ */
+function bsSyncPaidFromTx_(rows, txList, aliasMap, month, setPaid) {
+  var matched = buildTxMatchMap_(rows, txList || [], aliasMap || {}), names = [];
+  (rows || []).forEach(function(row, idx) {
+    var bill = String(row[0] || '').trim();
+    if (!bill || String(row[6] || '').trim() === month || !matched[idx]) return;
+    if (/bi-?weekly/i.test(String(row[3] || ''))) return;
+    setPaid(bill, month, true);
+    names.push(bill);
+  });
+  return { ok: true, synced: names.length, bills: names };
+}
+
 function webSyncBillsFromTransactions_() {
   var ss    = getSpreadsheet();
   var sheet = ss.getSheetByName(TABS.BILLS);
-  if (!sheet || sheet.getLastRow() < 2) return { ok: true, synced: 0 };
 
   var tz        = Session.getScriptTimeZone();
   var currMonth = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+  // The bills come from the tracker now, and paid is kept in Bill Schedule (BillSchedule.js), which
+  // every bill reader uses. This used to mark the old Bills sheet, so a sync said "3 marked paid" and
+  // nothing on the page changed. The old sheet is only used when the tracker can't be read.
+  var bsRows = typeof bsBillRows_ === 'function' ? bsBillRows_(currMonth) : null;
+  if (bsRows) return bsSyncPaidFromTx_(bsRows, getTransactionMatchMap_(currMonth), getConfigAliases_(), currMonth, bsSetPaid_);
+  if (!sheet || sheet.getLastRow() < 2) return { ok: true, synced: 0 };
   var numRows   = sheet.getLastRow() - 1;
   var numCols   = Math.min(sheet.getLastColumn(), BILL_HEADERS.length);
   var data      = sheet.getRange(2, 1, numRows, numCols).getValues();
