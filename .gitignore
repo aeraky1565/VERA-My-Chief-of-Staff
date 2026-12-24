@@ -18,3 +18,5 @@ tests/source/ctl*/
 
 # The test runner's memory of its own runs (tests/run.js)
 tests/.timings.json
+# Made by the deploy workflow (#315), never committed
+DeployInfo.js

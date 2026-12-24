@@ -35,6 +35,7 @@ var AUTO_FLAG_KINDS_ = [
   { prefix: 'TODOEV|',           clears: 'Clears once it’s made a task, or marked not a to-do.' },   // TodoEvents.js (#304)
   { prefix: 'YEARLY|',           clears: 'Clears once every step on that list is done or skipped (System › Yearly steps).' },   // YearlySteps.js (#311)
   { prefix: 'AIDRILL|',          clears: 'Clears once this month’s AI-off drill runs, or a re-test passes (System › Checks › Tests).' },   // AiDrill.js (#267)
+  { prefix: 'APPSVER|',          clears: 'Clears once a release or the Sunday check counts fewer than 180 Apps Script versions (clear old ones in the editor’s Project History).' },   // DeployHeadroom.js (#315)
   { prefix: 'MOVE|',             clears: 'Clears once every line on the move checklist is ticked.' },   // MoveChecklist.js (#291)
   { prefix: 'RAMADAN|ZAKAT|',    clears: 'Clears once “Paid it” logs it, or Eid comes.' },   // Ramadan.js (#302)
   { prefix: 'MOVE-',             clears: 'Clears once the session or the other event moves, or the day passes.' },   // Movement.js (#307)

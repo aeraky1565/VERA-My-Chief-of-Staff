@@ -119,6 +119,21 @@ jobs:
           fi
           echo "$CLASPRC_JSON" > "$HOME/.clasprc.json"
 
+      # #315: VERA raises a System flag from 180 of 200 versions (DeployHeadroom.js). The count
+      # goes up with the code in a file made here and never committed; VERA reads it nightly.
+      # Like the warning step below, this must never fail the job.
+      - name: Record version headroom for VERA
+        continue-on-error: true
+        run: |
+          OUT=$(clasp versions 2>&1) || true
+          N=$(printf '%s' "$OUT" | node "$GITHUB_WORKSPACE/scripts/clasp-parse.js" version-count)
+          if [ -n "$N" ]; then
+            printf '// Made by the deploy workflow (#315). Not in git.\nvar VERA_DEPLOY_INFO_ = {"versions":%s,"at":"%s","sha":"%s"};\n' "$N" "$(date -u +%Y-%m-%d)" "${GITHUB_SHA:0:7}" > DeployInfo.js
+            echo "Recorded $N versions for VERA."
+          else
+            echo "::notice::Version count unreadable; VERA keeps the last count it had."
+          fi
+
       - name: Syntax-check every Apps Script file before pushing
         run: |
           for f in *.js; do

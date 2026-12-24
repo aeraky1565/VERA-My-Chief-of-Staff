@@ -215,6 +215,7 @@ function nightlySteps_() {
     S('accessNightlySync_', 5, function() { accessNightlySync_(); }),
     S('purgePastPerkReminderEvents_', 5, function() { purgePastPerkReminderEvents_(PERK_EVENT_PURGE_LOOKBACK_DAYS_, false); }),
     S('scrubLoggedSecrets_', 5, function() { scrubLoggedSecrets_(); }),
+    S('checkDeployHeadroom_', 5, function() { checkDeployHeadroom_(); }),   // DeployHeadroom.js (#315): flag from 180 of 200 Apps Script versions
     // Last: it reads external sheets (the step most able to stall), and tomorrow's collect
     // reads what it writes.
     S('writeSummarySnapshot', 5, function() { writeSummarySnapshot(); }),
