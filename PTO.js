@@ -867,6 +867,23 @@ function detectCruises_(rawEvents, tz, today) {
 // checkFitnessConsistency_, checkFitnessTravelGap_, runExplorer_'s
 // getTravelContextForPlanner_), which was expensive enough on its own to
 // contribute to hitting the GAS 6-minute execution limit.
+/**
+ * Pure (Dec 28): why a calendar title is not a trip: 'ignored' (a skip word such as Ramadan or Eid, as a
+ * whole word, and no trip word), 'nokeyword' (trip words are set and it has none), or '' (it is a trip).
+ * A trip word wins over a skip word, so "Potential Trip - Eid in Egypt" and "Holiday in Spain" count;
+ * whole words only, so "Heidelberg" is not Eid and "Breakfast" is not Fast.
+ */
+function ptoTravelSkip_(labelLow, ignore, require) {
+  var t = String(labelLow || '').toLowerCase();
+  var word = function(k) { var w = String(k || '').trim().toLowerCase(); if (!w) return false;
+    return new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])').test(t); };
+  var req = (require || []).filter(Boolean);
+  var hasTrip = req.some(function(k) { return t.indexOf(String(k).toLowerCase()) !== -1; });
+  if (hasTrip) return '';
+  if ((ignore || []).some(word)) return 'ignored';
+  return req.length ? 'nokeyword' : '';
+}
+
 var _upcomingTravelCache_ = null;
 
 function getUpcomingTravel_(cfg) {
@@ -984,27 +1001,11 @@ function getUpcomingTravel_(cfg) {
     var label    = ev.getTitle().trim();
     var labelLow = label.toLowerCase();
 
-    // Skip religious observances and other non-travel multi-day events
-    var ignored = false;
-    for (var ki = 0; ki < travelIgnore.length; ki++) {
-      if (travelIgnore[ki] && labelLow.indexOf(travelIgnore[ki]) !== -1) {
-        ignored = true;
-        break;
-      }
-    }
-    if (ignored) continue;
-
-    // If travel_require_keywords is set, skip events that don't match any keyword
-    if (travelRequire.length > 0) {
-      var matched = false;
-      for (var ri = 0; ri < travelRequire.length; ri++) {
-        if (travelRequire[ri] && labelLow.indexOf(travelRequire[ri]) !== -1) {
-          matched = true;
-          break;
-        }
-      }
-      if (!matched) { noKeyword++; continue; }   // counted, logged once below (#256: dozens of lines a night)
-    }
+    // Skip religious observances and other non-travel events, and (when trip words are set) anything
+    // without one. A trip word wins over a skip word (Dec 28: "Potential Trip - Eid in Egypt").
+    var skipWhy = ptoTravelSkip_(labelLow, travelIgnore, travelRequire);
+    if (skipWhy === 'ignored') continue;
+    if (skipWhy === 'nokeyword') { noKeyword++; continue; }   // counted, logged once below (#256: dozens of lines a night)
 
     var evStart      = ev.getAllDayStartDate();
     var evEndExcl    = ev.getAllDayEndDate();
