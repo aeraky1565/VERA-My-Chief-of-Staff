@@ -19,7 +19,7 @@ const J = JSON.stringify;
 const fnSrc = (src, name) => { const a = src.indexOf('function ' + name + '('); if (a === -1) return ''; const m = /\)\s*\{/g; m.lastIndex = a; let d = 0, j = src.indexOf('{', m.exec(src).index); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) break; } return src.slice(a, j + 1); };
 
 const c = vm.createContext({ Date, String, Number, Math, isNaN, parseInt, parseFloat, JSON });
-['vpaDays_', 'vpaAddDays_', 'vpaDates_', 'victoriaAccrual_'].forEach(n => vm.runInContext(fnSrc(PTO, n), c));
+['ptoDays_', 'vpaDays_', 'vpaAddDays_', 'vpaDates_', 'victoriaAccrual_'].forEach(n => vm.runInContext(fnSrc(PTO, n), c));
 const cfg = (o) => Object.assign({ balanceHours: '50', balanceDate: '2026-12-01', accrualHours: 6.6, accrualDays: '6,20' }, o || {});
 
 console.log('\nThe accrual days');

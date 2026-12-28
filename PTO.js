@@ -255,7 +255,7 @@ function victoriaAccrual_(cfg, events, todayIso, yearEndIso) {
   var next = vpaDates_(days, todayIso, vpaAddDays_(todayIso, 62))[0] || '';
   var rest = vpaDates_(days, todayIso, yearEndIso || todayIso);
   return { perAccrual: per, days: days, needsBalance: false, balanceHours: Number(bal), balanceDate: asOf,
-           accruals: acc.length, accrued: r1(acc.length * per), taken: r1(taken), hoursNow: r1(now), daysNow: r1(now / 8),
+           accruals: acc.length, accrued: r1(acc.length * per), taken: r1(taken), hoursNow: r1(now), daysNow: ptoDays_(now / 8),
            nextDate: next, nextHours: per, planned: r1(planned), yearEndHours: r1(now + rest.length * per - planned) };
 }
 
@@ -434,6 +434,18 @@ function countWeekdays_(startDate, endDate, holidaySet) {
  * @param {Object} cfg - from readPTOConfig_()
  * @returns {{ events: Array, holidays: Array, holidaySet: Set<string> }}
  */
+/**
+ * Pure (Dec 28): a timed vacation event in days. Its hours ÷ 8, never more than a full day for each
+ * weekday it covers (weekdays: working days in its span, holidays out), to two decimals: 4 h → 0.5, 2 h → 0.25.
+ */
+function ptoTimedVacationDays_(hours, weekdays) {
+  var d = Math.max(0, Number(hours) || 0) / 8, cap = Math.max(0, Number(weekdays) || 0);
+  return ptoDays_(Math.min(d, cap));
+}
+
+/** Pure (Dec 28): a number of days to two decimals, so 4 shows as 4, 4.5 as 4.5 and 4.25 as 4.25. */
+function ptoDays_(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+
 function getPTOEvents_(cfg) {
   var cal = getCalendarByName_(cfg.calendarName);
   if (!cal) return { events: [], holidays: [], holidaySet: new Set() };
@@ -653,7 +665,22 @@ function getPTOEvents_(cfg) {
 
     } else {
       // Timed event
-      if (tLow2.indexOf('pto') !== -1) {
+      if (tLow2.indexOf('vacation') !== -1) {
+        // Part of a vacation day (Dec 28): its hours ÷ 8, at most a day per weekday it covers.
+        var vtStart = ev2.getStartTime(), vtEnd = ev2.getEndTime();
+        var vtDays  = ptoTimedVacationDays_((vtEnd.getTime() - vtStart.getTime()) / 3600000,
+                        countWeekdays_(vtStart, new Date(vtEnd.getTime() - 1), holidaySet));
+        if (vtDays > 0) ptoEvents.push({
+          type:      'Vacation',
+          label:     title2,
+          startDate: Utilities.formatDate(vtStart, tz, 'yyyy-MM-dd'),
+          endDate:   Utilities.formatDate(vtEnd,   tz, 'yyyy-MM-dd'),
+          isAllDay:  false,
+          weekdays:  vtDays,
+          hours:     Math.round(vtDays * 8 * 100) / 100,
+          status:    vtEnd < today ? 'Used' : 'Planned',
+        });
+      } else if (tLow2.indexOf('pto') !== -1) {
         var tStart  = ev2.getStartTime();
         var tEnd    = ev2.getEndTime();
         var tHours  = Math.round(((tEnd.getTime() - tStart.getTime()) / 3600000) * 10) / 10;
@@ -1599,7 +1626,8 @@ function computePTOStats_(ptoResult, cfg, today) {
 
   var totalVacDays = cfg.vacationDays + cfg.rolloverDays;
   var totalPersHrs = cfg.personalHours;
-  var remVacDays   = totalVacDays - usedVacDays  - plannedVacDays;
+  usedVacDays = ptoDays_(usedVacDays); plannedVacDays = ptoDays_(plannedVacDays);   // part days add up cleanly (Dec 28)
+  var remVacDays   = ptoDays_(totalVacDays - usedVacDays  - plannedVacDays);
   var remPersHrs   = totalPersHrs - usedPersHrs  - plannedPersHrs;
 
   // ---- Burn-down pace -----------------------------------------------------
