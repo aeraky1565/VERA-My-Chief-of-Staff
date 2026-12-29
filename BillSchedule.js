@@ -447,19 +447,15 @@ function bsReadTransactions_(months) {
   if (!id) return null;
   var ss;
   try { ss = SpreadsheetApp.openById(id); } catch (e) { return null; }
-  var tabs = ss.getSheets().filter(function(s) { return /^transactions\b/i.test(s.getName()); });
   var tz = Session.getScriptTimeZone(), out = [];
-  tabs.forEach(function(s) {
-    if (s.getLastRow() < 2) return;
-    var owner = (s.getName().match(/^transactions\s*[-–]\s*(.+)$/i) || ['', ''])[1].trim().toLowerCase();
-    s.getRange(2, 1, s.getLastRow() - 1, 6).getValues().forEach(function(r) {
-      var d = r[0], ym = d && typeof d.getFullYear === 'function' ? Utilities.formatDate(d, tz, 'yyyy-MM') : String(d || '').slice(0, 7);
-      if (months.indexOf(ym) === -1) return;
-      var amt = parseFloat(String(r[5]).replace(/[$,]/g, ''));
-      var desc = bsText_(r[2]);
-      if (!desc || isNaN(amt)) return;
-      out.push({ month: ym, description: desc, amount: amt, account: bsText_(r[1]), category: bsText_(r[3]), owner: owner });
-    });
+  // Every transactions tab, old ("Transactions - Ahmed") or new ("Ahmed 2026") layout (txReadRows_ in Finance.js).
+  txReadRows_(ss).forEach(function(r) {
+    var d = r[0], ym = d && typeof d.getFullYear === 'function' ? Utilities.formatDate(d, tz, 'yyyy-MM') : String(d || '').slice(0, 7);
+    if (months.indexOf(ym) === -1) return;
+    var amt = parseFloat(String(r[5]).replace(/[$,]/g, ''));
+    var desc = bsText_(r[2]);
+    if (!desc || isNaN(amt)) return;
+    out.push({ month: ym, description: desc, amount: amt, account: bsText_(r[1]), category: bsText_(r[3]), owner: String(r[6] || '').trim().toLowerCase() });
   });
   return out;
 }

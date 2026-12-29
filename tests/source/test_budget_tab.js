@@ -38,6 +38,6 @@ c.OLD = [['CATEGORY', 'BUDGET', 'Ahmed', 'Victoria'], ['Rent', 3500], ['Grocerie
 const o = vm.runInContext('bgBudgetRows_(OLD)', c);
 check('A = label, B = value, as before', o.length === 3 && o[2].label === 'Groceries' && o[2].value === 800 && vm.runInContext('grBudgetFrom_(bgBudgetRows_(OLD), "groceries")', c) === 800);
 console.log('\nthe route');
-check('webGetBudget_ reads up to 12 columns and hands them to bgBudgetRows_', /var numCols = Math\.max\(1, Math\.min\(sheet\.getLastColumn\(\), 12\)\);/.test(WA) && /return \{ ok: true, rows: bgBudgetRows_\(data\), configured: true \};/.test(WA));
+check('webGetBudget_ reads up to 12 columns and hands them to bgBudgetRows_', /var numCols = Math\.max\(1, Math\.min\(sheet\.getLastColumn\(\), 12\)\);/.test(WA) && /var rows = bgBudgetRows_\(data\);\n    return \{ ok: true, rows: rows, /.test(WA));
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

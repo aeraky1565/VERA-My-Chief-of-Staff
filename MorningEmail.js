@@ -144,7 +144,7 @@ function meHeldSplit_(list) {
   return out;
 }
 
-var ME_CHIP_ = { High: ['#fdecea', '#c62828'], Due: ['#fff4e0', '#b25e00'], Overdue: ['#fdecea', '#c62828'], 'Act today': ['#fdecea', '#c62828'] };
+var ME_CHIP_ = { High: ['#fdecea', '#c62828'], Due: ['#fff4e0', '#b25e00'], Overdue: ['#fdecea', '#c62828'], 'Act today': ['#fdecea', '#c62828'], Budget: ['#fdecea', '#c62828'] };
 
 /**
  * Pure: the email. d: {name, dateLabel, todayIso, weatherHtml, welcomeHtml, welcomeText,

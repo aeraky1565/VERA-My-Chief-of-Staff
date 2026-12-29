@@ -78,6 +78,7 @@ vm.createContext(S); loadSettings_(S);
 vm.runInContext(extractFn(read('Code.js'), 'ensureSheet'), S);
 ['tiSchema_', 'tiRows_', 'tiRowOf_', 'tiMintId_', 'tiNow_', 'tiLocked_'].forEach(n => vm.runInContext(extractFn(read('TripIdeas.js'), n), S));
 vm.runInContext(BG, S); vm.runInContext(BS, S);
+['txTabPlan_', 'txReadRows_'].forEach(n => vm.runInContext(extractFn(read('Finance.js'), n), S));   // the shared transactions reader (Dec 29)
 const run = (expr, vars) => { Object.assign(S, vars || {}); return vm.runInContext(expr, S); };
 const C = run('budgetCompute_(budgetModel_(G), {}, {})', { G: tracker() });
 S.C = C;

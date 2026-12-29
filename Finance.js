@@ -112,6 +112,42 @@ function readTransactionTab_(sheet, person) {
   return raw.map(function(row) { return row.concat([person]); });
 }
 
+/**
+ * Pure: which tabs of the transactions sheet hold transactions, and whose (Dec 29).
+ * "Transactions - Ahmed" (the old per-person tabs) or "Ahmed 2026" (Transactions - Ahmed's year tabs);
+ * else the legacy single "Transactions" tab. Other tabs (Fixes, Pivot, exports) are ignored.
+ * → [{ name, person }]
+ */
+function txTabPlan_(names) {
+  var out = [];
+  (names || []).forEach(function(n) {
+    var m = /^transactions\s*[-–]\s*(.+)$/i.exec(n);
+    if (m) { out.push({ name: n, person: m[1].trim() }); return; }
+    m = /^([A-Za-z]+)\s+(\d{4})$/.exec(String(n).trim());
+    if (m) out.push({ name: n, person: m[1] });
+  });
+  if (!out.length && (names || []).indexOf('Transactions') !== -1) out.push({ name: 'Transactions', person: '' });
+  return out;
+}
+
+/**
+ * Every transaction row in the sheet: [Date, Account, Description, Category, Tags, Amount, Person].
+ * Category is column G "Category (fixed)" where a tab has it (the corrected category), else column D.
+ */
+function txReadRows_(ss) {
+  var out = [];
+  txTabPlan_(ss.getSheets().map(function(s) { return s.getName(); })).forEach(function(p) {
+    var s = ss.getSheetByName(p.name);
+    if (!s || s.getLastRow() < 2) return;
+    var w = s.getLastColumn() >= 7 ? 7 : 6;
+    var fixed = w === 7 && /^category \(fixed\)$/i.test(String(s.getRange(1, 7).getValue()).trim());
+    s.getRange(2, 1, s.getLastRow() - 1, w).getValues().forEach(function(r) {
+      out.push([r[0], r[1], r[2], fixed && r[6] !== '' ? r[6] : r[3], r[4], r[5], p.person]);
+    });
+  });
+  return out;
+}
+
 function getTransactionSummaries_() {
   var id = veraSettingId_('TRANSACTIONS_SHEET_ID');
   if (!id) {
@@ -119,24 +155,10 @@ function getTransactionSummaries_() {
     return [];
   }
 
-  var ss            = SpreadsheetApp.openById(id);
-  var sheetAhmed    = ss.getSheetByName('Transactions - Ahmed');
-  var sheetVictoria = ss.getSheetByName('Transactions - Victoria');
-  var data;
-
-  if (sheetAhmed || sheetVictoria) {
-    // New format: per-person tabs — merge into one dataset (Issue #51)
-    data = readTransactionTab_(sheetAhmed,    'Ahmed')
-      .concat(readTransactionTab_(sheetVictoria, 'Victoria'));
-    Logger.log('Finance: reading per-person tabs — Ahmed: ' +
-      (sheetAhmed    ? sheetAhmed.getLastRow()    - 1 : 0) + ' rows, Victoria: ' +
-      (sheetVictoria ? sheetVictoria.getLastRow() - 1 : 0) + ' rows');
-  } else {
-    // Legacy fallback: single "Transactions" tab
-    var sheetLegacy = ss.getSheetByName('Transactions');
-    data = readTransactionTab_(sheetLegacy, '');
-    Logger.log('Finance: reading legacy "Transactions" tab — ' + data.length + ' rows');
-  }
+  var ss   = SpreadsheetApp.openById(id);
+  // Per-person tabs (old), year tabs like "Ahmed 2026" (Transactions - Ahmed, Dec 29) or the legacy single tab.
+  var data = txReadRows_(ss);
+  Logger.log('Finance: read ' + data.length + ' transaction rows');
 
   if (data.length === 0) return [];
 

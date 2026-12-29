@@ -19456,6 +19456,69 @@ function txOrder_(docs){var st=function(d){return TX_STEPS_.map(function(x){retu
   return (docs||[]).slice().sort(function(a,b){var la=a.daysLate!=null?1:0,lb=b.daysLate!=null?1:0;return lb-la||st(a)-st(b)||String(a.expected||'9').localeCompare(String(b.expected||'9'))||String(a.formType).localeCompare(String(b.formType));});}
 function txAllVerified_(docs){return (docs||[]).length>0&&docs.every(function(d){return d.status==='verified'||d.status==='uploaded';})&&docs.some(function(d){return d.status!=='uploaded';});}
 function txPrepName_(p){return p?(p.type==='Accountant'?(p.name||p.firm||'the preparer'):(p.software||'the tax software')):'the preparer';}
+// ---- TaxReturnsSection (Money › Tax · Tax returns, Dec 29) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// What the CPA said each return pays or costs, against what lands in the bank (Tax.js). VERA only suggests a bank line with the
+// same amount; Yes makes it Matched (or Different), Not it hides that line. A new year shows Federal + Virginia (Joint) to fill in.
+var TRS_C={card:'#0d1b3e',br:'#1e3060',deep:'#0a1220',txt:'#dde1f0',mute:'#8a9abf',soft:'#aab6d6',gold:'#d4b35a',ok:'#8fe3c4',okBr:'#34d399',warn:'#f6d27a',bad:'#ffb4a9',acc:'#8ab4f8',vic:'#c97ef2'};
+function trsMoney_(v){var n=Math.abs(Number(v)||0);return '$'+n.toLocaleString('en-US',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});}
+function trsDate_(iso){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||''));if(!m)return '';return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+(+m[3])+', '+m[1];}
+function trsDaysSince_(iso,today){var p=function(x){var s=String(x).split('-');return Date.UTC(+s[0],+s[1]-1,+s[2]);};return Math.round((p(today)-p(iso))/86400000);}
+function trsToday_(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function TaxReturnsSection(props){var h=React.createElement,C=TRS_C;
+  var _d=React.useState(null),d=_d[0],setD=_d[1];var _f=React.useState(null),form=_f[0],setForm=_f[1];
+  var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
+  var load=function(){return apiGet(props.apiUrl,props.apiToken,{action:'get_tax_returns',year:props.year}).then(function(r){setD(r&&r.ok?r:{ok:false});}).catch(function(){setD({ok:false});});};
+  React.useEffect(function(){if(props.apiUrl&&props.apiToken){setD(null);load();}},[props.apiUrl,props.apiToken,props.year]);
+  var call=function(q){setBusy(true);return apiGet(props.apiUrl,props.apiToken,q).then(function(r){setBusy(false);if(r&&r.ok){setMsg(r.saved||'Saved.');setForm(null);return load();}setMsg((r&&r.error)||'That didn’t save.');})
+    .catch(function(e){setBusy(false);setMsg((e&&e.message)||'That didn’t save.');});};
+  var chip=function(t,col,bg){return h('span',{style:{padding:'2px 9px',borderRadius:999,fontSize:12,fontWeight:600,background:bg||'#13203a',color:col||C.soft,whiteSpace:'nowrap'}},t);};
+  var btn=function(label,onClick,primary,cls){return h('button',{type:'button',className:cls,disabled:busy,onClick:onClick,style:{minHeight:40,padding:'0 14px',borderRadius:10,border:primary?0:'1px solid '+C.br,background:primary?C.gold:'transparent',color:primary?'#0b1430':C.txt,fontWeight:primary?700:600,fontSize:13,cursor:busy?'wait':'pointer'}},label);};
+  var today=trsToday_();
+  var rowEl=function(r){var due=r.kind==='due',st=r.status,c=(r.candidates||[])[0];
+    var border=st==='matched'?C.okBr:st==='different'?C.bad:st==='possible'?C.warn:C.br;
+    var stChip=st==='matched'?chip('✓ Matched',C.okBr,'#0d2a24'):st==='different'?chip('▲ Different',C.bad,'#2a1215'):st==='possible'?chip('? Possible match',C.warn,'#2b2412'):chip('⏳ Waiting');
+    var whoCol=/victoria/i.test(r.whose)?C.vic:C.soft;
+    var note=st==='waiting'?(r.filedOn?(due?'drawn on filing · ':'into Joint · ')+trsDaysSince_(r.filedOn,today)+' days since filing':'add the filing date to start matching')
+      :st==='matched'?'landed '+trsDate_(r.matchedOn)+(r.matchedAccount?' · '+r.matchedAccount:'')+' · '+trsMoney_(r.matchedAmount)
+      :st==='different'?trsMoney_(r.matchedAmount)+' landed '+trsDate_(r.matchedOn)+' · '+trsMoney_(Math.abs(Math.abs(r.matchedAmount)-r.amount))+(Math.abs(r.matchedAmount)<r.amount?' less':' more')+' than the CPA said':'';
+    return h('div',{key:r.id,className:'trs-row trs-'+st,style:{background:C.card,border:'1px solid '+border,borderRadius:14,padding:12,display:'flex',flexDirection:'column',gap:8}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,alignItems:'baseline'}},h('b',{style:{fontSize:15}},r.ret),
+        h('span',{className:'trs-amt',style:{fontSize:15,fontWeight:700,color:due?C.bad:C.ok,fontVariantNumeric:'tabular-nums'}},(due?'−':'+')+trsMoney_(r.amount)+(due?' due':' refund'))),
+      h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}},chip(r.whose||'Joint',whoCol),stChip,note?h('span',{className:'trs-note',style:{fontSize:12,color:C.mute}},note):null),
+      st==='possible'&&c?h('div',{className:'trs-cand',style:{fontSize:13,background:C.deep,borderRadius:10,padding:'8px 10px',lineHeight:1.45}},'VERA found ',h('b',null,(c.amount<0?'−':'+')+trsMoney_(c.amount)+' on '+trsDate_(c.date)+(c.account?' in '+c.account:'')),
+        c.desc?' ("'+c.desc+'")':'',c.exact?'':' · '+trsMoney_(Math.abs(Math.abs(c.amount)-r.amount))+' off the CPA’s amount','. Is this the '+(due?'payment':'refund')+'?'):null,
+      h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},
+        st==='possible'&&c?btn('Yes, that’s it',function(){call({action:'tax_return_match',id:r.id,op:'confirm',key:c.key,amount:c.amount,date:c.date,account:c.account||''});},true,'trs-yes'):null,
+        st==='possible'&&c?btn('Not it',function(){call({action:'tax_return_match',id:r.id,op:'notit',key:c.key});},false,'trs-no'):null,
+        (st==='matched'||st==='different')?btn('Unmatch',function(){call({action:'tax_return_match',id:r.id,op:'clear'});},false,'trs-clear'):null,
+        btn('✎ Edit',function(){setForm({id:r.id,taxYear:r.taxYear,ret:r.ret,whose:r.whose||'Joint',kind:r.kind,amount:String(r.amount),filedOn:r.filedOn||''});},false,'trs-edit')));};
+  var field=function(label,el){return h('label',{style:{display:'flex',flexDirection:'column',gap:4,fontSize:13,color:C.mute}},label,el);};
+  var inp=function(k,type,ph){return h('input',{className:'trs-in-'+k,type:type||'text',value:form[k],placeholder:ph||'',inputMode:k==='amount'?'decimal':undefined,list:k==='ret'?'trs-returns':undefined,
+    onChange:function(e){var v=e.target.value;setForm(function(f){var n=Object.assign({},f);n[k]=v;return n;});},style:{minHeight:44,padding:'0 10px',borderRadius:8,border:'1px solid '+C.br,background:C.deep,color:C.txt,fontSize:16,boxSizing:'border-box',width:'100%'}});};
+  var pick=function(k,opts){return h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},opts.map(function(o){var on=form[k]===o[0];return h('button',{key:o[0],type:'button',className:'trs-pick-'+k+(on?' on':''),'aria-pressed':on,onClick:function(){setForm(function(f){var n=Object.assign({},f);n[k]=o[0];return n;});},
+    style:{minHeight:40,padding:'0 12px',borderRadius:999,border:on?0:'1px solid '+C.br,background:on?C.gold:'transparent',color:on?'#0b1430':C.txt,fontWeight:on?700:500,fontSize:13,cursor:'pointer'}},o[1]);}));};
+  var formEl=form?h('div',{className:'trs-form',style:{background:C.deep,border:'1px solid '+C.br,borderRadius:14,padding:12,display:'flex',flexDirection:'column',gap:10}},
+    h('datalist',{id:'trs-returns'},['Federal','Virginia','Maryland','DC'].map(function(x){return h('option',{key:x,value:x});})),
+    field('Return',inp('ret','text','Federal, or the state')),field('Whose',pick('whose',[['Joint','Joint'],['Ahmed','Ahmed'],['Victoria','Victoria']])),
+    field('The CPA says',pick('kind',[['refund','Refund'],['due','Due']])),field('Amount',inp('amount','text','393')),field('Filed on',inp('filedOn','date')),
+    h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},btn('Save',function(){call(Object.assign({action:'save_tax_return'},form));},true,'trs-save'),btn('Cancel',function(){setForm(null);},false,'trs-cancel'),
+      form.id?btn('Delete',function(){call({action:'delete_tax_return',id:form.id});},false,'trs-del'):null)):null;
+  var head=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8,flexWrap:'wrap'}},
+    h('span',{style:{fontSize:16,fontWeight:700,color:C.txt}},'Tax returns · '+props.year),h('span',{style:{fontSize:12,color:C.mute}},'what the CPA said, against what lands'));
+  if(!d)return h('section',{className:'trs',style:{display:'flex',flexDirection:'column',gap:10,marginTop:16}},head,h('div',{style:{fontSize:13,color:C.mute}},'Loading…'));
+  if(!d.ok)return h('section',{className:'trs',style:{display:'flex',flexDirection:'column',gap:10,marginTop:16}},head,h('div',{className:'trs-err',style:{fontSize:13,color:C.mute}},'The tax returns couldn’t be read.'));
+  var rets=d.returns||[],T=d.totals||{};
+  var tile=function(l,v){return h('div',{style:{background:C.card,border:'1px solid '+C.br,borderRadius:12,padding:10,display:'flex',flexDirection:'column',gap:2,minWidth:0}},h('span',{style:{fontSize:11,color:C.mute}},l),h('b',{style:{fontSize:18,fontVariantNumeric:'tabular-nums'}},v));};
+  return h('section',{className:'trs',style:{display:'flex',flexDirection:'column',gap:10,marginTop:16,color:C.txt}},head,
+    d.bank==='not linked'?h('div',{className:'trs-nobank',style:{fontSize:12,color:C.mute}},'The transactions sheet isn’t linked in Settings, so VERA can’t look for these yet.'):null,
+    rets.length?h('div',{className:'trs-tiles',style:{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}},tile('Coming back',trsMoney_(T.back)),tile('Owed',trsMoney_(T.owed)),tile('Settled',T.settled+' of '+T.total)):null,
+    rets.map(rowEl),
+    !rets.length?(d.drafts||[]).map(function(x,i){return h('div',{key:'d'+i,className:'trs-draft',style:{background:C.card,border:'1px dashed '+C.br,borderRadius:14,padding:12,display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}},
+      h('span',null,h('b',null,x.ret),' · ',x.whose,' · ',h('span',{style:{color:C.mute}},'add the CPA’s amount')),btn('Fill in',function(){setForm({taxYear:x.taxYear,ret:x.ret,whose:x.whose,kind:x.kind,amount:'',filedOn:''});},false,'trs-fill'));}):null,
+    formEl,
+    !form?h('div',null,btn('＋ Add a return',function(){setForm({taxYear:String(props.year),ret:'',whose:'Joint',kind:'refund',amount:'',filedOn:''});},false,'trs-add')):null,
+    msg?h('div',{role:'status',className:'trs-msg',style:{fontSize:13,color:C.ok}},msg):null);}
+// ---- end TaxReturnsSection ----
 function TaxTab({apiUrl,apiToken}){var h=React.createElement;var cur=new Date().getFullYear()-1;
   var _y=React.useState(cur),year=_y[0],setYear=_y[1];var _d=React.useState(null),docs=_d[0],setDocs=_d[1];var _p=React.useState(null),prep=_p[0],setPrep=_p[1];
   var _pm=React.useState(false),prepModal=_pm[0],setPrepModal=_pm[1];var _o=React.useState('All'),owner=_o[0],setOwner=_o[1];var _ed=React.useState(null),editing=_ed[0],setEditing=_ed[1];
@@ -19496,6 +19559,7 @@ function TaxTab({apiUrl,apiToken}){var h=React.createElement;var cur=new Date().
     h('div',{className:'tx-acts'},h('button',{type:'button',className:'btn tx-add',onClick:function(){setEditing({});}},'＋ Add a document'),all.length>0&&h('button',{type:'button',className:'tx-linkbtn',onClick:function(){setShowCopy(!showCopy);setCopyYear(String(year-1));}},'Copy another year’s list')),
     showCopy&&h('div',{className:'tx-copy'},'Copy the list from ',h('input',{className:'tx-copy-in',inputMode:'numeric',value:copyYear,onChange:function(e){setCopyYear(e.target.value);}}),h('button',{type:'button',className:'btn btn-primary tx-copy-go',disabled:busy,onClick:doCopy},'Copy')),
     prep!==null&&h(TaxPreparerCard,{preparer:prep||null,year:year,onEdit:function(){setPrepModal(true);}}),
+    h(TaxReturnsSection,{apiUrl:apiUrl,apiToken:apiToken,year:year}),
     h(LifeTaxGiving,{apiUrl:apiUrl,apiToken:apiToken,year:year}),
     editing&&h(TaxDocModal,{doc:editing.id?editing:null,busy:busy,onClose:function(){setEditing(null);},onSave:saveDoc,onDelete:editing.id?function(){var d=editing;setEditing(null);delDoc(d);}:null}),
     prepModal&&h(TaxPreparerModal,{preparer:prep||null,year:year,busy:busy,onSave:savePrep,onDelete:delPrep,onClose:function(){setPrepModal(false);}}));}// ---- Accounts Tab (Bank Account Tracker) ------------------------------------
@@ -20842,6 +20906,39 @@ function bgMoves_(a,b){var out=[],at={};a.shared.categories.forEach(function(x){
 function bgFairSplit_(c){var a=c.people[0].takeHome,b=c.people[1].takeHome,s=a+b>0?a/(a+b):c.split;return {share:s,move:Math.round((s-c.split)*c.shared.total)};}
 var BG_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function bgMonLabel_(mo){return BG_MON[+mo.slice(5,7)-1]+(mo.slice(5,7)==='01'?' '+mo.slice(2,4):'');}
+// ---- Budget alerts (Money › Budget banner + Money › Summary line, Dec 29) — part of the BudgetTab block, SHARED VERBATIM ----
+// Reads action budget → alerts (bgAlerts_ in WebApp.js): the tracker's Budget tab rows whose Check is ▲ (red: way over /
+// well below the floor; orange: slightly) or ● (amber: too close to the ceiling), worst first. Nothing flagged → nothing drawn.
+function bgaMoney_(v){return '$'+Math.round(Number(v)).toLocaleString('en-US');}
+function bgaLevelStyle_(lvl){return lvl==='red'?{bar:'#ff6b5e',bg:'#3a1519',box:'#2a1215',txt:'#ff8a80'}:lvl==='orange'?{bar:'#f0a35e',bg:'#2e1c12',box:'#2a1a10',txt:'#f0a35e'}:{bar:'#f6d27a',bg:'#2b2412',box:'#262010',txt:'#f6d27a'};}
+// Pure: the Summary line's words. "Budget: 3 over or under, 2 too close" / "Budget: 2 too close".
+function bgaSummary_(alerts){var off=(alerts||[]).filter(function(a){return a.level!=='amber';}).length,close=(alerts||[]).length-off;
+  return 'Budget: '+[off?off+' over or under':null,close?close+' too close':null].filter(Boolean).join(', ');}
+function bgaUseAlerts_(apiUrl,apiToken){var s=React.useState(null),al=s[0],setAl=s[1];
+  React.useEffect(function(){if(!apiUrl||!apiToken)return undefined;var live=true;
+    apiGet(apiUrl,apiToken,{action:'budget'}).then(function(r){if(live)setAl(r&&r.ok&&r.alerts?r.alerts:[]);}).catch(function(){if(live)setAl([]);});
+    return function(){live=false;};},[apiUrl,apiToken]);
+  return al;}
+function BudgetAlertsBanner(props){var h=React.createElement;var al=bgaUseAlerts_(props.apiUrl,props.apiToken);
+  if(!al||!al.length)return null;
+  var worst=al[0].level,ws=bgaLevelStyle_(worst),n=al.length;
+  return h('div',{role:'status',className:'bga-banner bga-'+worst,style:{borderRadius:14,background:ws.box,border:'1px solid '+ws.bar,padding:14,display:'flex',flexDirection:'column',gap:10,boxSizing:'border-box',minWidth:0}},
+    h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8,flexWrap:'wrap'}},
+      h('span',{className:'bga-head',style:{fontSize:15,fontWeight:700,color:ws.txt}},(worst==='amber'?'● ':'▲ ')+n+' budget line'+(n===1?' needs':'s need')+' a look'),
+      h('span',{style:{fontSize:12,color:BGC.mute}},'from the Budget tab')),
+    h('div',{style:{display:'flex',flexDirection:'column',gap:8}},al.map(function(a,i){var st=bgaLevelStyle_(a.level);
+      var nums=[a.amount!=null?bgaMoney_(a.amount)+' a month':null,a.ceiling!=null?(a.floor?'floor ':'ceiling ')+bgaMoney_(a.ceiling):null].filter(Boolean).join(' · ');
+      return h('div',{key:i,className:'bga-line bga-line-'+a.level,style:{display:'flex',flexDirection:'column',gap:2,padding:'8px 10px',borderRadius:10,background:st.bg,borderLeft:'4px solid '+st.bar}},
+        h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}},h('b',{style:{fontSize:14,color:BGC.txt}},a.label),h('span',{className:'bga-word',style:{fontSize:12,fontWeight:700,color:st.txt}},a.wording)),
+        nums?h('span',{className:'bga-nums',style:{fontSize:12,color:BGC.soft,fontVariantNumeric:'tabular-nums'}},nums):null);})),
+    h('span',{style:{fontSize:12,color:BGC.mute}},'Change the amount in the tracker’s Budget tab; this clears on the next read.'));}
+function BudgetAlertsLine(props){var h=React.createElement;var al=bgaUseAlerts_(props.apiUrl,props.apiToken);
+  if(!al||!al.length)return null;
+  var ws=bgaLevelStyle_(al[0].level);
+  return h('button',{type:'button',className:'bga-sumline bga-sumline-'+al[0].level,onClick:props.onOpen,style:{display:'flex',alignItems:'center',gap:10,padding:'10px 12px',borderRadius:12,background:BGC.card,border:'1px solid '+BGC.br,color:BGC.txt,cursor:'pointer',textAlign:'left',minHeight:44,width:'100%',boxSizing:'border-box'}},
+    h('span',{'aria-hidden':'true',style:{width:10,height:10,borderRadius:'50%',background:ws.bar,flex:'none'}}),
+    h('span',{style:{fontSize:13,flex:1,minWidth:0}},bgaSummary_(al)),
+    h('span',{style:{fontSize:13,color:BGC.acc,whiteSpace:'nowrap'}},'See Budget →'));}
 function BudgetTab(props){var h=React.createElement;
   var _d=React.useState(null),d=_d[0],setD=_d[1];
   var _w=React.useState(false),whatIf=_w[0],setWhatIf=_w[1];
@@ -21230,7 +21327,7 @@ function BudgetTab(props){var h=React.createElement;
         h('button',{type:'button',className:'bg-whatif-toggle','aria-pressed':whatIf?'true':'false',onClick:function(){setWhatIf(!whatIf);if(whatIf){setOv({});setStarts({});setExtras([]);setXform(null);}},style:btn(false)},whatIf?'Done with What if':'What if…'),
         h('button',{type:'button',className:'bg-add-top',disabled:busy||whatIf,onClick:function(){openForm(null);},style:btn(true)},'Add a bill'))),
     msg?h('div',{role:'status',className:'bg-msg',style:{fontSize:13,color:BGC.ok}},msg):null,
-    wiBar,startsEl,extrasEl,yearEl,kpis,flow,charts,checks,
+    h(BudgetAlertsBanner,{apiUrl:props.apiUrl,apiToken:props.apiToken}),wiBar,startsEl,extrasEl,yearEl,kpis,flow,charts,checks,
     h('div',{className:'bg-sections-head',style:{display:'flex',justifyContent:'space-between',alignItems:'flex-end',gap:10,flexWrap:'wrap',paddingTop:6}},
       h('div',{style:{display:'flex',flexDirection:'column',gap:3}},h('h3',{style:{margin:0,font:"600 20px 'Space Grotesk',Inter,sans-serif"}},'The sheet, section by section'),
         h('span',{style:{fontSize:13,color:BGC.mute}},'In Household Split’s order. A closed section shows its headline; open it for the detail.')),
@@ -21521,7 +21618,7 @@ function FinSummary(props){var h=React.createElement;var C=BGC;
         h('div',{style:{height:6,width:Math.max(0,Math.min(100,H.hsa.limit?((H.hsa.plan||0)-H.hsa.put)/H.hsa.limit*100:0))+'%',background:'rgba(138,180,248,.3)'}})),
       h('span',{className:'fsu-hsa-room',style:{fontSize:12,color:H.hsa.room>0?C.ok:C.mute}},H.hsa.room>0?fsuMoney_(H.hsa.room)+' of room left under the '+fsuMoney_(H.hsa.limit)+' limit':'the plan uses the full '+fsuMoney_(H.hsa.limit)+' limit')):null,
     h('button',{type:'button',className:'fsu-to-hsafsa',onClick:function(){go('hsafsa');},style:{alignSelf:'flex-start',minHeight:36,background:'transparent',border:0,color:C.acc,cursor:'pointer',padding:0,fontSize:13}},'Open FSA & HSA')]);
-  var monthView=h('div',{className:'fsu-month',style:{display:'flex',flexDirection:'column',gap:12}},tiles,lines,attention,health);
+  var monthView=h('div',{className:'fsu-month',style:{display:'flex',flexDirection:'column',gap:12}},tiles,h(BudgetAlertsLine,{apiUrl:props.apiUrl,apiToken:props.apiToken,onOpen:function(){go('budget');}}),lines,attention,health);
   // ---- Quarter check-in ----
   var Q=d.checkin||{};
   var changes=card('fsu-changes',[head('What changed',Q.since?'since the '+Q.since:'no snapshot yet: the first is today’s'),

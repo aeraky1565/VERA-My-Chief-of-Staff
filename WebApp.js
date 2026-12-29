@@ -589,6 +589,11 @@ function doGet(e) {
       case 'delete_tax_document': return jsonOut_(webDeleteTaxDocument_(e));
       case 'tax_needs':           return jsonOut_(webTaxNeeds_());
       case 'copy_tax_year':       return jsonOut_(webCopyTaxYear_(e));
+      // Tax returns: the CPA's numbers against what lands (Tax.js, Dec 29)
+      case 'get_tax_returns':     return jsonOut_(webGetTaxReturns_(e));
+      case 'save_tax_return':     return jsonOut_(webSaveTaxReturn_(e));
+      case 'delete_tax_return':   return jsonOut_(webDeleteTaxReturn_(e));
+      case 'tax_return_match':    return jsonOut_(webTaxReturnMatch_(e));
       // Tax Preparer (Issue #174)
       case 'get_tax_preparer':    return jsonOut_(webGetTaxPreparer_(e));
       case 'save_tax_preparer':   return jsonOut_(webSaveTaxPreparer_(e));
@@ -2610,6 +2615,7 @@ function bgBudgetRows_(data) {
       cells.forEach(function(c, i) {
         if (c === 'category') col.label = i; else if (c === 'total') col.total = i; else if (/^ahmed/.test(c)) col.ahmed = i;
         else if (/^victoria/.test(c)) col.victoria = i; else if (/^avg spend/.test(c)) col.avg = i; else if (c === 'suggested') col.sugg = i;
+        else if (c === 'ceiling') col.ceiling = i; else if (c === 'check') col.check = i;
       });
     }
   }
@@ -2630,9 +2636,33 @@ function bgBudgetRows_(data) {
     var get = function(k) { return col[k] == null ? null : num(row[col[k]]); };
     var total = get('total'), sugg = get('sugg');
     rows.push({ label: label, value: sugg != null ? sugg : total, total: total, ahmed: get('ahmed'), victoria: get('victoria'),
-      avgSpend: get('avg'), suggested: sugg });
+      avgSpend: get('avg'), suggested: sugg, ceiling: get('ceiling'), check: col.check == null ? '' : txt(row[col.check]) });
   }
   return rows;
+}
+
+/**
+ * Pure: the Budget tab rows whose Check needs a look, worst first (Money › Budget banner, Dec 29).
+ * The Check wording comes from Ahmed's threshold tables; only its leading symbol and words decide:
+ *   ▲ … "way" / "well" → red; any other ▲ → orange; ● → amber; ✓ or anything else → not shown.
+ * → [{ label, level:'red'|'orange'|'amber', wording, amount, ceiling, floor:bool }]
+ */
+function bgAlerts_(rows) {
+  var rank = { red: 0, orange: 1, amber: 2 }, out = [];
+  (rows || []).forEach(function(r) {
+    var chk = String(r && r.check || '').trim(), level = null;
+    if (/^▲/.test(chk)) level = /\b(way|well)\b/i.test(chk) ? 'red' : 'orange';
+    else if (/^●/.test(chk)) level = 'amber';
+    if (!level) return;
+    out.push({ label: r.label, level: level, wording: chk.replace(/^[▲●✓]\s*/, ''), amount: r.value == null ? null : r.value,
+      ceiling: r.ceiling == null ? null : r.ceiling, floor: /floor/i.test(chk) });
+  });
+  return out.sort(function(a, b) { return rank[a.level] - rank[b.level]; });
+}
+
+/** Pure: the morning email's one budget line — red alerts only — or '' when there are none. */
+function bgAlertEmailText_(alerts) {
+  return (alerts || []).filter(function(a) { return a.level === 'red'; }).map(function(a) { return a.label + ' ' + a.wording; }).join(' · ');
 }
 
 /**
@@ -2653,7 +2683,8 @@ function webGetBudget_() {
 
     var numCols = Math.max(1, Math.min(sheet.getLastColumn(), 12));
     var data    = sheet.getRange(1, 1, lastRow, numCols).getValues();
-    return { ok: true, rows: bgBudgetRows_(data), configured: true };
+    var rows = bgBudgetRows_(data);
+    return { ok: true, rows: rows, alerts: bgAlerts_(rows), configured: true };
   } catch (err) {
     Logger.log('webGetBudget_ error: ' + err.message);
     return { ok: false, error: err.message, rows: [] };
@@ -3190,23 +3221,8 @@ function getTransactionMatchMap_(currMonth) {
   try { ss = SpreadsheetApp.openById(id); }
   catch (e) { Logger.log('Bills txMatch: cannot open TRANSACTIONS_SHEET_ID — ' + e.message); return []; }
 
-  // Support per-person tabs (new) and legacy single tab — mirrors Finance.js pattern
-  var sheetA = ss.getSheetByName('Transactions - Ahmed');
-  var sheetV = ss.getSheetByName('Transactions - Victoria');
-  var rawRows = [];
-
-  function readTab(sheet) {
-    if (!sheet || sheet.getLastRow() < 2) return;
-    var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).getValues();
-    rows.forEach(function(r) { rawRows.push(r); });
-  }
-
-  if (sheetA || sheetV) {
-    readTab(sheetA);
-    readTab(sheetV);
-  } else {
-    readTab(ss.getSheetByName('Transactions'));
-  }
+  // Every transactions tab, old or new layout (txReadRows_ in Finance.js).
+  var rawRows = txReadRows_(ss);
 
   // Columns: Date(0) | Account(1) | Description(2) | Category(3) | Tags(4) | Amount(5)
   var tz = Session.getScriptTimeZone();
@@ -3269,22 +3285,7 @@ function webGetRecentTransactions_() {
     return { ok: true, transactions: [], configured: true, error: e.message };
   }
 
-  var sheetA = ss.getSheetByName('Transactions - Ahmed');
-  var sheetV = ss.getSheetByName('Transactions - Victoria');
-  var rawRows = [];
-
-  function readTabAll(sheet) {
-    if (!sheet || sheet.getLastRow() < 2) return;
-    var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).getValues();
-    rows.forEach(function(r) { rawRows.push(r); });
-  }
-
-  if (sheetA || sheetV) {
-    readTabAll(sheetA);
-    readTabAll(sheetV);
-  } else {
-    readTabAll(ss.getSheetByName('Transactions'));
-  }
+  var rawRows = txReadRows_(ss);   // every transactions tab, old or new layout (Finance.js)
 
   var tz = Session.getScriptTimeZone();
 
@@ -3708,15 +3709,7 @@ function webGetCashflow_(e) {
   if (txId) {
     try {
       var txSS   = SpreadsheetApp.openById(txId);
-      var sheetA = txSS.getSheetByName('Transactions - Ahmed');
-      var sheetV = txSS.getSheetByName('Transactions - Victoria');
-      var rawRows = [];
-      function readTxTab_(s) {
-        if (!s || s.getLastRow() < 2) return;
-        s.getRange(2, 1, s.getLastRow() - 1, 6).getValues().forEach(function(r) { rawRows.push(r); });
-      }
-      if (sheetA || sheetV) { readTxTab_(sheetA); readTxTab_(sheetV); }
-      else                  { readTxTab_(txSS.getSheetByName('Transactions')); }
+      var rawRows = txReadRows_(txSS);   // every transactions tab, old or new layout (Finance.js)
 
       rawRows.forEach(function(row) {
         var dateVal = row[0];

@@ -1836,6 +1836,14 @@ function buildMorningIntelligence_(allEvents, openTasks, capMode, subTimings, ou
     });
   });
 
+  // ---- Budget: red checks only (way over / well below the floor), Dec 29 ----
+  // Orange and amber stay on Money › Budget; nothing red, no line.
+  sub_('budget', function() {
+    if (typeof webGetBudget_ !== 'function' || typeof bgAlertEmailText_ !== 'function') return;
+    var b = webGetBudget_(), t = b && b.ok ? bgAlertEmailText_(b.alerts) : '';
+    if (t) out.needs.push({ chip: 'Budget', text: t, area: 'Budget' });
+  });
+
   // ---- Expiring coupons (≤3 days) — Issue #173 ----------------------------
   sub_('coupons', function() {
     var couponSheet = ss_().getSheetByName(TABS.COUPONS);

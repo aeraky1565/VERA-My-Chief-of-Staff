@@ -113,3 +113,153 @@ function webTaxNeeds_() {
   var prep = null; try { prep = webGetTaxPreparer_({ parameter: { year: String(year) } }).preparer; } catch (e) { prep = null; }
   return { ok: true, year: year, row: txNeeds_(docs, prep) };
 }
+
+// ============================================================
+// Tax returns (Money › Tax, Dec 29): what the CPA said each return pays or costs, against what lands.
+// You type one row per return (Federal / a state, whose, refund or due, amount, filed on). VERA reads
+// the bank transactions (txReadRows_, Finance.js) and suggests a line with that exact amount — money in
+// for a refund, out for an amount due — on or after the filing date. The bank hides who paid, so a
+// suggestion is only that: Yes makes it Matched (or Different if the amount isn't the CPA's), Not it
+// remembers the line so it isn't suggested again. Stored in the VERA sheet's Tax Returns tab.
+// ============================================================
+
+var TR_TAB_ = 'Tax Returns';
+var TR_HEADERS_ = ['ID', 'Tax Year', 'Return', 'Whose', 'Kind', 'Amount', 'Filed On', 'Matched Key', 'Matched Amount', 'Matched On', 'Matched Account', 'Not It', 'Updated'];
+var TR_CLOSE_ = 0.05;        // a "close" suggestion: within 5% of the CPA's amount
+var TR_WINDOW_DAYS_ = 400;   // how long after filing a refund or payment can land
+
+function trSheet_() { return tiSchema_(ensureSheet(getSpreadsheet(), TR_TAB_, TR_HEADERS_), TR_HEADERS_); }
+
+/** Pure: one bank line's key: date|description|amount. */
+function trKey_(date, desc, amount) { return String(date) + '|' + String(desc || '').trim() + '|' + Number(amount).toFixed(2); }
+
+/** Pure: whole days from a to b (ISO dates). */
+function trDays_(a, b) { var p = function(x) { var s = String(x).split('-'); return Date.UTC(+s[0], +s[1] - 1, +s[2]); }; return Math.round((p(b) - p(a)) / 86400000); }
+
+/**
+ * Pure: bank lines that could be this return. ret: {taxYear, kind:'refund'|'due', amount, filedOn, notIt:[keys]}.
+ * tx: [{date, desc, account, amount}] (amount signed). taken: {key: true} confirmed for other returns.
+ * → [{key, date, desc, account, amount, exact}] exact ones first, then by date; at most 3.
+ */
+function trCandidates_(ret, tx, taken) {
+  var want = Math.abs(Number(ret.amount) || 0); if (!want) return [];
+  var from = ret.filedOn || (Number(ret.taxYear) + 1) + '-01-01', no = {};
+  (ret.notIt || []).forEach(function(k) { no[k] = true; });
+  var out = [];
+  (tx || []).forEach(function(t) {
+    var a = Number(t.amount); if (!isFinite(a) || !t.date) return;
+    if (ret.kind === 'due' ? a >= 0 : a <= 0) return;
+    var d = trDays_(from, t.date); if (d < 0 || d > TR_WINDOW_DAYS_) return;
+    var off = Math.abs(Math.abs(a) - want), exact = off < 0.005;
+    if (!exact && off > want * TR_CLOSE_) return;
+    var key = trKey_(t.date, t.desc, a);
+    if (no[key] || (taken && taken[key])) return;
+    out.push({ key: key, date: t.date, desc: t.desc, account: t.account, amount: a, exact: exact });
+  });
+  return out.sort(function(x, y) { return (y.exact - x.exact) || (x.date < y.date ? -1 : x.date > y.date ? 1 : 0); }).slice(0, 3);
+}
+
+/** Pure: a return's state. matched: confirmed at the CPA's amount; different: confirmed at another; possible; waiting. */
+function trStatus_(ret, cands) {
+  if (ret.matchedKey) return Math.abs(Math.abs(Number(ret.matchedAmount)) - Math.abs(Number(ret.amount))) < 0.005 ? 'matched' : 'different';
+  return cands && cands.length ? 'possible' : 'waiting';
+}
+
+/** Pure: the year's tiles. → {back, owed, settled, total} */
+function trTotals_(rets) {
+  var back = 0, owed = 0, settled = 0;
+  (rets || []).forEach(function(r) { if (r.kind === 'due') owed += Number(r.amount) || 0; else back += Number(r.amount) || 0; if (r.status === 'matched' || r.status === 'different') settled++; });
+  return { back: Math.round(back * 100) / 100, owed: Math.round(owed * 100) / 100, settled: settled, total: (rets || []).length };
+}
+
+/** Pure: the empty rows a new tax year starts with (shown, not saved, until filled in). */
+function trDrafts_(year) {
+  return [{ draft: true, taxYear: String(year), ret: 'Federal', whose: 'Joint', kind: 'refund' }, { draft: true, taxYear: String(year), ret: 'Virginia', whose: 'Joint', kind: 'refund' }];
+}
+
+/** Pure: the save message. "Saved: Federal refund $393 for 2025". */
+function trSavedText_(r) {
+  return 'Saved: ' + r.ret + ' ' + (r.kind === 'due' ? 'amount due' : 'refund') + ' $' + Number(r.amount).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' for ' + r.taxYear;
+}
+
+function trRows_() {
+  var sh = trSheet_(), tz = Session.getScriptTimeZone();
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, TR_HEADERS_.length).getValues().map(function(r, i) {
+    if (!r[0]) return null;
+    return { id: String(r[0]), row: i + 2, taxYear: String(r[1]), ret: String(r[2] || ''), whose: String(r[3] || ''), kind: String(r[4] || 'refund'), amount: Number(r[5]) || 0,
+      filedOn: txYmd_(r[6], tz), matchedKey: String(r[7] || ''), matchedAmount: r[8] === '' ? null : Number(r[8]), matchedOn: txYmd_(r[9], tz), matchedAccount: String(r[10] || ''),
+      notIt: String(r[11] || '').split('\n').filter(Boolean) };
+  }).filter(Boolean);
+}
+
+/** The bank lines VERA can see: [{date, desc, account, amount}], or null when the sheet isn't linked or can't be read. */
+function trBankLines_() {
+  var id = veraSettingId_('TRANSACTIONS_SHEET_ID');
+  if (!id) return null;
+  try {
+    var tz = Session.getScriptTimeZone();
+    return txReadRows_(SpreadsheetApp.openById(id)).map(function(r) {
+      var d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0] || '').slice(0, 10);
+      return { date: d, desc: String(r[2] || '').trim(), account: String(r[1] || '').trim(), amount: parseFloat(String(r[5]).replace(/[$,]/g, '')) };
+    });
+  } catch (e) { Logger.log('Tax returns: transactions read failed — ' + e.message); return null; }
+}
+
+/** GET get_tax_returns&year= → {ok, year, returns:[…, status, candidates], drafts, totals, bank:'linked'|'not linked'} */
+function webGetTaxReturns_(e) {
+  var year = String((e && e.parameter && e.parameter.year) || (new Date().getFullYear() - 1));
+  var all = trRows_(), bank = trBankLines_(), taken = {};
+  all.forEach(function(r) { if (r.matchedKey) taken[r.matchedKey] = r.id; });
+  var rets = all.filter(function(r) { return r.taxYear === year; }).map(function(r) {
+    var mine = {}; Object.keys(taken).forEach(function(k) { if (taken[k] !== r.id) mine[k] = true; });
+    var cands = r.matchedKey || !bank ? [] : trCandidates_(r, bank, mine);
+    var o = Object.assign({}, r, { status: trStatus_(r, cands), candidates: cands }); delete o.row; return o;
+  });
+  return { ok: true, year: year, returns: rets, drafts: rets.length ? [] : trDrafts_(year), totals: trTotals_(rets), bank: bank ? 'linked' : 'not linked' };
+}
+
+/** POST save_tax_return {id?, taxYear, ret, whose, kind, amount, filedOn} */
+function webSaveTaxReturn_(e) {
+  var p = (e && e.parameter) || {};
+  var r = { taxYear: String(p.taxYear || '').trim(), ret: String(p.ret || '').trim(), whose: String(p.whose || 'Joint').trim(), kind: p.kind === 'due' ? 'due' : 'refund',
+    amount: Math.abs(parseFloat(String(p.amount || '').replace(/[$,]/g, ''))), filedOn: String(p.filedOn || '').trim() };
+  if (!/^\d{4}$/.test(r.taxYear)) return { ok: false, error: 'Pick the tax year.' };
+  if (!r.ret) return { ok: false, error: 'Say which return (Federal or the state).' };
+  if (!isFinite(r.amount) || r.amount <= 0) return { ok: false, error: 'Type the amount the CPA gave.' };
+  if (r.filedOn && !/^\d{4}-\d{2}-\d{2}$/.test(r.filedOn)) return { ok: false, error: 'The filing date should look like 2026-04-24.' };
+  var sh = trSheet_(), now = new Date(), rows = trRows_(), id = String(p.id || '');
+  var at = id ? rows.filter(function(x) { return x.id === id; })[0] : null;
+  if (id && !at) return { ok: false, error: 'That return isn’t there any more.' };
+  if (at) sh.getRange(at.row, 2, 1, 6).setValues([[r.taxYear, r.ret, r.whose, r.kind, r.amount, r.filedOn]]), sh.getRange(at.row, 13).setValue(now);
+  else { id = Utilities.getUuid(); sh.appendRow([id, r.taxYear, r.ret, r.whose, r.kind, r.amount, r.filedOn, '', '', '', '', '', now]); }
+  return { ok: true, id: id, saved: trSavedText_(r) };
+}
+
+/** POST delete_tax_return {id} */
+function webDeleteTaxReturn_(e) {
+  var id = String(((e && e.parameter) || {}).id || ''), at = trRows_().filter(function(x) { return x.id === id; })[0];
+  if (!at) return { ok: false, error: 'That return isn’t there any more.' };
+  trSheet_().deleteRow(at.row);
+  return { ok: true, saved: 'Removed: ' + at.ret + ' for ' + at.taxYear };
+}
+
+/** POST tax_return_match {id, op:'confirm'|'notit'|'clear', key, amount, date, account} */
+function webTaxReturnMatch_(e) {
+  var p = (e && e.parameter) || {}, at = trRows_().filter(function(x) { return x.id === String(p.id || ''); })[0];
+  if (!at) return { ok: false, error: 'That return isn’t there any more.' };
+  var sh = trSheet_();
+  if (p.op === 'confirm') {
+    if (!p.key) return { ok: false, error: 'Missing the bank line.' };
+    sh.getRange(at.row, 8, 1, 4).setValues([[p.key, Number(p.amount), p.date || '', p.account || '']]);
+    var same = Math.abs(Math.abs(Number(p.amount)) - at.amount) < 0.005;
+    return { ok: true, saved: same ? 'Matched: ' + at.ret + ' landed ' + (p.date || '') : 'Saved as different: ' + at.ret + ' landed $' + Math.abs(Number(p.amount)).toFixed(2) + ', not $' + at.amount.toFixed(2) };
+  }
+  if (p.op === 'notit') {
+    if (!p.key) return { ok: false, error: 'Missing the bank line.' };
+    sh.getRange(at.row, 12).setValue(at.notIt.concat([p.key]).join('\n'));
+    return { ok: true, saved: 'Noted: that line isn’t the ' + at.ret + ' ' + (at.kind === 'due' ? 'payment' : 'refund') };
+  }
+  if (p.op === 'clear') { sh.getRange(at.row, 8, 1, 4).setValues([['', '', '', '']]); return { ok: true, saved: 'Unmatched: ' + at.ret + ' is waiting again' }; }
+  return { ok: false, error: 'Unknown action.' };
+}
