@@ -530,8 +530,8 @@ console.log('\nEvery block reports a timing');
   check('the run completed without throwing', c._threw === null, c._threw);
 
   const names = subs.map(s => s.name);
-  check('all six blocks are timed',
-        JSON.stringify(names) === JSON.stringify(['tasks', 'bills', 'coupons', 'home', 'travel', 'daySeq']),
+  check('all seven blocks are timed (budget added Dec 29)',
+        JSON.stringify(names) === JSON.stringify(['tasks', 'bills', 'budget', 'coupons', 'home', 'travel', 'daySeq']),
         JSON.stringify(names) + ' — a breakdown that hides a block is not a breakdown');
   check('…each with a numeric ms', subs.every(s => typeof s.ms === 'number' && s.ms >= 0),
         JSON.stringify(subs));
@@ -572,7 +572,7 @@ console.log('\nThe sub-timer is not nightlyStep_');
   check('…and nothing touches ctx.timings', ctxTimings === 0,
         ctxTimings + ' — slowestNightlySteps_ would report these as phases and ' +
         'double-count their ms inside this function\'s own total');
-  check('…and all six blocks go through sub_ instead', subCalls === 6, String(subCalls));
+  check('…and all seven blocks go through sub_ instead', subCalls === 7, String(subCalls));
   check('the breakdown shares the phase line\'s formatter',
         /slowestNightlySteps_\(intelSubTimings, 6\)/.test(CODE),
         'so the two lines can never drift apart');
