@@ -137,6 +137,10 @@ console.log('\ntentative calendar trips');
   check('"Potential", "Maybe", "TBD" and a trailing "?" are tentative', t('Potential Ski weekend') && t('Maybe: Lisbon') && t('Austin TBD') && t('Chicago?'));
   check('a plain name is not', !t('Ski weekend') && !t('Island Trip'));
   check('"options" in a name is not a maybe here', !t('Options Weekend'));
+  check('"Hold" is tentative too (Dec 29): "Hold for Girls Trip Weekend"', t('Hold for Girls Trip Weekend') && t('Lake week (hold)'));
+  check('…as a whole word only: "Household", "Holden" and "Threshold" are not', !t('Household visit') && !t('Holden Beach Trip') && !t('Threshold Getaway'));
+  const APP = require('fs').readFileSync(require('path').join(process.env.VERA_ROOT || require('path').join(__dirname, '..', '..'), 'docs/app.js'), 'utf8');
+  check('the dashboard uses the same rule', /var MT_TENTATIVE_RE=\/\\b\(tentative\(ly\)\?\|tbd\|maybe\|potential\(ly\)\?\|possible\|possibly\|pencil\+ed\|hold\)\\b/.test(APP));
 }
 
 console.log('\nis this the same trip?');

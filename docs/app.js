@@ -1153,7 +1153,7 @@ function tsCity_(loc){
 }
 // The place a trip's label names: "Vacation: Alaska Cruise" → Alaska Cruise, "Road Trip - Toledo, OH" → Toledo.
 function tsLabelPlace_(label){
-  var s=String(label||'').replace(/^(vacation|trip|travel|holiday|visit|road trip|potential)\s*[:\-–]?\s*(to\s+)?/i,'')
+  var s=String(label||'').replace(/^(vacation|trip|travel|holiday|visit|road trip|potential|hold for|hold)\s*[:\-–]?\s*(to\s+)?/i,'')
     .replace(/\s*\b(trip|vacation|getaway)$/i,'').replace(/^\S+'s\s+/,'').trim();
   return tsCity_(s)||s;
 }
@@ -3302,7 +3302,7 @@ var MT_MONTH=['January','February','March','April','May','June','July','August',
 var MT_C={card:'#0d1b3e',br:'#1e3060',deep:'#0b1528',line:'#1a2a4a',txt:'#dde1f0',mute:'#8a9abf',soft:'#aab6d6',acc:'#8ab4f8',blue:'#5c9eff',gold:'#e0c27a',goldBr:'rgba(201,168,76,0.55)',amber:'#e8a860',lilac:'#d4b8ff',ok:'#7fcf8f',bad:'#f08a8a'};
 var MT_HATCH_GOLD='repeating-linear-gradient(45deg, rgba(201,168,76,0.07) 0 6px, transparent 6px 12px)';
 var MT_HATCH_BLUE='repeating-linear-gradient(45deg, rgba(92,158,255,0.09) 0 6px, transparent 6px 12px)';
-var MT_TENTATIVE_RE=/\b(tentative(ly)?|tbd|maybe|potential(ly)?|possible|possibly|pencil+ed)\b|\(\s*\?\s*\)|\?\s*$/i;
+var MT_TENTATIVE_RE=/\b(tentative(ly)?|tbd|maybe|potential(ly)?|possible|possibly|pencil+ed|hold)\b|\(\s*\?\s*\)|\?\s*$/i;
 function myTripsTentative(label){return MT_TENTATIVE_RE.test(String(label||''));}
 function mtYmWords(ym){return MT_MONTH[Number(ym.slice(5,7))-1]+' '+ym.slice(0,4);}
 function mtDay(ymd){if(!ymd)return '';var p=ymd.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2]);return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}

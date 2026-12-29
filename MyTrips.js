@@ -29,7 +29,7 @@ var MT_FLAG_PREFIX_    = 'MYTRIP|';
 var MT_MATCH_SLACK_    = 3;                 // days either side of known dates
 // A calendar trip that is not settled yet. Narrower than the itinerary's hold
 // words on purpose: "options" or "alt" in a trip's name is not a maybe.
-var MT_TENTATIVE_ = /\b(tentative(ly)?|tbd|maybe|potential(ly)?|possible|possibly|pencil+ed)\b|\(\s*\?\s*\)|\?\s*$/i;
+var MT_TENTATIVE_ = /\b(tentative(ly)?|tbd|maybe|potential(ly)?|possible|possibly|pencil+ed|hold)\b|\(\s*\?\s*\)|\?\s*$/i;
 var MT_MONTH_NAMES_ = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 // ---- pure: dates -------------------------------------------------------------
