@@ -11575,6 +11575,16 @@ var MT_HATCH_GOLD='repeating-linear-gradient(45deg, rgba(201,168,76,0.07) 0 6px,
 var MT_HATCH_BLUE='repeating-linear-gradient(45deg, rgba(92,158,255,0.09) 0 6px, transparent 6px 12px)';
 var MT_TENTATIVE_RE=/\b(tentative(ly)?|tbd|maybe|potential(ly)?|possible|possibly|pencil+ed|hold)\b|\(\s*\?\s*\)|\?\s*$/i;
 function myTripsTentative(label){return MT_TENTATIVE_RE.test(String(label||''));}
+// Dec 29: a trip whose dates include today is "Happening now", above Upcoming, with its day count.
+function mtToday_(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function mtUnderway_(t,today){return !!(t&&t.startDate)&&t.startDate<=today&&String(t.endDate||t.startDate)>=today;}
+function mtDiff_(a,b){var p=String(a).split('-').map(Number),q=String(b).split('-').map(Number);return Math.round((Date.UTC(q[0],q[1]-1,q[2])-Date.UTC(p[0],p[1]-1,p[2]))/864e5);}
+function mtMd_(ymd){if(!ymd)return '';var p=ymd.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-US',{month:'short',day:'numeric'});}
+function mtNow_(t,today){var end=t.endDate||t.startDate,of=mtDiff_(t.startDate,end)+1,day=Math.min(of,mtDiff_(t.startDate,today)+1),left=mtDiff_(today,end);
+  return {day:day,of:of,left:left,back:end,pct:Math.round(day/of*100),text:'Day '+day+' of '+of+' · '+(left<=0?'back today':'back '+mtDay(end)+' ('+left+' day'+(left===1?'':'s')+')')};}
+function MtNowLine(props){var h=React.createElement,n=mtNow_(props.trip,props.today||mtToday_());
+  return h('div',{className:'mt-now-line',style:{display:'flex',flexDirection:'column',gap:6,margin:'6px 0 8px'}},h('span',{style:{fontSize:13,color:'#dde1f0'}},n.text),
+    h('div',{'aria-hidden':'true',style:{height:6,borderRadius:3,background:'#13203a',overflow:'hidden'}},h('div',{style:{height:6,width:n.pct+'%',background:'#34d399'}})));}
 function mtYmWords(ym){return MT_MONTH[Number(ym.slice(5,7))-1]+' '+ym.slice(0,4);}
 function mtDay(ymd){if(!ymd)return '';var p=ymd.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2]);return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}
 function mtAddDay(ymd,n){var p=ymd.split('-').map(Number);return new Date(Date.UTC(p[0],p[1]-1,p[2]+n)).toISOString().slice(0,10);}
@@ -11637,8 +11647,11 @@ function MyTripsPanel(props){
 
   // ---- the list ----
   var expired=pencilled.filter(function(p){return p.expired;}),open=pencilled.filter(function(p){return !p.expired;});
-  var next=upcoming[0];
-  var summary=[upcoming.length+' on the calendar',pencilled.length+' pencilled in'].concat(next?['next is '+next.label+(next.daysAway!=null?' in '+next.daysAway+' day'+(next.daysAway===1?'':'s'):'')]:[]).join(' · ');
+  var today=data.today||mtToday_();
+  var nowTrips=upcoming.filter(function(t){return mtUnderway_(t,today);}).sort(function(a,b){return String(a.endDate)<String(b.endDate)?-1:1;}),later=upcoming.filter(function(t){return !mtUnderway_(t,today);});
+  var next=later[0];
+  var summary=[upcoming.length+' on the calendar',pencilled.length+' pencilled in'].concat(nowTrips.length?['on '+nowTrips.map(function(t){return t.label;}).join(' and ')+' now, back '+mtMd_(nowTrips[0].endDate||nowTrips[0].startDate)]:[])
+    .concat(next?['next is '+next.label+(next.daysAway!=null?' in '+next.daysAway+' day'+(next.daysAway===1?'':'s'):'')]:[]).join(' · ');
   var years={};past.forEach(function(t){var y=String(t.startDate||'').slice(0,4);(years[y]=years[y]||[]).push(t);});
   var yearList=Object.keys(years).sort().reverse();
   var pastRow=function(t){return h('button',{key:t.key,type:'button',className:'mt-past-row',onClick:function(){go({mode:'past',trip:t});},
@@ -11653,9 +11666,13 @@ function MyTripsPanel(props){
       h('span',{style:{fontSize:13,fontWeight:600,color:MT_C.acc,whiteSpace:'nowrap'}},'Check ›'));}),
     h('div',{key:'head',style:{display:'flex',flexDirection:'column',gap:4}},h('span',{style:{fontSize:13,color:MT_C.mute}},summary)),
     h(MtStrip,{key:'strip',strip:data.strip||[],clashes:data.clashes||[]}),
+    nowTrips.length?h('section',{key:'now',className:'mt-now',style:{display:'flex',flexDirection:'column',gap:10}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline'}},h('span',{style:Object.assign({},MT_LABEL,{color:'#34d399'})},'Happening now'),h('span',{style:{fontSize:12,color:MT_C.mute}},'you’re away')),
+      props.renderUpcoming?props.renderUpcoming(nowTrips,'now',today):nowTrips.map(function(t){return h('div',{key:t.tripKey,className:'bento-card'},t.label,h(MtNowLine,{trip:t,today:today}));})):null,
     h('section',{key:'up',className:'mt-upcoming',style:{display:'flex',flexDirection:'column',gap:10}},
       h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline'}},h('span',{style:MT_LABEL},'Upcoming'),h('span',{style:{fontSize:12,color:MT_C.mute}},'from your calendar')),
-      props.renderUpcoming?props.renderUpcoming(upcoming):(upcoming.length?upcoming.map(function(t){return h('div',{key:t.tripKey,className:'bento-card'},t.label);}):
+      !later.length&&nowTrips.length?h('div',{className:'mt-nothing-later',style:{fontSize:13,color:MT_C.mute}},'Nothing else on the calendar yet.'):
+      props.renderUpcoming?props.renderUpcoming(later,'later',today):(later.length?later.map(function(t){return h('div',{key:t.tripKey,className:'bento-card'},t.label);}):
         h('div',{style:{fontSize:13,color:MT_C.mute}},'Nothing on the calendar yet. Trips appear here once they are on your shared calendar.'))),
     h('section',{key:'pen',className:'mt-pencilled',style:{display:'flex',flexDirection:'column',gap:10}},
       h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline'}},h('span',{style:MT_LABEL},'Pencilled in'),h('span',{style:{fontSize:12,color:MT_C.mute}},'soonest first · not on the calendar')),
@@ -14198,13 +14215,14 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
 
       {travSub === 'ideas' && <TripIdeasView apiUrl={apiUrl} apiToken={apiToken} openIdea={openIdea} />}
       {travSub === 'aria' && <AriaView apiUrl={apiUrl} apiToken={apiToken} />}
-      {travSub === 'trips' && <MyTripsPanel apiUrl={apiUrl} apiToken={apiToken} onGoGifts={k => { try { if (k) localStorage.setItem('vera_gifts_trip', k); } catch (e) {} setTravSub('gifts'); }} renderUpcoming={() => (trips.length === 0 ? (
+      {travSub === 'trips' && <MyTripsPanel apiUrl={apiUrl} apiToken={apiToken} onGoGifts={k => { try { if (k) localStorage.setItem('vera_gifts_trip', k); } catch (e) {} setTravSub('gifts'); }} renderUpcoming={(list, which, tdy) => { const mtT = tdy || mtToday_(); const shown = which ? trips.filter(t => which === 'now' ? mtUnderway_(t, mtT) : !mtUnderway_(t, mtT)) : trips; return (shown.length === 0 ? (
         <div style={{textAlign:'center',padding:'60px 20px'}}>
           <div style={{fontSize:40,marginBottom:12}}>✈️</div>
           <div style={{color:'#6b7fa8',fontSize:14}}>No upcoming trips found.</div>
           <div style={{color:'#4d6080',fontSize:12,marginTop:8}}>Add multi-day travel events to your calendar to see them here.</div>
         </div>
-      ) : trips.map(t => {
+      ) : shown.map(t => {
+        const nowT = mtUnderway_(t, mtT);
         const tripKey = `${t.startDate}|${t.label}`;
         const isOpen  = expanded.has(tripKey);
         const tripData = itineraries[tripKey];
@@ -14224,18 +14242,19 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
         } : tripData;
 
         return (
-          <div key={tripKey} style={{marginBottom:10,border:'1px solid #2a3a50',borderRadius:10,overflow:'hidden'}}>
+          <div key={tripKey} className={nowT ? 'mt-now-card' : undefined} style={{marginBottom:10,border:'1px solid '+(nowT?'#34d399':'#2a3a50'),borderRadius:10,overflow:'hidden'}}>
             {/* Trip header */}
             <div onClick={()=>toggleTrip(tripKey,t)}
               style={{display:'flex',alignItems:'center',gap:12,padding:'13px 16px',
-                background:isOpen?'#131e2e':'#0d1117',cursor:'pointer',userSelect:'none',transition:'background .15s'}}>
+                background:nowT?'#0d2a24':isOpen?'#131e2e':'#0d1117',cursor:'pointer',userSelect:'none',transition:'background .15s'}}>
               <div style={{flex:1}}>
                 <div style={{fontWeight:700,fontSize:15,color:'#dde1f0'}}>{t.label}</div>
                 {myTripsTentative(t.label) && <span className="mt-tentative-chip" style={{display:'inline-block',marginTop:4,fontSize:10,fontWeight:600,letterSpacing:'0.04em',textTransform:'uppercase',color:'#8ab4f8',border:'1px solid rgba(92,158,255,0.5)',borderRadius:3,padding:'2px 6px'}}>Tentative</span>}
                 <div style={{fontSize:12,color:'#6b7fa8',marginTop:2}}>{fmtDate(t.startDate)} – {fmtDate(t.endDate)}</div>
+                {nowT && <MtNowLine trip={t} today={mtT} />}
               </div>
               <TsCardShare trip={{...t,tripKey}} who={traveler} apiUrl={apiUrl} apiToken={apiToken} />
-              <DaysAwayChip daysAway={t.daysAway} />
+              {!nowT && <DaysAwayChip daysAway={t.daysAway} />}
               <div style={{fontSize:16,color:'#8ab4f8',lineHeight:1,
                 transform:isOpen?'rotate(180deg)':'rotate(0deg)',transition:'transform .2s'}}>▾</div>
             </div>
@@ -14361,7 +14380,7 @@ function TravelLiteTab({ apiUrl, apiToken, openSub, bare }) {
             )}
           </div>
         );
-      }))} />}
+      })); }} />}
 
       {modal && (
         <AddItineraryItemLiteModal

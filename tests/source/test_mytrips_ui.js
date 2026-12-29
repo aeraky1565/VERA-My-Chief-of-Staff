@@ -19,7 +19,7 @@ check('both dashboards carry the block', !!block(APP) && !!block(LITE));
 check('…and the two copies match', block(APP) === block(LITE));
 check('the full dashboard mounts it on My Trips', /sub==='trips'&&React\.createElement\(MyTripsPanel,\{apiUrl:apiUrl,apiToken:apiToken/.test(APP));
 check('the lite dashboard mounts it on My Trips', /travSub === 'trips' && <MyTripsPanel apiUrl=\{apiUrl\} apiToken=\{apiToken\}/.test(LITE));
-check('both keep their own calendar-trip cards', /renderUpcoming:function\(\)/.test(APP) && /renderUpcoming=\{\(\) => \(trips\.length === 0/.test(LITE));
+check('both keep their own calendar-trip cards, asked for now and later separately (Dec 29)', /renderUpcoming:function\(list,which,tdy\)\{/.test(APP) && /renderUpcoming=\{\(list, which, tdy\) => \{ const mtT = tdy \|\| mtToday_\(\); const shown = which \?/.test(LITE));
 check('both mark a tentative calendar trip', /myTripsTentative\(t\.label\)\?' mt-tentative'/.test(APP) && /\{myTripsTentative\(t\.label\) && <span className="mt-tentative-chip"/.test(LITE));
 
 const months = (() => { const out = []; for (let i = 0; i < 15; i++) { const m = 10 + i; out.push((2026 + Math.floor(m / 12)) + '-' + String(m % 12 + 1).padStart(2, '0')); } return out; })();
