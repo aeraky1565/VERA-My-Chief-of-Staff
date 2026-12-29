@@ -338,7 +338,7 @@ function luNights_(a, b) {
 function luMetaRow_(sheet, tripKey) {
   if (!sheet || sheet.getLastRow() < 2) return 0;
   var ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues().map(function(r) { return r[0]; });
-  var i = typeof tripKeyRowIndex_ === 'function' ? tripKeyRowIndex_(ids, tripKey) : ids.map(String).indexOf(tripKey);
+  var i = typeof tripKeyRowIndex_ === 'function' ? tripKeyRowIndex_(ids, tripKey, tripIdColumn_(sheet, TRIP_META_HEADERS.length)) : ids.map(String).indexOf(tripKey);   // #249: ID first
   return i >= 0 ? i + 2 : 0;
 }
 var LU_JSON_COL_ = 10;   // TripMeta "Luggage JSON"

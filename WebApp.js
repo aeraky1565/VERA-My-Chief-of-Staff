@@ -5370,7 +5370,7 @@ function tdFindDecisionRow_(sheet, tripKey, groupKey) {
   var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, TRIP_DECISION_HEADERS.length).getValues();
   var keys = tripKeysFor_(tripKey);
   for (var i = 0; i < rows.length; i++) {
-    if (tripRowMatches_(rows[i][1], keys) &&
+    if (tripRowIs_(rows[i][1], rows[i][TRIP_DECISION_HEADERS.length - 1], tripKey) &&   // #249: ID first
         String(rows[i][2] || '').trim() === groupKey) return i + 2;
   }
   return -1;
@@ -5757,7 +5757,7 @@ function webSetTripMeta_(e) {
 
   if (sheet.getLastRow() >= 2) {
     const ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
-    const metaIdx = tripKeyRowIndex_(ids.map(function(r) { return r[0]; }), tripKey);
+    const metaIdx = tripKeyRowIndex_(ids.map(function(r) { return r[0]; }), tripKey, tripIdColumn_(sheet, TRIP_META_HEADERS.length));   // #249: ID first
     for (let i = 0; i < ids.length; i++) {
       if (i === metaIdx) {
         const rowNum = i + 2;
@@ -5852,7 +5852,7 @@ function setTripBriefing_(tripKey, text) {
 
   if (sheet.getLastRow() >= 2) {
     var ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
-    var metaIdx = tripKeyRowIndex_(ids.map(function(r) { return r[0]; }), key);
+    var metaIdx = tripKeyRowIndex_(ids.map(function(r) { return r[0]; }), key, tripIdColumn_(sheet, TRIP_META_HEADERS.length));   // #249: ID first
     for (var i = 0; i < ids.length; i++) {
       if (i !== metaIdx) continue;
       var rowNum = i + 2;
@@ -7443,7 +7443,7 @@ function webGenerateRecommendations_(e) {
     for (let i = 0; i < allRows.length; i++) {
       var recSrc = String(allRows[i][10]).trim();
       // The last AI batch, and any history suggestions still waiting (#260 5b); ones you added stay.
-      if (tripKeyMatches_(allRows[i][1], tripKey) && (recSrc === 'ai' || (recSrc === 'history' && String(allRows[i][9]).trim() === 'pending'))) {
+      if (tripRowIs_(allRows[i][1], allRows[i][TRIP_RECS_HEADERS.length - 1], tripKey) && (recSrc === 'ai' || (recSrc === 'history' && String(allRows[i][9]).trim() === 'pending'))) {
         toDelete.push(i + 2);
       }
     }
@@ -11938,7 +11938,7 @@ function webSetTripBudgetSettings_(e) {
 
   if (sheet.getLastRow() >= 2) {
     var ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
-    var metaIdx = tripKeyRowIndex_(ids.map(function(r) { return r[0]; }), tripKey);
+    var metaIdx = tripKeyRowIndex_(ids.map(function(r) { return r[0]; }), tripKey, tripIdColumn_(sheet, TRIP_META_HEADERS.length));   // #249: ID first
     for (var i = 0; i < ids.length; i++) {
       if (i === metaIdx) {
         var rowNum = i + 2;

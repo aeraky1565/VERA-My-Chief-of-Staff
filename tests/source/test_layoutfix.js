@@ -113,7 +113,7 @@ function ctxWith() {
   };
   c.getSpreadsheet = () => ({ getSheetByName: () => sheet });
   c.TABS = { TRIP_META: 'TripMeta' };
-  c.tripKeyForWrite_ = k => k; c.tripKeyRowIndex_ = (ids, k) => ids.indexOf(k);
+  c.tripKeyForWrite_ = k => k; c.tripKeyRowIndex_ = (ids, k) => ids.indexOf(k); c.tripIdColumn_ = () => [];
   c.Session = { getScriptTimeZone: () => 'UTC' }; c.Utilities = { formatDate: () => '2026-11-13' };
   c.tripIdCell_ = () => 'TRIP-INVENTED01';
   vm.runInContext('var TRIP_META_HEADERS = ' + HEAD + ';\n' + fnSrc(WEB, 'ensureTripMetaColumns_') + '\n' + fnSrc(WEB, 'webSetTripBudgetSettings_'), c);

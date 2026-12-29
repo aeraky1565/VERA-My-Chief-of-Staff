@@ -76,6 +76,7 @@ function tidFill_(rows, keyCol, idCol, resolve, survivor) {
 
 var TID_CLEAN_SINCE_KEY_ = 'trip_ids_clean_since';
 var TID_CLEAN_DAYS_ = 7;           // a week of clean nights before writers switch (step 3)
+var TID_WRITERS_BY_ID_ = '2026-12-29';   // step 3 done: writers find rows by ID (tripIdColumn_, tripRowIs_), after the dated backup copy
 
 /**
  * Fills blank Trip IDs on every trip tab. → { tabs: [{tab, filled, mismatched, skipped}], filled }
@@ -189,7 +190,7 @@ function webTripIdCheck_() {
   var lastReset = null;
   try { lastReset = JSON.parse(veraStoreGet_(TID_RESET_KEY_) || 'null'); } catch (e) { lastReset = null; }
   return { ok: true, lastReset: lastReset, totals: { withId: scan.withId, blank: scan.blank, mismatched: scan.mismatched },
-    tabs: scan.tabs, cleanNow: cleanNow, cleanSince: since, cleanDays: days, needDays: TID_CLEAN_DAYS_, ready: cleanNow && !!since && days >= TID_CLEAN_DAYS_ };
+    tabs: scan.tabs, cleanNow: cleanNow, cleanSince: since, cleanDays: days, needDays: TID_CLEAN_DAYS_, ready: cleanNow && !!since && days >= TID_CLEAN_DAYS_, writersById: TID_WRITERS_BY_ID_ };
 }
 
 /**

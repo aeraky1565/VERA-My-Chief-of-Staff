@@ -477,6 +477,19 @@ function tripKeyRowIndex_(cells, tripKey, idCells) {
 }
 
 /**
+ * #249 step 3: a trip tab's Trip ID column (its LAST header, column `width`) for rows 2…, so a
+ * writer can find a trip's rows by ID first (tripKeyRowIndex_, tripRowIs_). [] when the tab is
+ * too narrow to hold it yet; the writer then finds rows by key, as before.
+ */
+function tripIdColumn_(sheet, width) {
+  try {
+    var n = sheet ? sheet.getLastRow() - 1 : 0;
+    if (n < 1 || !width || sheet.getMaxColumns() < width) return [];
+    return sheet.getRange(2, width, n, 1).getValues().map(function(r) { return r[0]; });
+  } catch (e) { return []; }   // can't read it: the writer finds rows by key, as before
+}
+
+/**
  * The key to WRITE a new row under: the trip's current key, so new rows stop
  * adding to a split. Unresolvable keys pass through unchanged.
  */

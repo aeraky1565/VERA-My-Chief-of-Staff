@@ -96,7 +96,7 @@ function tripActualsLines_(values, tripKey) {
   var out = [];
   for (var i = 1; i < values.length; i++) {
     var r = values[i];
-    if (!String(r[0] || '').trim() || !tripRowMatches_(r[1], keys)) continue;
+    if (!String(r[0] || '').trim() || !(keys.length && tripRowIs_(r[1], r[TRIP_BUDGET_HEADERS.length - 1], tripKey))) continue;   // #249: ID first
     out.push({ row: i + 1, category: r[2], actual: r[5], notes: r[6] });
   }
   return out;

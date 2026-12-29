@@ -237,13 +237,16 @@ console.log('\nevery key-only comparison left is a writer (step 3) or a tab with
       if (/^\s*(\/\/|\*)/.test(line)) continue;
       const st = s.lastIndexOf('\nfunction ', m.index);
       const name = (s.slice(st, st + 120).match(/function (\w+)/) || [])[1];
-      if (m[1] === 'tripKeyRowIndex_' && /TRIP_META_HEADERS\.length - 1|, idCells\)/.test(line)) continue;   // passes the ID column
+      if (m[1] === 'tripKeyRowIndex_' && /TRIP_META_HEADERS\.length - 1|, idCells\)|tripIdColumn_\(/.test(line)) continue;   // passes the ID column
+      if (m[1] === 'pkKeyMatch_' && /pkKeyMatch_\([^)]*, rows\[i\]\[[A-Z_]+_HEADERS\.length - 1\]\)/.test(line)) continue;   // #249 step 3: passes the row's Trip ID
       left.push(name);
       if (!ALLOWED[name]) stray.push(f + ':' + name);
     }
   });
   check('no reader compares trip keys alone (' + left.length + ' writer and helper sites left)', stray.length === 0, stray.join(', '));
-  check('the step-3 writers are still there to move (nothing switched early)', ['tdFindDecisionRow_', 'webSetTripMeta_', 'webSetTripGiftBudget_', 'pkOutfitsFor_'].every(n => left.indexOf(n) !== -1));
+  // #249 step 3 (Dec 29): every writer now finds its rows by Trip ID first; only Generation Inputs (no Trip ID column) and the helpers are left.
+  const step3 = ['luMetaRow_', 'pkOutfitsFor_', 'pkReviewFor_', 'tripActualsLines_', 'webSetTripGiftBudget_', 'tdFindDecisionRow_', 'webSetTripMeta_', 'setTripBriefing_', 'webSetTripBudgetSettings_', 'webGeneratePacking_', 'webGenerateRecommendations_'];
+  check('step 3: every trip writer finds its rows by Trip ID first', step3.every(n => left.indexOf(n) === -1), step3.filter(n => left.indexOf(n) !== -1).join(', '));
   check('ARIA\'s column: every trip tab still has a Trip Key, and writers still fill it', Object.keys(H).every(n => H[n].indexOf('Trip Key') !== -1) && /tripKeyForWrite_\(/.test(TRIPS));
 }
 

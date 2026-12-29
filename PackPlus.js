@@ -211,7 +211,7 @@ function pkLocked_(fn) { var l = LockService.getScriptLock(); l.waitLock(20000);
 function pkTz_() { return Session.getScriptTimeZone(); }
 function pkStamp_() { return Utilities.formatDate(new Date(), pkTz_(), 'yyyy-MM-dd HH:mm'); }
 function pkToday_() { return Utilities.formatDate(new Date(), pkTz_(), 'yyyy-MM-dd'); }
-function pkKeyMatch_(cell, tripKey) { return tripKeyMatches_(cell, tripKey); }   // Trips.js: the trip's current key or any it had
+function pkKeyMatch_(cell, tripKey, idCell) { return tripRowIs_(cell, idCell, tripKey); }   // #249: the row's Trip ID first, else the trip's current key or any it had
 function pkNights_(a, b) { var x = Date.parse(String(a || '') + 'T00:00:00Z'), y = Date.parse(String(b || '') + 'T00:00:00Z'); return isFinite(x) && isFinite(y) && y > x ? Math.round((y - x) / 86400000) : 0; }
 function pkLabel_(tripKey) { var i = String(tripKey).indexOf('|'); return i >= 0 ? String(tripKey).slice(i + 1) : String(tripKey); }
 function pkStart_(tripKey) { var m = String(tripKey).match(/^(\d{4}-\d{2}-\d{2})/); return m ? m[1] : ''; }
@@ -417,7 +417,7 @@ function pkOutfitsFor_(tripKey) {
   var sh = getSpreadsheet().getSheetByName(TABS.TRIP_OUTFITS);
   if (!sh || sh.getLastRow() < 2) return null;
   var rows = sh.getRange(2, 1, sh.getLastRow() - 1, TRIP_OUTFIT_HEADERS.length).getValues();
-  for (var i = 0; i < rows.length; i++) if (pkKeyMatch_(rows[i][0], tripKey)) { try { return { plan: JSON.parse(rows[i][1] || '{}'), updated: String(rows[i][2] || ''), _row: i + 2 }; } catch (e) { return null; } }
+  for (var i = 0; i < rows.length; i++) if (pkKeyMatch_(rows[i][0], tripKey, rows[i][TRIP_OUTFIT_HEADERS.length - 1])) { try { return { plan: JSON.parse(rows[i][1] || '{}'), updated: String(rows[i][2] || ''), _row: i + 2 }; } catch (e) { return null; } }
   return null;
 }
 function pkWithPieces_(plan) { return { people: (plan.people || []).map(function(p) { return { name: p.name, days: p.days, pieces: pkOutfitPieces_(p) }; }) }; }
@@ -625,7 +625,7 @@ function pkReviewFor_(tripKey) {
   if (!sh || sh.getLastRow() < 2) return {};
   var rows = sh.getRange(2, 1, sh.getLastRow() - 1, PACKING_REVIEW_HEADERS.length).getValues();
   for (var i = 0; i < rows.length; i++) {
-    if (!pkKeyMatch_(rows[i][0], tripKey)) continue;
+    if (!pkKeyMatch_(rows[i][0], tripKey, rows[i][PACKING_REVIEW_HEADERS.length - 1])) continue;
     var j = function(x) { try { var a = JSON.parse(x || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
     return { unused: j(rows[i][1]), forgot: j(rows[i][2]), bought: j(rows[i][3]), by: String(rows[i][4] || ''), updated: String(rows[i][5] || ''), logged: String(rows[i][6] || '') === 'yes', _row: i + 2 };
   }

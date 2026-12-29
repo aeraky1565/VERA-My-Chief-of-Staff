@@ -50,7 +50,7 @@ function base(extra) {
     tripIdForKey_: k => IDS[k] || '',
   }, extra || {});
   vm.createContext(ctx);
-  vm.runInContext(['tripRowMatches_', 'tripKeyMatches_', 'tripKeyRowIndex_', 'tripKeyForWrite_']
+  vm.runInContext('var _tripIdOfCache_ = {};\n' + ['tripRowMatches_', 'tripKeyMatches_', 'tripKeyRowIndex_', 'tripKeyForWrite_', 'tripIdOf_', 'tripIdCellOf_', 'tripRowIs_', 'tripIdColumn_']
     .map(n => extractFn(TRIPS, n)).join('\n'), ctx);
   return ctx;
 }

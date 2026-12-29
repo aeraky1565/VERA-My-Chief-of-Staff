@@ -368,7 +368,7 @@ function webSetTripGiftBudget_(e) {
     var sheet = ensureSheet(getSpreadsheet(), TABS.TRIP_BUDGET, TRIP_BUDGET_HEADERS);
     var keys = tripKeysFor_(tripKey), rows = sheet.getLastRow() >= 2 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, TRIP_BUDGET_HEADERS.length).getValues() : [];
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i][0] && tripRowMatches_(rows[i][1], keys) && String(rows[i][2]).trim().toLowerCase() === 'gifts') {
+      if (rows[i][0] && tripRowIs_(rows[i][1], rows[i][TRIP_BUDGET_HEADERS.length - 1], tripKey) && String(rows[i][2]).trim().toLowerCase() === 'gifts') {   // #249: ID first
         sheet.getRange(i + 2, 5).setValue(budget == null ? '' : budget);
         return { ok: true, budget: budget };
       }

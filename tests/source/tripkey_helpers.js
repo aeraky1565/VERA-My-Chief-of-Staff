@@ -25,7 +25,7 @@ module.exports = function installTripKeyHelpers(vm) {
     ? process.env.VERA_ROOT : repo;
   const src = fs.readFileSync(path.join(root, 'Trips.js'), 'utf8');
   const code = 'var _tripIdOfCache_ = {};\n' + ['tripRowMatches_', 'tripKeyMatches_', 'tripKeyRowIndex_', 'tripKeyForWrite_',
-    'tripIdOf_', 'tripIdCellOf_', 'tripRowIs_', 'tripTallyKey_']
+    'tripIdOf_', 'tripIdCellOf_', 'tripRowIs_', 'tripTallyKey_', 'tripIdColumn_']
     .map(n => extract(src, n)).join('\n');
   const create = vm.createContext;
   if (create.__tripKeys) return;

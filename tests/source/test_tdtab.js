@@ -80,6 +80,7 @@ function build(existingTab) {
     // always in scope in production; the vm has to model that. With no registry
     // here they behave as the registry-less fallback does: the key stands alone.
     tripKeysFor_: k => [String(k == null ? '' : k).trim()],
+    tripRowIs_: (cell, idCell, k) => String(cell == null ? '' : cell).trim() === String(k == null ? '' : k).trim(),   // #249: no IDs here, so the key decides
     tripRowMatches_: (cell, keys) => {
       const v = String(cell == null ? '' : cell).trim();
       return !!v && (keys || []).indexOf(v) !== -1;
