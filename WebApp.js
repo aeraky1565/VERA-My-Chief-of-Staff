@@ -9129,14 +9129,28 @@ function cardPerkUseLog_(perkId, periodKey, add) {
   var ss = getSpreadsheet();
   var sh = ensureSheet(ss, TABS.PERK_USES, PERK_USE_HEADERS);
   var rows = sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, PERK_USE_HEADERS.length).getValues() : [];
-  var at = -1;
-  rows.forEach(function(r, i) { if (String(r[1]).trim() === id && String(r[4]).trim() === period) at = i; });
+  var at = -1, tz = Session.getScriptTimeZone();
+  rows.forEach(function(r, i) { if (String(r[1]).trim() === id && cardPeriodSame_(r[4], period, tz)) at = i; });
   if (!add) { if (at !== -1) sh.deleteRow(at + 2); return at !== -1; }
   if (at !== -1) return false;
   var perks = ss.getSheetByName(TABS.CARD_PERKS), card = '', amount = 0;
   if (perks && perks.getLastRow() >= 2) perks.getRange(2, 1, perks.getLastRow() - 1, 4).getValues().forEach(function(r) { if (String(r[0]).trim() === id) { card = String(r[1] || ''); amount = Number(r[3]) || 0; } });
-  sh.appendRow([Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'), id, card, amount, period]);
+  // The period goes in as text ('2026-11'): left bare, Sheets turns it into a date and the
+  // "already logged?" check above never matched again (duplicate rows, Dec 29).
+  sh.appendRow([Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), id, card, amount, "'" + period]);
   return true;
+}
+
+/**
+ * Pure: whether a Perk Uses Period cell is this period key. The cell may be text ('2026-11'),
+ * a number (2026) or a date Sheets made from '2026-11' / '2026-11-16'.
+ */
+function cardPeriodSame_(cell, period, tz) {
+  if (Object.prototype.toString.call(cell) === '[object Date]' && !isNaN(cell.getTime())) {
+    var f = function(p) { return typeof Utilities !== 'undefined' ? Utilities.formatDate(cell, tz, p) : ''; };
+    return f('yyyy-MM') === period || f('yyyy-MM-dd') === period;
+  }
+  return String(cell == null ? '' : cell).trim() === period;
 }
 
 /**
