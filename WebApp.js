@@ -2591,8 +2591,52 @@ function webGetTodaysEvents_() {
 // ---- Budget (Simple Ass Tracker) -------------------------------------------
 
 /**
- * Reads the entire Budget tab from Simple Ass Tracker and returns structured rows.
- * Col A = label, Col B = value (empty → section header), Col C = Ahmed, Col D = Victoria.
+ * Pure (Dec 29): the Budget tab's cells → its category rows, read only.
+ * The new tab (a "Category … Suggested" header row): one row per category until "A month", each
+ *   { label, value, total, ahmed, victoria, avgSpend, suggested }, where value is the monthly
+ *   Suggested amount, else the Total, so Groceries' budget and Money's spending bars read value as before.
+ * The old tab (A = label, B = value, C = Ahmed, D = Victoria) still reads the old way.
+ */
+function bgBudgetRows_(data) {
+  data = data || [];
+  var txt = function(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); };
+  var num = function(v) { if (v === '' || v == null) return null; if (typeof v === 'number') return isFinite(v) ? v : null;
+    var n = parseFloat(String(v).replace(/[$,\s]/g, '')); return isNaN(n) ? null : n; };
+  var head = -1, col = {};
+  for (var r = 0; r < data.length && head === -1; r++) {
+    var cells = (data[r] || []).map(function(c) { return txt(c).toLowerCase(); });
+    if (cells.indexOf('category') !== -1 && cells.indexOf('suggested') !== -1) {
+      head = r;
+      cells.forEach(function(c, i) {
+        if (c === 'category') col.label = i; else if (c === 'total') col.total = i; else if (/^ahmed/.test(c)) col.ahmed = i;
+        else if (/^victoria/.test(c)) col.victoria = i; else if (/^avg spend/.test(c)) col.avg = i; else if (c === 'suggested') col.sugg = i;
+      });
+    }
+  }
+  var rows = [];
+  if (head === -1) {
+    data.forEach(function(row) {
+      var label = txt(row[0]);
+      if (!label) return;
+      rows.push({ label: label, value: (row.length > 1 && row[1] !== '') ? row[1] : null,
+        ahmed: (row.length > 2 && row[2] !== '') ? row[2] : null, victoria: (row.length > 3 && row[3] !== '') ? row[3] : null });
+    });
+    return rows;
+  }
+  for (var i = head + 1; i < data.length; i++) {
+    var row = data[i] || [], label = txt(row[col.label]);
+    if (!label) break;                      // the table ends at its first blank row
+    if (/^a month$/i.test(label)) break;    // the totals row
+    var get = function(k) { return col[k] == null ? null : num(row[col[k]]); };
+    var total = get('total'), sugg = get('sugg');
+    rows.push({ label: label, value: sugg != null ? sugg : total, total: total, ahmed: get('ahmed'), victoria: get('victoria'),
+      avgSpend: get('avg'), suggested: sugg });
+  }
+  return rows;
+}
+
+/**
+ * Reads the Budget tab of the Simple Ass Tracker (read only): bgBudgetRows_ turns it into rows.
  * SAT_SHEET_ID must be set in Script Properties.
  */
 function webGetBudget_() {
@@ -2607,22 +2651,9 @@ function webGetBudget_() {
     var lastRow = sheet.getLastRow();
     if (lastRow < 1) return { ok: true, rows: [], configured: true };
 
-    var numCols = Math.min(sheet.getLastColumn(), 4); // A-D: label, value, ahmed, victoria
+    var numCols = Math.max(1, Math.min(sheet.getLastColumn(), 12));
     var data    = sheet.getRange(1, 1, lastRow, numCols).getValues();
-
-    var rows = [];
-    data.forEach(function(row) {
-      var label = String(row[0] || '').trim();
-      if (!label) return; // skip fully empty rows
-      rows.push({
-        label:    label,
-        value:    (row.length > 1 && row[1] !== '') ? row[1] : null,
-        ahmed:    (row.length > 2 && row[2] !== '') ? row[2] : null,
-        victoria: (row.length > 3 && row[3] !== '') ? row[3] : null,
-      });
-    });
-
-    return { ok: true, rows: rows, configured: true };
+    return { ok: true, rows: bgBudgetRows_(data), configured: true };
   } catch (err) {
     Logger.log('webGetBudget_ error: ' + err.message);
     return { ok: false, error: err.message, rows: [] };
