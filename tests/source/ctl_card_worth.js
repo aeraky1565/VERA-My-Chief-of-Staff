@@ -1,0 +1,40 @@
+// Negative controls for test_card_worth.js: break ONE rule at a time and confirm the test catches it.
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const REPO = path.join(__dirname, '..', '..');
+const SRC_DIR = process.env.VERA_ROOT || REPO;
+const OUT = path.join(__dirname, 'ctl_card_worth');
+const NAMES = ['CardWorth.js', 'WebApp.js', 'NightlyRunner.js', 'Features.js'];
+const BASE = {}; NAMES.forEach(n => { BASE[n] = fs.readFileSync(path.join(SRC_DIR, n), 'utf8'); });
+const swap = (file, from, to) => b => { if (b[file].indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); const o = {}; o[file] = b[file].split(from).join(to); return o; };
+const CONTROLS = [
+  ['shop returns count as perks', swap('CardWorth.js', "if (how === 'none' && !/^american express$/i.test(desc)) return;", '')],
+  ['no guess by amount', swap('CardWorth.js', "how = hit ? 'guess' : 'none';", "hit = null; how = 'none';")],
+  ['non-AMEX cards read', swap('CardWorth.js', "if (!/^amex/i.test(a)) return '';", '')],
+  ['2024 credits read', swap('CardWorth.js', "if (!t.date || t.date < CW_FROM_ || !(Number(t.amount) > 0)) return;", "if (!t.date || !(Number(t.amount) > 0)) return;")],
+  ['every Uber ride counts', swap('CardWorth.js', 'if (seen[m]) return; seen[m] = true;', '')],
+  ['ticked perks added again', swap('CardWorth.js', "if (p.perkId && ticked[p.perkId + '|' + cwPeriod_(freq[p.perkId], p.date)]) return false;", '')],
+  ['bank keys forgotten', swap('CardWorth.js', 'if (keys[p.key]) return false;', '')],
+  ['unassigned credits count', swap('CardWorth.js', "u.cardName === c.cardName && u.perkId && String(u.date)", "u.cardName === c.cardName && String(u.date)")],
+  ['"don\'t use" ignored', swap('CardWorth.js', "p.cardName === c.cardName && !p.skip && (Number(p.amount) || 0) > 0", "p.cardName === c.cardName && (Number(p.amount) || 0) > 0")],
+  ['break-even band too wide', swap('CardWorth.js', "r >= 0.75 ? 'even' : 'behind'", "r >= 0.5 ? 'even' : 'behind'")],
+  ['half-years read as quarters', swap('CardWorth.js', "if (f === 'semiannual') return y + '-H' + (m <= 6 ? 1 : 2);", '')],
+  ['the nightly import after the fee check', swap('NightlyRunner.js', "    S('importCardCredits_', 3, function() { importCardCredits_(); }),   // CardWorth.js: bank credits into Perk Uses, before the fee check reads them\n    S('checkCardHub_', 3, function() { checkCardHub_(); }),", "    S('checkCardHub_', 3, function() { checkCardHub_(); }),\n    S('importCardCredits_', 3, function() { importCardCredits_(); }),")],
+  ['a route missing', swap('WebApp.js', "      case 'card_perk_skip':             return jsonOut_(webCardPerkSkip_(e));\n", '')],
+];
+let allBit = true;
+CONTROLS.forEach(([name, mut]) => {
+  fs.rmSync(OUT, { recursive: true, force: true });
+  let patch; try { patch = mut(BASE); } catch (e) { console.log('\n=== CONTROL: ' + name + '\n  !! MUTATION THREW: ' + e.message); allBit = false; return; }
+  const files = Object.assign({}, BASE, patch);
+  Object.keys(files).forEach(f => { const d = path.join(OUT, f); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, files[f]); });
+  const r = cp.spawnSync('node', ['test_card_worth.js'], { cwd: __dirname, encoding: 'utf8', env: Object.assign({}, process.env, { VERA_ROOT: OUT }) });
+  const out = (r.stdout || '') + (r.stderr || '');
+  const fails = (out.match(/^  FAIL .*$/gm) || []).length;
+  console.log('\n=== CONTROL: ' + name);
+  if (r.status !== 0 && !fails) { console.log('  !! CRASHED'); console.log(out.split('\n').slice(-6).join('\n')); allBit = false; return; }
+  if (!fails) { console.log('  !! NOTHING BIT'); allBit = false; return; }
+  console.log('  ' + fails + ' bit');
+});
+fs.rmSync(OUT, { recursive: true, force: true });
+console.log('\n' + (allBit ? 'ALL CONTROLS BIT' : 'SOME CONTROLS DID NOT BITE'));
+process.exit(allBit ? 0 : 1);

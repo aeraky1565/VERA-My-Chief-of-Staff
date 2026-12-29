@@ -382,6 +382,11 @@ function doGet(e) {
       case 'update_card_perk':           return jsonOut_(webUpdateCardPerk_(e));
       case 'delete_card_perk':           return jsonOut_(webDeleteCardPerk_(e));
       case 'toggle_card_perk':           return jsonOut_(webToggleCardPerk_(e));
+      // Is each card worth its fee? Credits from the bank into Perk Uses (CardWorth.js, Dec 29)
+      case 'card_worth':                 return jsonOut_(webCardWorth_(e));
+      case 'card_worth_import':          return jsonOut_(webCardWorthImport_());
+      case 'card_worth_assign':          return jsonOut_(webCardWorthAssign_(e));
+      case 'card_perk_skip':             return jsonOut_(webCardPerkSkip_(e));
       case 'mark_card_perk_used':        return jsonOut_(webMarkCardPerkUsed_(e));
       case 'clear_perk_review':          return jsonOut_(webClearPerkReview_(e));
       case 'add_loyalty_program':        return jsonOut_(webAddLoyaltyProgram_(e));
