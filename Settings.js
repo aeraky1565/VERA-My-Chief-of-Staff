@@ -192,6 +192,7 @@ var VERA_STATE_BUNDLES_ = {
   SUBSCRIPTIONS:     ['SUB_DISMISSED', 'SUB_QUIET', 'SUB_SEEDED'],
   // Home Front › Savings › Gift cards: dismissed "Needs you" items, e-gift cards found in Gmail, the emails already read.
   GIFTCARDS:         ['GC_DISMISSED', 'GC_FOUND', 'GC_SEEN'],
+  ARIA:              ['ARIA_DATECHANGE_SEEN'],   // when VERA first saw each ARIA "Date Change Flag" (Dec 29)
   // Getting to the airport (AirportRide.js): your Uber rides, emails read, the choice / parking reservation / where you parked per trip, the last rates check per airport.
   // Drive folders VERA made itself (DriveSave.js): {name: id}, so a folder of yours with the same name is never used.
   DRIVE:             ['DRIVE_FOLDERS'],

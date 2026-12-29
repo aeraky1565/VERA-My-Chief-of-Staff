@@ -30,6 +30,7 @@ var ARIA_CACHE_KEY_ = 'aria_status_v1';
 var ARIA_FARE_DAYS_ = 90;     // Fare Log history sent to the dashboard
 var ARIA_FARE_MAX_ = 400;
 var ARIA_STALE_DAYS_ = 7;     // a Watching trip with no fare this long is flagged
+var ARIA_DATECHANGE_DAYS_ = 5; // "Dates changed in VERA" shows this many days at most (Dec 29)
 
 // Column → field, by header name. Unknown columns are ignored; missing ones read blank.
 var ARIA_WATCH_FIELDS_ = {
@@ -189,8 +190,43 @@ function ariaDays_(a, b) {
  * - stale: Watching with no fare in the Fare Log for 7 days.
  * - waiting: an active request ARIA hasn't picked up after 2 days.
  */
-function ariaGaps_(veraTrips, watch, fares, requests, today) {
-  var has = {}, seen = {};
+/** Pure (Dec 29): the key a row's "Dates changed" first-seen day is kept under. */
+function ariaRowKey_(w) { return String((w && (w.tripId || w.ref)) || '').toUpperCase() || (String((w && w.label) || '') + '|' + String((w && w.earliest) || '')); }
+
+/**
+ * Pure (Dec 29): a Draft or Watching row whose trip has started or is over: its trip in VERA starts
+ * today or earlier, or (no VERA trip) its window is past. Booked and dropped rows are never hidden for it.
+ */
+function ariaUnderway_(w, tripsById, today) {
+  if (!w || w.status === 'booked' || w.status === 'dropped') return false;
+  var t = (tripsById || {})[String(w.tripId || w.ref || '').toUpperCase()];
+  if (t && t.startDate) return t.startDate <= today;
+  return !!w.latest && w.latest < today;
+}
+
+/**
+ * Pure (Dec 29): whether a row's "Dates changed in VERA" still needs a look: ARIA's flag is on, its
+ * dates still differ from the VERA trip's (when VERA has the trip), and it was first seen under
+ * ARIA_DATECHANGE_DAYS_ days ago (seenOn: 'yyyy-MM-dd', or blank for today).
+ */
+function ariaDateChangeLive_(w, trip, seenOn, today) {
+  if (!w || !w.dateChange || w.status === 'dropped') return false;
+  if (trip && trip.startDate && trip.startDate === w.earliest && (!w.latest || !trip.endDate || trip.endDate === w.latest)) return false;
+  return ariaDays_(seenOn || today, today) < ARIA_DATECHANGE_DAYS_;
+}
+
+/** Pure (Dec 29): the first-seen days for flagged rows: kept, today for a new one, dropped once unflagged. */
+function ariaDateChangeSeen_(watch, prev, today) {
+  var out = {};
+  (watch || []).forEach(function(w) { if (w.dateChange && w.status !== 'dropped') { var k = ariaRowKey_(w); out[k] = (prev || {})[k] || today; } });
+  return out;
+}
+
+function ariaGaps_(veraTrips, watch, fares, requests, today, dateSeen) {
+  var has = {}, seen = {}, byId = {};
+  (veraTrips || []).forEach(function(t) { if (t.tripId) byId[String(t.tripId).toUpperCase()] = t; });
+  // A trip under way or over has nothing left to watch or fix (Dec 29).
+  watch = (watch || []).filter(function(w) { return !ariaUnderway_(w, byId, today); });
   (watch || []).forEach(function(w) {
     if (w.tripId) has['id:' + w.tripId] = 1;
     if (w.ref) has['id:' + w.ref] = 1;
@@ -227,7 +263,7 @@ function ariaGaps_(veraTrips, watch, fares, requests, today) {
       var last = lastFare[w.tripId] || lastFare[w.ref];
       return !last || ariaDays_(last, today) >= ARIA_STALE_DAYS_;
     }).map(function(w) { var last = lastFare[w.tripId] || lastFare[w.ref]; return item(w, last ? 'No new fare since ' + last : 'No fare yet'); }),
-    dateChanged: (watch || []).filter(function(w) { return w.dateChange && w.status !== 'dropped'; }).map(function(w) { return item(w, 'The dates changed in VERA: check the airports and the window'); }),
+    dateChanged: (watch || []).filter(function(w) { return ariaDateChangeLive_(w, byId[String(w.tripId || w.ref || '').toUpperCase()], (dateSeen || {})[ariaRowKey_(w)], today); }).map(function(w) { return item(w, 'The dates changed in VERA: check the airports and the window'); }),
     waiting: (requests || []).filter(function(r) {
       return r.status === 'active' && !has['id:' + String(r.ref || '').toUpperCase()] && r.created && ariaDays_(r.created.slice(0, 10), today) >= 2;
     }).map(function(r) { return { id: r.ref, label: r.label, start: r.earliest, why: 'Asked ' + r.created.slice(0, 10) + '; ARIA hasn’t picked it up' }; }),
@@ -427,7 +463,19 @@ function webAriaStatus_(p) {
   var t = ariaReadTracker_(ss);
   var watch = t.watch, fares = t.fares;
   var requests = ariaReadRequests_();
-  var gaps = ariaGaps_(ariaVeraTrips_(today), watch, fares, requests, today);
+  var veraTrips = ariaVeraTrips_(today), tripsById = {};
+  veraTrips.forEach(function(v) { if (v.tripId) tripsById[String(v.tripId).toUpperCase()] = v; });
+  // "Dates changed": when VERA first saw each flag, so it shows 5 days at most (VERA's own state; ARIA's tracker is untouched).
+  var dateSeen = {};
+  try {
+    var prevSeen = JSON.parse(veraStateGet_('ARIA').ARIA_DATECHANGE_SEEN || '{}') || {};
+    dateSeen = ariaDateChangeSeen_(watch, prevSeen, today);
+    if (JSON.stringify(dateSeen) !== JSON.stringify(prevSeen)) veraStateSet_('ARIA', { ARIA_DATECHANGE_SEEN: JSON.stringify(dateSeen) });
+  } catch (e) { Logger.log('aria_status: date-change days unavailable: ' + e.message); }
+  var gaps = ariaGaps_(veraTrips, watch, fares, requests, today, dateSeen);
+  // Drafts and Watching rows for a trip under way or over leave the page; Booked ones stay (Dec 29).
+  watch = watch.filter(function(w) { return !ariaUnderway_(w, tripsById, today); });
+  watch.forEach(function(w) { if (w.dateChange && !ariaDateChangeLive_(w, tripsById[String(w.tripId || w.ref || '').toUpperCase()], dateSeen[ariaRowKey_(w)], today)) w.dateChange = false; });
   var now = new Date().toISOString();
   watch.forEach(function(w) { var e = ariaEmailFor_(w, t.runs); if (e) w.email = e; });
   // A Booked trip's card also says how many nights have a place to sleep: VERA's itinerary, not ARIA's.
