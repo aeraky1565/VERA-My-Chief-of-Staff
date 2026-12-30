@@ -17642,6 +17642,9 @@ function JointPlan(props){var h=React.createElement,tb=props.tb,part=props.part,
         (A.cross||V.cross)?row('jp-cross','Plus: your bills on their card, minus theirs on yours',function(p){var x=p.cross||0;return x>0?'+'+jpMoney_(x):x<0?'−'+jpMoney_(-x):'—';}):null,
         row('jp-joint','→ Joint Checking, a month',function(p){return jpMoney_(p.checking);},true),
         row('jp-savings','→ Shared savings, a month',function(p){return jpMoney_(p.savings);})),
+      (function(){var off=[A,V].filter(function(p){return p.sheetChecking!=null&&Math.abs((p.checking||0)-p.sheetChecking)>1;});
+        return off.length?h('div',{key:'mm',className:'jp-mismatch',role:'alert',style:{fontSize:12,lineHeight:1.45,color:'#f6d27a',border:'1px solid #8a6d1f',borderRadius:8,padding:'8px 10px'}},
+          'Doesn’t match Household Split: '+off.map(function(p){return p.name+' '+jpMoney_(p.checking)+' here, the sheet says '+jpMoney_(p.sheetChecking);}).join(' · ')+'. The sheet may have a line VERA doesn’t work out yet.'):null;})(),
       h('span',{key:'s',className:'jp-settle',style:{fontSize:12,color:C.mute,lineHeight:1.45}},'Into Joint '+jpMoney_((A.checking||0)+(V.checking||0))+' a month'+(Math.abs(settle)>=1?' · the settle-up is built in: '+(settle>0?A.name+' covers '+jpMoney_(settle)+' of '+V.name+'’s share':V.name+' covers '+jpMoney_(-settle)+' of '+A.name+'’s share')+'.':'.'))]);}
   // checkpoints
   var cps=tb.checkpoints||[];

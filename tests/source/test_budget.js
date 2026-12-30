@@ -117,6 +117,7 @@ check('Joint pays out exactly what comes in', c.shared.joint === 2340 && c.joint
   check('…personal bills follow who pays them; left over and Joint’s balance don’t change', P2.personalBills === 200 && S2.personalBills === 175 && P2.disposable === 4010 - 75 + 0 && x.jointCheck === 0, J([P2.personalBills, S2.personalBills, P2.disposable, x.jointCheck]));
   check('…with no such bill, nothing moves', Pt.cross === 0 && Sm.cross === 0);
   check('the transfer card shows the row, and the overview route passes it', /'jp-cross','Plus: your bills on their card, minus theirs on yours'/.test(APP) && /'jp-cross'/.test(LITE) && /cross: p\.cross,/.test(WEB));
+  check('…and passes the sheet’s own → Joint figure, for the mismatch warning', /sheetChecking: \(T\.checking \|\| \{\}\)\[p\.key\] != null \? T\.checking\[p\.key\] : null/.test(WEB));
 }
 check('set-asides, by who pays them', Pt.setAside === 100 && Sm.setAside === 0 && c.setAside === 100);
 check('required: shared fixed and variable (the credit counts), × 3, 6, 9', c.shared.required === 3000 && c.emergency.map(e => e.total).join() === '9000,18000,27000' && c.emergency[0].byShare[0].amount === 5400);

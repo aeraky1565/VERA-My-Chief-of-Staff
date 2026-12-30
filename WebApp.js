@@ -2810,8 +2810,10 @@ function webGetTrackerBudget_() {
   S.totalShared = c.shared.total; S.totalSharedFixed = bgRound_(c.shared.fixed + c.shared.variable); S.totalSharedNiceToHave = c.shared.nice;
   S.jointCovered = c.shared.joint; S.split = c.split; S.settleUp = c.settleUp; S.sharedSavings = c.shared.savings;
   // Each person as the sheet's Split section lays it out, for the transfer calculator.
+  // The sheet's own "Transfer to Joint Checking" figure too, so the card can say when VERA's working-out drifts from it (Dec 30).
+  var T = (plan.model && plan.model.tracker) || {};
   out.people = c.people.map(function(p) { return { key: p.key, name: p.name, share: p.share, contribution: p.contribution, fromPay: p.fromPay, ownCard: p.ownCard, cross: p.cross,
-    checking: p.checking, savings: p.savings }; });
+    checking: p.checking, savings: p.savings, sheetChecking: (T.checking || {})[p.key] != null ? T.checking[p.key] : null }; });
   // The Joint checkpoints, month by month (a renewal only in its month, at its full payment).
   try { var when = bsWhen_(); out.checkpoints = bsCheckpoints_(c, sched, when.month, 12, when.today); } catch (e) { out.checkpoints = []; Logger.log('checkpoints: ' + e.message); }
   return out;

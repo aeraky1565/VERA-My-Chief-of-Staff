@@ -46,8 +46,8 @@ const GROC = { ok: true, ym: '2026-11', today: '2026-11-02', total: 612, budget:
 const BILLS = { ok: true, configured: true, bills: [], cards: [], budgetLines: [], total: 0, timeline: { events: [], windows: [{ window: '1–7', need: 2300, due: 2000 }, { window: '8–20', need: 300, due: 300 }, { window: '21+', need: 0, due: 0 }], undated: [], transferDay: 1, opening: 0, low: null } };
 const OLD_TB = { ok: true, configured: true, tab: 'Household Split',
   summary: { totalShared: 2060, split: 0.6, settleUp: 120, sharedSavings: 1000 },
-  people: [{ key: 'pat', name: 'Pat', share: 0.6, contribution: 1236, fromPay: 100, ownCard: 20, checking: 1116, savings: 600 },
-           { key: 'sam', name: 'Sam', share: 0.4, contribution: 824, fromPay: 0, ownCard: 200, checking: 624, savings: 400 }],
+  people: [{ key: 'pat', name: 'Pat', share: 0.6, contribution: 1236, fromPay: 100, ownCard: 20, cross: 50, checking: 1116, savings: 600, sheetChecking: 1116.4 },
+           { key: 'sam', name: 'Sam', share: 0.4, contribution: 824, fromPay: 0, ownCard: 200, cross: -50, checking: 624, savings: 400, sheetChecking: 674 }],
   checkpoints: [
     { month: '2026-11', total: 2060, renewals: [], undated: ['Dog Walker'], windows: [
       { window: '1–7', due: 2000, need: 2060, items: [{ line: 'Rent', day: 1, amount: 2000, cadence: 'monthly', cadenceLabel: 'Monthly' }] },
@@ -126,6 +126,8 @@ const OLD_TB = { ok: true, configured: true, tab: 'Household Split',
       check(L + ': transfers from Household Split: the sheet’s split, each share, less from pay and own card, → Joint and savings, the settle-up',
         /split 60 \/ 40/.test(tr) && /Share of shared costs \(\$2,060 in all\) \$1,236 \$824/.test(tr) && /taken from your pay −\$100 —/.test(tr) && /own card −\$20 −\$200/.test(tr)
         && /→ Joint Checking, a month \$1,116 \$624/.test(tr) && /→ Shared savings, a month \$600 \$400/.test(tr) && /Pat covers \$120 of Sam’s share/.test(tr), tr);
+      check(L + ': a bill on the other’s card: + for the one it’s for, − for the one paying (Dec 30)', /Plus: your bills on their card, minus theirs on yours \+\$50 −\$50/.test(tr), tr);
+      check(L + ': when VERA’s → Joint differs from the sheet’s by over $1, the card says so (only for who differs)', /Doesn’t match Household Split: Sam \$624 here, the sheet says \$674/.test(tr) && !/Pat \$1,116 here/.test(tr), tr);
       const ck = () => txt('.jp-checkpoints');
       let c1 = await ck();
       check(L + ': checkpoints: this month first, a marker per window with what Joint must keep, a bill with no due day named',

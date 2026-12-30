@@ -25,6 +25,7 @@ const CONTROLS = [
   ['a bill on the other’s card isn’t settled through Joint', engine("checking:bgRound_(contribution-ownAll+cross),", "checking:bgRound_(contribution-ownAll),")],
   ['personal bills by who it’s for, not who pays', engine("personalBills:bgRound_(fx+nc-cross),", "personalBills:bgRound_(fx+nc),")],
   ['only one side of the cross', engine("if(q.key===p.key)mineByOther+=a;else if(who===p.key)otherByMe+=a;", "if(q.key===p.key)mineByOther+=a;")],
+  ['the route drops the sheet’s figure', b => ({ [W]: swap(b[W], "sheetChecking: (T.checking || {})[p.key] != null ? T.checking[p.key] : null", "sheetChecking: null") })],
   ['the transfer card without the row', both("row('jp-cross',", "row('jp-crossx',")],
   ['extra paychecks aren’t counted in the fair share (#294)', engine("return py?p.takeHome*py/(pm*12):p.takeHome;", "return p.takeHome;")],
   ['the fair-share warning never fires (#294)', engine("warn:Math.abs(gapPts)>0.02};", "warn:false};")],
