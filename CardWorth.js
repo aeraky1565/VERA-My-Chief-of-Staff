@@ -6,7 +6,9 @@
 // The AMEX credits in the bank transactions (Transactions - Ahmed, via txReadRows_) go into
 // Perk Uses against the perk they belong to, retroactively from 2025:
 //   * a named credit ("Platinum Digital Entertainment Credit", "Walmart", "Resy"…) → that perk;
-//   * a plain "American Express" credit → VERA's guess, a perk on that card with the same
+//   * a plain "American Express" credit after a partner charge (Gold Dining Credit: Grubhub,
+//     Seamless, Buffalo Wild Wings, Five Guys, Cheesecake Factory, Wonder) → that perk;
+//   * any other plain "American Express" credit → VERA's guess, a perk on that card with the same
 //     amount, which Ahmed confirms or changes; no same-amount perk → left unassigned;
 //   * Uber Cash never posts, so any Uber charge in a month counts as that month's Uber Cash
 //     used on every AMEX card that has it (it pools in one Uber account).
@@ -28,12 +30,31 @@ var CW_RULES_ = [
   [/\bresy\b/i, /\bresy\b/i],
   [/lululemon/i, /lululemon/i],
   [/dunkin/i, /dunkin/i],
+  [/uber one/i, /uber one/i],
   [/equinox/i, /equinox/i],
   [/\boura\b/i, /\boura\b/i],
-  [/grubhub|cheesecake|goldbelly|wine\.com|five guys/i, /dining credit/i],
+  [/grubhub|cheesecake|goldbelly|wine\.com|five guys/i, /^dining credit/i],
   [/hotel collection/i, /hotel collection/i],
   [/disney|hulu|espn|peacock/i, /streaming|disney/i]
 ];
+// Credits that post as a plain "American Express": the perk, and the shops whose charge earns it.
+// A partner charge on the same card in the 8 weeks before the credit makes it that perk, no guess (Dec 30).
+var CW_PARTNERS_ = [
+  [/^dining credit/i, /grubhub|seamless|buffalo wild wings|five guys|cheesecake factory|wonder/i]
+];
+var CW_PARTNER_DAYS_ = 56;
+// Platinum Uber Cash: $15 a month and $35 in December ($200 a year). The bonus is added in December.
+var CW_UBER_DEC_BONUS_ = [[/platinum/i, 20]];
+
+/** Pure: Uber Cash (monthly, used by any ride) — not the Uber One membership credit, which posts as its own credit. */
+function cwIsUberCash_(p) { return /uber/i.test(p.perk || '') && !/uber one/i.test(p.perk || ''); }
+
+/** Pure: the December Uber Cash bonus for this perk in month m ('yyyy-MM' or '-12'), else 0. */
+function cwUberDec_(p, m) {
+  if (!cwIsUberCash_(p) || String(m).slice(-2) !== '12') return 0;
+  var b = CW_UBER_DEC_BONUS_.filter(function(x) { return x[0].test(p.cardName || ''); })[0];
+  return b ? b[1] : 0;
+}
 
 /** Pure: how many times a year a perk comes round (0 = no yearly value: Standing, every N years). */
 function cwPerYear_(freq) {
@@ -78,6 +99,39 @@ function cwDay_(d) { return new Date(Math.round(d.getTime() / 864e5) * 864e5).to
 
 function cwKey_(t) { return String(t.date) + '|' + String(t.desc || '').trim() + '|' + Number(t.amount).toFixed(2); }
 
+/** Pure: days from one 'yyyy-MM-dd' to another. */
+function cwDays_(a, b) { var p = function(d) { var m = String(d).split('-'); return Date.UTC(+m[0], +m[1] - 1, +m[2]); }; return Math.round((p(b) - p(a)) / 864e5); }
+
+/**
+ * Pure: the partner perk a plain "American Express" credit belongs to — a charge at one of that
+ * perk's shops on the same card, on the credit's day or up to 8 weeks before. → the perk or null.
+ */
+function cwPartnerPerk_(credit, card, mine, tx, cardNames) {
+  for (var i = 0; i < CW_PARTNERS_.length; i++) {
+    var perk = mine.filter(function(p) { return CW_PARTNERS_[i][0].test(p.perk); })[0];
+    if (!perk || Number(credit.amount) > (Number(perk.amount) || 0) + 0.5) continue;
+    var shop = CW_PARTNERS_[i][1];
+    var paid = (tx || []).some(function(c) {
+      if (!(Number(c.amount) < 0) || !shop.test(c.desc || '') || cwCardFor_(c.account, cardNames) !== card) return false;
+      var d = cwDays_(c.date, credit.date); return d >= 0 && d <= CW_PARTNER_DAYS_;
+    });
+    if (paid) return perk;
+  }
+  return null;
+}
+
+/**
+ * Pure: imported rows VERA now knows better — a guess or an unassigned credit that the bank line
+ * now names (e.g. a dining credit after a Grubhub order). → [{row, perkId, period}]
+ */
+function cwUpgrades_(proposals, uses, perks) {
+  var freq = {}, byKey = {};
+  (perks || []).forEach(function(p) { freq[p.id] = p.frequency; });
+  (proposals || []).forEach(function(p) { if (p.how === 'named') byKey[p.key] = p; });
+  return (uses || []).filter(function(u) { return (u.source === 'guess' || u.source === 'unassigned') && u.key && byKey[u.key]; })
+    .map(function(u) { var p = byKey[u.key]; return { row: u.row, perkId: p.perkId, cardName: p.cardName, period: cwPeriod_(freq[p.perkId], p.date) }; });
+}
+
 /**
  * Pure: what the bank lines say about perks.
  * tx: [{date, account, desc, amount, category}]; perks: [{id, cardName, perk, amount, frequency}].
@@ -98,6 +152,10 @@ function cwProposals_(tx, perks) {
     }
     var how = hit ? 'named' : 'none';
     if (!hit && /^american express$/i.test(desc)) {
+      hit = cwPartnerPerk_(t, card, mine, tx, cardNames);
+      if (hit) how = 'named';
+    }
+    if (!hit && /^american express$/i.test(desc)) {
       hit = mine.filter(function(p) { return cwPerYear_(p.frequency) + (/^every/i.test(p.frequency) ? 1 : 0) > 0 && Math.abs((Number(p.amount) || 0) - Number(t.amount)) < 0.5; })[0] || null;
       how = hit ? 'guess' : 'none';
     }
@@ -106,12 +164,12 @@ function cwProposals_(tx, perks) {
     var k = cwKey_(t); twins[k] = (twins[k] || 0) + 1; if (twins[k] > 1) k += '|' + twins[k];
     out.push({ key: k, date: t.date, cardName: card, amount: Number(t.amount), desc: desc, perkId: hit ? hit.id : '', how: how });
   });
-  var uberPerks = (perks || []).filter(function(p) { return /uber/i.test(p.perk) && /amex/i.test(p.cardName); }), seen = {};
+  var uberPerks = (perks || []).filter(function(p) { return cwIsUberCash_(p) && /amex/i.test(p.cardName); }), seen = {};
   (tx || []).forEach(function(t) {
     if (!t.date || t.date < CW_FROM_ || !(Number(t.amount) < 0) || !/uber/i.test(t.desc || '')) return;
     var m = t.date.slice(0, 7);
     if (seen[m]) return; seen[m] = true;
-    uberPerks.forEach(function(p) { out.push({ key: 'UBER|' + m + '|' + p.id, date: t.date, cardName: p.cardName, amount: Number(p.amount) || 0, desc: 'Uber ride this month', perkId: p.id, how: 'uber' }); });
+    uberPerks.forEach(function(p) { out.push({ key: 'UBER|' + m + '|' + p.id, date: t.date, cardName: p.cardName, amount: (Number(p.amount) || 0) + cwUberDec_(p, m), desc: 'Uber ride this month', perkId: p.id, how: 'uber' }); });
   });
   return out;
 }
@@ -157,9 +215,9 @@ function cwWorth_(cards, perks, uses, year, todayIso) {
     });
     var onTable = (perks || []).filter(function(p) { return p.cardName === c.cardName && !p.skip && (Number(p.amount) || 0) > 0 && cwPerYear_(p.frequency) > 0; }).map(function(p) {
       var used = mine.filter(function(u) { return u.perkId === p.id; }).reduce(function(n, u) { return n + (Number(u.amount) || 0); }, 0);
-      return { perk: p.perk, id: p.id, amount: Math.round(Math.max(0, (Number(p.amount) || 0) * cwPerYear_(p.frequency) - used)) };
+      return { perk: p.perk, id: p.id, amount: Math.round(Math.max(0, (Number(p.amount) || 0) * cwPerYear_(p.frequency) + cwUberDec_(p, '-12') - used)) };
     }).filter(function(x) { return x.amount > 0; }).sort(function(a, b) { return b.amount - a.amount; });
-    var uberIds = (perks || []).filter(function(p) { return p.cardName === c.cardName && /uber/i.test(p.perk); }).map(function(p) { return p.id; }), uberMonths = {};
+    var uberIds = (perks || []).filter(function(p) { return p.cardName === c.cardName && cwIsUberCash_(p); }).map(function(p) { return p.id; }), uberMonths = {};
     mine.forEach(function(u) { if (uberIds.indexOf(u.perkId) !== -1) uberMonths[String(u.date).slice(0, 7)] = true; });
     var fee = Number(c.annualFee) || 0;
     return { cardName: c.cardName, fee: fee, feeMonth: c.feeMonth || '', back: Math.round(back), reading: cwReading_(back, fee),
@@ -216,7 +274,9 @@ function importCardCredits_() {
   var bank = cwBankLines_();
   if (!bank) return { ok: true, added: 0, skipped: 'transactions sheet not linked' };
   var P = cwPerks_(), U = cwUses_();
-  var rows = cwNewRows_(cwProposals_(bank, P.perks), U.uses, P.perks);
+  var props = cwProposals_(bank, P.perks), rows = cwNewRows_(props, U.uses, P.perks);
+  var ups = cwUpgrades_(props, U.uses, P.perks);
+  ups.forEach(function(u) { U.sheet.getRange(u.row, 2, 1, 2).setValues([[u.perkId, u.cardName]]); U.sheet.getRange(u.row, 5).setValue("'" + u.period); U.sheet.getRange(u.row, U.srcCol).setValue('bank'); });
   if (rows.length) {
     var w = Math.max(U.sheet.getLastColumn(), U.descCol);
     var line = function(r) { var a = new Array(w).fill(''); a[0] = r.date; a[1] = r.perkId; a[2] = r.cardName; a[3] = r.amount; a[4] = r.period ? "'" + r.period : ''; a[U.srcCol - 1] = r.source; a[U.keyCol - 1] = r.key; a[U.descCol - 1] = r.desc; return a; };
@@ -224,7 +284,7 @@ function importCardCredits_() {
     var grid = rows.filter(function(r) { return typeof r.replaces !== 'number'; }).map(line);
     if (grid.length) U.sheet.getRange(U.sheet.getLastRow() + 1, 1, grid.length, w).setValues(grid);
   }
-  return { ok: true, added: rows.length, replaced: rows.filter(function(r) { return typeof r.replaces === 'number'; }).length, guessed: rows.filter(function(r) { return r.source === 'guess'; }).length, unassigned: rows.filter(function(r) { return r.source === 'unassigned'; }).length };
+  return { ok: true, added: rows.length, upgraded: ups.length, replaced: rows.filter(function(r) { return typeof r.replaces === 'number'; }).length, guessed: rows.filter(function(r) { return r.source === 'guess'; }).length, unassigned: rows.filter(function(r) { return r.source === 'unassigned'; }).length };
 }
 
 /** GET card_worth&year= → {ok, year, cards, review:[guessed + unassigned credits], perks:[{id, cardName, perk}], hidden:[…]} */
@@ -242,7 +302,10 @@ function webCardWorth_(e) {
 /** POST card_worth_import → {ok, added, saved} */
 function webCardWorthImport_() {
   var r = importCardCredits_();
-  return Object.assign(r, { saved: r.skipped ? 'The transactions sheet isn’t linked.' : r.added ? 'Found ' + r.added + ' new credit' + (r.added === 1 ? '' : 's') + (r.replaced ? ', ' + r.replaced + ' in place of your ticks' : '') + (r.guessed + r.unassigned ? ' (' + (r.guessed + r.unassigned) + ' to check)' : '') + '.' : 'No new credits.' });
+  if (r.skipped) return Object.assign(r, { saved: 'The transactions sheet isn’t linked.' });
+  var found = r.added ? 'Found ' + r.added + ' new credit' + (r.added === 1 ? '' : 's') + (r.replaced ? ', ' + r.replaced + ' in place of your ticks' : '') + (r.guessed + r.unassigned ? ' (' + (r.guessed + r.unassigned) + ' to check)' : '') : 'No new credits';
+  var ups = r.upgraded ? '; ' + r.upgraded + ' earlier guess' + (r.upgraded === 1 ? '' : 'es') + ' now matched to a perk' : '';
+  return Object.assign(r, { saved: found + ups + '.' });
 }
 
 /** POST card_worth_assign {key, perkId | 'notperk'} — confirms a guess, picks another perk, or says it isn't one. */

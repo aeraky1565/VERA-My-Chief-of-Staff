@@ -46,6 +46,36 @@ check('Gold credits land on the Gold card', by("Dunkin' Donuts")[0].perkId === '
 const U = P.filter(p => p.how === 'uber');
 check('an Uber ride in a month = that month\'s Uber Cash on every AMEX card that has it', U.map(u => u.key).sort().join() === 'UBER|2026-06|G1,UBER|2026-06|P4,UBER|2026-07|G1,UBER|2026-07|P4', U.map(u => u.key).join());
 check('…two rides in June count once, at the perk\'s amount, whichever card paid', U.filter(u => u.key.indexOf('2026-06') > 0).length === 2 && U.find(u => u.perkId === 'P4').amount === 15);
+console.log('\npartner charges (Gold Dining Credit)');
+{
+  const dperks = [{ id: 'D1', cardName: 'AMEX Gold Card', perk: 'Dining Credit (Grubhub, Five Guys…)', amount: 10, frequency: 'Monthly' }, { id: 'D2', cardName: 'AMEX Gold Card', perk: 'Coffee Credit', amount: 10, frequency: 'Monthly' }];
+  const G = 'AMEX Gold Card - X1', AE = (date, amount, account) => ({ date, account: account || G, desc: 'American Express', amount, category: 'Online Services' });
+  const tx = [
+    { date: '2026-12-04', account: G, desc: 'Grubhub.com', amount: -29.13, category: 'Restaurants' }, AE('2026-12-04', 10),
+    { date: '2026-06-01', account: G, desc: 'Five Guys', amount: -40, category: 'Restaurants' }, AE('2026-07-20', 10),
+    { date: '2026-01-01', account: G, desc: 'Five Guys', amount: -40, category: 'Restaurants' }, AE('2026-03-15', 10),
+    AE('2026-10-10', 10),
+    { date: '2026-11-01', account: 'Sapphire Pref - 9', desc: 'Grubhub.com', amount: -20, category: 'Restaurants' }, AE('2026-11-02', 10),
+    { date: '2026-05-01', account: G, desc: 'Grubhub.com', amount: -80, category: 'Restaurants' }, AE('2026-05-02', 50) ];
+  const out = run('cwProposals_(dtx, dperks)', { dtx: tx, dperks }), at = d => out.find(x => x.date === d);
+  check('a credit the same day as a Grubhub order on that card → the Dining Credit, not a guess', at('2026-12-04').perkId === 'D1' && at('2026-12-04').how === 'named');
+  check('…a partner charge up to 8 weeks before counts', at('2026-07-20').perkId === 'D1' && at('2026-07-20').how === 'named');
+  check('…older than 8 weeks does not', at('2026-03-15').how === 'guess', at('2026-03-15').how);
+  check('…no partner charge stays a guess', at('2026-10-10').how === 'guess');
+  check('…a partner charge on another card does not count', at('2026-11-02').how === 'guess');
+  check('…a credit bigger than the perk is not it', at('2026-05-02').perkId !== 'D1');
+  const ups = run('cwUpgrades_(dout, duses, dperks)', { dout: out, duses: [{ row: 5, key: out.find(x => x.date === '2026-12-04').key, source: 'guess', perkId: 'D2' }, { row: 6, key: at('2026-10-10').key, source: 'guess', perkId: 'D1' }, { row: 7, key: at('2026-07-20').key, source: 'confirmed', perkId: 'D2' }] });
+  check('an earlier guess the bank now names is upgraded to that perk', ups.length === 1 && ups[0].row === 5 && ups[0].perkId === 'D1' && ups[0].period === '2026-12', JSON.stringify(ups));
+  check('…your own confirmed choice is never changed', !ups.some(u => u.row === 7));
+  run('0', { p: P });
+}
+check('Platinum Uber Cash: $35 in December, $15 other months; Gold stays $10', (() => { const up = [{ id: 'U1', cardName: 'AMEX Platinum Card', perk: 'Uber Cash', amount: 15, frequency: 'Monthly' }, { id: 'U2', cardName: 'AMEX Gold Card', perk: 'Uber Cash', amount: 10, frequency: 'Monthly' }];
+  const o = run('cwProposals_(ut, up)', { up, ut: [{ date: '2026-12-05', account: 'X', desc: 'Uber Trip', amount: -20 }, { date: '2026-11-05', account: 'X', desc: 'Uber Trip', amount: -20 }] }); const a = (k) => (o.find(x => x.key === k) || {}).amount;
+  return a('UBER|2026-12|U1') === 35 && a('UBER|2026-11|U1') === 15 && a('UBER|2026-12|U2') === 10; })());
+check('…so a year of Platinum Uber Cash is worth $200 on the table', run('cwUberDec_({perk:"Uber Cash",cardName:"AMEX Platinum"}, "-12")') === 20 && /\* cwPerYear_\(p\.frequency\) \+ cwUberDec_\(p, '-12'\)/.test(CW));
+check('the Uber One membership credit is not Uber Cash (no ride months, no December bonus) and its own credit names it', (() => { const up = [{ id: 'U1', cardName: 'AMEX Platinum Card', perk: 'Uber Cash', amount: 15, frequency: 'Monthly' }, { id: 'U3', cardName: 'AMEX Platinum Card', perk: 'Uber One Membership Credit', amount: 120, frequency: 'Annual' }];
+  const o = run('cwProposals_(ut, up)', { up, ut: [{ date: '2026-12-05', account: 'AMEX Platinum Card - X', desc: 'Uber Trip', amount: -20 }, { date: '2026-03-02', account: 'AMEX Platinum Card - X', desc: 'Uber One Credit', amount: 9.99 }] });
+  return !o.some(x => x.key.indexOf('U3') !== -1 && x.how === 'uber') && o.find(x => x.desc === 'Uber One Credit').perkId === 'U3' && run('cwUberDec_({perk:"Uber One Membership Credit",cardName:"AMEX Platinum"}, "-12")') === 0; })());
 console.log('\nwriting Perk Uses');
 const ticked = [{ row: 7, perkId: 'P3', period: '2026', key: '' }, { row: 9, perkId: 'P4', period: '2026-07', key: '' }];
 let R = run('cwNewRows_(p, u, perks)', { p: P, u: ticked });
