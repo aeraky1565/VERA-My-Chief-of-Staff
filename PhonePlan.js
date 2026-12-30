@@ -17,6 +17,15 @@ var PHN_TAB_ = 'Phone Paybacks';
 var PHN_HEADERS_ = ['Month', 'Payer', 'Amount', 'Received At'];
 
 function phnText_(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+/**
+ * A Month cell as 'yyyy-MM'. Sheets turns a typed "2026-12" into a date, and the text compare never
+ * matched it again: ticks didn't stick and each tap added a row (Dec 30). Written as text now.
+ */
+function phnMonth_(v) {
+  if (Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime()))
+    return typeof Utilities !== 'undefined' ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM') : v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2);
+  return phnText_(v);
+}
 function phnNum_(v) { if (typeof v === 'number') return isFinite(v) ? v : null; var s = phnText_(v).replace(/[$,\s]/g, ''); if (!s) return null; var n = parseFloat(s.replace(/[()]/g, '')); return isNaN(n) ? null : (/^\(/.test(s) ? -n : n); }
 function phnRound_(n) { return Math.round((Number(n) || 0) * 100) / 100; }
 
@@ -100,7 +109,7 @@ function phnSheet_() { return tiSchema_(ensureSheet(getSpreadsheet(), PHN_TAB_, 
 function phnReceived_(month) {
   var out = {};
   tiRows_(phnSheet_(), PHN_HEADERS_.length).forEach(function(r) {
-    if (phnText_(r[0]) !== month) return;
+    if (phnMonth_(r[0]) !== month) return;
     out[phnText_(r[1]).toLowerCase()] = r[3] instanceof Date ? r[3].toISOString() : phnText_(r[3]);
   });
   return out;
@@ -123,10 +132,10 @@ function webMarkPhonePayback_(body) {
   if (!/^\d{4}-\d{2}$/.test(month) || !payer) return { ok: false, error: 'Which month and who?' };
   return tiLocked_(function() {
     var sheet = phnSheet_(), rows = tiRows_(sheet, PHN_HEADERS_.length);
-    for (var i = rows.length - 1; i >= 0; i--) if (phnText_(rows[i][0]) === month && phnText_(rows[i][1]).toLowerCase() === payer.toLowerCase()) sheet.deleteRow(i + 2);
+    for (var i = rows.length - 1; i >= 0; i--) if (phnMonth_(rows[i][0]) === month && phnText_(rows[i][1]).toLowerCase() === payer.toLowerCase()) sheet.deleteRow(i + 2);
     if (!body.received) return { ok: true, receivedAt: '' };
     var at = tiNow_();
-    sheet.appendRow([month, payer, phnNum_(body.amount) || '', at]);
+    sheet.appendRow(["'" + month, payer, phnNum_(body.amount) || '', at]);
     return { ok: true, receivedAt: at };
   });
 }

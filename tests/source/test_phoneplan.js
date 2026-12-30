@@ -25,6 +25,8 @@ function extractFn(src, name) {
   throw new Error('unbalanced: ' + name);
 }
 const writes = [];
+// Like Sheets: a typed "2026-11" comes back as a date; a leading ' keeps it text (the Dec 30 bug).
+const asSheets = v => { if (typeof v !== 'string') return v; if (/^'/.test(v)) return v.slice(1); const m = /^(\d{4})-(\d{2})$/.exec(v); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, 1)) : v; };
 function fakeSheet(name, grid, owner) {
   const note = () => { if (owner !== 'vera') writes.push(owner + ':' + name); };
   const sh = { getName: () => name, getDataRange: () => ({ getValues: () => grid.map(r => r.slice()) }), getLastRow: () => grid.length,
@@ -33,7 +35,7 @@ function fakeSheet(name, grid, owner) {
       setValues: v => { note(); v.forEach((row, i) => row.forEach((x, j) => { while (grid.length < r + i) grid.push([]); grid[r - 1 + i][c - 1 + j] = x; })); return sh; },
       setValue: x => { note(); grid[r - 1][c - 1] = x; return sh; },
       setFontWeight() { return this; }, setBackground() { return this; }, setFontColor() { return this; } }),
-    appendRow: row => { note(); grid.push(row.slice()); }, deleteRow: r => { note(); grid.splice(r - 1, 1); }, setFrozenRows() {} };
+    appendRow: row => { note(); grid.push(row.map(asSheets)); }, deleteRow: r => { note(); grid.splice(r - 1, 1); }, setFrozenRows() {} };
   return sh;
 }
 const PHONE = phoneTracker(), TRACKER = tracker(), VERA = {};
@@ -43,7 +45,7 @@ const CONFIG = { phone_plan_sheet_id: 'phone-test' };
 const S = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => k === 'SAT_SHEET_ID' ? 'sat-test' : null }) },
   SpreadsheetApp: { openById: id => id === 'sat-test' ? ss({ 'Household Split': TRACKER }, 'tracker') : id === 'phone-test' ? ss({ Sheet1: PHONE }, 'phone', 'Example Family Plan') : (() => { throw new Error('no such sheet'); })() },
-  Utilities: { getUuid: () => 'abcdef12-3456-7890-0000', formatDate: () => '2026-11-02' },
+  Utilities: { getUuid: () => 'abcdef12-3456-7890-0000', formatDate: (d, tz, p) => p === 'yyyy-MM' && d instanceof Date ? d.toISOString().slice(0, 7) : '2026-11-02' },
   Session: { getScriptTimeZone: () => 'UTC' }, LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, Logger: { log() {} },
   getSpreadsheet: () => ss(VERA, 'vera'), getConfigValues: () => CONFIG,
 };
@@ -88,6 +90,11 @@ r = run('webMarkPhonePayback_({ month: "2026-11", payer: "Kim", amount: 25.5, re
 check('marking received keeps a tick in VERA', r.ok && /^\d{4}-/.test(r.receivedAt) && VERA['Phone Paybacks'].length === 2 && J(VERA['Phone Paybacks'][0]) === J(['Month', 'Payer', 'Amount', 'Received At']));
 check('…and it reads back for the month', Object.keys(run('webGetPhonePlan_()').received).join() === 'kim');
 check('marking again doesn’t add a second', run('webMarkPhonePayback_({ month: "2026-11", payer: "Kim", amount: 25.5, received: true })').ok && VERA['Phone Paybacks'].length === 2);
+check('the month goes in as text, so Sheets can’t turn it into a date', VERA['Phone Paybacks'][1][0] === '2026-11', String(VERA['Phone Paybacks'][1][0]));
+VERA['Phone Paybacks'].push([new Date(Date.UTC(2026, 10, 1)), 'Lee', 30, '2026-11-03T10:00:00.000Z']);
+check('an older tick whose month Sheets made a date still reads back', Object.keys(run('webGetPhonePlan_()').received).sort().join() === 'kim,lee');
+check('…and marking it again replaces it instead of adding another', run('webMarkPhonePayback_({ month: "2026-11", payer: "Lee", amount: 30, received: true })').ok && VERA['Phone Paybacks'].filter(r => r[1] === 'Lee').length === 1);
+run('webMarkPhonePayback_({ month: "2026-11", payer: "Lee", received: false })');
 check('undo removes it', run('webMarkPhonePayback_({ month: "2026-11", payer: "kim", received: false })').ok && VERA['Phone Paybacks'].length === 1);
 check('a bad month or no payer is refused', run('webMarkPhonePayback_({ month: "Nov", payer: "Kim", received: true })').ok === false && run('webMarkPhonePayback_({ month: "2026-11", payer: "", received: true })').ok === false);
 check('neither tracker was written', writes.length === 0, J(writes));

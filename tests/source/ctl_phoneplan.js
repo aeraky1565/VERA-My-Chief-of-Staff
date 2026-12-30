@@ -22,12 +22,15 @@ const TEST = 'test_phoneplan.js', UI = 'test_phoneplan_ui.js';
 const srv = (from, to) => b => ({ [S]: swap(b[S], from, to) });
 
 const CONTROLS = [
+  ['the month goes in bare (Sheets makes it a date)', srv("sheet.appendRow([\"'\" + month, payer,", "sheet.appendRow([month, payer,")],
+  ['a date month isn’t read as its month', srv("if (Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime()))", "if (false)")],
+  ['re-marking doesn’t clear a date-month row', srv("if (phnMonth_(rows[i][0]) === month && phnText_(rows[i][1])", "if (phnText_(rows[i][0]) === month && phnText_(rows[i][1])")],
   ['payers are counted by person', srv("    if (/^bill \\d+\\s*-\\s*/i.test(l)) { billRows.push({ name: l.replace(/^bill \\d+\\s*-\\s*/i, ''), label: l, row: row }); continue; }\n", "")],
   ['our own payments count as money back', srv("payers: cur.bills.filter(function(b) { return !b.ours && b.amount; })", "payers: cur.bills.filter(function(b) { return b.amount; })")],
   ['the latest month is always picked', srv("var cur = months.filter(function(m) { return Number(m.month.slice(5)) === mo && m.totalFound; })[0] || ", "var cur = ")],
   ['a missing Our total isn’t worked out', srv("if (ours == null) ours = bills.length ?", "if (false) ours = bills.length ?")],
   ['the plan’s name ignores Config', srv("if (plan.ok) plan.name = name || g.title || 'Family phone plan';", "if (plan.ok) plan.name = g.title || 'Family phone plan';")],
-  ['marking twice adds a second tick', srv("    for (var i = rows.length - 1; i >= 0; i--) if (phnText_(rows[i][0]) === month && phnText_(rows[i][1]).toLowerCase() === payer.toLowerCase()) sheet.deleteRow(i + 2);\n", "")],
+  ['marking twice adds a second tick', srv("    for (var i = rows.length - 1; i >= 0; i--) if (phnMonth_(rows[i][0]) === month && phnText_(rows[i][1]).toLowerCase() === payer.toLowerCase()) sheet.deleteRow(i + 2);\n", "")],
   ['undo keeps the tick', srv("    if (!body.received) return { ok: true, receivedAt: '' };\n", "")],
   ['the Budget ignores the phone plan', b => ({ [B]: swap(b[B], "if (plan && plan.ok) bgWithPhone_(model, plan);", "") })],
   ['the share card shows the wrong month', both("var i=sel==null?Math.max(0,ms.map(function(x){return x.month;}).indexOf(p.month)):sel", "var i=sel==null?0:sel"), UI],
