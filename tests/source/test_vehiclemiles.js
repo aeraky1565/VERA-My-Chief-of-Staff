@@ -84,6 +84,15 @@ check('the Vehicles block is the same word for word in both', blk(APP).length > 
 check('the line sits under the card’s header', /v\.milesLine&&h\('div',\{className:'vh-miles-line'/.test(blk(APP)));
 check('the Miles log folds under History', /\(v\.milesLog\|\|\[\]\)\.length>0&&fold\('Miles log'/.test(blk(APP)));
 
+// Dec 30 bug: Update miles saved, then the card's refresh called loadVehicles, which Home Front can't see,
+// and the save read "Couldn't save: loadVehicles is not defined". The page passes the refresh down instead.
+{ const hf = (APP.match(/function HomeFrontTab\(\{[^}]*\}\)\{[\s\S]*?\n/) || [''])[0];
+  console.log('\nthe refresh after a save (Dec 30)');
+  check('Home Front gets the vehicles refresh from the page, and calls that', /onVehicleSafetyInspect,onReloadVehicles,coupons/.test(APP) && /onChanged:function\(\)\{if\(onReloadVehicles\)onReloadVehicles\(\);\}/.test(APP) && /onReloadVehicles:function\(\)\{loadVehicles\(apiUrl,apiToken\);\}/.test(APP));
+  check('…and never calls loadVehicles itself (it isn’t in scope there)', hf.length > 100 && hf.indexOf('loadVehicles(') === -1);
+  const call = "setMsg({id:id,text:okText||'Saved.'});try{if(props.onChanged)props.onChanged();}catch(e){}return r;})";
+  check('a refresh that fails never turns a save into “Couldn’t save” (both dashboards)', APP.indexOf(call) !== -1 && LITE.indexOf(call) !== -1);
+}
 (async () => {
   let chromium = null; try { chromium = require('playwright').chromium; } catch (e) {}
   const exe = process.env.CHROMIUM_PATH;

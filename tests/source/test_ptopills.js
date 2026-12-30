@@ -51,14 +51,12 @@ function check(name, cond, detail) {
       host.id = 'probe';
       host.style.cssText = 'padding:14px 12px;max-width:960px';
       document.body.appendChild(host);
-      try { localStorage.setItem('vera_pto_events_open', '1'); } catch (e) {}   // PTO Events folds; this test reads it open
+      try { localStorage.setItem('vera_pto_year_view', 'events'); localStorage.setItem('vera_pto_fold_year', '1'); } catch (e) {}   // the events are the Events view of “Your year” (Dec 30)
       ReactDOM.createRoot(host).render(React.createElement(PTOPersonView, { stats: stats, busy: false }));
 
       return new Promise(resolve => setTimeout(() => {
         // Find the PTO Events section by its title, then read its rows.
-        const sections = [...document.querySelectorAll('#probe .pto-section')];
-        const sec = sections.find(s => /PTO Events/i.test(
-          (s.querySelector('.pto-section-title') || {}).textContent || ''));
+        const sec = document.querySelector('#probe .pto-year-fold .pto-events');
         if (!sec) return resolve({ error: 'PTO Events section not found' });
 
         const rows = [...sec.querySelectorAll('.pto-row')];
@@ -114,8 +112,7 @@ function check(name, cond, detail) {
 
     if (width === 390) {
       const sec = await page.evaluate(() => {
-        const s = [...document.querySelectorAll('#probe .pto-section')]
-          .find(x => /PTO Events/i.test((x.querySelector('.pto-section-title') || {}).textContent || ''));
+        const s = document.querySelector('#probe .pto-year-fold .pto-events');
         const r = s.getBoundingClientRect();
         return { y: r.y + window.scrollY, h: r.height };
       });

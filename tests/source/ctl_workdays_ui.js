@@ -27,7 +27,7 @@ const CONTROLS = [
   ['the usual week isn’t saved', full("{action:'work_usual_set',days:us.days,goal:us.goal}", "{action:'work_usual_setx',days:us.days,goal:us.goal}")],
   ['no month totals', full("['office','home','remote','off'].map(function(k){return h('span',{key:k},OD_ICON[k]+' '+OD_NAME[k]+' '+((d.month||{})[k]||0));})", "[]")],
   ['the box isn’t on Home', full(",React.createElement(OfficeTodayBox,{apiUrl:apiUrl,apiToken:apiToken})", "")],
-  ['the strip isn’t on the PTO page', full("ptoCur==='ahmed'&&React.createElement(OfficeDaysCard,{apiUrl:apiUrl,apiToken:apiToken}),", "")],
+  ['the strip isn’t on the PTO page', full("ptoCur==='ahmed'&&ahView==='office'&&React.createElement(OfficeDaysCard,{apiUrl:apiUrl,apiToken:apiToken}),", "")],
 ];
 let allBit = true;
 if (!HAS_BROWSER) { console.log('No browser here: the ' + CONTROLS.length + ' office days UI controls are skipped (run them with CHROMIUM_PATH set).'); console.log('\nALL CONTROLS BIT (browser controls skipped)'); process.exit(0); }

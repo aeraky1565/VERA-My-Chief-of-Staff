@@ -21,7 +21,7 @@ console.log('\nThe blocks and the wiring');
   const pyc = s => blk(s, '// PtoYearClose:', '// ---- end PtoStrategyView ----');
   check('PtoYearClose is in the shared PtoStrategyView block, the same in both', pyc(APP).length > 500 && pyc(APP) === pyc(LITE));
   check('full: the PTO tab shows it above every subtab', /React\.createElement\(PtoYearClose,\{apiUrl:apiUrl,apiToken:apiToken\}\),ptoCur==='ahmed'/.test(APP));
-  check('lite: Today shows Victoria’s, above the Time off card', /\{activeTab === 'overview' && <PtoYearClose apiUrl=\{apiUrl\} apiToken=\{apiToken\} me="victoria" \/>\}\s*\n\s*\{activeTab === 'overview' && <PtoStrategyView/.test(LITE));
+  check('lite: Today shows Victoria’s, above the Time off card', /\{activeTab === 'overview' && <PtoYearClose apiUrl=\{apiUrl\} apiToken=\{apiToken\} me="victoria" \/>\}\s*\n\s*\{activeTab === 'overview' && <DaysOffTogether apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>\}\s*\n\s*\{activeTab === 'overview' && <PtoStrategyView/.test(LITE));
   const bud = s => (s.match(/x\.annual!=null\?'Edit':'Set up '\+x\.year/g) || []).length;
   check('Budget’s HSA editor offers "Set up <year>" in both', bud(APP) === 1 && bud(LITE) === 1 && APP.includes("'not set up yet'") && LITE.includes("'not set up yet'"));
   const ha = s => blk(s, '// ---- HealthAcct (Finances: FSA & HSA)', '// ---- /HealthAcct ----');
@@ -164,17 +164,13 @@ const sideways = page => page.evaluate(() => Array.from(document.querySelectorAl
       const titles = await page.$$eval('#yr .pto-section-title', ns => ns.map(n => n.textContent));
       const at = re => titles.findIndex(t => re.test(t));
       check(L + ': PTO: no Upcoming Milestones', at(/Milestones/) === -1 && !/Wedding/.test(await text(page, '#yr')), titles.join(' | '));
-      check(L + ': PTO: Remaining Company Holidays above Upcoming Travel', at(/Company Holidays/) !== -1 && at(/Company Holidays/) < at(/Upcoming Travel/), titles.join(' | '));
-      const nest = await page.evaluate(() => {
-        const secs = [...document.querySelectorAll('#yr .pto-section')];
-        const of = re => secs.find(s => re.test((s.querySelector('.pto-section-title') || {}).textContent || ''));
-        const hol = of(/Company Holidays/i), trv = secs.find(s => /Upcoming Travel/i.test(s.textContent) && !/Company Holidays/i.test(s.textContent));
-        return { nested: secs.filter(s => s.parentElement && s.parentElement.closest('.pto-section')).length, siblings: !!(hol && trv && hol.parentElement === trv.parentElement && !hol.contains(trv)) };
-      });
-      check(L + ': PTO: Holidays and Travel are separate cards, nothing nested', nest.nested === 0 && nest.siblings, JSON.stringify(nest));
-      check(L + ': PTO: Events folded by default, with the count', /PTO Events \(2026\)[\s\S]*1[\s\S]*▼/i.test(await text(page, "#yr .pto-events")) && !/Beach/.test(await text(page, '#yr .pto-events')));
-      await page.click('#yr .pto-events .pto-collapse-btn'); await wait(80);
-      check(L + ': PTO: tapping opens the events, remembered', /Beach/.test(await text(page, '#yr .pto-events')) && (await page.evaluate(() => localStorage.getItem('vera_pto_events_open'))) === '1');
+      // Dec 30 cleanup: holidays and events are views of one “Your year” card; Upcoming travel is gone (My Trips has it).
+      check(L + ': PTO: no Upcoming Travel', !/Upcoming Travel|Lisbon/.test(await text(page, '#yr')));
+      check(L + ': PTO: nothing nested inside another card', await page.evaluate(() => [...document.querySelectorAll('#yr .pto-section')].filter(s => s.parentElement && s.parentElement.closest('.pto-section')).length === 0));
+      await page.click('#yr .pto-yv-holidays'); await wait(80);
+      check(L + ': PTO: Your year › Holidays lists the company holidays left', /Christmas Day/.test(await text(page, '#yr .pto-year-fold .pto-hols')));
+      await page.click('#yr .pto-yv-events'); await wait(80);
+      check(L + ': PTO: Your year › Events lists the PTO events, remembered', /Beach/.test(await text(page, '#yr .pto-year-fold .pto-events')) && (await page.evaluate(() => localStorage.getItem('vera_pto_year_view'))) === 'events');
     }
     check(L + ': no page errors', errs.length === 0, errs.join(' | '));
     await page.close();

@@ -4493,7 +4493,7 @@ function VehiclesView(props){var h=React.createElement;var vehicles=props.vehicl
   var _w=React.useState(vhFoldRead_),openMap=_w[0],setOpenMap=_w[1];
   function isOpen(v){var k=v['ID'];return Object.prototype.hasOwnProperty.call(openMap,k)?!!openMap[k]:vhNeeds_(v);}
   function toggle(v){var n=Object.assign({},openMap);n[v['ID']]=!isOpen(v);setOpenMap(n);vhFoldWrite_(n);}
-  function call(params,id,okText){setBusy(true);setMsg(null);return apiGet(props.apiUrl,props.apiToken,params).then(function(r){setOpen(null);setMsg({id:id,text:okText||'Saved.'});if(props.onChanged)props.onChanged();return r;})
+  function call(params,id,okText){setBusy(true);setMsg(null);return apiGet(props.apiUrl,props.apiToken,params).then(function(r){setOpen(null);setMsg({id:id,text:okText||'Saved.'});try{if(props.onChanged)props.onChanged();}catch(e){}return r;})
     .catch(function(e){setMsg({id:id,text:e.message,bad:true});}).finally(function(){setBusy(false);});}
   function remind(v,it){setMsg(null);apiGet(props.apiUrl,props.apiToken,{action:'vehicle_renewal_ics',id:v['ID'],item:it.key}).then(function(r){
       try{var url=URL.createObjectURL(new Blob([r.ics],{type:'text/calendar'}));var a=document.createElement('a');a.href=url;a.download=r.filename||'reminder.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);}catch(e){}
@@ -4812,6 +4812,31 @@ function PtoYearClose({apiUrl,apiToken,me,today}){var h=React.createElement;
     msg&&h('div',{style:{fontSize:12,color:PS_C.muted,marginTop:6}},msg));
 }
 // ---- end PtoStrategyView ----
+// ---- DaysOffTogether (lite Today above Time off; the full PTO page's Plan card, Dec 30) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
+// Both of you, the next 6 months: booked PTO and planned breaks, whether the other one is off too, and a 💡 when a few days would line you up. Dates only.
+var DOT_WHO={ahmed:{t:'Ahmed',c:'#c9a84c'},victoria:{t:'Victoria',c:'#f0a3c8'},both:{t:'Both of you',c:'#5fd3a0'}};
+function dotShows_(r,f){return f==='both'||r.who===f||r.who==='both';}
+function DaysOffTogether({apiUrl,apiToken,embedded,first}){var h=React.createElement;
+  var _d=React.useState(null),d=_d[0],setD=_d[1];var _f=React.useState('both'),f=_f[0],setF=_f[1];var _a=React.useState(false),all=_a[0],setAll=_a[1];
+  React.useEffect(function(){if(!apiUrl||!apiToken)return;var dead=false;apiGet(apiUrl,apiToken,{action:'pto_days_off'}).then(function(r){if(!dead)setD(r||{ok:false});}).catch(function(e){if(!dead)setD({ok:false,error:e.message});});return function(){dead=true;};},[apiUrl,apiToken]);
+  var mute='#8a9abf',line='#1c2a48';
+  var head=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8,flexWrap:'wrap'}},h(embedded?'span':'b',{className:'dot-title',style:embedded?{fontSize:11,fontWeight:700,letterSpacing:'.08em',textTransform:'uppercase',color:mute}:{fontSize:15}},embedded?'Days off together':'🗓 Days off together'),h('span',{style:{fontSize:12,color:mute}},'next 6 months'));
+  var wrap=function(kids){return h('div',{className:'dot-card'+(embedded?' dot-embedded':' card'),style:embedded?{display:'flex',flexDirection:'column',gap:8}:{display:'flex',flexDirection:'column',gap:8,marginTop:12}},head,kids);};
+  if(!d)return wrap(h('span',{style:{fontSize:13,color:mute}},'Reading both work calendars…'));
+  if(!d.ok)return wrap(h('span',{className:'dot-unavailable',style:{fontSize:13,color:mute}},d.error||'Days off couldn’t be read right now.'));
+  var rows=(d.items||[]).filter(function(r){return dotShows_(r,f);}),n=first||3,shown=all?rows:rows.slice(0,n);
+  var seg=h('div',{className:'dot-filter',role:'group',style:{display:'flex',background:'#0a1530',border:'1px solid #1e3060',borderRadius:10,padding:3,gap:3}},[['both','Both'],['ahmed','Ahmed'],['victoria','Victoria']].map(function(o){var on=f===o[0];return h('button',{key:o[0],type:'button',className:'dot-f-'+o[0],'aria-pressed':on,onClick:function(){setF(o[0]);setAll(false);},style:{flex:1,minHeight:36,border:'none',borderRadius:8,cursor:'pointer',fontSize:13,background:on?'#8ab4f8':'transparent',color:on?'#0b1430':'#aab6d6',fontWeight:on?700:400}},o[1]);}));
+  var row=function(r){var w=DOT_WHO[r.who]||DOT_WHO.both;
+    return h('div',{key:r.start+r.who,className:'dot-row dot-'+r.who+' dot-'+r.status,style:{display:'flex',flexDirection:'column',gap:3,padding:'8px 0',borderBottom:'1px solid '+line}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}},h('span',{className:'dot-dates',style:{fontSize:14,fontWeight:600}},r.label),h('span',{className:'dot-who',style:{fontSize:11,fontWeight:700,padding:'1px 8px',borderRadius:999,border:'1px solid '+w.c,color:w.c,whiteSpace:'nowrap'}},w.t)),
+      h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}},h('span',{className:'dot-days',style:{fontSize:12,color:mute}},r.days),h('span',{className:'dot-status',style:{fontSize:11.5,color:r.status==='planned'?'#f6d27a':'#8ab4f8'}},r.status==='planned'?'planned, not booked yet':'on the work calendar')),
+      r.note?h('span',{className:'dot-note',style:{fontSize:12,color:/^✓/.test(r.note)?'#5fd3a0':mute}},r.note):null,
+      r.hint?h('span',{className:'dot-hint',style:{fontSize:12,color:'#aab6d6',lineHeight:1.4}},r.hint):null);};
+  return wrap(h(React.Fragment,null,seg,
+    rows.length?shown.map(row):h('span',{className:'dot-none',style:{fontSize:13,color:mute}},f==='both'?'Neither of you has days off in the next 6 months.':(DOT_WHO[f].t+' has no days off in the next 6 months.')),
+    rows.length>n?h('button',{type:'button',className:'dot-more',onClick:function(){setAll(!all);},style:{alignSelf:'flex-start',background:'none',border:'none',padding:'4px 0',minHeight:36,color:'#8ab4f8',fontSize:13,cursor:'pointer'}},all?'Show fewer':'Show all '+rows.length):null,
+    h('span',{style:{fontSize:11.5,color:mute,lineHeight:1.45}},'Dates only. Planned breaks show until they’re booked at work.')));}
+// ---- end DaysOffTogether ----
 // ---- MealHand (Meal Plan: on hand) — SHARED VERBATIM in docs/app.js and docs/dashboard-lite.html ----
 // On hand this week (filled from Shopping), what each dinner uses, Again / Skip / Made
 // extra, Suggest the week and What can I make. MealPlanSubTab in each dashboard renders
@@ -19509,6 +19534,7 @@ function App() {
         {plan && plan.top.length > 0 && <LiteTopRow items={plan.top} active={activeTab} onGo={id => setActiveTab(id)} />}
         {activeTab === 'all' && <LiteAllView onOpen={setActiveTab} status={status} plan={plan} />}
         {activeTab === 'overview' && <PtoYearClose apiUrl={apiUrl} apiToken={apiToken} me="victoria" />}
+        {activeTab === 'overview' && <DaysOffTogether apiUrl={apiUrl} apiToken={apiToken} />}
         {activeTab === 'overview' && <PtoStrategyView apiUrl={apiUrl} apiToken={apiToken} compact={true} me="victoria" />}
 
         {activeTab === 'chat' && (

@@ -179,6 +179,7 @@ function doGet(e) {
       case 'pto':                   return jsonOut_(webGetPTO_());
       case 'pto_strategy':          return jsonOut_(webPtoStrategy_(e.parameter));   // PTOStrategy.js (#248)
       case 'pto_close':             return jsonOut_(webPtoClose_(e.parameter));      // PTOYear.js: last year's close / December preview
+      case 'pto_days_off':          return jsonOut_(webPtoDaysOff_());               // DaysOff.js: both of you, next 6 months
       case 'debug_calendars':       return jsonOut_(webDebugCalendars_());
       case 'pto_trigger_buffer':    return jsonOut_(webTriggerBuffer_(e));
       case 'budget':                return jsonOut_(webGetBudget_());

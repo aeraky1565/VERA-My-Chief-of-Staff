@@ -101,7 +101,7 @@ function check(name, cond, detail) {
         febFillPct: (function () {
           const bar = rows[1].querySelector('.pto-month-bar');
           const seg = rows[1].querySelector('.pto-month-seg');
-          return seg ? (seg.getBoundingClientRect().width / bar.getBoundingClientRect().width) : null;
+          return seg ? (seg.getBoundingClientRect().height / bar.getBoundingClientRect().height) : null;   // columns (Dec 30): fills upward
         })(),
       };
     });
@@ -179,11 +179,11 @@ function check(name, cond, detail) {
           const busiest = rows.find(x => x.querySelector('.pto-month-seg'));
           const bar = busiest.querySelector('.pto-month-bar');
           const segs = [...busiest.querySelectorAll('.pto-month-seg')];
-          const filled = segs.reduce((a, s) => a + s.getBoundingClientRect().width, 0);
+          const filled = segs.reduce((a, s) => a + s.getBoundingClientRect().height, 0);
           r({
             gridImage: grid.style.backgroundImage,
             legend: document.querySelector('#probe3 .pto-legend').textContent,
-            busiestFillFraction: filled / bar.getBoundingClientRect().width,
+            busiestFillFraction: filled / bar.getBoundingClientRect().height,
           });
         }, 200));
       }, events);

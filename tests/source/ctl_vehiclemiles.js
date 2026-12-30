@@ -12,6 +12,9 @@ const S = ['Neighborhood.js'], FULL = ['docs/app.js', 'docs/index.html'], ALL = 
 const M = ['Movement.js'], W = ['WebApp.js'], LT = ['docs/dashboard-lite.html'], BOTH = FULL.concat(LT);
 const VMF = ['VehicleMiles.js'], REN = ['Renewals.js'], WB = ['WebApp.js'], VUF = ['VehicleUpkeep.js'];
 const CONTROLS = [
+  ['Home Front calls loadVehicles again', swapIn(FULL, "onChanged:function(){if(onReloadVehicles)onReloadVehicles();}", "onChanged:function(){loadVehicles(apiUrl,apiToken);}")],
+  ['the page doesn’t pass the refresh', swapIn(FULL, "onReloadVehicles:function(){loadVehicles(apiUrl,apiToken);},", "")],
+  ['a refresh error reads as a failed save', swapIn(ALL, "try{if(props.onChanged)props.onChanged();}catch(e){}return r;})", "if(props.onChanged)props.onChanged();return r;})")],
   ["the year isn't read between readings", swapIn(VMF, "return a.miles + (b.miles - a.miles) * vmDays_(a.date, iso) / span;", "return a.miles;")],
   ["pace isn't scaled to a year", swapIn(VMF, "miles = (last.miles - first.miles) / span * 365;", "miles = (last.miles - first.miles);")],
   ["a few weeks already gets a line", swapIn(VMF, "  if (span < VM_MIN_SPAN_DAYS_) return out;\n", "")],
