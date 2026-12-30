@@ -9133,10 +9133,17 @@ function cardPerkUseLog_(perkId, periodKey, add) {
   if (!id || !period) return false;
   var ss = getSpreadsheet();
   var sh = ensureSheet(ss, TABS.PERK_USES, PERK_USE_HEADERS);
-  var rows = sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, PERK_USE_HEADERS.length).getValues() : [];
-  var at = -1, tz = Session.getScriptTimeZone();
-  rows.forEach(function(r, i) { if (String(r[1]).trim() === id && cardPeriodSame_(r[4], period, tz)) at = i; });
-  if (!add) { if (at !== -1) sh.deleteRow(at + 2); return at !== -1; }
+  var w = Math.max(PERK_USE_HEADERS.length, sh.getLastColumn());
+  var heads = sh.getRange(1, 1, 1, w).getValues()[0].map(function(x) { return String(x).trim(); }), keyAt = heads.indexOf('Bank Key');
+  var rows = sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, w).getValues() : [];
+  var at = -1, tick = -1, tz = Session.getScriptTimeZone();
+  rows.forEach(function(r, i) {
+    if (String(r[1]).trim() !== id || !cardPeriodSame_(r[4], period, tz)) return;
+    at = i; if (keyAt === -1 || !String(r[keyAt] || '').trim()) tick = i;
+  });
+  // Unticking removes only your own tick; a credit the bank shows stays (Card worth, Dec 30).
+  if (!add) { if (tick !== -1) sh.deleteRow(tick + 2); return tick !== -1; }
+  // Ticking a perk the bank already shows for this period just confirms it: no second row.
   if (at !== -1) return false;
   var perks = ss.getSheetByName(TABS.CARD_PERKS), card = '', amount = 0;
   if (perks && perks.getLastRow() >= 2) perks.getRange(2, 1, perks.getLastRow() - 1, 4).getValues().forEach(function(r) { if (String(r[0]).trim() === id) { card = String(r[1] || ''); amount = Number(r[3]) || 0; } });

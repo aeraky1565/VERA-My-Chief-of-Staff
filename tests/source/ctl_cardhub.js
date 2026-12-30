@@ -39,7 +39,7 @@ const CONTROLS = [
   ['a program on two rows stays two', one(W, 'var k = p.id || p.program;', 'var k = Math.random();')],
   ['a 3% foreign fee still says No FX', one(W, 'function cardFxFlag_(noFxFee, fxFeePct) {', 'function cardFxFlag_(noFxFee, fxFeePct) { return noFxFee || \'\';')],
   ['a perk use is logged twice in one cycle', one(W, '  if (at !== -1) return false;\n  var perks', '  var perks')],
-  ['un-ticking leaves the use logged', one(W, "if (!add) { if (at !== -1) sh.deleteRow(at + 2); return at !== -1; }", "if (!add) { return false; }")],
+  ['un-ticking leaves the use logged', one(W, "if (!add) { if (tick !== -1) sh.deleteRow(tick + 2); return tick !== -1; }", "if (!add) { return false; }")],
   ['a balance change isn’t dated', one(W, "cardLogPoints_(id, p.totalPoints, p.source || 'dashboard')", 'null')],
   ['points expiring 50 days out aren’t flagged', one(H, 'if (d >= 0 && d <= 90) out[', 'if (d >= 0 && d <= 30) out[')],
   ['the fee flag ignores the perks', one(H, "urgency: used >= fee ? 'Low' : 'Medium', due: when };", "urgency: 'Low', due: when };")],

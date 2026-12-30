@@ -9,6 +9,8 @@ const CONTROLS = [
   ['the old text-only compare', swap("cardPeriodSame_(r[4], period, tz)", "String(r[4]).trim() === period")],
   ['dates read as month only', swap("return f('yyyy-MM') === period || f('yyyy-MM-dd') === period;", "return f('yyyy-MM') === period;")],
   ['the period goes in bare', swap("amount, \"'\" + period]);", "amount, period]);")],
+  ['unticking deletes a bank credit', swap("at = i; if (keyAt === -1 || !String(r[keyAt] || '').trim()) tick = i;", "at = i; tick = i;")],
+  ['a tick beside a bank credit adds a row', swap("    at = i; if (keyAt", "    if (keyAt === -1 || !String(r[keyAt] || '').trim()) at = i; if (keyAt")],
   ['a second tick logs again', swap("  if (at !== -1) return false;\n  var perks", "  var perks")],
 ];
 let allBit = true;

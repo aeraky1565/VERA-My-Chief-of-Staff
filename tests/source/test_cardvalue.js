@@ -104,7 +104,7 @@ console.log('\nthe reader and the writers');
 console.log('\nperk uses');
 {
   const rows = [['Date', 'Perk ID', 'Card', 'Amount', 'Period']], perkRows = [['ID', 'Card Name', 'Perk', 'Amount'], ['CP-1', 'Gold', 'Uber', 15]];
-  const sheet = r => ({ getLastRow: () => r.length, getRange: (a, b, n, w) => ({ getValues: () => r.slice(a - 1, a - 1 + n).map(x => x.slice(b - 1, b - 1 + w)) }), appendRow: x => r.push(x.map(v => typeof v === 'string' && v.charAt(0) === "'" ? v.slice(1) : v)), deleteRow: i => r.splice(i - 1, 1) });
+  const sheet = r => ({ getLastRow: () => r.length, getLastColumn: () => r[0].length, getRange: (a, b, n, w) => ({ getValues: () => r.slice(a - 1, a - 1 + n).map(x => x.slice(b - 1, b - 1 + w)) }), appendRow: x => r.push(x.map(v => typeof v === 'string' && v.charAt(0) === "'" ? v.slice(1) : v)), deleteRow: i => r.splice(i - 1, 1) });
   const W = { String, Number, Object, isNaN, TABS: { PERK_USES: 'Perk Uses', CARD_PERKS: 'Card Perks' }, PERK_USE_HEADERS: rows[0],
     getSpreadsheet: () => ({ getSheetByName: n => n === 'Card Perks' ? sheet(perkRows) : sheet(rows) }), ensureSheet: () => sheet(rows),
     Utilities: { formatDate: () => '2027-03-10' }, Session: { getScriptTimeZone: () => 'UTC' } };

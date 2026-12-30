@@ -12,7 +12,7 @@ const pad = n => String(n).padStart(2, '0');
 const asSheets = v => { const s = String(v); if (/^'/.test(s)) return s.slice(1); let m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(s); if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +(m[3] || 1))); return /^\d+$/.test(s) ? Number(s) : v; };
 function makeSS(uses) {
   const perks = [['ID', 'Card Name', 'Perk', 'Amount'], ['CP-2', 'Gold Card', 'Ride credit', 10], ['CP-14', 'Platinum Card', 'Trusted traveler', 120], ['CP-13', 'Platinum Card', 'Airline', 200]];
-  const sheet = g => ({ getLastRow: () => g.length, getRange: (r, c, nr, nc) => ({ getValues: () => g.slice(r - 1, r - 1 + nr).map(x => x.slice(c - 1, c - 1 + nc).concat(Array(Math.max(0, nc - x.length)).fill(''))) }),
+  const sheet = g => ({ getLastRow: () => g.length, getLastColumn: () => Math.max(1, ...g.map(r => r.length)), getRange: (r, c, nr, nc) => ({ getValues: () => g.slice(r - 1, r - 1 + nr).map(x => x.slice(c - 1, c - 1 + nc).concat(Array(Math.max(0, nc - x.length)).fill(''))) }),
     appendRow: row => g.push(row.map(asSheets)), deleteRow: i => g.splice(i - 1, 1) });
   return { uses, ss: { getSheetByName: n => n === 'Card Perks' ? sheet(perks) : sheet(uses) }, sheet };
 }
@@ -39,5 +39,12 @@ check('ticking again and again adds nothing', m.uses.length === 2, m.uses.length
 check('another month is a new row', c.cardPerkUseLog_('CP-2', '2027-01', true) === true && m.uses.length === 3);
 check('a different perk in the same month is its own row', c.cardPerkUseLog_('CP-13', '2026-12', true) === true && m.uses.length === 4);
 check('unticking removes that month\'s row, even stored as a date', (() => { const n = fresh([['h'], ['', 'CP-2', 'Gold Card', 10, asSheets('2026-11')]]); return c.cardPerkUseLog_('CP-2', '2026-11', false) === true && n.uses.length === 1; })());
+console.log('\nticks next to bank credits (Card worth, Dec 30)');
+const HB = ['Date', 'Perk ID', 'Card', 'Amount', 'Period', 'Source', 'Bank Key', 'Bank Line'];
+m = fresh([HB.slice(), ['2026-08-15', 'CP-13', 'Platinum Card', 179, '2026', 'confirmed', '2026-08-15|American Express|179.00', 'American Express']]);
+check('ticking a perk the bank already shows just confirms it (no second row)', c.cardPerkUseLog_('CP-13', '2026', true) === false && m.uses.length === 2, m.uses.length);
+check('unticking it leaves the bank credit alone', c.cardPerkUseLog_('CP-13', '2026', false) === false && m.uses.length === 2, m.uses.length);
+m = fresh([HB.slice(), ['2026-08-15', 'CP-13', 'Platinum Card', 179, '2026', 'bank', 'k1', 'x'], ['2026-11-15', 'CP-13', 'Platinum Card', 200, '2026']]);
+check('…but an old hand tick next to it is still removed by unticking', c.cardPerkUseLog_('CP-13', '2026', false) === true && m.uses.length === 2 && m.uses[1][6] === 'k1');
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

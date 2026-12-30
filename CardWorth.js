@@ -77,7 +77,7 @@ function cwKey_(t) { return String(t.date) + '|' + String(t.desc || '').trim() +
  * → [{key, date, cardName, amount, desc, perkId, how:'named'|'guess'|'uber'|'none'}]
  */
 function cwProposals_(tx, perks) {
-  var cardNames = [], out = [];
+  var cardNames = [], out = [], twins = {};
   (perks || []).forEach(function(p) { if (cardNames.indexOf(p.cardName) === -1) cardNames.push(p.cardName); });
   var onCard = function(card) { return (perks || []).filter(function(p) { return p.cardName === card; }); };
   (tx || []).forEach(function(t) {
@@ -95,7 +95,9 @@ function cwProposals_(tx, perks) {
       how = hit ? 'guess' : 'none';
     }
     if (how === 'none' && !/^american express$/i.test(desc)) return;   // a return at a shop, not a perk
-    out.push({ key: cwKey_(t), date: t.date, cardName: card, amount: Number(t.amount), desc: desc, perkId: hit ? hit.id : '', how: how });
+    // Two identical bank lines (two $100 credits on one day) are two credits: the second gets "|2" so both are kept.
+    var k = cwKey_(t); twins[k] = (twins[k] || 0) + 1; if (twins[k] > 1) k += '|' + twins[k];
+    out.push({ key: k, date: t.date, cardName: card, amount: Number(t.amount), desc: desc, perkId: hit ? hit.id : '', how: how });
   });
   var uberPerks = (perks || []).filter(function(p) { return /uber/i.test(p.perk) && /amex/i.test(p.cardName); }), seen = {};
   (tx || []).forEach(function(t) {
@@ -114,13 +116,16 @@ function cwProposals_(tx, perks) {
 function cwNewRows_(proposals, uses, perks) {
   var keys = {}, ticked = {}, freq = {};
   (perks || []).forEach(function(p) { freq[p.id] = p.frequency; });
-  (uses || []).forEach(function(u) { if (u.key) keys[u.key] = true; else if (u.perkId) ticked[u.perkId + '|' + u.period] = true; });
+  (uses || []).forEach(function(u) { if (u.key) keys[u.key] = true; else if (u.perkId) ticked[u.perkId + '|' + u.period] = u.row || true; });
   return (proposals || []).filter(function(p) {
     if (keys[p.key]) return false;
-    if (p.perkId && ticked[p.perkId + '|' + cwPeriod_(freq[p.perkId], p.date)]) return false;
     keys[p.key] = true; return true;
   }).map(function(p) {
-    return { date: p.date, perkId: p.perkId, cardName: p.cardName, amount: p.amount, period: p.perkId ? cwPeriod_(freq[p.perkId], p.date) : '', source: p.how === 'none' ? 'unassigned' : p.how === 'named' ? 'bank' : p.how, key: p.key, desc: p.desc };
+    var period = p.perkId ? cwPeriod_(freq[p.perkId], p.date) : '', t = p.perkId ? ticked[p.perkId + '|' + period] : null, out =
+      { date: p.date, perkId: p.perkId, cardName: p.cardName, amount: p.amount, period: period, source: p.how === 'none' ? 'unassigned' : p.how === 'named' ? 'bank' : p.how, key: p.key, desc: p.desc };
+    // You ticked it by hand and the bank now shows it: the bank line takes the tick's place (one use, the real amount).
+    if (t) { out.replaces = t; delete ticked[p.perkId + '|' + period]; }
+    return out;
   });
 }
 
@@ -193,8 +198,9 @@ function cwUses_() {
 function cwBankLines_() {
   var id = veraSettingId_('TRANSACTIONS_SHEET_ID');
   if (!id) return null;
-  var tz = Session.getScriptTimeZone();
-  return txReadRows_(SpreadsheetApp.openById(id)).map(function(r) {
+  // Dates in the transactions sheet's own time zone (GMT there): the script's zone put every credit a day early (Dec 30).
+  var ss = SpreadsheetApp.openById(id), tz = ss.getSpreadsheetTimeZone() || Session.getScriptTimeZone();
+  return txReadRows_(ss).map(function(r) {
     var d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0] || '').slice(0, 10);
     return { date: d, account: String(r[1] || '').trim(), desc: String(r[2] || '').trim(), category: String(r[3] || '').trim(), amount: parseFloat(String(r[5]).replace(/[$,]/g, '')) };
   });
@@ -208,10 +214,12 @@ function importCardCredits_() {
   var rows = cwNewRows_(cwProposals_(bank, P.perks), U.uses, P.perks);
   if (rows.length) {
     var w = Math.max(U.sheet.getLastColumn(), U.descCol);
-    var grid = rows.map(function(r) { var a = new Array(w).fill(''); a[0] = r.date; a[1] = r.perkId; a[2] = r.cardName; a[3] = r.amount; a[4] = r.period ? "'" + r.period : ''; a[U.srcCol - 1] = r.source; a[U.keyCol - 1] = r.key; a[U.descCol - 1] = r.desc; return a; });
-    U.sheet.getRange(U.sheet.getLastRow() + 1, 1, grid.length, w).setValues(grid);
+    var line = function(r) { var a = new Array(w).fill(''); a[0] = r.date; a[1] = r.perkId; a[2] = r.cardName; a[3] = r.amount; a[4] = r.period ? "'" + r.period : ''; a[U.srcCol - 1] = r.source; a[U.keyCol - 1] = r.key; a[U.descCol - 1] = r.desc; return a; };
+    rows.filter(function(r) { return typeof r.replaces === 'number'; }).forEach(function(r) { U.sheet.getRange(r.replaces, 1, 1, w).setValues([line(r)]); });
+    var grid = rows.filter(function(r) { return typeof r.replaces !== 'number'; }).map(line);
+    if (grid.length) U.sheet.getRange(U.sheet.getLastRow() + 1, 1, grid.length, w).setValues(grid);
   }
-  return { ok: true, added: rows.length, guessed: rows.filter(function(r) { return r.source === 'guess'; }).length, unassigned: rows.filter(function(r) { return r.source === 'unassigned'; }).length };
+  return { ok: true, added: rows.length, replaced: rows.filter(function(r) { return typeof r.replaces === 'number'; }).length, guessed: rows.filter(function(r) { return r.source === 'guess'; }).length, unassigned: rows.filter(function(r) { return r.source === 'unassigned'; }).length };
 }
 
 /** GET card_worth&year= → {ok, year, cards, review:[guessed + unassigned credits], perks:[{id, cardName, perk}], hidden:[…]} */
@@ -229,7 +237,7 @@ function webCardWorth_(e) {
 /** POST card_worth_import → {ok, added, saved} */
 function webCardWorthImport_() {
   var r = importCardCredits_();
-  return Object.assign(r, { saved: r.skipped ? 'The transactions sheet isn’t linked.' : r.added ? 'Found ' + r.added + ' new credit' + (r.added === 1 ? '' : 's') + (r.guessed + r.unassigned ? ' (' + (r.guessed + r.unassigned) + ' to check)' : '') + '.' : 'No new credits.' });
+  return Object.assign(r, { saved: r.skipped ? 'The transactions sheet isn’t linked.' : r.added ? 'Found ' + r.added + ' new credit' + (r.added === 1 ? '' : 's') + (r.replaced ? ', ' + r.replaced + ' in place of your ticks' : '') + (r.guessed + r.unassigned ? ' (' + (r.guessed + r.unassigned) + ' to check)' : '') + '.' : 'No new credits.' });
 }
 
 /** POST card_worth_assign {key, perkId | 'notperk'} — confirms a guess, picks another perk, or says it isn't one. */
@@ -244,8 +252,12 @@ function webCardWorthAssign_(e) {
   var perk = P.perks.filter(function(x) { return x.id === String(p.perkId || ''); })[0];
   if (!perk) return { ok: false, error: 'Pick one of the card’s perks.' };
   U.sheet.getRange(u.row, 2).setValue(perk.id); U.sheet.getRange(u.row, 3).setValue(perk.cardName);
-  U.sheet.getRange(u.row, 5).setValue("'" + cwPeriod_(perk.frequency, u.date)); U.sheet.getRange(u.row, U.srcCol).setValue('confirmed');
-  return { ok: true, saved: 'Saved: $' + u.amount + ' on ' + u.date + ' is the ' + perk.perk + '.' };
+  var period = cwPeriod_(perk.frequency, u.date);
+  U.sheet.getRange(u.row, 5).setValue("'" + period); U.sheet.getRange(u.row, U.srcCol).setValue('confirmed');
+  // Your own tick of the same perk for the same period is this credit: drop the tick, keep the bank line.
+  var tick = U.uses.filter(function(x) { return x.row !== u.row && !x.key && x.perkId === perk.id && x.period === period; })[0];
+  if (tick) U.sheet.deleteRow(tick.row);
+  return { ok: true, saved: 'Saved: $' + u.amount + ' on ' + u.date + ' is the ' + perk.perk + (tick ? ' (it replaces your tick)' : '') + '.' };
 }
 
 /** POST card_perk_skip {perkId, skip:'1'|'0'} — "don't use" hides a perk from what's left on the table. */
