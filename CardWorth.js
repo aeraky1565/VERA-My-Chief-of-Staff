@@ -69,6 +69,13 @@ function cwCardFor_(account, cardNames) {
 }
 
 /** Pure: the bank key of a line. */
+/**
+ * Pure: the calendar day a sheet date cell means, whatever time zone it was read in. A date cell is
+ * midnight somewhere within ±12 hours of GMT, so the nearest GMT midnight is that day. Formatting in the
+ * script's or the sheet's zone put every credit a day early (Dec 30).
+ */
+function cwDay_(d) { return new Date(Math.round(d.getTime() / 864e5) * 864e5).toISOString().slice(0, 10); }
+
 function cwKey_(t) { return String(t.date) + '|' + String(t.desc || '').trim() + '|' + Number(t.amount).toFixed(2); }
 
 /**
@@ -198,10 +205,8 @@ function cwUses_() {
 function cwBankLines_() {
   var id = veraSettingId_('TRANSACTIONS_SHEET_ID');
   if (!id) return null;
-  // Dates in the transactions sheet's own time zone (GMT there): the script's zone put every credit a day early (Dec 30).
-  var ss = SpreadsheetApp.openById(id), tz = ss.getSpreadsheetTimeZone() || Session.getScriptTimeZone();
-  return txReadRows_(ss).map(function(r) {
-    var d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0] || '').slice(0, 10);
+  return txReadRows_(SpreadsheetApp.openById(id)).map(function(r) {
+    var d = r[0] instanceof Date ? cwDay_(r[0]) : String(r[0] || '').slice(0, 10);
     return { date: d, account: String(r[1] || '').trim(), desc: String(r[2] || '').trim(), category: String(r[3] || '').trim(), amount: parseFloat(String(r[5]).replace(/[$,]/g, '')) };
   });
 }

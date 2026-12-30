@@ -86,7 +86,8 @@ check('the four routes', ['card_worth', 'card_worth_import', 'card_worth_assign'
 check('the nightly import runs before the fee check (which reads Perk Uses)', NR.indexOf("S('importCardCredits_'") !== -1 && NR.indexOf("S('importCardCredits_'") < NR.indexOf("S('checkCardHub_'") && /'importCardCredits_', 'checkCardHub_'/.test(FE));
 check('the fee heads-up still counts Perk Uses with a perk, by card, this year', /c\.perksUsedValue = perkUses\.filter\(function\(u\) \{ return u\.cardName === c\.cardName; \}\)/.test(WA) && /String\(r\[1\] \|\| ''\)\.trim\(\) && cardDay_\(r\[0\]\)\.slice\(0, 4\) === yearNow/.test(WA));
 check('"not a perk" clears the perk so it never counts', /if \(p\.perkId === 'notperk'\) \{\n    U\.sheet\.getRange\(u\.row, 2\)\.setValue\(''\);/.test(CW));
-check('bank dates are read in the transactions sheet\'s own time zone (not a day early)', /tz = ss\.getSpreadsheetTimeZone\(\)/.test(CW));
+check('a date cell is its own day whatever zone it was read in (GMT, New York, Tokyo midnights)', run('cwDay_(new Date(Date.UTC(2026,7,15)))') === '2026-08-15' && run('cwDay_(new Date(Date.UTC(2026,7,15,4)))') === '2026-08-15' && run('cwDay_(new Date(Date.UTC(2026,7,14,15)))') === '2026-08-15' && run('cwDay_(new Date(Date.UTC(2026,0,1,5)))') === '2026-01-01');
+check('bank dates go through that (not formatted in a time zone)', /r\[0\] instanceof Date \? cwDay_\(r\[0\]\)/.test(CW));
 check('the import writes a replacing credit over the tick\'s row', /U\.sheet\.getRange\(r\.replaces, 1, 1, w\)\.setValues\(\[line\(r\)\]\)/.test(CW));
 check('picking a perk for a credit drops your own tick of it for that period', /!x\.key && x\.perkId === perk\.id && x\.period === period/.test(CW) && /if \(tick\) U\.sheet\.deleteRow\(tick\.row\);/.test(CW));
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
