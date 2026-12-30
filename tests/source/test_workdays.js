@@ -130,6 +130,10 @@ check('no office address: the question without the drive time', SENT.length === 
 CFG.office_address = '1 Example Way, Ashburn, VA';
 NOW = new Date(2027, 0, 14, 7, 45); STATE.WD_SENT = ''; SENT.length = 0; run('wdTick_(new Date())');
 check('a PTO day: no question', !SENT.length);
+// PTO added this morning, after the nightly run: the row still says office, the calendar says PTO.
+NOW = new Date(2027, 0, 13, 7, 45); STATE.WD_SENT = ''; SENT.length = 0; CTX.pto.push(['2027-01-13', '2027-01-13']); run('wdTick_(new Date())');
+check('PTO added this morning: no question, the day turns Off and its event goes', !SENT.length && (run('wdRead_().rows')['2027-01-13'] || {}).plan === 'off' && !evOn('2027-01-13').length, J(SENT[0] && SENT[0].msg));
+CTX.pto.pop();
 NOW = new Date(2027, 0, 12, 8, 0);
 check('the Slack tap confirms the day', /^✓ Saved: 🏢 Office today/.test(run('wdTap_("office", "2027-01-12")')) && (evOn('2027-01-12')[0] || {}).color === '9');
 

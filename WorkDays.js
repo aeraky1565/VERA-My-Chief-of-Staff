@@ -222,6 +222,10 @@ function wdTick_(now) {
   if (awayStatus_().on) return;
   var x = wdRead_().rows[today];
   if (!x || x.actual || (x.plan !== 'office' && x.plan !== 'home')) return;
+  // PTO, a holiday or a trip added after the nightly run: look again right before asking.
+  // An away day today → fill it in (Off, its event goes) and don't ask.
+  var a = null; try { a = wdAuto_(today, wdContext_(today, today)); } catch (e) { Logger.log('WorkDays: same-morning check skipped: ' + e.message); }
+  if (a) { veraStateSet_('WORKDAYS', { WD_SENT: today }); try { wdSync_([today]); } catch (e) { Logger.log('WorkDays: today not refreshed: ' + e.message); } return; }
   var line = wdAskLine_(x.plan, x.plan === 'office' ? wdDrive_(cfg) : null);
   var blocks = [{ type: 'section', text: { type: 'mrkdwn', text: line } }, { type: 'actions', block_id: 'workday_row', elements: [
     { type: 'button', text: { type: 'plain_text', text: '🏢 Office' }, style: x.plan === 'office' ? 'primary' : undefined, action_id: 'workday_office', value: today },
