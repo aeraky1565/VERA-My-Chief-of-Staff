@@ -6,11 +6,16 @@ name: VERA Source Tests
 #
 # Distinct from "VERA Regression Tests", which drives the DEPLOYED dashboard over the
 # network and therefore has to wait for Pages to publish first. These need nothing but
-# a checkout, so they run on every branch — until now nothing checked a branch at all.
+# a checkout.
+#
+# Releases only (Dec 30, Ahmed): they used to run on every push to every branch, and a
+# day of pushes to the dev branch ran them dozens of times. The same gate runs locally
+# before every push, and a push to main is a release, so that's where they run now.
+# Run them on any branch by hand with workflow_dispatch.
 
 on:
   push:
-  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 # A second push to the same branch makes the first run's answer irrelevant.
