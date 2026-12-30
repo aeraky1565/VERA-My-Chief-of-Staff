@@ -18944,14 +18944,26 @@ function OfficeTodayBox(props){var h=React.createElement,C=BGC;var _u=odUseDays_
         style:{alignSelf:'flex-start',minHeight:44,padding:'0 14px',borderRadius:10,border:'none',background:'#d4b35a',color:'#0b1430',fontWeight:700,cursor:'pointer'}},'✓ All as planned'):null):null);}
 function OfficeDaysCard(props){var h=React.createElement,C=BGC;var _u=odUseDays_(props.apiUrl,props.apiToken),d=_u[0],reload=_u[1];var _b=React.useState(''),busy=_b[0],setBusy=_b[1];
   var _e=React.useState(false),early=_e[0],setEarly=_e[1];var _w=React.useState(null),edit=_w[0],setEdit=_w[1];
+  // A tap switches the box at once; the day saves 2 seconds after its last tap (one save, one calendar change).
+  var _q=React.useState({}),quick=_q[0],setQuick=_q[1];var timers=React.useRef({});
+  React.useEffect(function(){setQuick(function(q){var o={};Object.keys(q).forEach(function(k){if(!q[k].sent)o[k]=q[k];});return o;});},[d]);
   if(!d)return h('div',{className:'od-card',style:{color:C.mute,fontSize:13,padding:'12px 0'}},'Reading your office days…');
   if(!d.ok)return h('div',{className:'od-card od-unavailable',style:{padding:14,borderRadius:12,background:C.card,border:'1px solid '+C.br,color:C.soft,fontSize:13}},d.error||'Office days couldn’t be read.');
   var today=new Date();var tIso=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
   var next={office:'home',home:'off',off:'office'};
-  var tap=function(x){if(odLocked_(x)||busy)return;var k=next[odKind_(x)]||'office';setBusy(x.date);odSay_(props.apiUrl,props.apiToken,{action:'work_day_set',date:x.date,kind:k},reload).then(function(){setBusy('');});};
+  var shown=function(x){var q=quick[x.date];if(!q)return x;var past=x.date<=tIso;return Object.assign({},x,{plan:q.kind,actual:past?q.kind:'',confirmed:past?'yes':'',source:'you'});};
+  var send=function(x,k){delete timers.current[x.date];
+    if(k===odKind_(x)){setQuick(function(q){var o=Object.assign({},q);delete o[x.date];return o;});sfSay_({msg:'No change: '+odDay_(x.date,'long')+' stays '+OD_NAME[k]+'.'});return;}
+    setQuick(function(q){var o=Object.assign({},q);o[x.date]={kind:k,sent:true};return o;});
+    apiPost(props.apiUrl,props.apiToken,{action:'work_day_set',date:x.date,kind:k}).then(function(r){
+      if(!r||r.ok===false)throw new Error((r&&r.error)||'That didn’t save.');sfSay_({msg:r.saved||'Saved.'});reload();})
+    .catch(function(e){setQuick(function(q){var o=Object.assign({},q);delete o[x.date];return o;});sfSay_({msg:(e.message||'That didn’t save.')+' '+odDay_(x.date,'long')+' is back to '+OD_NAME[odKind_(x)]+'.',bad:true});});};
+  var tap=function(x){if(odLocked_(x))return;var k=next[odKind_(shown(x))]||'office';
+    setQuick(function(q){var o=Object.assign({},q);o[x.date]={kind:k};return o;});
+    clearTimeout(timers.current[x.date]);timers.current[x.date]=setTimeout(function(){send(x,k);},2000);};
   var weeks=(d.weeks||[]).filter(function(w){return early||w.start>=(d.weeks.filter(function(x){return x.days.some(function(y){return y.date>=tIso;});})[0]||{start:''}).start;});
-  var chip=function(x){var k=odKind_(x),col=OD_C[k],done=!!(x.actual&&x.confirmed),lock=odLocked_(x);
-    return h('button',{key:x.date,type:'button',className:'od-chip od-'+k+(done?' od-confirmed':' od-planned')+(lock?' od-locked':''),disabled:lock||!!busy,onClick:function(){tap(x);},title:lock?'Filled in from '+(x.source==='pto'?'PTO':x.source==='holiday'?'a holiday':'a trip'):'Tap to change',
+  var chip=function(x0){var x=shown(x0),k=odKind_(x),col=OD_C[k],done=!!(x.actual&&x.confirmed),lock=odLocked_(x);
+    return h('button',{key:x.date,type:'button',className:'od-chip od-'+k+(done?' od-confirmed':' od-planned')+(lock?' od-locked':'')+(quick[x.date]?' od-saving':''),disabled:lock,onClick:function(){tap(x0);},title:lock?'Filled in from '+(x.source==='pto'?'PTO':x.source==='holiday'?'a holiday':'a trip'):'Tap to change',
       style:{display:'flex',flexDirection:'column',alignItems:'center',gap:2,minWidth:0,minHeight:52,padding:'4px 2px',borderRadius:10,cursor:lock?'default':'pointer',border:'1.5px '+(done?'solid':'dashed')+' '+col,background:done?col+'22':'transparent',color:col,fontSize:12,fontWeight:600}},
       h('span',{style:{fontSize:11,color:C.mute,fontWeight:400}},odDay_(x.date)),h('span',{style:{whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',maxWidth:'100%'}},odChipLabel_(x)));};
   var label=function(w){var s=w.start;if(s<=tIso&&tIso<=w.days[w.days.length-1].date)return 'This week';var dd=new Date(s+'T12:00:00');return 'Week of '+dd.toLocaleDateString('en-US',{month:'short',day:'numeric'});};
@@ -18963,7 +18975,7 @@ function OfficeDaysCard(props){var h=React.createElement,C=BGC;var _u=odUseDays_
     weeks.map(function(w){var c=w.count;return h('div',{key:w.start,className:'od-week',style:{display:'flex',flexDirection:'column',gap:6}},
       h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:12,gap:8}},h('span',{style:{color:C.soft,fontWeight:600}},label(w)),h('span',{className:'od-count',style:{color:c.met?C.ok:C.mute}},c.done+' done · '+c.planned+' planned'+(c.met?' · goal '+c.goal+' ✓':' · goal '+c.goal))),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(5,minmax(0,1fr))',gap:6}},w.days.map(chip)));}),
-    h('span',{style:{fontSize:11,color:C.mute,lineHeight:1.45}},'Solid = confirmed · dashed = planned · tap a day: Office → Home → Off. PTO, holidays and trip days fill in from your PTO page and trips.'),
+    h('span',{style:{fontSize:11,color:C.mute,lineHeight:1.45}},'Solid = confirmed · dashed = planned · tap a day: Office → Home → Off (it saves 2 seconds after your last tap). PTO, holidays and trip days fill in from your PTO page and trips.'),
     h('div',{className:'od-usual',style:{display:'flex',flexDirection:'column',gap:8,paddingTop:10,borderTop:'1px solid '+C.line}},
       h('span',{style:{fontSize:14,fontWeight:700}},'Your usual week'),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(5,minmax(0,1fr))',gap:6}},days.map(function(x){var on=us.days.indexOf(x)!==-1;return h('button',{key:x,type:'button',className:'od-usual-'+x,'aria-pressed':on,
