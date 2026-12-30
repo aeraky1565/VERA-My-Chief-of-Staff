@@ -13,6 +13,7 @@ const fs = require('fs'), vm = require('vm');
 const REPO = require('path').join(__dirname, '..', '..');   // this repo, wherever it happens to be checked out
 const ROOT = process.env.VERA_ROOT || REPO;
 const WP = fs.readFileSync(ROOT + '/WeekendPlanner.js', 'utf8');
+const WOT = fs.readFileSync(ROOT + '/WeekendOpenTime.js', 'utf8');   // the open-time memo (Dec 30)
 
 let pass = 0, fail = 0;
 const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n))
@@ -32,7 +33,7 @@ function extractFn(src, name) {
 // Every side effect the planner can have, plus the work it must still do.
 const SIDE_EFFECTS = ['createWeekendMemoEvent_', 'sendVeraEmail_',
                       'markSent_', 'writePlannerHistory_'];
-const REAL_WORK    = ['callClaudeWeekendPlanner_', 'getWeekendWeather_', 'searchLocalEvents_'];
+const REAL_WORK    = ['wotCallAi_', 'getWeekendWeather_', 'searchLocalEvents_'];
 
 function runPlanner(opts, o) {
   o = o || {};
@@ -81,6 +82,7 @@ function runPlanner(opts, o) {
     parseDateStr_: () => new Date('2026-10-10T00:00:00Z'),
     computeNextSaturday_: () => new Date('2026-10-10T00:00:00Z'),
     isSlackConfigured_: () => true,
+    webGetAddressBook_: () => ({ people: [] }), abFavorites_: () => [], ptsAdd_: (d, n) => d,
     veraLog_: rec('veraLog_'),
 
     // The cooldown. Default true — the state that makes a dry run necessary.
@@ -88,9 +90,9 @@ function runPlanner(opts, o) {
                                   return o.cooldownActive !== false; },
   };
   SIDE_EFFECTS.forEach(n => { ctx[n] = rec(n); });
-  ctx.callClaudeWeekendPlanner_ = (...a) => {
-    (calls.callClaudeWeekendPlanner_ = calls.callClaudeWeekendPlanner_ || []).push(a);
-    return { memo: 'THE MEMO', activities: [{ title: 'x' }], localEvents: [] };
+  ctx.wotCallAi_ = (...a) => {
+    (calls.wotCallAi_ = calls.wotCallAi_ || []).push(a);
+    return { windows: [{ key: 'sat-day', ideas: [{ title: 'An invented market', why: 'mornings', event: 0, bookBy: '' }] }], activities: ['An invented market'], tripQuestions: [] };
   };
   ctx.getWeekendWeather_ = rec('getWeekendWeather_');   // null weather is a real, handled case
   // Must return an ARRAY — the planner reads .length off it straight away.
@@ -100,7 +102,8 @@ function runPlanner(opts, o) {
   };
 
   vm.createContext(ctx);
-  vm.runInContext(['weekendTripFor_', 'wkSubject_', 'wkQuestionId_'].map(n => extractFn(WP, n)).join('\n'), ctx);
+  vm.runInContext(['weekendTripFor_', 'wkSubject_', 'wkQuestionId_', 'wkTripQuestions_'].map(n => extractFn(WP, n)).join('\n'), ctx);
+  vm.runInContext(WOT, ctx);
   vm.runInContext(extractFn(WP, 'runWeekendPlanner_') + '\n' + extractFn(WP, 'testWeekendMemo'), ctx);
   ctx.__opts = opts;
   vm.runInContext(opts === undefined ? 'runWeekendPlanner_()' : 'runWeekendPlanner_(__opts)', ctx);
@@ -122,7 +125,7 @@ console.log('\n…and runs anyway, with the cooldown active');
   // The whole reason it exists: this week's memo has already been sent.
   const r = runPlanner({ dryRun: true }, { cooldownActive: true });
   check('the cooldown is not even consulted', r.n('wasRecentlySent_') === 0, r.n('wasRecentlySent_'));
-  check('it reached Claude', r.n('callClaudeWeekendPlanner_') === 1, r.n('callClaudeWeekendPlanner_'));
+  check('it reached Claude', r.n('wotCallAi_') === 1, r.n('wotCallAi_'));
   check('…rather than returning early', !/already sent recently/.test(r.logs));
 }
 
@@ -132,14 +135,14 @@ console.log('\n…while still doing the real work');
   REAL_WORK.forEach(name => {
     check(name + ' still runs', r.n(name) === 1, r.n(name) + ' call(s)');
   });
-  check('a dry run still costs exactly one Claude call', r.n('callClaudeWeekendPlanner_') === 1);
+  check('a dry run still costs exactly one Claude call', r.n('wotCallAi_') === 1);
 }
 
 console.log('\n…and shows its work');
 {
   const r = runPlanner({ dryRun: true });
   check('the prompt is logged', /THE PROMPT BODY/.test(r.logs));
-  check('the assembled memo is logged', /THE ASSEMBLED MEMO/.test(r.logs));
+  check('the assembled memo is logged (the open-time memo: its windows and the AI’s idea)', /ASSEMBLED MEMO =====\n[\s\S]*YOUR OPEN TIME[\s\S]*An invented market/.test(r.logs), r.logs.slice(-600));
   check('it says plainly that nothing was sent', /NOT SENT/.test(r.logs));
   check('…and names what it skipped',
         /no email/.test(r.logs) && /no calendar event/.test(r.logs) && /no Slack ping/.test(r.logs),
@@ -170,7 +173,7 @@ console.log('\n…and still refuses to double-send');
   SIDE_EFFECTS.forEach(name => {
     check('no ' + name, r.n(name) === 0, r.n(name) + ' call(s)');
   });
-  check('…and Claude is never called', r.n('callClaudeWeekendPlanner_') === 0);
+  check('…and Claude is never called', r.n('wotCallAi_') === 0);
 }
 
 console.log('\nan explicit dryRun:false behaves like the scheduled send');

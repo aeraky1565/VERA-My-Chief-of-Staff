@@ -103,8 +103,7 @@ console.log('\nthe weekend memo line');
   check('the first Sunday of a month adds ideas', m('2027-02-07', '2027-01-24') === 'Career: Sunday session due (fortnight review + ideas).');
   check('the last two weeks of a quarter add strategy', m('2027-03-21', '2027-03-07') === 'Career: Sunday session due (fortnight review + strategy).' && m('2027-03-14', '2026-12-01').indexOf('strategy') === -1);
   check('a bad date: nothing', m('soon') === '');
-  check('the memo shows it in both the text and the email', /memoExtras\.career = cosMemoLineFor_\(Utilities\.formatDate\(wpSun, Session\.getScriptTimeZone\(\), 'yyyy-MM-dd'\)\)/.test(WP) &&
-        /if \(extras\.career\) \{ parts\.push\(''\); parts\.push\('🧭 ' \+ extras\.career\); \}/.test(WP) && /if \(extras\.career\) rows\.push\('<tr><td class="wk-career"[^\n]*escapeHtmlWknd_\(extras\.career\)/.test(WP));
+  check('the weekend memo shows it as a Don’t miss line on Sunday (Dec 30)', /var wotCareer = cosMemoLineFor_\(wotSunIso\); if \(wotCareer\) wotExtra\.push\(\{[^\n]*icon: '🧭'[^\n]*action: 'Sunday' \}\)/.test(WP) && /extraMiss: wotExtra/.test(WP));
 }
 
 console.log('\nnightly, the snapshot, and Exchange');

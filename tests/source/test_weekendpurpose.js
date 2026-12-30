@@ -52,7 +52,7 @@ console.log('\nWhat the memo needed to know goes to the trip’s flag');
   check('the AI is asked for them, and never to guess', /"tripQuestions": \["Only when TRIP PURPOSE is given: at most 2 short questions/.test(WP) && /Never guess the answer instead\./.test(WP));
   check('the reply is cleaned', /result\.tripQuestions = wkTripQuestions_\(result\.tripQuestions\);/.test(WP));
   check('they’re added to the trip’s flag, but not on a dry run or test', /if \(!dryRun && wpTrip && \(claudeResult\.tripQuestions \|\| \[\]\)\.length && typeof tdAskTrip_ === 'function'\)/.test(WP)
-    && /try \{ tdAskTrip_\(wpTrip\.startDate \+ '\|' \+ wpTrip\.label, claudeResult\.tripQuestions\.map\(function\(q\) \{ return \{ id: wkQuestionId_\(q\), q: q \}; \}\)\)/.test(WP));
+    && /try \{ tdAskTrip_\(wpTrip\.startDate \+ '\|' \+ wpTrip\.label, wkTripQuestions_\(claudeResult\.tripQuestions\)\.map\(function\(q\) \{ return \{ id: wkQuestionId_\(q\), q: q \}; \}\)\)/.test(WP));
 }
 
 console.log('\nThe subject says the weekend’s shape');
@@ -103,7 +103,9 @@ console.log('\nPart 3: On your radar, Time off, Last week');
   check('…in the plain text: who · what', /TIME OFF\nAhmed · 3\.9 vacation days to use by Dec 31\nVictoria · 10/.test(vm.runInContext('assembleWeekendMemoText_("M", null, null, [], [], { timeOff: O })', c)));
   check('the email has the box and the section, in order', /rows\.push\(htmlWeatherBlock_\(weatherData\)\);\n\s+rows\.push\(htmlTripBox_\(extras\.trip\)\);/.test(WP) && /var offBlock = htmlTimeOffBlock_\(extras\.timeOff\);\n\s+if \(offBlock\) \{ rows\.push\(htmlDivider_\(\)\); rows\.push\(offBlock\); \}/.test(WP));
   check('the morning email’s own path: deadlines only', /  if \(opts && opts\.morning\) \{\n    if \(today < y \+ '-12-17'\) return null;/.test(PTS));
-  check('the memo gathers it weekly', /try \{ memoExtras\.timeOff = wkTimeOff_\(\); \}/.test(WP) && /buildWeekendMemoHtml_\(memo, weatherData, carryNote, curatedLocalEvents, radarDates,\n\s+weekendCapacity, saturday, calendarLink, memoExtras\)/.test(WP));
+  // Dec 30: time off left the weekend memo (it lives on the PTO page and in Days off together).
+  { const run = WP.slice(WP.indexOf('function runWeekendPlanner_('), WP.indexOf('function getWeekendWindows_('));
+    check('the weekend memo no longer carries time off', run.length > 1000 && run.indexOf('wkTimeOff_(') === -1); }
   check('the morning email keeps only days that run out within 14 days, no ideas', /ptsEmailSection_\(\{ morning: true \}\)/.test(CODE) && /if \(today < y \+ '-12-17'\) return null;/.test(PTS));
   check('last week: one line, the first outing that didn’t happen', c.wkCarryLine_(['recycling and plant watering Saturday morning', 'Slavic American Festival at Epiphany', 'Mosaic market']) === 'Last week’s Slavic American Festival at Epiphany didn’t happen. Worth another look if it still appeals.');
   check('…chores and errands never count', c.wkCarryLine_(['takeout Saturday evening', 'eBay passive income discovery over morning coffee']) === null);

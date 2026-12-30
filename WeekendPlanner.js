@@ -249,6 +249,15 @@ function runWeekendPlanner_(opts) {
              ', eventCount=' + weekendCapacity.eventCount +
              (weekendCapacity.houseGuestDetail ? ', houseGuestDetail=' + weekendCapacity.houseGuestDetail : ''));
 
+  // ---- The open-time memo (Dec 30) -------------------------------------------
+  // Open time first: each free window with its weather and 1–3 ideas, one line for what's on,
+  // and Don't miss (Tasks due within a week, ★ favorites' birthdays within 10 days).
+  var wotTz = Session.getScriptTimeZone();
+  var wotSatIso = Utilities.formatDate(wpSat, wotTz, 'yyyy-MM-dd'), wotSunIso = Utilities.formatDate(wpSun, wotTz, 'yyyy-MM-dd');
+  var wotDaysList = wotDays_(locationPlan, (travelCtx && travelCtx.allTrips) || [], wotSatIso, wotSunIso);
+  var wotWeekendEvents = narrativeEvents.filter(function(e) { var d = String(e.start || '').slice(0, 10); return d === wotSatIso || d === wotSunIso; });
+  var wotOpen = wotWindows_(wotWeekendEvents, wotDaysList);
+
   var prompt = buildWeekendPlannerPrompt_({
     windows:          windows,
     events:           narrativeEvents,
@@ -265,83 +274,51 @@ function runWeekendPlanner_(opts) {
     weatherData:      weatherData,
     locationPlan:     locationPlan,
     localEvents:      localEventCandidates,
-    carryNote:        carryNote,
+    carryNote:        null,
     tripPurpose:      wpPurpose,
+    openWindows:      wotOpen,
     weekendWishes:    (function() { try { return lfWeekendWishLines_(); } catch (e) { return []; } })(),   // Life.js
   });
 
-  var claudeResult = callClaudeWeekendPlanner_(prompt);
-  if (!claudeResult && typeof bnWeekendMemo_ === 'function') {
-    // AI off or failing (#260 phase 5a): a plain memo from what was gathered, instead of no memo at all.
-    Logger.log('runWeekendPlanner_: no AI result, sending the memo without AI');
-    claudeResult = bnWeekendMemo_({ weekendCapacity: weekendCapacity, events: narrativeEvents, localEvents: localEventCandidates,
-      weekendWishes: (function() { try { return lfWeekendWishLines_(); } catch (e) { return []; } })() });
-  }
+  // No windows: nothing to ask the AI. AI off or failing: the windows still go, with their weather.
+  var claudeResult = wotOpen.length ? wotCallAi_(prompt) : { windows: [], activities: [], tripQuestions: [] };
   if (!claudeResult) {
-    Logger.log('runWeekendPlanner_: no result returned from Claude, aborting');
-    veraLog_('runWeekendPlanner', 'Planning', 'Failed', 'No result returned from Claude', Date.now() - _wpStart);
-    if (isTest) opts.result = { ok: false, error: 'No memo came back from the AI, and none could be built without it.' };
-    return;
+    Logger.log('runWeekendPlanner_: no ideas came back from the AI; the memo goes with its open time and weather only');
+    claudeResult = { windows: [], activities: [], tripQuestions: [] };
   }
-  var memo               = claudeResult.memo || '';
-  var activities         = claudeResult.activities || [];
-  var curatedLocalEvents = claudeResult.localEvents || [];
-  if (!memo) {
-    Logger.log('runWeekendPlanner_: empty memo in Claude response, aborting');
-    veraLog_('runWeekendPlanner', 'Planning', 'Failed', 'Empty memo in Claude response', Date.now() - _wpStart);
-    if (isTest) opts.result = { ok: false, error: 'The memo came back empty.' };
-    return;
-  }
-  Logger.log('runWeekendPlanner_: curatedLocalEvents=' + curatedLocalEvents.length +
-             ' (from ' + localEventCandidates.length + ' raw candidates)');
 
-  // Save history immediately after Claude generates the memo, before any delivery
-  // steps that could throw — ensures anti-repeat context is always recorded.
-  //
-  // NOT on a dry run. This is the anti-repeat record: writing it would make the
-  // real Wednesday memo avoid suggestions it never actually made. A dry run
-  // with a lasting consequence is not a dry run.
-  if (!dryRun) writePlannerHistory_(memo, activities);
+  var wotFavNames = [];
+  try { var wotBook = webGetAddressBook_(); wotFavNames = wotFavNames_(abFavorites_(), (wotBook && wotBook.people) || []); }
+  catch (fvErr) { Logger.log('runWeekendPlanner_: favorites (non-fatal) — ' + fvErr.message); }
+  var wotDates = [];
+  try { wotDates = getRadarDatesForWeekendMemo_(10).map(function(r) { return { person: r.person, label: r.label, daysAway: r.daysAway, iso: Utilities.formatDate(r.date, wotTz, 'yyyy-MM-dd') }; }); }
+  catch (rdErr) { Logger.log('runWeekendPlanner_: dates (non-fatal) — ' + rdErr.message); }
+  // The Career OS Sunday session, when it's due (#308): a Don't miss line on Sunday.
+  var wotExtra = [];
+  try { if (typeof cosMemoLineFor_ === 'function') { var wotCareer = cosMemoLineFor_(wotSunIso); if (wotCareer) wotExtra.push({ days: Math.round((wpSun - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000), icon: '🧭', text: String(wotCareer).replace(/^Career:\s*/, 'Career: ').replace(/\.$/, ''), action: 'Sunday' }); } }
+  catch (coErr) { Logger.log('runWeekendPlanner_: career line (non-fatal) — ' + coErr.message); }   // CareerOs.js (#308)
+  var wotAway = (wotDaysList[0].city && wotDaysList[1].city && wotDaysList[0].city === wotDaysList[1].city) ? wotDaysList[0].city : '';
+  var wotM = wotMemo_({ weatherData: weatherData, days: wotDaysList, events: wotWeekendEvents, rawEvents: localEventCandidates, aiResult: claudeResult,
+    tasks: tasks, dates: wotDates, favNames: wotFavNames, extraMiss: wotExtra, todayIso: Utilities.formatDate(today, wotTz, 'yyyy-MM-dd'), homeCity: homeCity, awayCity: wotAway,
+    dow: function(iso) { return Utilities.formatDate(new Date(iso + 'T12:00:00'), wotTz, 'EEE'); } });
 
-  // What the memo needed to know about the trip and its notes don't say: asked on the trip's flag (#280).
+  // Anti-repeat record (not on a dry run: it would make next week avoid ideas never sent).
+  if (!dryRun) writePlannerHistory_(wotM.text, wotM.activities);
+
+  // What the ideas needed to know about the trip and its notes don't say: asked on the trip's flag (#280).
   if (!dryRun && wpTrip && (claudeResult.tripQuestions || []).length && typeof tdAskTrip_ === 'function') {
-    try { tdAskTrip_(wpTrip.startDate + '|' + wpTrip.label, claudeResult.tripQuestions.map(function(q) { return { id: wkQuestionId_(q), q: q }; })); }
+    try { tdAskTrip_(wpTrip.startDate + '|' + wpTrip.label, wkTripQuestions_(claudeResult.tripQuestions).map(function(q) { return { id: wkQuestionId_(q), q: q }; })); }
     catch (tqErr) { Logger.log('runWeekendPlanner_: trip questions (non-fatal) — ' + tqErr.message); }
   }
 
-  // The subject says the weekend's shape (#279).
-  var wpCity = String((locationPlan.sat && locationPlan.sat.away && locationPlan.sat.city) || (locationPlan.sun && locationPlan.sun.away && locationPlan.sun.city) || '').split(',')[0].trim();
-  if (wpTrip && typeof meTripToday_ === 'function') { var wpMt = meTripToday_([wpTrip], wpTrip.startDate, ''); if (wpMt && wpMt.city) wpCity = wpMt.city; }
-  var wpSatDays = Math.round((new Date(wpSat.getFullYear(), wpSat.getMonth(), wpSat.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
-  var memoSubject = wkSubject_(weekendCapacity, wpCity, wpPurpose, radarDates, wpSatDays);
-
-  // ---- Assemble full calendar description ------------------------------------
-  // description keeps the full plain-text content — it's the record on the
-  // calendar event and the email's plain-text fallback part.
-  // The trip box and the time off section (#279 part 3).
-  var memoExtras = { trip: null, timeOff: [] };
-  try {
-    if (wpTrip && typeof meTripToday_ === 'function') {
-      var wpIso = function(v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(v || '').slice(0, 10); };
-      var wpRows = itinRowsForPlan.filter(function(r) { return tripRowIs_(r[1], r[ITINERARY_HEADERS.length - 1], wpTrip.startDate + '|' + wpTrip.label); });
-      memoExtras.trip = wkTripBox_(meTripToday_([wpTrip], wpIso(wpSat) >= wpTrip.startDate ? wpIso(wpSat) : wpTrip.startDate, ''), wpPurpose, wpRows, wpIso(wpSat), wpIso(wpSun), wpIso);
-    }
-  } catch (tbErr) { Logger.log('runWeekendPlanner_: trip box (non-fatal) — ' + tbErr.message); }
-  try { memoExtras.timeOff = wkTimeOff_(); } catch (toErr) { Logger.log('runWeekendPlanner_: time off (non-fatal) — ' + toErr.message); }
-  try { if (typeof cosMemoLineFor_ === 'function') memoExtras.career = cosMemoLineFor_(Utilities.formatDate(wpSun, Session.getScriptTimeZone(), 'yyyy-MM-dd')); } catch (coErr) { Logger.log('runWeekendPlanner_: career line (non-fatal) — ' + coErr.message); }   // CareerOs.js (#308)
-  var description = assembleWeekendMemoText_(memo, weatherData, carryNote, curatedLocalEvents, radarDates, memoExtras);
-
-  var saturday = (windows.length > 0 && windows[0].weekendStart)
-    ? parseDateStr_(windows[0].weekendStart)
-    : computeNextSaturday_(today);
+  var memoSubject = wotM.subject, description = wotM.text;
+  var saturday = (windows.length > 0 && windows[0].weekendStart) ? parseDateStr_(windows[0].weekendStart) : computeNextSaturday_(today);
 
   // ---- Test: the email only, to you, marked TEST ------------------------------
   if (isTest) {
     var testSubject = 'TEST \u00B7 ' + memoSubject;
-    sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, testSubject, description,
-                   { name: 'VERA', htmlBody: buildWeekendMemoHtml_(memo, weatherData, carryNote, curatedLocalEvents, radarDates,
-                                                                   weekendCapacity, saturday, '', memoExtras) }, 'test_weekend_memo');
-    veraLog_('runWeekendPlanner', 'Planning', 'Test', 'Test memo emailed to you (' + memo.length + ' chars), nothing else written', Date.now() - _wpStart);
+    sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, testSubject, description, { name: 'VERA', htmlBody: wotM.html }, 'test_weekend_memo');
+    veraLog_('runWeekendPlanner', 'Planning', 'Test', 'Test memo emailed to you (' + wotM.windows.length + ' open window(s), ' + wotM.activities.length + ' idea(s)), nothing else written', Date.now() - _wpStart);
     opts.result = { ok: true, subject: testSubject, windows: windows.length };
     return;
   }
@@ -351,32 +328,20 @@ function runWeekendPlanner_(opts) {
     Logger.log('===== DRY RUN — PROMPT SENT TO CLAUDE =====\n' + prompt);
     Logger.log('===== DRY RUN — ASSEMBLED MEMO =====\n' + description);
     Logger.log('===== DRY RUN — NOT SENT =====');
-    Logger.log('  no calendar event on ' +
-               Utilities.formatDate(saturday, Session.getScriptTimeZone(), 'yyyy-MM-dd'));
+    Logger.log('  no calendar event on ' + Utilities.formatDate(saturday, wotTz, 'yyyy-MM-dd'));
     Logger.log('  no email to ' + CONFIG.MORNING_NUDGE_EMAIL);
     Logger.log('  no Slack ping, no cooldown entry, no planner history');
-    veraLog_('runWeekendPlanner', 'Planning', 'Dry run',
-      windows.length + ' weekend window(s), memo generated (' + memo.length + ' chars), nothing delivered',
-      Date.now() - _wpStart);
+    veraLog_('runWeekendPlanner', 'Planning', 'Dry run', wotM.windows.length + ' open window(s), ' + wotM.activities.length + ' idea(s), nothing delivered', Date.now() - _wpStart);
     return;
   }
 
   // ---- Deliver ---------------------------------------------------------------
-  // 1. Calendar event first — its htmlLink is what the email links back to.
   var calendarLink = createWeekendMemoEvent_(saturday, description);
-  Logger.log('runWeekendPlanner_: calendar event created on ' +
-             Utilities.formatDate(saturday, Session.getScriptTimeZone(), 'yyyy-MM-dd') +
-             (calendarLink ? '' : ' (no link returned)'));
-
-  // 2. Polished HTML email — the primary read surface. description is the
-  // plain-text fallback for clients that don't render HTML.
-  var htmlBody = buildWeekendMemoHtml_(memo, weatherData, carryNote, curatedLocalEvents, radarDates,
-                                        weekendCapacity, saturday, calendarLink, memoExtras);
-  // A long read, by email only (#250): no Slack "check your email" ping, and Where = Off stops it.
+  Logger.log('runWeekendPlanner_: calendar event created on ' + Utilities.formatDate(saturday, wotTz, 'yyyy-MM-dd') + (calendarLink ? '' : ' (no link returned)'));
+  // By email only (#250): Where = Off stops it.
   if (typeof notifGate_ !== 'function' || notifGate_('weekend_memo', 'Weekend memo')) {
-    sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, memoSubject, description,
-                    { name: 'VERA', htmlBody: htmlBody }, 'weekend_memo');
-    Logger.log('runWeekendPlanner_: HTML email sent (' + htmlBody.length + ' chars)');
+    sendVeraEmail_(CONFIG.MORNING_NUDGE_EMAIL, memoSubject, description, { name: 'VERA', htmlBody: wotM.html }, 'weekend_memo');
+    Logger.log('runWeekendPlanner_: open-time memo emailed (' + wotM.windows.length + ' window(s), ' + wotM.activities.length + ' idea(s), ' + wotM.miss.length + ' don’t-miss)');
   }
 
   // Bypassing sendNudge_ for this dual-channel delivery, so record the
@@ -384,7 +349,7 @@ function runWeekendPlanner_(opts) {
   markSent_('weekend_planner', description);
 
   veraLog_('runWeekendPlanner', 'Planning', 'Success',
-    windows.length + ' weekend window(s) found, memo generated (' + memo.length + ' chars)',
+    wotM.windows.length + ' open window(s), ' + wotM.activities.length + ' idea(s), ' + wotM.miss.length + ' don’t-miss',
     Date.now() - _wpStart);
   } catch (err) {
     Logger.log('runWeekendPlanner_ FATAL: ' + err.message + '\n' + (err.stack || ''));
@@ -1011,7 +976,8 @@ function buildWeekendPlannerPrompt_(ctx) {
 
   sections.push('');
   sections.push('=== YOUR TASK ===');
-  sections.push(outputInstructions);
+  // The open-time memo (Dec 30, WeekendOpenTime.js): ideas for the free windows, not prose.
+  sections.push(ctx.openWindows ? wotPromptTask_(ctx.openWindows, ctx.weatherData, ctx.tripPurpose ? wkTripPurposeLines_(ctx.tripPurpose) : [], satStr) : outputInstructions);
   return sections.join('\n');
 }
 
@@ -1026,6 +992,15 @@ function buildWeekendPlannerPrompt_(ctx) {
  * @param {string} prompt
  * @returns {{ memo: string, activities: string[], localEvents: Array }|null}
  */
+/** The open-time memo's AI call (Dec 30): { windows:[{key, ideas}], activities, tripQuestions } or null. */
+function wotCallAi_(prompt) {
+  var r = callClaudeJson_(prompt, null, { task: 'weekend_memo' });
+  if (!r || typeof r !== 'object' || !Array.isArray(r.windows)) return null;
+  if (!Array.isArray(r.activities)) r.activities = [];
+  if (!Array.isArray(r.tripQuestions)) r.tripQuestions = [];
+  return r;
+}
+
 function callClaudeWeekendPlanner_(prompt) {
   var result = callClaudeJson_(prompt, null, { task: 'weekend_memo' });
   if (!result || typeof result !== 'object' || !result.memo) return null;
@@ -1800,6 +1775,8 @@ function getWeekendLocationPlan_(travelCtx, itinRows, sat, sun, homeCity, apiKey
 
     var city = String(inferred.value || '').trim();
     var hit  = city ? geocodeBest(city) : { city: '', coords: null };
+    // Nothing placed it: the city the trip is named for is good enough for weather and ideas (Dec 30).
+    if (!hit.coords) { var named = wotTripCity_(trip.label); if (named && named !== city) { hit = geocodeBest(named); if (hit.coords) inferred.source = 'label'; } }
     // source stays as inferred: the EVIDENCE is still the itinerary, only the
     // map query was narrowed.
     return { date: dateStr, away: true, tripLabel: trip.label,
@@ -2011,6 +1988,7 @@ function getWeekendWeather_(locationPlan) {
         // city is the place these numbers DESCRIBE — home on a fallback, never
         // '' and never the trip label.
         result.sat = { temp: satTemp, feelsLike: satFeels, condition: satCond, note: satNote,
+                       parts: { am: wotPart_(closestToHour(satEntries, 10)), pm: wotPart_(closestToHour(satEntries, 15)), day: wotPart_(satNoon) },
                        city: (satRes && satRes.place.city) || '', away: !!locationPlan.sat.away,
                        basis: satRes ? satRes.basis : 'home',
                        tripLabel: locationPlan.sat.tripLabel || '' };
@@ -2031,6 +2009,7 @@ function getWeekendWeather_(locationPlan) {
           else if (aftRain >= 20) sunStorm = 'Possible afternoon showers';
         }
         result.sun = { temp: sunTemp, feelsLike: sunFeels, condition: sunCond, stormNote: sunStorm,
+                       parts: { am: wotPart_(closestToHour(sunEntries, 10)), pm: wotPart_(closestToHour(sunEntries, 15)), day: wotPart_(sunNoon) },
                        city: (sunRes && sunRes.place.city) || '', away: !!locationPlan.sun.away,
                        basis: sunRes ? sunRes.basis : 'home',
                        tripLabel: locationPlan.sun.tripLabel || '' };

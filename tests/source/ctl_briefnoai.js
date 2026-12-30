@@ -27,7 +27,7 @@ const CONTROLS = [
   ['monthly note left blank', MR, "if (!insight && typeof bnMonthly_ === 'function') insight = bnMonthly_(bodyText);", ""],
   ['health note left blank', WL, "if (!narrative && typeof bnWellness_ === 'function')", "if (false)"],
   ['travel-day panel lost', TD, "return typeof bnTravelDay_ === 'function' ? bnTravelDay_(sortedItems, tripLabel, dayCtx) : null;", "return null;"],
-  ['weekend memo dropped', WP, "if (!claudeResult && typeof bnWeekendMemo_ === 'function') {", "if (false) {"],
+  ['weekend memo dropped', WP, "  if (!claudeResult) {\n    Logger.log('runWeekendPlanner_: no ideas came back from the AI;", "  if (false) {\n    Logger.log('runWeekendPlanner_: no ideas came back from the AI;"],
   ['Ask VERA says busy when AI is off', TI, "if (r.aiOff) return { code: 'ai_off'", "if (false) return { code: 'ai_off'"],
   ['AI-off not recognised', EP, "out.aiOff = /vera_ai_off/.test(response.getContentText());", "out.aiOff = false;"],
   ['packing back to general', PK, "task: 'outfits'", "task_: 'outfits'"],

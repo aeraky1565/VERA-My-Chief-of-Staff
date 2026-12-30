@@ -51,7 +51,7 @@ const CONTROLS = [
   ["a decision isn't remembered", swapIn(CO, "  carStateSet_('os_decisions', list.slice(-COS_DECISIONS_MAX_));\n", "")],
   ["the type and date get marked", swapIn(CO, "var body = Object.assign({}, it); delete body.id; delete body.kind; delete body.date;", "var body = Object.assign({}, it);")],
   ["off without a folder still runs", swapIn(CO, "  if (!cosOn_()) return 'off';\n", "")],
-  ["no memo line in the email", swapIn(['WeekendPlanner.js'], "  if (extras.career) rows.push(", "  if (false) rows.push(")],
+  ["no memo line in the email", swapIn(['WeekendPlanner.js'], "extraMiss: wotExtra,", "")],
   ["anyone can decide", swapIn(['WebApp.js'], "return jsonOut_(peopleOwnerOnly_() || webCareerOsDecide_(body));", "return jsonOut_(webCareerOsDecide_(body));")],
   ["the snapshot step isn't marked automatic", swapIn(FULL, "carExStep(1,true,CAR_EX_OS,'VERA writes the snapshot'", "carExStep(1,false,CAR_EX_OS,'VERA writes the snapshot'")],
   ["no Career OS section", swapIn(FULL, "    carH(CarOsBox,{cos:cos,busy:b,onDecide:osDecide,onSnapshot:osSnapshot}),\n", "")],

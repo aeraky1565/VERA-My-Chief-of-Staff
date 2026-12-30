@@ -109,6 +109,7 @@ function ctxFor(opts) {
     OWN_STAY_SRC,
     GUEST_SRC,
     COLORS_SRC,
+    fs.readFileSync(ROOT + '/WeekendOpenTime.js', 'utf8'),   // wotTripCity_ (Dec 30)
     extractFn(WEB, 'inferTripDestination_'),
     extractFn(WP, 'weekendTripFor_'),
     extractFn(WP, 'firstLocationSegment_'),
