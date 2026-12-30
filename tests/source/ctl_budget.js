@@ -22,6 +22,10 @@ const TEST = 'test_budget.js', UI = 'test_budget_ui.js';
 
 const CONTROLS = [
   // the engine (Budget.js and both dashboards)
+  ['a bill on the other’s card isn’t settled through Joint', engine("checking:bgRound_(contribution-ownAll+cross),", "checking:bgRound_(contribution-ownAll),")],
+  ['personal bills by who it’s for, not who pays', engine("personalBills:bgRound_(fx+nc-cross),", "personalBills:bgRound_(fx+nc),")],
+  ['only one side of the cross', engine("if(q.key===p.key)mineByOther+=a;else if(who===p.key)otherByMe+=a;", "if(q.key===p.key)mineByOther+=a;")],
+  ['the transfer card without the row', both("row('jp-cross',", "row('jp-crossx',")],
   ['extra paychecks aren’t counted in the fair share (#294)', engine("return py?p.takeHome*py/(pm*12):p.takeHome;", "return p.takeHome;")],
   ['the fair-share warning never fires (#294)', engine("warn:Math.abs(gapPts)>0.02};", "warn:false};")],
   ['the $ gap leaves out shared savings (#294)', engine("gapMonthly:bgRound_(gapPts*(total+savings))", "gapMonthly:bgRound_(gapPts*total)")],
@@ -32,7 +36,7 @@ const CONTROLS = [
   ['paychecks aren’t × paychecks in a regular month', engine("var n=x.perMonth;x.gross=bgRound_((x.grossPer||0)*n);", "var n=1;x.gross=bgRound_((x.grossPer||0)*n);")],
   ['taxes left out of the deductions', engine("if(x.taxesPer!=null)own.push(", "if(false)own.push(")],
   ['a shared bill paid by a person stays on Joint', engine("b.account=pb==='joint'?'Joint':(byKey[pb]?byKey[pb].name:paidBy);", "b.account='Joint';")],
-  ['Joint ignores what’s on a card or paycheck', engine("checking:bgRound_(contribution-ownAll)", "checking:bgRound_(contribution)")],
+  ['Joint ignores what’s on a card or paycheck', engine("checking:bgRound_(contribution-ownAll+cross)", "checking:bgRound_(contribution+cross)")],
   ['the split is the wrong way round', engine("shares[model.people[0].key]=split;shares[model.people[1].key]=1-split;", "shares[model.people[0].key]=1-split;shares[model.people[1].key]=split;")],
   ['take-home ignores what comes from pay', engine("takeHome:bgRound_(net-fromPay)", "takeHome:bgRound_(net)")],
   ['shared savings left out of left over', engine("netExp=fx+nc+psave+contribution+ssave", "netExp=fx+nc+psave+contribution")],

@@ -79,7 +79,7 @@ function budgetModel_(grid){
   var keyFor=function(prefix,name){var k=prefix+':'+name,n=2;while(seen[k])k=prefix+':'+name+' #'+(n++);seen[k]=1;return k;};
   var cell=function(r,c){return {row:r+1,col:c+1};};
   var model={ok:true,layout:'household split',people:[],shared:{fixed:[],variable:[],nice:[],pay:[]},bills:[],split:null,sharedSavings:null,
-    tracker:{share:{},checking:{},savings:{},ownCards:{},fromPay:{},personal:{},left:{},takeHome:{},setAside:{}},cells:{},missing:missing};
+    tracker:{share:{},checking:{},savings:{},ownCards:{},fromPay:{},cross:{},personal:{},left:{},takeHome:{},setAside:{}},cells:{},missing:missing};
   // 1. Paychecks
   var P=people.map(function(p){return {key:p.key,name:p.name,cadence:'',grossPer:null,perYear:null,perMonth:null,deductions:[],taxesPer:null,netPer:null,
     netTyped:null,avgMonth:null,extraTyped:null,fixed:[],nice:[],psave:null,typed:{},cells:{}};});
@@ -142,6 +142,7 @@ function budgetModel_(grid){
       if(/your share$/.test(l3)||/^shared expenses, your share/.test(l3)){each(T.share);T.totalShared=tot;continue;}
       if(/taken from your pay/.test(l3)){each(T.fromPay);continue;}
       if(/your own card/.test(l3)){each(T.ownCards);continue;}
+      if(/on their card/.test(l3)){each(T.cross);continue;}
       if(/^transfer to joint/.test(l3)){each(T.checking);T.joint=tot;continue;}
       if(/^transfer to shared savings/.test(l3)){each(T.savings);T.sharedSavings=tot;model.sharedSavings=tot!=null?tot:people.reduce(function(s,p){return s+(pv(p)||0);},0);
         model.cells.sharedSavings=people.map(function(p,i){return cell(r3,scol[p.key]==null?i+1:scol[p.key]);});continue;}
@@ -184,7 +185,12 @@ function budgetCompute_(model,ov,catMap,raw){ov=ov||{};var own=function(x){retur
     var C=cats[c]||(cats[c]={name:c,total:0,accounts:{},keys:[]});C.total+=x.amount;C.accounts[x.account]=(C.accounts[x.account]||0)+x.amount;C.keys.push(x.key);});
   var categories=order.map(function(c){var C=cats[c];var acc={};Object.keys(C.accounts).forEach(function(a){acc[a]=bgRound_(C.accounts[a]);});
     return {name:c,total:bgRound_(C.total),accounts:acc,keys:C.keys};}).sort(function(a,b){return b.total-a.total;});
-  var people=model.people.map(function(p){var share=shares[p.key];
+  // A personal bill one person pays for the other (BMW gas on Victoria's card) is settled through the Joint transfers:
+  // the one it's for puts that much more into Joint, the one paying it that much less (the sheet's "on their card" row, Dec 30).
+  var payerOf=function(b){return keyOf[bgLow_(b.paidBy||'')]||'';};
+  var crossOf=function(p){var mineByOther=0,otherByMe=0;model.people.forEach(function(q){(q.fixed||[]).concat(q.nice||[]).forEach(function(b){var who=payerOf(b),a=val(b.key,b.amount);
+    if(!who||who===q.key)return;if(q.key===p.key)mineByOther+=a;else if(who===p.key)otherByMe+=a;});});return {mineByOther:mineByOther,otherByMe:otherByMe};};
+  var people=model.people.map(function(p){var share=shares[p.key],cr=crossOf(p),cross=cr.mineByOther-cr.otherByMe;
     var pick=function(list,kind){return list.map(function(x){return {key:x.key,name:x.name,amount:val(x.key,x.amount),type:x.type||kind,keptAs:x.keptAs||'Actual',
       category:bgCategory_(x.name,catMap,x.category),per:x.per,perMonth:x.perMonth,taxes:!!x.taxes,when:x.when||''};});};
     var ded=pick(p.deductions,'deduction'),fixed=pick(p.fixed,'fixed'),nice=pick(p.nice,'nice');
@@ -196,8 +202,8 @@ function budgetCompute_(model,ov,catMap,raw){ov=ov||{};var own=function(x){retur
     var setAside=sum(fixed.concat(nice).filter(function(x){return x.keptAs==='Set-aside';}))+sum(mine.filter(function(x){return x.keptAs==='Set-aside';}))
       +share*sum(lines.filter(function(x){return String(x.account).toLowerCase()==='joint'&&x.keptAs==='Set-aside';}));   // and their share of Joint's (the sheet's row adds across)
     return {key:p.key,name:p.name,share:share,gross:bgRound_(gross),deductions:ded,net:bgRound_(net),fixed:fixed,nice:nice,
-      fixedTotal:bgRound_(fx),niceTotal:bgRound_(nc),personalBills:bgRound_(fx+nc),psave:bgRound_(psave),contribution:bgRound_(contribution),sharedSavings:bgRound_(ssave),
-      contributions:bgRound_(psave+contribution+ssave),ownCards:bgRound_(ownAll),ownCard:bgRound_(ownCard),checking:bgRound_(contribution-ownAll),savings:bgRound_(ssave),
+      fixedTotal:bgRound_(fx),niceTotal:bgRound_(nc),personalBills:bgRound_(fx+nc-cross),cross:bgRound_(cross),psave:bgRound_(psave),contribution:bgRound_(contribution),sharedSavings:bgRound_(ssave),
+      contributions:bgRound_(psave+contribution+ssave),ownCards:bgRound_(ownAll),ownCard:bgRound_(ownCard),checking:bgRound_(contribution-ownAll+cross),savings:bgRound_(ssave),
       netExpenses:bgRound_(netExp),disposable:bgRound_(net-netExp),fromPay:bgRound_(fromPay),fromPayLines:fromPayLines.map(function(x){return {name:x.name,amount:bgRound_(x.amount)};}),
       takeHome:bgRound_(net-fromPay),setAside:bgRound_(setAside),perMonth:p.perMonth,perYear:p.perYear,cadence:p.cadence,grossPer:p.grossPer,netPer:p.netPer};});
   var A=people[0],V=people[1],takeAll=A.takeHome+V.takeHome;
@@ -226,6 +232,7 @@ function budgetMatch_(model,c,raw){var rows=[],T=model.tracker||{};
   c.people.forEach(function(p){var P=model.people.filter(function(x){return x.key===p.key;})[0]||{};
     add(p.key+'.takeHome',p.name+'’s take-home',p.takeHome,(T.takeHome||{})[p.key]!=null?T.takeHome[p.key]:P.netTyped,
       P.netPer!=null&&Math.abs(p.takeHome-P.netPer*(P.perMonth||1))>0.05?'gross − deductions − taxes isn’t the net deposit':'');
+    add(p.key+'.cross',p.name+'’s bills on the other’s card',p.cross,(T.cross||{})[p.key]);
     add(p.key+'.checking',p.name+' → Joint Checking',p.checking,(T.checking||{})[p.key]);
     add(p.key+'.personal',p.name+'’s personal bills',p.personalBills,(T.personal||{})[p.key]);
     add(p.key+'.setAside',p.name+'’s set-asides',p.setAside,(T.setAside||{})[p.key]);

@@ -110,6 +110,14 @@ check('→ Joint: the share less shared costs on their own card or pay', Pt.ownC
 check('personal bills, left over', Pt.personalBills === 200 && Sm.personalBills === 100 && Pt.disposable === 4010 && Sm.disposable === 2640 && c.totalDisposable === 6650);
 check('settle-up: what Pat covers of Sam’s share', c.settleUp === 286);
 check('Joint pays out exactly what comes in', c.shared.joint === 2340 && c.jointCheck === 0);
+{ // A bill for Pat that Sam pays (gas on Sam's card): Pat puts that much more into Joint, Sam that much less (Dec 30).
+  const x = run('budgetCompute_(budgetModel_(G), {}, {})', { G: tracker({ bills: [['Gas - Pat (on Sam\'s card)', '$75.00', 'Fixed', 'Pat', 'Sam', 'Actual', 'Transportation']] }) });
+  const [P2, S2] = x.people;
+  check('a personal bill paid on the other’s card: +75 / −75 into Joint', P2.cross === 75 && S2.cross === -75 && P2.checking === 1690 + 75 && S2.checking === 650 - 75, J([P2.cross, S2.cross, P2.checking, S2.checking]));
+  check('…personal bills follow who pays them; left over and Joint’s balance don’t change', P2.personalBills === 200 && S2.personalBills === 175 && P2.disposable === 4010 - 75 + 0 && x.jointCheck === 0, J([P2.personalBills, S2.personalBills, P2.disposable, x.jointCheck]));
+  check('…with no such bill, nothing moves', Pt.cross === 0 && Sm.cross === 0);
+  check('the transfer card shows the row, and the overview route passes it', /'jp-cross','Plus: your bills on their card, minus theirs on yours'/.test(APP) && /'jp-cross'/.test(LITE) && /cross: p\.cross,/.test(WEB));
+}
 check('set-asides, by who pays them', Pt.setAside === 100 && Sm.setAside === 0 && c.setAside === 100);
 check('required: shared fixed and variable (the credit counts), × 3, 6, 9', c.shared.required === 3000 && c.emergency.map(e => e.total).join() === '9000,18000,27000' && c.emergency[0].byShare[0].amount === 5400);
 check('share of take-home', Math.abs(Pt.takeHomeShare - 0.6) < 0.001);
