@@ -17953,6 +17953,7 @@ function PhonePlanCard(props){var h=React.createElement;var C=BGC;
       h('span',{style:{fontSize:16,fontWeight:700}},(p.name||'Family phone plan')+' · '+phnMonthName_(p.month)),h('span',{style:{fontSize:12,color:C.mute}},'from the phone tracker · due the '+(p.dueDay?bgOrd_(p.dueDay):'—')+' from Joint')),
     h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(100px, 1fr))',gap:8}},
       tile('The bill',p.total,'leaves Joint on the '+bgOrd_(p.dueDay)),tile('Ours',p.ours,'what the Budget counts',C.acc),tile('Back from family',p.credit,'by the '+bgOrd_(p.dueDay),C.ok)),
+    props.statusLine||null,
     h('div',{className:'pp-progress',style:{display:'flex',flexDirection:'column',gap:6}},
       h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:13}},h('span',{style:{color:C.soft}},'Received this month'),h('b',{style:{fontVariantNumeric:'tabular-nums',color:all?C.ok:C.txt}},phnMoney_(got)+' of '+phnMoney_(p.credit))),
       h('div',{'aria-hidden':'true',style:{height:8,borderRadius:4,background:'#13203a',overflow:'hidden'}},h('div',{style:{height:8,width:pct+'%',background:C.ok}}))),

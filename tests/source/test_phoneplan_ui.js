@@ -22,7 +22,7 @@ const block = s => { const a = s.indexOf(START), b = s.indexOf(END); return a ==
 console.log('\nthe wiring');
 check('both dashboards carry it, word for word', block(APP).length > 2000 && block(APP) === block(LITE));
 check('Phone plan is a Day to day subtab in both', /items:\['budget','billscash','groceries','phone'\]/.test(APP) && APP.indexOf("{id:'phone',label:'📱 Phone plan'}") !== -1
-  && APP.indexOf("sub==='phone'&&React.createElement(PhonePlanCard,{apiUrl:apiUrl,apiToken:apiToken})") !== -1
+  && APP.indexOf("sub==='phone'&&React.createElement(PhonePlanFull,{apiUrl:apiUrl,apiToken:apiToken})") !== -1 && /h\(PhonePlanCard,\{key:ver,apiUrl:props\.apiUrl,apiToken:props\.apiToken,statusLine:status\}\)/.test(APP)
   && LITE.indexOf("{ id: 'fin_phone',    label: '📱 Phone plan' }") !== -1 && LITE.indexOf("case 'fin_phone': return <PhonePlanCard apiUrl={apiUrl} apiToken={apiToken} />;") !== -1);
 
 const E = vm.createContext({});

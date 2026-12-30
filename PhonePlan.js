@@ -139,3 +139,197 @@ function webMarkPhonePayback_(body) {
     return { ok: true, receivedAt: at };
   });
 }
+
+// ============================================================
+// Updating the tracker from the Verizon bill (Dec 30, full dashboard): ① screenshots are read once
+// (nothing kept), ② the account-wide charges & credits get who pays them, then ONE column is written
+// in the tracker's own pattern: each line =amount (+ its share of an account-wide item), Insurance
+// =total−n×share, Total Plan Due =sum, Insurance Share =total/n, the Verizon total typed in the
+// checksum row, and the Bill / Our total / Credit rows copied from the column before. Nothing is
+// written unless the lines + account-wide items equal the Verizon total to the cent.
+// ============================================================
+
+/** Pure: a 0-based column → its letter (0 → A). */
+function phnCol_(c) { var s = ''; c++; while (c > 0) { var m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; }
+
+/**
+ * Pure: where everything is in the tracker. grid: values; formulas: the same cells' formulas ('' when none).
+ * → { ok, head, cols:[{col, label, m, d, written}], people:[{name, row}], insRow, totalRow, shareRow, checkRow,
+ *     copyRows:[row] (the Bill rows and their heading, Our total, Credit), error }
+ */
+function phnLayout_(grid, formulas) {
+  grid = grid || []; formulas = formulas || [];
+  var head = -1, cols = [];
+  for (var r = 0; r < grid.length && head === -1; r++) {
+    (grid[r] || []).forEach(function(cell, c) { var m = phnText_(cell).match(/^bill due (\d{1,2})\/(\d{1,2})$/i); if (m) cols.push({ col: c, label: phnText_(cell), m: Number(m[1]), d: Number(m[2]) }); });
+    if (cols.length) head = r;
+  }
+  if (head === -1) return { ok: false, error: 'The phone tracker has no “Bill due M/D” headings.' };
+  var out = { ok: true, head: head, cols: cols, people: [], copyRows: [] }, inPeople = true;
+  for (var i = head + 1; i < grid.length; i++) {
+    var l = phnText_((grid[i] || [])[0]), low = l.toLowerCase();
+    if (low === 'insurance') { out.insRow = i; inPeople = false; continue; }
+    if (low === 'total plan due') { out.totalRow = i; inPeople = false; continue; }
+    if (low === 'insurance share') { out.shareRow = i; continue; }
+    if (low === 'total bill checksum') { out.checkRow = i; continue; }
+    if (inPeople && l) { out.people.push({ name: l, row: i }); continue; }
+    if (out.totalRow != null && i > out.totalRow) {
+      var anyF = cols.some(function(c) { return /^=/.test(String((formulas[i] || [])[c.col] || '')); });
+      if (anyF && !/^(insurance share|total bill checksum)$/.test(low)) out.copyRows.push(i);
+    }
+  }
+  if (!out.people.length || out.insRow == null || out.totalRow == null || out.shareRow == null) return { ok: false, error: 'The phone tracker’s Insurance, Total Plan Due or Insurance Share row is missing.' };
+  cols.forEach(function(c) { c.written = phnNum_((grid[out.totalRow] || [])[c.col]) != null && phnNum_((grid[out.totalRow] || [])[c.col]) !== 0; });
+  return out;
+}
+
+/** Pure: who paid the account-wide share in a column, from its formulas (the people whose cell uses the share cell). */
+function phnSharePayers_(L, formulas, col) {
+  var ref = new RegExp('\\b' + phnCol_(col) + String(L.shareRow + 1) + '\\b');
+  return L.people.filter(function(p) { return ref.test(String((formulas[p.row] || [])[col] || '')); }).map(function(p) { return p.name; });
+}
+
+/**
+ * Pure: the next bill to write → { col, label, header (true when the heading must be added), written, prevCol }.
+ * redo: the last written bill instead (to fix it; written is true, so Write needs Replace).
+ * The column after the last written one: its heading if there is one (an empty "Bill due 1/13" you typed), else the next empty column.
+ */
+function phnNextCol_(L, redo) {
+  var written = L.cols.filter(function(c) { return c.written; }), last = written[written.length - 1];
+  if (!last) return { error: 'The phone tracker has no month written yet.' };
+  // Fixing the bill just written: that column again, its pattern taken from the month before it.
+  if (redo) { var before = written[written.length - 2]; return before ? { col: last.col, label: last.label, header: false, written: true, prevCol: before.col } : { error: 'There’s no earlier month to copy the pattern from.' }; }
+  var after = L.cols.filter(function(c) { return c.col > last.col; })[0];
+  var m = last.m % 12 + 1, label = 'Bill due ' + m + '/' + last.d;
+  if (after) return { col: after.col, label: after.label, header: false, written: after.written, prevCol: last.col };
+  return { col: Math.max.apply(null, L.cols.map(function(c) { return c.col; })) + 1, label: label, header: true, written: false, prevCol: last.col };
+}
+
+/** Pure: a money amount as it goes in a formula (2 decimals, no trailing zeros). */
+function phnF_(n) { return String(Math.round(Number(n) * 100) / 100); }
+
+/**
+ * Pure: the column's cells. input: { lines:[{person, amount}], items:[{name, amount, payers:[names]}], total }.
+ * The first item named like insurance uses the tracker's Insurance rows (share = amount ÷ n, each payer +(n/k)×share);
+ * any other item goes into its payers' cells as +amount/k. → { ok, cells:[{row, value}], sum, error }
+ */
+function phnColumnCells_(L, formulas, at, input) {
+  var n = L.people.length, col = phnCol_(at.col), share = col + String(L.shareRow + 1);
+  var lines = input.lines || [], items = input.items || [], byName = {};
+  for (var i = 0; i < lines.length; i++) {
+    var who = phnText_(lines[i].person), amt = phnNum_(lines[i].amount);
+    if (!who) continue;   // left out on purpose
+    if (!L.people.some(function(p) { return p.name === who; })) return { ok: false, error: '“' + who + '” isn’t one of the people in the tracker.' };
+    if (amt == null) return { ok: false, error: 'A number is missing for ' + who + '.' };
+    byName[who] = (byName[who] || 0) + amt;
+  }
+  var missing = L.people.filter(function(p) { return byName[p.name] == null; }).map(function(p) { return p.name; });
+  if (missing.length) return { ok: false, error: 'No line for ' + missing.join(', ') + ' on the bill. Pick whose line each one is.' };
+  var ins = null, extra = {}, sum = 0;
+  Object.keys(byName).forEach(function(k) { sum += byName[k]; });
+  for (var j = 0; j < items.length; j++) {
+    var it = items[j], a = phnNum_(it.amount), pays = (it.payers || []).filter(function(x) { return L.people.some(function(p) { return p.name === x; }); });
+    if (a == null) return { ok: false, error: 'A number is missing for ' + (phnText_(it.name) || 'an account-wide item') + '.' };
+    if (!pays.length) return { ok: false, error: 'Pick who pays ' + (phnText_(it.name) || 'the account-wide item') + '.' };
+    sum += a;
+    if (!ins && /insur/i.test(it.name)) { ins = { amount: a, payers: pays }; continue; }
+    pays.forEach(function(x) { (extra[x] = extra[x] || []).push(phnF_(a) + '/' + pays.length); });
+  }
+  var total = phnNum_(input.total);
+  if (total == null) return { ok: false, error: 'The bill total from the Verizon app is missing.' };
+  if (Math.abs(phnRound_(sum) - phnRound_(total)) > 0.005) return { ok: false, sum: phnRound_(sum), error: 'The lines and account-wide items add up to ' + phnMoney_(sum) + ', the Verizon total is ' + phnMoney_(total) + ' (' + phnMoney_(Math.abs(sum - total)) + ' apart). Check a number.' };
+  var insAmt = ins ? ins.amount : 0, k = ins ? ins.payers.length : 0;
+  var cells = L.people.map(function(p) {
+    var f = '=' + phnF_(byName[p.name]);
+    if (ins && ins.payers.indexOf(p.name) !== -1) f += k === n ? '+' + share : '+' + (n % k === 0 ? String(n / k) : '(' + n + '/' + k + ')') + '*' + share;
+    (extra[p.name] || []).forEach(function(x) { f += '+' + x; });
+    return { row: p.row, value: f };
+  });
+  cells.push({ row: L.insRow, value: '=' + phnF_(insAmt) + '-' + n + '*' + share });
+  cells.push({ row: L.totalRow, value: '=sum(' + col + (L.people[0].row + 1) + ':' + col + (L.insRow + 1) + ')' });
+  cells.push({ row: L.shareRow, value: '=' + phnF_(insAmt) + '/' + n });
+  if (L.checkRow != null) cells.push({ row: L.checkRow, value: phnRound_(total) });
+  var from = phnCol_(at.prevCol);
+  L.copyRows.forEach(function(r) {
+    var f = String((formulas[r] || [])[at.prevCol] || '');
+    if (/^=/.test(f)) cells.push({ row: r, value: f.replace(new RegExp('\\b' + from + '(\\d+)\\b', 'g'), col + '$1') });
+  });
+  return { ok: true, cells: cells, sum: phnRound_(sum) };
+}
+function phnMoney_(n) { return '$' + (Math.round(Number(n) * 100) / 100).toFixed(2); }
+
+/** The tracker for writing: { sheet, grid, formulas, L } or { error }. */
+function phnOpenForWrite_() {
+  var id = '';
+  try { id = String((getConfigValues() || {})['phone_plan_sheet_id'] || '').trim(); } catch (e) {}
+  if (!id) return { error: 'The phone tracker isn’t connected (Config phone_plan_sheet_id).' };
+  try { var sh = SpreadsheetApp.openById(id).getSheets()[0], rg = sh.getDataRange(); var grid = rg.getValues(), formulas = rg.getFormulas(); }
+  catch (err) { return { error: 'Can’t open the phone tracker: ' + err.message }; }
+  var L = phnLayout_(grid, formulas);
+  return L.ok ? { sheet: sh, grid: grid, formulas: formulas, L: L } : { error: L.error };
+}
+
+/** GET phone_bill_next → { ok, label, written, people:[names], items:[{name, payers}] } — what the update writes next, and last time's choice. */
+function webPhoneBillNext_() {
+  var t = phnOpenForWrite_(); if (t.error) return { ok: false, error: t.error };
+  var at = phnNextCol_(t.L); if (at.error) return { ok: false, error: at.error };
+  var last = phnNextCol_(t.L, true);
+  return { ok: true, label: at.label, written: !!at.written, lastLabel: last.error ? '' : last.label, people: t.L.people.map(function(p) { return p.name; }),
+    lastPayers: phnSharePayers_(t.L, t.formulas, at.prevCol), lastInsurance: phnNum_((t.grid[t.L.shareRow] || [])[at.prevCol]) * t.L.people.length || null };
+}
+
+/**
+ * Pure: the AI's reading → lines matched to the tracker's people. A Verizon line is matched when its name
+ * contains a person's name (or the other way round); anything else is left for you to pick.
+ */
+function phnMatchLines_(read, people) {
+  var used = {};
+  var lines = (read.lines || []).map(function(x) {
+    var nm = phnText_(x.name), low = nm.toLowerCase(), hit = '';
+    people.forEach(function(p) { var pl = p.toLowerCase(); if (!hit && !used[p] && (low.indexOf(pl) !== -1 || (low && pl.indexOf(low) !== -1))) hit = p; });
+    if (hit) used[hit] = true;
+    return { label: nm.slice(0, 60), amount: phnNum_(x.amount), person: hit };
+  });
+  var items = (read.accountWide || []).map(function(x) { return { name: phnText_(x.name).slice(0, 60) || 'Account-wide', amount: phnNum_(x.amount) }; });
+  return { lines: lines, items: items, total: phnNum_(read.total), unsure: Array.isArray(read.unsure) ? read.unsure.slice(0, 10).map(phnText_) : [] };
+}
+
+/** POST phone_bill_read { files:[{imageBase64, mime}] } → { ok, lines, items, total, unsure } (nothing kept). */
+function webPhoneBillRead_(body) {
+  var files = ((body && body.files) || []).slice(0, 3).map(function(f) { return { b64: String(f.imageBase64 || '').replace(/^data:[^,]+,/, ''), mime: String(f.mime || 'image/jpeg').toLowerCase().replace('image/jpg', 'image/jpeg') }; })
+    .filter(function(f) { return f.b64; });
+  if (!files.length) return { ok: false, error: 'Add a screenshot of the bill first.' };
+  if (files.some(function(f) { return f.b64.length > 14000000; })) return { ok: false, error: 'A screenshot is over 10 MB.' };
+  var t = phnOpenForWrite_(); if (t.error) return { ok: false, error: t.error };
+  var prompt = 'These are screenshots of one issued Verizon family-plan bill. Read it exactly as written.\n' +
+    'Return ONLY JSON (no markdown): {"lines":[{"name":"the line\'s name as shown","amount":number}],"accountWide":[{"name":"each item under Account-wide charges & credits","amount":number (credits negative)}],"total":number (the bill total),"unsure":["anything you could not read with confidence"]}.\n' +
+    'One entry per phone line with that line\'s total for this bill. Do not add anything that is not on the bill. Do not guess: if a digit is unclear, give your best reading and list it in unsure.';
+  var content = files.map(function(f) { return { type: 'image', source: { type: 'base64', media_type: f.mime, data: f.b64 } }; }).concat([{ type: 'text', text: prompt }]);
+  var res;
+  try { res = veraAiFetch_('phone_bill_read', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01' },
+      payload: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1200, messages: [{ role: 'user', content: content }] }) }); }
+  catch (e) { return { ok: false, error: 'Couldn’t read it right now (' + e.message + '). You can type the numbers instead.' }; }
+  if (res.getResponseCode() !== 200) return { ok: false, error: 'Couldn’t read it right now (HTTP ' + res.getResponseCode() + '). You can type the numbers instead.' };
+  var got = null;
+  try { var txt = (JSON.parse(res.getContentText()).content || []).map(function(c) { return c.text || ''; }).join(''); var m = txt.match(/\{[\s\S]*\}/); got = m ? JSON.parse(m[0]) : null; } catch (e) {}
+  if (!got || !Array.isArray(got.lines) || !got.lines.length) return { ok: false, error: 'VERA couldn’t find the phone lines in that. Try the bill’s breakdown screen, or type the numbers.' };
+  return Object.assign({ ok: true }, phnMatchLines_(got, t.L.people.map(function(p) { return p.name; })));
+}
+
+/** POST phone_bill_write { label, redo, lines:[{person, amount}], items:[{name, amount, payers}], total, replace } → { ok, saved } (redo: fix the last bill written) */
+function webPhoneBillWrite_(body) {
+  body = body || {};
+  return tiLocked_(function() {
+    var t = phnOpenForWrite_(); if (t.error) return { ok: false, error: t.error };
+    var at = phnNextCol_(t.L, !!body.redo); if (at.error) return { ok: false, error: at.error };
+    if (phnText_(body.label) && phnText_(body.label) !== at.label) return { ok: false, error: 'The tracker changed: the next bill is now ' + at.label + '. Open it again.' };
+    if (at.written && !body.replace) return { ok: false, written: true, error: at.label + ' is already in the sheet. Replace it, or keep the one there.' };
+    var r = phnColumnCells_(t.L, t.formulas, at, body);
+    if (!r.ok) return r;
+    if (at.header) t.sheet.getRange(t.L.head + 1, at.col + 1).setValue(at.label);
+    r.cells.forEach(function(c) { var cell = t.sheet.getRange(c.row + 1, at.col + 1); if (typeof c.value === 'string' && /^=/.test(c.value)) cell.setFormula(c.value); else cell.setValue(c.value); });
+    var items = (body.items || []).map(function(it) { return phnText_(it.name) + ' ' + phnMoney_(phnNum_(it.amount)) + ' (' + (it.payers || []).join(', ') + ')'; }).join('; ');
+    return { ok: true, label: at.label, saved: (at.written ? 'Replaced ' : 'Saved ') + at.label + ' in the phone tracker: ' + t.L.people.length + ' lines' + (items ? ', ' + items : '') + ', total ' + phnMoney_(phnNum_(body.total)) + ' matches Verizon.' };
+  });
+}

@@ -234,7 +234,8 @@ function doGet(e) {
       case 'eye_photo':               return jsonOut_(webEyePhoto_(e));
       case 'coverage':                return jsonOut_(webGetCoverage_()); // Coverage.js — Health › Care › Coverage: cards (from the cheat sheet), covered, FSA questions, perks
       case 'checkin':                 return jsonOut_(webGetCheckin_()); // FinSummary.js — the Summary page and the quarterly check-in
-      case 'phone_plan':              return jsonOut_(webGetPhonePlan_()); // PhonePlan.js — reads the phone tracker, never writes it
+      case 'phone_plan':              return jsonOut_(webGetPhonePlan_()); // PhonePlan.js — reads the phone tracker
+      case 'phone_bill_next':         return jsonOut_(webPhoneBillNext_());   // PhonePlan.js — the next bill to write and last month's choice
       case 'tx_aliases':              return jsonOut_(webGetTxAliases_());
       case 'set_tx_alias':            return jsonOut_(webSetTxAlias_(e));
       case 'recipes':               return jsonOut_(webGetRecipes_());
@@ -954,6 +955,8 @@ function doPost(e) {
       case 'bills_schedule_account':     return jsonOut_(webSaveBillAccount_(body));
       case 'bills_schedule_migrate':     return jsonOut_(webMigrateBillSchedule_(body));
       case 'phone_payback_mark':         return jsonOut_(webMarkPhonePayback_(body));
+      case 'phone_bill_read':            return jsonOut_(webPhoneBillRead_(body));    // PhonePlan.js — reads the bill screenshots (nothing kept)
+      case 'phone_bill_write':           return jsonOut_(webPhoneBillWrite_(body));   // PhonePlan.js — writes one Bill due column in the tracker
       case 'checkin_decision_save':      return jsonOut_(webSaveCheckinDecision_(body));
       case 'checkin_decision_toggle':    return jsonOut_(webToggleCheckinDecision_(body));
       case 'checkin_notes_save':         return jsonOut_(webSaveCheckinNotes_(body));
