@@ -236,6 +236,7 @@ function doGet(e) {
       case 'checkin':                 return jsonOut_(webGetCheckin_()); // FinSummary.js — the Summary page and the quarterly check-in
       case 'phone_plan':              return jsonOut_(webGetPhonePlan_()); // PhonePlan.js — reads the phone tracker
       case 'phone_bill_next':         return jsonOut_(webPhoneBillNext_());   // PhonePlan.js — the next bill to write and last month's choice
+      case 'work_days':               return jsonOut_(webWorkDays_());        // WorkDays.js — office or home days: today, Did you go?, the weeks
       case 'tx_aliases':              return jsonOut_(webGetTxAliases_());
       case 'set_tx_alias':            return jsonOut_(webSetTxAlias_(e));
       case 'recipes':               return jsonOut_(webGetRecipes_());
@@ -957,6 +958,9 @@ function doPost(e) {
       case 'phone_payback_mark':         return jsonOut_(webMarkPhonePayback_(body));
       case 'phone_bill_read':            return jsonOut_(webPhoneBillRead_(body));    // PhonePlan.js — reads the bill screenshots (nothing kept)
       case 'phone_bill_write':           return jsonOut_(webPhoneBillWrite_(body));   // PhonePlan.js — writes one Bill due column in the tracker
+      case 'work_day_set':               return jsonOut_(webWorkDaySet_(body));       // WorkDays.js — office / home / off for a day (and its calendar event)
+      case 'work_days_confirm':          return jsonOut_(webWorkDaysConfirm_(body));  // WorkDays.js — Did you go? as planned
+      case 'work_usual_set':             return jsonOut_(webWorkUsualSet_(body));     // WorkDays.js — the usual week and the goal
       case 'checkin_decision_save':      return jsonOut_(webSaveCheckinDecision_(body));
       case 'checkin_decision_toggle':    return jsonOut_(webToggleCheckinDecision_(body));
       case 'checkin_notes_save':         return jsonOut_(webSaveCheckinNotes_(body));

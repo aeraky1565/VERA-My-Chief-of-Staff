@@ -162,6 +162,8 @@ var VERA_STATE_BUNDLES_ = {
                       'VACATION_MODE_ACTIVE', 'VACATION_MODE_ENDS', 'VACATION_TRIP_NAME',
                       // Away mode (Away.js, #246): the manual switch, when it began, and what it held.
                       'AWAY_MANUAL', 'AWAY_UNTIL', 'AWAY_TRIP', 'AWAY_ENDED_TRIP', 'AWAY_STARTED', 'AWAY_HELD', 'AWAY_BACK'],
+  // Office or home days (WorkDays.js, Dec 30): the usual week, the office goal, and the day the 7:30 question went out.
+  WORKDAYS:          ['WD_USUAL', 'WD_GOAL', 'WD_SENT'],
   // + how many suggestions in a row you deleted, and until when VERA holds back (PTO.js).
   // People › ★ favorites: household ids, shared by both dashboards (WebApp.js webAddressFav_).
   ADDRESS:           ['AB_FAVS'],

@@ -167,6 +167,7 @@ function nightlySteps_() {
     S('checkCardPerksExpiring_', 3, function() { checkCardPerksExpiring_(); }),
     S('checkCardPerksActive_', 3, function() { checkCardPerksActive_(); }),
     S('seedPerkUses_', 3, function() { seedPerkUses_(); }),
+    S('wdSync_', 3, function() { wdSync_(); }),   // WorkDays.js: the next 4 weeks of office / home days and their Verizon events
     S('importCardCredits_', 3, function() { importCardCredits_(); }),   // CardWorth.js: bank credits into Perk Uses, before the fee check reads them
     S('checkCardHub_', 3, function() { checkCardHub_(); }),
     S('checkTaxDocuments_', 3, function() { checkTaxDocuments_(); }),

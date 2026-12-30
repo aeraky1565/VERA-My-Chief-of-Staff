@@ -92,7 +92,7 @@ var FEATURES_ = [
   { k: 'monthly_review', n: 'Monthly life review', e: '📊', a: 'Money', kind: 'Emails & briefings', d: 'A review email at the start of each month.', t: ['Nightly step', 'Email'], v: 'na',
     steps: ['checkMonthlyReview_'], notif: ['monthly_review'], cfg: [schedOpt_('finance_review_day', 'Sent on the', 'dom', '1', 'of each month')] },
   { k: 'card_hub', n: 'Card perks', e: '💳', a: 'Money', kind: 'Background checks', d: 'Credits about to expire, and perks worth using this month.', t: ['Nightly step', 'Flag'], v: 'hidden',
-    steps: ['closeExpiredPerkFlags_', 'checkCardPerksExpiring_', 'checkCardPerksActive_', 'seedPerkUses_', 'importCardCredits_', 'checkCardHub_', 'purgePastPerkReminderEvents_'],
+    steps: ['closeExpiredPerkFlags_', 'checkCardPerksExpiring_', 'checkCardPerksActive_', 'seedPerkUses_', 'wdSync_', 'importCardCredits_', 'checkCardHub_', 'purgePastPerkReminderEvents_'],
     cfg: [schedOpt_('card_perks_review_day', 'Monthly perk review on the', 'dom', '1')] },
   { k: 'tax_docs', n: 'Tax documents', e: '🧾', a: 'Money', kind: 'Background checks', d: 'Tracks forms as they arrive and flags one that’s late.', t: ['Nightly step', 'Flag'], v: 'hidden', steps: ['checkTaxDocuments_', 'checkTaxLate_'] },
   // People & gifts

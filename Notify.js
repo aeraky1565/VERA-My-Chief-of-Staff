@@ -628,6 +628,7 @@ function checkinTick_() {
     try { if (typeof vtTick_ === 'function') vtTick_(new Date()); } catch (e) { Logger.log('checkinTick_ voting: ' + e.message); }   // Voting.js (#305): its own switch
     if (String(cfg['reminders_enabled'] || 'true').toLowerCase() === 'false') return;
     var now = new Date();
+    try { if (typeof wdTick_ === 'function') wdTick_(now); } catch (e) { Logger.log('checkinTick_ office days: ' + e.message); }   // WorkDays.js: the 7:30 office-or-home question
     try { checkMorningWellnessCheckin_(now, now.getHours(), cfg); } catch (e) { Logger.log('checkinTick_ morning: ' + e.message); }
     try { actRemindTick_(now); } catch (e) { Logger.log('checkinTick_ reminders: ' + e.message); }   // "Remind me at …" on #vera-act-now
     try { checkEveningMobility_(now, now.getHours(), cfg); } catch (e) { Logger.log('checkinTick_ evening: ' + e.message); }

@@ -832,6 +832,10 @@ function handleSlackInteractionSync_(payload) {
       ackText = actRemindTap_(payload);
       updatedBlocks = actRemindAfterTap_((payload.message && payload.message.blocks) || [], ackText);
 
+    } else if (actionId === 'workday_office' || actionId === 'workday_home') {
+      // The 7:30 office-or-home question (WorkDays.js): confirms the day and fixes its calendar event.
+      ackText = wdTap_(actionId === 'workday_office' ? 'office' : 'home', value);
+
     } else if (actionId === 'vote_done' || actionId === 'vote_later') {
       // Voting (#305): ✓ Voted ends the election's reminders; "Remind me at 5 PM" asks again then.
       ackText = vtTap_(actionId === 'vote_done' ? 'done' : 'later', value);
