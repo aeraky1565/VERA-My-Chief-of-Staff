@@ -69,6 +69,9 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check('By month', (await page.$$('#dh .dh-month')).length >= 1 && (await page.$$('#dh .dh-row')).length === 5);
     await page.click('#dh .dh-chip >> text=By person'); await page.waitForTimeout(80);
     check('By person is the full editor', await page.evaluate(() => /Sam/.test(document.querySelector('#dh').innerText) && !document.querySelector('#dh .dh-card')));
+    check('…and the Reach out card isn’t inside it', !(await page.$('#dh .ro-card')));
+    await page.click('#dh .dh-chip >> text=📞 Reach out'); await page.waitForTimeout(80);
+    check('📞 Reach out: its own view with the occasions card', !!(await page.$('#dh .ro-card')) && !(await page.$('#dh .dh-card')) && !/By Person/.test(await page.$eval('#dh', n => n.innerText)));
     check('no sideways scroll, no page errors', !(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) && !errs.length, errs.join(' | '));
     await page.close();
   }

@@ -151,7 +151,7 @@ console.log('\nImportant Dates and wiring');
   check('the save words say a task will come', J(c.roSayLines_([{ t: 'x' }], 'Call', 'Samir')) === J([{ t: 'x' }, { t: '📞 A Google Task to call Samir on the day' }]) && c.roSayLines_([], '', 'Samir').length === 0);
   check('routes: read and save, owner only', /case 'reach_out':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webGetReachOut_\(\)\);/.test(WEB) && /case 'reach_out_save':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webReachOutSave_\(body\)\);/.test(WEB));
   check('nightly step', /S\('roNightly_', 1, function\(\) \{ return roNightly_\(\); \}\)/.test(NR));
-  check('full dashboard only: the card sits in Important Dates, and the form has the pick', /React\.createElement\(ReachOutCard,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP) && /'aria-label':'Reach out',value:form\.reachOut\|\|''/.test(APP) && !/ReachOutCard/.test(read('docs/dashboard-lite.html')));
+  check('full dashboard only: the card is its own view on Important Dates (📞 Reach out), not inside By person, and the form has the pick', /\['reach','📞 Reach out'\]\]\.map\(/.test(APP) && /view==='reach'&&h\(ReachOutCard,\{apiUrl:props\.apiUrl,apiToken:props\.apiToken\}\)/.test(APP) && !/React\.createElement\(ReachOutCard/.test(APP) && /'aria-label':'Reach out',value:form\.reachOut\|\|''/.test(APP) && !/ReachOutCard/.test(read('docs/dashboard-lite.html')));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -43,7 +43,9 @@ const CONTROLS = [
   ['import: already-there suggested', b => ({ [W]: swap(b[W], "    if (have && have[bdImportKey_(person, title)]) return;\n", '') })],
   ['import: not added to the preview', b => ({ [W]: swap(b[W], "found = found.concat(bdOccasionPicks_(evs, have));", "bdOccasionPicks_(evs, have);") })],
   ['import window keyed by person only', b => ({ 'docs/app.js': swap(b['docs/app.js'], "var ik=p.person+'|'+p.label,", "var ik=p.person,") })],
-  ['the card left out', b => ({ 'docs/app.js': swap(b['docs/app.js'], "React.createElement(ReachOutCard,{apiUrl:apiUrl,apiToken:apiToken}),", "") })],
+  ['the card left out', b => ({ 'docs/app.js': swap(b['docs/app.js'], "    view==='reach'&&h(ReachOutCard,{apiUrl:props.apiUrl,apiToken:props.apiToken}),\n", "") })],
+  ['no Reach out button', b => ({ 'docs/app.js': swap(b['docs/app.js'], ",['reach','📞 Reach out']]", "]") })],
+  ['the card still inside By person', b => ({ 'docs/app.js': swap(b['docs/app.js'], "return/*#__PURE__*/React.createElement(\"div\",{style:{maxWidth:600}},", "return/*#__PURE__*/React.createElement(\"div\",{style:{maxWidth:600}},React.createElement(ReachOutCard,{apiUrl:apiUrl,apiToken:apiToken}),") })],
 ];
 let allBit = true;
 CONTROLS.forEach(([name, mut]) => {

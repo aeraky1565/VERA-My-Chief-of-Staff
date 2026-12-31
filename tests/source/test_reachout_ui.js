@@ -33,7 +33,7 @@ const DATA = { ok: true, today: '2026-12-31', people: [P('P1', 'Mona Example', '
       window.apiGet = (u, t, p) => Promise.resolve(JSON.parse(JSON.stringify(p.action === 'reach_out' ? window.__data : { ok: true })));
       window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); return Promise.resolve({ ok: true, message: 'Saved New Year’s: 2 people. VERA adds a Google Task on Fri Jan 1.' }); };
       const host = document.createElement('div'); host.id = 'rprobe'; host.style.padding = '0 12px'; document.body.prepend(host);
-      ReactDOM.createRoot(host).render(React.createElement(ImportantDatesView, { apiUrl: 'x', apiToken: 't', dates: [], loading: false, busy: false, onAdd() {}, onDelete() {}, onUpdate() {}, onPreviewCalendar() {}, onImportCalendar() {}, calPreviews: [], calPreviewLoading: false }));
+      ReactDOM.createRoot(host).render(React.createElement(React.Fragment, null, React.createElement(ReachOutCard, { apiUrl: 'x', apiToken: 't' }), React.createElement(ImportantDatesView, { apiUrl: 'x', apiToken: 't', dates: [], loading: false, busy: false, onAdd() {}, onDelete() {}, onUpdate() {}, onPreviewCalendar() {}, onImportCalendar() {}, calPreviews: [], calPreviewLoading: false })));
     }, { data: DATA });
     await wait(400);
     const txt = s => page.$eval('#rprobe ' + s, n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');

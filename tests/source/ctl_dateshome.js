@@ -10,6 +10,7 @@ const swapIn = (files, from, to) => b => { const out = {}; files.forEach(f => { 
   if (!Object.keys(out).length) throw new Error('anchor moved: ' + from.slice(0, 70)); return out; };
 const S = ['GiftNudge.js'], FULL = ['docs/app.js', 'docs/index.html'];
 const CONTROLS = [
+  ['no Reach out view', swapIn(FULL, "    view==='reach'&&h(ReachOutCard,{apiUrl:props.apiUrl,apiToken:props.apiToken}),\n", '')],
   ['given ideas count', swapIn(S, "if (String(i['Given On'] || '').trim()) return; var p", "var p")],
   ['every date, not just occasions', swapIn(S, "return d.ID && p && gnIsOccasion_(d.Label) && d.daysUntil", "return d.ID && p && d.daysUntil")],
   ['30 days ahead', swapIn(S, "var GN_DAYS_ = 14;", "var GN_DAYS_ = 30;")],
