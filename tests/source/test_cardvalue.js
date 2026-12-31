@@ -97,7 +97,7 @@ console.log('\nthe reader and the writers');
         && /owner:9, memberNo:10, status:11, statusRenews:12, transfersFrom:13, typicalCpp:14/.test(fnSrc(WEB, 'webUpdateLoyaltyProgram_')) && /countTransfers:7/.test(fnSrc(WEB, 'webUpdateRewardsGoal_')));
   check('a changed balance is dated in Points History (dashboard or chat)', /cardLogPoints_\(id, p\.totalPoints, p\.source \|\| 'dashboard'\)/.test(fnSrc(WEB, 'webUpdateLoyaltyProgram_')) && /totalPoints: ulPts, source: 'chat'/.test(read('Chat.js')));
   const H = (s, a) => { const m = new RegExp('const ' + a + '\\s*=\\s*\\[([^\\]]*)\\]').exec(CODE); return m ? m[1].split(',').map(x => x.trim().replace(/^'|'$/g, '')) : []; };
-  check('the new columns are appended, never moved', J(H(CODE, 'CREDIT_CARD_HEADERS').slice(13)) === J(['No FX Fee', 'Fee Month', 'FX Fee %', 'Network', 'Opened', 'Closed'])
+  check('the new columns are appended, never moved', J(H(CODE, 'CREDIT_CARD_HEADERS').slice(13)) === J(['No FX Fee', 'Fee Month', 'FX Fee %', 'Network', 'Opened', 'Closed', 'Pay Day', 'Autopay'])
         && J(H(CODE, 'LOYALTY_PROGRAM_HEADERS').slice(7)) === J(['Notes', 'Owner', 'Member #', 'Status', 'Status Renews', 'Transfers From', 'Typical CPP']) && H(CODE, 'REWARDS_GOAL_HEADERS')[6] === 'Count Transfers');
 }
 

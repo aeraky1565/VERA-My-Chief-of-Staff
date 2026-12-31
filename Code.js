@@ -337,7 +337,7 @@ const PRESCRIPTION_HEADERS       = ['ID', 'Person', 'Medication', 'Dosage', 'Fre
 // Card Hub (Finances › Cards): Fee Month (the month the annual fee posts), FX Fee % (0 =
 // no foreign fee; kept in step with No FX Fee), Network (Visa / Mastercard / Amex /
 // Discover), Opened and Closed (yyyy-MM). Appended so every existing column keeps its number.
-const CREDIT_CARD_HEADERS        = ['ID', 'Card Name', 'Issuer', 'Last 4', 'Annual Fee', 'Due Day', 'Last Used', 'Owner', 'Auth User', 'Active', 'Statement Credit', 'Notes', 'Credit Limit', 'No FX Fee', 'Fee Month', 'FX Fee %', 'Network', 'Opened', 'Closed'];
+const CREDIT_CARD_HEADERS        = ['ID', 'Card Name', 'Issuer', 'Last 4', 'Annual Fee', 'Due Day', 'Last Used', 'Owner', 'Auth User', 'Active', 'Statement Credit', 'Notes', 'Credit Limit', 'No FX Fee', 'Fee Month', 'FX Fee %', 'Network', 'Opened', 'Closed', 'Pay Day', 'Autopay'];
 const BANK_ACCOUNT_HEADERS       = ['Account Name', 'Institution', 'Account Type', 'Owner', 'Notes'];
 const CARD_REWARD_HEADERS        = ['ID', 'Card Name', 'Category', 'Rate', 'Rate Type', 'Conditions'];
 

@@ -267,6 +267,7 @@ function webGetHomes_() {
   var res = { ok: true, today: today, homes: out, contracts: contracts.map(function(c) { return { id: c.id, name: c.name, category: c.category, counterparty: c.counterparty, end: c.end, home: c.home }; }),
     book: Object.keys(book).map(function(k) { return book[k]; }), kinds: HM_KINDS_, holidays: HM_HOLIDAYS_ };
   if (!homes.length) res.suggest = hmSuggest_(contracts, rows);
+  if (typeof utForHomes_ === 'function') utForHomes_(res);   // HomeUtilities.js: utilities, companies, flags
   return res;
 }
 
@@ -611,6 +612,7 @@ function hmSetupLines_(b) {
 /** Nightly: the main residence's lease ended with nothing logged → one Task to say what happened. */
 function hmCheckHomes_() {
   try { if (typeof hrSync_ === 'function') hrSync_(); } catch (e) { Logger.log('hmCheckHomes_ rent days: ' + e.message); }   // HomeRent.js
+  try { if (typeof utNightly_ === 'function') utNightly_(); } catch (e) { Logger.log('hmCheckHomes_ payment days: ' + e.message); }   // HomeUtilities.js
   var main = hmMain_(hmHomes_());
   if (!main) return { skipped: 'no main residence' };
   var lease = hmLease_(main.id, hmContracts_()), today = hmToday_();
@@ -631,7 +633,7 @@ function hmCheckHomes_() {
 function hmForViewer_(d) {
   var owner = true; try { owner = !_veraWho_ || !!_veraWho_.owner; } catch (e) {}
   if (owner || !d || !d.homes) return d;
-  return Object.assign({}, d, { viewer: 'victoria', homes: d.homes.filter(function(h) { return h.kind === 'main' || h.victoria; }), suggest: null, book: [], contracts: [] });
+  return Object.assign({}, d, { viewer: 'victoria', homes: d.homes.filter(function(h) { return h.kind === 'main' || h.victoria; }).map(function(h) { return Object.assign({}, h, { utilities: [] }); }), suggest: null, book: [], contracts: [], companies: [], utilityFlags: [] });
 }
 
 // ============================================================
@@ -779,7 +781,7 @@ var HM_MOVE_STEPS_ = [
   ['Movers and packing', 'Arrange large items moving separately: book the pickup', 14, ''],
   ['Addresses and utilities', 'Forward mail with USPS', 14, ''],
   ['Addresses and utilities', 'Change your address: banks, cards, employer, subscriptions, government', 14, ''],
-  ['Addresses and utilities', 'Set up electric and internet at the new place', 14, ''],
+  ['Addresses and utilities', 'Set up electric and internet at the new place', 14, 'Household › Homes › the new home › ⚡ Utilities: add each one (same company? copy the account; it can end the old home’s the day before)'],
   ['Addresses and utilities', 'Cancel or transfer utilities at the old place, effective move-out', 30, ''],
   ['Addresses and utilities', 'Move or cancel renters insurance; start homeowners if you bought', 0, ''],
   ['Addresses and utilities', 'Set the trash & recycling days for the new home (Household › Homes › Trash): VERA swaps the Tasks and updates the fridge sheet', 0, ''],

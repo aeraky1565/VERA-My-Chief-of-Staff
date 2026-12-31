@@ -935,6 +935,9 @@ function doPost(e) {
       case 'eye_order_delete':           return jsonOut_(webEyeOrderDelete_(body));
       case 'eye_order_received':         return jsonOut_(webEyeOrderReceived_(body));
       case 'home_save':                  return jsonOut_(peopleOwnerOnly_() || webHomeSave_(body));          // Homes.js (#271)
+      case 'home_utility_save':          return jsonOut_(peopleOwnerOnly_() || webHomeUtilitySave_(body));   // HomeUtilities.js
+      case 'home_utility_delete':        return jsonOut_(peopleOwnerOnly_() || webHomeUtilityDelete_(body)); // HomeUtilities.js
+      case 'company_save':               return jsonOut_(peopleOwnerOnly_() || webCompanySave_(body));       // HomeUtilities.js
       case 'home_make_main':             return jsonOut_(peopleOwnerOnly_() || webHomeMakeMain_(body));
       case 'home_delete':                return jsonOut_(peopleOwnerOnly_() || webHomeDelete_(body));
       case 'home_person':                return jsonOut_(peopleOwnerOnly_() || webHomePerson_(body));
@@ -3981,6 +3984,9 @@ function webGetCalendarBills_() {
       // HomeRent.js: VERA's "Rent in" days are money coming in, not a bill; its "Rent due" days
       // read as paid from the Bill Schedule Rent line.
       if (/^✦\s*🏠 rent in\b/.test(titleLow)) return;
+      // HomeUtilities.js: VERA's own payment days (cards and utilities) come from Household › Homes
+      // and Finances › Cards, which the Bills list already reads, so they'd count twice here.
+      if (typeof utIsOwnTitle_ === 'function' && utIsOwnTitle_(title)) return;
       var veraRentDue = /^✦\s*🏠 rent due\b/.test(titleLow);
       if (veraRentDue) { var rk = 'rent|' + titleLow + '|' + Utilities.formatDate(ev.getStartTime(), tz, 'yyyy-MM-dd'); if (seen[rk]) return; seen[rk] = true; }
 
@@ -8579,6 +8585,9 @@ function webGetCards_() {
       network:         cardCell_(r[16]),
       opened:          cardMonth_(r[17]),
       closed:          cardMonth_(r[18]),
+      // Payments (HomeUtilities.js): the day it's paid (blank = the due day) and whether autopay pays it.
+      payDay:          r[19] == null || r[19] === '' ? null : Number(r[19]),
+      autopay:         cardCell_(r[20]),
     };
   });
   // Sort: active first → owner order → name alpha
@@ -8767,10 +8776,14 @@ function webAddCard_(e) {
     (p.network         || '').toString().trim(),
     (p.opened          || '').toString().trim(),
     (p.closed          || '').toString().trim(),
+    (p.payDay          || '').toString().trim(),
+    (p.autopay         || '').toString().trim(),
   ]);
   // Its annual fee on the Bills calendar (CardFees.js); the card is saved either way.
   var fx = ''; try { fx = cfSyncFor_(id); } catch (fxErr) { Logger.log('webAddCard_ fee: ' + fxErr.message); }
-  return { ok: true, id: id, message: 'Added ' + cardName + '.' + (fx ? ' ' + fx : '') };
+  // Its payment day on the Bills calendar (HomeUtilities.js).
+  var pw = ''; try { pw = utSyncFor_('card:' + id); } catch (pwErr) { Logger.log('webAddCard_ payment: ' + pwErr.message); }
+  return { ok: true, id: id, message: 'Added ' + cardName + '.' + (fx ? ' ' + fx : '') + (pw ? ' ' + pw : '') };
 }
 
 /**
@@ -8825,7 +8838,7 @@ function webUpdateCard_(e) {
   // the expected numbers from the header list rather than restating them here, so that
   // whole class of off-by-one is caught rather than trusted.
   var colMap = { cardName:2, issuer:3, last4:4, annualFee:5, dueDay:6, lastUsed:7, owner:8, authUser:9, active:10, statementCredit:11, notes:12, creditLimit:13, noFxFee:14,
-                 feeMonth:15, fxFeePct:16, network:17, opened:18, closed:19 };
+                 feeMonth:15, fxFeePct:16, network:17, opened:18, closed:19, payDay:20, autopay:21 };
   for (var i = 1; i < rows.length; i++) {
     if (rows[i][0] === id) {
       // A foreign fee % decides the No FX flag, so the two can't disagree.
@@ -8835,7 +8848,8 @@ function webUpdateCard_(e) {
       }
       // Its annual fee on the Bills calendar follows the edit (CardFees.js).
       var fx = ''; try { fx = cfSyncFor_(id); } catch (fxErr) { Logger.log('webUpdateCard_ fee: ' + fxErr.message); }
-      return { ok: true, message: 'Saved ' + String(rows[i][1] || 'the card') + '.' + (fx ? ' ' + fx : '') };
+      var pw = ''; try { pw = utSyncFor_('card:' + id); } catch (pwErr) { Logger.log('webUpdateCard_ payment: ' + pwErr.message); }
+      return { ok: true, message: 'Saved ' + String(rows[i][1] || 'the card') + '.' + (fx ? ' ' + fx : '') + (pw ? ' ' + pw : '') };
     }
   }
   throw new Error('Card not found: ' + id);
@@ -8869,6 +8883,7 @@ function webDeleteCard_(e) {
   cascadeDelete(TABS.CARD_PERKS);
   // Its annual fee series on the Bills calendar goes too (CardFees.js).
   try { cfSync_(); } catch (fxErr) { Logger.log('webDeleteCard_ fee: ' + fxErr.message); }
+  try { utSync_(); } catch (pwErr) { Logger.log('webDeleteCard_ payment: ' + pwErr.message); }
   return { ok: true, action: 'deleted' };
 }
 
