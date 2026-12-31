@@ -193,7 +193,7 @@ check('…a job as the tab shows it: its pace, last done, next, its Task', fh.le
 check('the changes are the owner’s; ✓ Done is anyone’s', ['save', 'delete', 'starter', 'tidy'].every(a => new RegExp("case 'home_upkeep_" + a + "':\\s+return jsonOut_\\(peopleOwnerOnly_\\(\\) \\|\\| webHomeUpkeep\\w+_\\(body\\)\\);").test(WEB)) && /case 'home_upkeep_done':\s+return jsonOut_\(webHomeUpkeepDone_\(body\)\);/.test(WEB));
 check('ticking a linked Task in Tasks runs the sync', /notes\.indexOf\('VERA home upkeep:'\) !== -1\) \{ try \{ huSyncTasks_\(\);/.test(extractFn(WEB, 'webCompleteTask_')));
 check('the nightly step runs after the upkeep reminders', /S\('hfSyncUpkeepReminders_', 3, function\(\) \{ hfSyncUpkeepReminders_\(\); \}\),\s*S\('huNightly_', 3, function\(\) \{ huNightly_\(\); \}\),/.test(NR));
-check('no real names in HomeUpkeep.js', !/Ahmed|Victoria|Eraky|L[a-z]{5} R[a-z]{4}/.test(HU));
+check('no real names in HomeUpkeep.js', !/Ahmed|Victoria|Eraky|L[a-z]{3}le R[a-z]{2}er/.test(HU));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

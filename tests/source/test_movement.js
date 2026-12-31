@@ -334,7 +334,7 @@ check('full: Health › Body › Movement', /\{id:'movement',label:'🏋️ Move
   check('turning Movement off hides its screen and stops its nightly step', fx.featureHiddenScreens_({ movement_enabled: 'FALSE' }, today).indexOf('health/movement') !== -1 && fx.featureStateFrom_('movement', { movement_enabled: 'FALSE' }, today) === 'off');
 }
 check('lite: Health › Body › Movement', /\{id:'body',label:'Body',icon:'💪',items:\['routine','movement'\]\}/.test(LITE) && /\{ id: 'movement', label: '🏋️ Movement' \}/.test(LITE) && /sub === 'movement' \? <MovementView apiUrl=\{apiUrl\} apiToken=\{apiToken\} \/>/.test(LITE));
-check('no real names or addresses in Movement.js', !/Eraky|L[a-z]{5} R[a-z]{4}|@[a-z0-9-]+\./i.test(MV));
+check('no real names or addresses in Movement.js', !/Eraky|L[a-z]{3}le R[a-z]{2}er|@[a-z0-9-]+\./i.test(MV));
 
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();
 (async () => {

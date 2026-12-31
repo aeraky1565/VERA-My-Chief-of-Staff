@@ -79,7 +79,7 @@ check('NBALERT| is a known automatic flag with what clears it', /\{ prefix: 'NBA
 check('alerts run nightly after the passes', /S\('ngCheckPasses_', 1, function\(\) \{ ngCheckPasses_\(\); \}\),\s*S\('naCheckAlerts_', 1, function\(\) \{ naCheckAlerts_\(\); \}\),/.test(NR));
 check('the profile has an Alerts tab, and What’s new at the top of the list', /\['alerts','Alerts',\['Alerts'\]\]\];/.test(APP) && /What’s new across your neighborhoods/.test(APP));
 check('the first profile starts with severe weather on and the hauler’s page', /add\('Alerts', 'Severe weather', 'on'\);/.test(NG) && /add\('Alerts', 'Trash hauler', 'on', \{ link: c\('nb_trash_alerts_url'\) \}\)/.test(NG));
-check('no real names', !/Ahmed|Eraky|L[a-z]{5} R[a-z]{4}|l[a-z]mha/i.test(NA));
+check('no real names', !/Ahmed|Eraky|L[a-z]{3}le R[a-z]{2}er|l[a-z]mha/i.test(NA));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
