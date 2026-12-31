@@ -111,13 +111,13 @@ check('as a page: printable, and every value escaped', /<!doctype html>/.test(ht
       const click = (sel, txt) => page.evaluate(({ sel, txt }) => { const b = Array.from(document.querySelectorAll('#hfnprobe ' + sel)).find(x => x.textContent.indexOf(txt) !== -1); if (b) b.click(); return !!b; }, { sel, txt });
       let s = await state();
       if (kind === 'lite') {
-        check(L + ': four groups, Kitchen first (Coupons lives in Shopping, Resell in Hosting)', s.groups.map(g => g.replace(/^\S+\s/, '')).join() === 'Kitchen,House,Chores,Hosting', JSON.stringify(s.groups));
+        check(L + ': four groups, Kitchen first (Coupons lives in Shopping, Resell in Hosting)', s.groups.map(g => g.replace(/^\S+\s/, '')).join() === 'Kitchen,House,Honey-Do,Hosting', JSON.stringify(s.groups));
         check(L + ': it opens on the Meal Plan, in Kitchen', /Kitchen/.test(s.on) && /Meal Plan/.test(s.active), JSON.stringify([s.on, s.active]));
         await click('.hf-group', 'Hosting'); await wait(150);
         check(L + ': Hosting holds Resell', (await state()).tabs.some(t => /Resell/.test(t)));
         await click('.hf-group', 'House'); await wait(200);
         s = await state();
-      } else check(L + ': five groups', s.groups.map(g => g.replace(/^\S+\s/, '')).join() === 'House,Chores,Kitchen,Hosting,Savings', JSON.stringify(s.groups));
+      } else check(L + ': five groups', s.groups.map(g => g.replace(/^\S+\s/, '')).join() === 'House,Honey-Do,Kitchen,Hosting,Savings', JSON.stringify(s.groups));
       check(L + ': it opens on Household, in House', /House/.test(s.on) && /Household/.test(s.active)
         && s.tabs.join('|') === '🏡 Household|🛡️ Warranties & Service|🚗 Vehicles|🏘 Neighborhood|🚪 Leaving home', JSON.stringify(s.tabs));
       check(L + ': …showing the household cheat sheet (its sections folded)', /Utilities/.test(s.text) && !/Example ISP/.test(s.text), s.text.slice(0, 300));
@@ -129,14 +129,14 @@ check('as a page: printable, and every value escaped', /<!doctype html>/.test(ht
       await click('.hf-group', 'Kitchen'); await wait(150);
       s = await state();
       check(L + ': a group shows its own sections, the first one opened; a feature switched off is left out', /Kitchen/.test(s.on) && /Meal Plan/.test(s.active)
-        && s.tabs.some(t => /Recipes/.test(t)) && s.tabs.some(t => /Pantry/.test(t)) && !s.tabs.some(t => /Takeouts/.test(t)), JSON.stringify(s.tabs));
-      await click('.hf-tabs .subtab-btn', 'Recipes'); await wait(100);
+        && s.tabs.some(t => /Cookbook/.test(t)) && s.tabs.some(t => /Pantry/.test(t)) && !s.tabs.some(t => /Takeouts/.test(t)), JSON.stringify(s.tabs));
+      await click('.hf-tabs .subtab-btn', 'Cookbook'); await wait(100);
       await click('.hf-group', 'House'); await wait(100);
       s = await state();
       check(L + ': back in House, Household again', /Household/.test(s.active));
       await click('.hf-group', 'Kitchen'); await wait(100);
       s = await state();
-      check(L + ': and Kitchen remembers Recipes', /Recipes/.test(s.active), s.active);
+      check(L + ': and Kitchen remembers Cookbook', /Cookbook/.test(s.active), s.active);
       check(L + ': no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
       // ---- Chores: routine chores above, upkeep by date below -------------------------------
       await page.evaluate(({ kind }) => {
@@ -166,7 +166,7 @@ check('as a page: printable, and every value escaped', /<!doctype html>/.test(ht
         }
       }, { kind });
       await wait(300);
-      await click('.hf-group', 'Chores'); await wait(300);
+      await click('.hf-group', 'Honey-Do'); await wait(300);
       const up = () => page.evaluate(() => { const u = document.querySelector('#hfnprobe .hf-upkeep'); const all = document.getElementById('hfnprobe').innerText;
         return { text: u ? u.innerText : '', rows: u ? Array.from(u.querySelectorAll('.hf-upkeep-row')).map(r => r.innerText.replace(/\s+/g, ' ')) : [],
           routine: u ? all.slice(0, all.indexOf(u.innerText.slice(0, 10))) : all }; });

@@ -6019,7 +6019,7 @@ function NeighborhoodWatchView({ apiUrl, apiToken }) {
 // Gatherings, and the sitter & guest guide.
 var HF_GROUPS=[
   {id:'house',label:'House',icon:'🏠',items:['household','steward','vehicles','neighborhood_watch','leaving_home']},
-  {id:'chores',label:'Chores',icon:'🧹',items:['chores','chores_for_others']},
+  {id:'chores',label:'Honey-Do',icon:'🧹',items:['chores','chores_for_others']},
   {id:'kitchen',label:'Kitchen',icon:'🍽️',items:['meal_plan','recipes','pantry','takeouts']},
   {id:'hosting',label:'Hosting',icon:'🎉',items:['guests','gatherings','guide']},
   {id:'savings',label:'Savings',icon:'💰',items:['subscriptions','coupons','giftcards','resell']}];
@@ -6027,7 +6027,7 @@ var HF_GROUPS=[
 var HF_GROUPS_LITE=[
   {id:'kitchen',label:'Kitchen',icon:'🍽️',items:['meal_plan','recipes','pantry','takeouts']},
   {id:'house',label:'House',icon:'🏠',items:['household','steward','vehicles','neighborhood_watch','leaving_home']},
-  {id:'chores',label:'Chores',icon:'🧹',items:['chores','chores_for_others']},
+  {id:'chores',label:'Honey-Do',icon:'🧹',items:['chores','chores_for_others']},
   {id:'hosting',label:'Hosting',icon:'🎉',items:['guests','gatherings','guide','resell']}];
 // Pure: the groups that have sections on offer, each with those sections in group order ({id,label} from tabs).
 function hfGroupsFor_(tabs,groups,menu){var by={};(tabs||[]).forEach(function(t){by[t.id]=t;});
@@ -6390,7 +6390,7 @@ function HfGuide(props){var h=React.createElement;
 
 // ---- Coming up (top of Household): what needs doing soon, from the other sections (HomeFront.js) ----
 var HF_CU_TONE={overdue:['#ffb0b0','OVERDUE'],soon:['#f6d27a','SOON'],ok:['#8a9abf','']};
-var HF_CU_WORD={upkeep:'Upkeep',chores:'Chores',service:'Service',meal:'Dinner',guests:'Guests',gathering:'Party',project:'Project'};
+var HF_CU_WORD={upkeep:'Upkeep',chores:'Honey-Do',service:'Service',meal:'Dinner',guests:'Guests',gathering:'Party',project:'Project'};
 function HfComingUp(props){var h=React.createElement;var _d=React.useState(null),d=_d[0],setD=_d[1];
   React.useEffect(function(){apiGet(props.apiUrl,props.apiToken,{action:'homefront_coming_up'}).then(function(r){setD(r&&r.ok?r:{items:[],error:(r&&r.error)||'unavailable'});}).catch(function(e){setD({items:[],error:e.message});});},[props.apiUrl,props.apiToken]);
   if(!d||(d.error&&!(d.items||[]).length))return null;
@@ -6414,12 +6414,12 @@ const LITE_HOME_TABS = [
     { id:'vehicles',  label:'🚗 Vehicles'  },
     { id:'neighborhood_watch', label:'🏘 Neighborhood' },
     { id:'leaving_home', label:'🚪 Leaving home' },
-    { id:'chores',    label:'✅ Chores'    },
+    { id:'chores',    label:'✅ Honey-Do'  },
     { id:'chores_for_others', label:'🧒 For Others' },
     // No featureKey. It had one, and a Config row set to 'false' silently removed the
     // tab from this page with nothing anywhere to say why — see test_mealplan_ui.js.
     { id:'meal_plan', label:'📅 Meal Plan' },
-    { id:'recipes',   label:'🍽️ Recipes'   },
+    { id:'recipes',   label:'🍽️ Cookbook'  },
     { id:'pantry',    label:'🛒 Pantry',    featureKey:'pantry'       },
     { id:'takeouts',  label:'🥡 Takeouts',  featureKey:'takeouts'     },
     { id:'guests',    label:'👥 Guests'    },
@@ -18372,7 +18372,7 @@ const LITE_BAR = [
 ];
 const LITE_ALL_GROUPS = [
   { label: 'Everyday', items: [['🛒', 'Lists', 'shopping', 'lists'], ['🥇', 'Which card', 'shopping', 'cheat'], ['🎟️', 'Coupons', 'shopping', 'coupons'], ['💬', 'Chat', 'chat', '']] },
-  { label: 'Home',     items: [['🍽️', 'Kitchen', 'home_front', 'meal_plan'], ['🏠', 'House', 'home_front', 'household'], ['🧹', 'Chores', 'home_front', 'chores'], ['🎉', 'Hosting', 'home_front', 'guests']] },
+  { label: 'Home',     items: [['🍽️', 'Kitchen', 'home_front', 'meal_plan'], ['🏠', 'House', 'home_front', 'household'], ['🧹', 'Honey-Do', 'home_front', 'chores'], ['🎉', 'Hosting', 'home_front', 'guests']] },
   { label: 'Money',    items: [['🗓️', 'This month', 'finances', 'fin_summary'], ['🎯', 'Saving', 'finances', 'fin_goals'], ['📇', 'Our cards', 'finances', 'fin_cards'], ['📈', 'Net worth', 'finances', 'fin_networth'], ['🧾', 'Bills', 'finances', 'fin_billscash'], ['🗂️', 'Paperwork', 'finances', 'fin_accounts']] },
   { label: 'Travel',   items: [['✈️', 'My trips', 'travel', 'trips'], ['🪣', 'Bucket list', 'travel', 'bucketlist'], ['👤', 'Profiles', 'travel', 'profiles'], ['🎁', 'Gifts', 'travel', 'gifts']] },
   { label: 'Family',   items: [['👶', 'Planning', 'family', 'planning'], ['🎄', 'Wish lists', 'family', 'wishlists'], ['📒', 'Addresses', 'family', 'contacts']] },

@@ -134,7 +134,7 @@ const noSideScroll = page => page.evaluate(() => document.documentElement.scroll
   }
 
   // Money opens on Summary and Home on the Meal Plan: hidden, each moves off to the first one left.
-  for (const [tab, hid, sel, want] of [['finances', 'lite:lite_finances/summary', '.fin-tabs', '📊 Budget'], ['home_front', 'lite:lite_home_front/meal_plan', '.hf-tabs', '🍽️ Recipes']]) {
+  for (const [tab, hid, sel, want] of [['finances', 'lite:lite_finances/summary', '.fin-tabs', '📊 Budget'], ['home_front', 'lite:lite_home_front/meal_plan', '.hf-tabs', '🍽️ Cookbook']]) {
     const { ctx, page, errors } = await open(browser, devices['iPhone 13'], { hidden: [hid], opensOn: tab });
     await page.waitForTimeout(400);
     const on = await page.$eval(sel + ' .subtab-btn[aria-selected="true"]', n => n.textContent).catch(() => '');
