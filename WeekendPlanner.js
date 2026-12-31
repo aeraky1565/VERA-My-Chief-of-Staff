@@ -255,7 +255,8 @@ function runWeekendPlanner_(opts) {
   var wotTz = Session.getScriptTimeZone();
   var wotSatIso = Utilities.formatDate(wpSat, wotTz, 'yyyy-MM-dd'), wotSunIso = Utilities.formatDate(wpSun, wotTz, 'yyyy-MM-dd');
   var wotDaysList = wotDays_(locationPlan, (travelCtx && travelCtx.allTrips) || [], wotSatIso, wotSunIso);
-  var wotWeekendEvents = narrativeEvents.filter(function(e) { var d = String(e.start || '').slice(0, 10); return d === wotSatIso || d === wotSunIso; });
+  // VERA's own events (✦: workouts, office days) are neither plans nor a reason a window isn't open (Dec 31).
+  var wotWeekendEvents = narrativeEvents.filter(function(e) { var d = String(e.start || '').slice(0, 10); return (d === wotSatIso || d === wotSunIso) && !/^\s*✦/.test(String(e.title || '')); });
   var wotOpen = wotWindows_(wotWeekendEvents, wotDaysList);
 
   var prompt = buildWeekendPlannerPrompt_({
@@ -297,9 +298,9 @@ function runWeekendPlanner_(opts) {
   var wotExtra = [];
   try { if (typeof cosMemoLineFor_ === 'function') { var wotCareer = cosMemoLineFor_(wotSunIso); if (wotCareer) wotExtra.push({ days: Math.round((wpSun - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000), icon: '🧭', text: String(wotCareer).replace(/^Career:\s*/, 'Career: ').replace(/\.$/, ''), action: 'Sunday' }); } }
   catch (coErr) { Logger.log('runWeekendPlanner_: career line (non-fatal) — ' + coErr.message); }   // CareerOs.js (#308)
-  var wotAway = (wotDaysList[0].city && wotDaysList[1].city && wotDaysList[0].city === wotDaysList[1].city) ? wotDaysList[0].city : '';
   var wotM = wotMemo_({ weatherData: weatherData, days: wotDaysList, events: wotWeekendEvents, rawEvents: localEventCandidates, aiResult: claudeResult,
-    tasks: tasks, dates: wotDates, favNames: wotFavNames, extraMiss: wotExtra, todayIso: Utilities.formatDate(today, wotTz, 'yyyy-MM-dd'), homeCity: homeCity, awayCity: wotAway,
+    tasks: tasks, dates: wotDates, favNames: wotFavNames, extraMiss: wotExtra, todayIso: Utilities.formatDate(today, wotTz, 'yyyy-MM-dd'), homeCity: homeCity, tz: wotTz,
+    sunset: (weatherData && weatherData.sunset) || '', datesLabel: Utilities.formatDate(wpSat, wotTz, 'EEE MMM d') + ' – ' + Utilities.formatDate(wpSun, wotTz, 'EEE MMM d'),
     dow: function(iso) { return Utilities.formatDate(new Date(iso + 'T12:00:00'), wotTz, 'EEE'); } });
 
   // Anti-repeat record (not on a dry run: it would make next week avoid ideas never sent).
@@ -977,7 +978,7 @@ function buildWeekendPlannerPrompt_(ctx) {
   sections.push('');
   sections.push('=== YOUR TASK ===');
   // The open-time memo (Dec 30, WeekendOpenTime.js): ideas for the free windows, not prose.
-  sections.push(ctx.openWindows ? wotPromptTask_(ctx.openWindows, ctx.weatherData, ctx.tripPurpose ? wkTripPurposeLines_(ctx.tripPurpose) : [], satStr) : outputInstructions);
+  sections.push(ctx.openWindows ? wotPromptTask_(ctx.openWindows, ctx.weatherData, ctx.tripPurpose ? wkTripPurposeLines_(ctx.tripPurpose) : [], satStr, String(getConfigValues()['weekend_planner_home_city'] || '').trim()) : outputInstructions);
   return sections.join('\n');
 }
 
@@ -2019,6 +2020,8 @@ function getWeekendWeather_(locationPlan) {
     if (!result.sat && !result.sun) {
       return bail('forecast entries were present but held no usable midday reading');
     }
+    // Sunset for the header (Dec 31): the forecast's city block, Sunday's place first, in that place's own time.
+    try { var ssCity = ((sunData && sunData.city) || (satData && satData.city)) || null; result.sunset = ssCity ? wotSunset_(ssCity.sunset, ssCity.timezone) : ''; } catch (ssErr) { result.sunset = ''; }
     Logger.log('getWeekendWeather_: sat=' +
                (result.sat ? result.sat.city + '/' + result.sat.basis : 'none') + ', sun=' +
                (result.sun ? result.sun.city + '/' + result.sun.basis : 'none'));

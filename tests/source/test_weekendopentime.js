@@ -47,7 +47,7 @@ check('at most 3 windows', W.length === 2 || W.length === 3, J(W));
 check('a window carries its own part’s weather', J(run('wotWindowWx_({ day: "sun", part: "pm" }, X)', { X: { sun: { parts: { am: { temp: 40, cond: 'Clear', pop: 0 }, pm: { temp: 38, cond: 'Rain', pop: 80 }, day: { temp: 39, cond: 'Clouds', pop: 50 } } } } })) === J({ icon: '🌧️', text: '38°, rain', part: { temp: 38, cond: 'Rain', pop: 80 } }));
 
 console.log('\nalready on');
-check('one line: the timed plans, and a travel day first', J(run('wotAlreadyOn_(E, D)', { E: EV, D: [Object.assign({}, DAYS[0], { travel: 'travel home from Chicago' }), DAYS[1]] })) === J(['Sat travel home from Chicago', 'Sat 7 PM Dinner with the Ortegas', 'Sun 10:30 AM Brunch']));
+check('one line each: a travel day first, then the timed plans', J(run('wotAlreadyOn_(E, D)', { E: EV, D: [Object.assign({}, DAYS[0], { travel: 'travel home from Chicago' }), DAYS[1]] })) === J(['Sat Travel home from Chicago', 'Sat 7 PM Dinner with the Ortegas', 'Sun 10:30 AM Brunch']));
 
 console.log('\nthe ideas');
 const WIN = [{ key: 'sat-day', day: 'sat', part: 'day', label: 'Saturday', city: '' }, { key: 'sun-pm', day: 'sun', part: 'pm', label: 'Sunday afternoon', city: '' }];
@@ -81,27 +81,54 @@ check('the weekend memo passes the Career OS line in', /var wotCareer = cosMemoL
 
 console.log('\nthe subject');
 const WX = { sat: { parts: { day: { temp: 45, cond: 'Clear', pop: 0 } } }, sun: { parts: { day: { temp: 38, cond: 'Rain', pop: 80 } } } };
-check('the weather’s shape and the first thing not to miss', run('wotSubject_(X, M)', { X: WX, M: [{ icon: '🎂', text: 'Kim Lowe’s birthday · Fri', action: 'call or text' }] }) === '📅 Sunny Saturday, rainy Sunday · Kim Lowe’s birthday Fri');
-check('the same both days: one word; away: the city', run('wotSubject_(X, [], "Chicago")', { X: { sat: WX.sat, sun: { parts: { day: { temp: 40, cond: 'Clear', pop: 0 } } } } }) === '📅 Sunny weekend in Chicago');
-check('a Task: its name', run('wotSubject_(X, M)', { X: WX, M: [{ icon: '✅', text: 'Renew the car registration', action: 'due Sun' }] }) === '📅 Sunny Saturday, rainy Sunday · Renew the car registration');
+check('the weather’s shape and the first thing not to miss', run('wotSubject_(X, M, D, "Fairfax, VA")', { D: DAYS, X: WX, M: [{ icon: '🎂', text: 'Kim Lowe’s birthday · Fri', action: 'call or text' }] }) === '📅 Sunny Saturday, rainy Sunday · Kim Lowe’s birthday Fri');
+check('the same both days: one word', run('wotSubject_(X, [], D, "Fairfax, VA")', { X: { sat: WX.sat, sun: { parts: { day: { temp: 40, cond: 'Clear', pop: 0 } } } }, D: DAYS }) === '📅 Sunny weekend');
+check('away or travelling: the weekend’s shape is where you’ll be', run('wotSubject_(X, M, D, "Fairfax, VA")', { X: WX, M: [{ icon: '✅', text: 'Renew the car registration', action: 'due Sun' }, { icon: '🎂', text: 'Kim Lowe’s birthday · Fri', action: 'call or text' }], D: [Object.assign({}, DAYS[0], { travel: 'travel home from Chicago', city: 'Chicago' }), DAYS[1]] }) === '📅 Home Saturday from Chicago · Kim Lowe’s birthday Fri');
+check('a Task: its name', run('wotSubject_(X, M, D, "Fairfax, VA")', { D: DAYS, X: WX, M: [{ icon: '✅', text: 'Renew the car registration', action: 'due Sun' }] }) === '📅 Sunny Saturday, rainy Sunday · Renew the car registration');
 
 console.log('\nthe memo');
 const G = { weatherData: { sat: { parts: { am: { temp: 44, cond: 'Clear', pop: 0 }, pm: { temp: 47, cond: 'Clear', pop: 5 }, day: { temp: 45, cond: 'Clear', pop: 0 } } }, sun: { parts: { am: { temp: 40, cond: 'Clouds', pop: 20 }, pm: { temp: 38, cond: 'Rain', pop: 80 }, day: { temp: 39, cond: 'Rain', pop: 60 } } } },
   days: DAYS, events: EV, rawEvents: RAW, tasks: TASKS, dates: DATES, favNames: FAV, todayIso: '2027-03-03', homeCity: 'Fairfax, VA', awayCity: '',
   aiResult: { windows: [{ key: 'sat-day', ideas: [{ title: 'Spring craft fair', why: '9–3 · 15 min away', event: 1 }] }, { key: 'sun-pm', ideas: [{ title: 'A show', why: 'indoors for the rain', event: 2, bookBy: 'Thu' }] }] } };
-c.G = G; c.G.dow = c.dow;
+c.G = G; c.G.dow = c.dow; G.tz = 'America/New_York'; G.sunset = '6:12 PM'; G.datesLabel = 'Sat Mar 6 – Sun Mar 7';
 const MM = run('wotMemo_(G)');
 check('subject', MM.subject === '📅 Sunny Saturday, rainy Sunday · Kim Lowe’s birthday Fri', MM.subject);
-check('text: open time first, each window with its weather and idea, then Already on, then Don’t miss', /^Sunny Saturday, rainy Sunday · Kim Lowe’s birthday Fri\n\nYOUR OPEN TIME\n☀️ Saturday · 45°, sunny\n   Spring craft fair — 9–3 · 15 min away · Details: https:\/\/example\.org\/fair\n🌧️ Sunday afternoon · 38°, rain\n   A show — indoors for the rain · Book by Thu: https:\/\/example\.org\/show\n\nAlready on: Sat 7 PM Dinner with the Ortegas · Sun 10:30 AM Brunch\.\n\nDON’T MISS\n🎂 Kim Lowe’s birthday · Fri · call or text\n/.test(MM.text), MM.text);
+check('text: the header (dates, where, both days, sunset), then open time, Already on, Don’t miss', /^Sunny Saturday, rainy Sunday · Kim Lowe’s birthday Fri\nSat Mar 6 – Sun Mar 7 · At home in Fairfax\nSaturday: ☀️ 45° · sunny\nSunday: 🌧️ 39° · rain\nSunset 6:12 PM\n\nYOUR OPEN TIME\n☀️ Saturday · 45°, sunny\n   Spring craft fair — 9–3 · 15 min away · Details: https:\/\/example\.org\/fair\n🌧️ Sunday afternoon · 38°, rain\n   A show — indoors for the rain · Book by Thu: https:\/\/example\.org\/show\n\nALREADY ON\nSat 7 PM Dinner with the Ortegas\nSun 10:30 AM Brunch\n\nDON’T MISS\n🎂 Kim Lowe’s birthday · Fri · call or text\n/.test(MM.text), MM.text);
 check('no prose, no trip notes, no Last week, no time off, no radar', !/Weekend Memo —|Last week|TIME OFF|ON YOUR RADAR|From your trip notes/.test(MM.text + MM.html));
-check('html: the window boxes (sunny is warm, rainy is grey), the links, the Don’t miss list', /background:#fff7e0[^>]*><div[^>]*>☀️ Saturday · 45°, sunny<\/div>/.test(MM.html) && /background:#eef2f7[^>]*><div[^>]*>🌧️ Sunday afternoon · 38°, rain<\/div>/.test(MM.html) && /href="https:\/\/example\.org\/show"[^>]*>Book by Thu →<\/a>/.test(MM.html) && /Don’t miss/.test(MM.html), MM.html.slice(0, 400));
+check('html: the navy header with the dates, where you’ll be, two weather tiles and sunset', /background:#0f1f44[\s\S]*VERA · WEEKEND[\s\S]*Sat Mar 6 – Sun Mar 7[\s\S]*>At home in Fairfax<\/div>[\s\S]*>Saturday<\/div><div[^>]*>☀️ 45°<\/div><div[^>]*>sunny<\/div>[\s\S]*>Sunday<\/div><div[^>]*>🌧️ 39°<\/div>[\s\S]*🌇 Sunset 6:12 PM/.test(MM.html), MM.html.slice(0, 1400));
+check('html: big type: 17 px idea names, 18 px section titles, 16 px rows', /font-size:17px;font-weight:700;line-height:1\.3">Spring craft fair/.test(MM.html) && /font-size:18px;font-weight:700[^>]*>Your open time/.test(MM.html) && /font-size:16px;padding:11px 0[^>]*>🎂 Kim Lowe’s birthday · Fri/.test(MM.html));
+check('html: the window boxes (sunny is warm, rainy is grey), the links and ＋ Add to calendar', /background:#fff7e0[^>]*><div[^>]*>☀️ Saturday · 45°, sunny<\/div>/.test(MM.html) && /background:#eef2f7[^>]*><div[^>]*>🌧️ Sunday afternoon · 38°, rain<\/div>/.test(MM.html) && /href="https:\/\/example\.org\/show"[^>]*>Book by Thu →<\/a>/.test(MM.html) && (MM.html.match(/＋ Add to calendar<\/a>/g) || []).length === 2, MM.html.slice(0, 400));
+check('the calendar link: that window’s day and hours (Saturday all day 10–4, Sunday afternoon 1–5), your time zone', /text=Spring%20craft%20fair&amp;dates=20270306T100000\/20270306T160000&amp;ctz=America%2FNew_York/.test(MM.html) && /dates=20270307T130000\/20270307T170000/.test(MM.html));
+check('the order: open time, already on, don’t miss', MM.html.indexOf('Your open time') < MM.html.indexOf('Already on') && MM.html.indexOf('Already on') < MM.html.indexOf('Don’t miss'));
+check('no “Also happening nearby” when there’s nothing', !/Also happening nearby/.test(MM.html));
 check('the ideas are kept for next week’s anti-repeat', J(MM.activities) === J(['Spring craft fair', 'A show']));
 const NOAI = run('wotMemo_(Object.assign({}, G, { aiResult: null }))');
 check('AI off: the windows still go with their weather, saying nothing was picked', /☀️ Saturday · 45°, sunny<\/div><div[^>]*>Open\. Nothing picked this time\.<\/div>/.test(NOAI.html) && NOAI.activities.length === 0);
 const FULL = run('wotMemo_(Object.assign({}, G, { events: [{ title: "Busy", start: "2027-03-06 09:00 EST", end: "2027-03-06 18:00 EST", isAllDay: false }, { title: "Busy", start: "2027-03-07 09:00 EST", end: "2027-03-07 18:00 EST", isAllDay: false }] }))');
 check('a weekend that’s spoken for says so', /The weekend is spoken for\./.test(FULL.text) && !FULL.windows.length);
-const AWAY = run('wotMemo_(Object.assign({}, G, { days: [{ key: "sat", name: "Saturday", iso: "2027-03-06", city: "Chicago" }, { key: "sun", name: "Sunday", iso: "2027-03-07", city: "Chicago" }], events: [], awayCity: "Chicago", aiResult: null }))');
-check('away: the city on each window and in the subject', /☀️ Saturday · Chicago · 45°, sunny/.test(AWAY.text) && /in Chicago/.test(AWAY.subject), AWAY.text);
+const AWAY = run('wotMemo_(Object.assign({}, G, { days: [{ key: "sat", name: "Saturday", iso: "2027-03-06", city: "Chicago" }, { key: "sun", name: "Sunday", iso: "2027-03-07", city: "Chicago" }], events: [], aiResult: null }))');
+check('away: the city on each window, the tiles and the subject', /☀️ Saturday · Chicago · 45°, sunny/.test(AWAY.text) && AWAY.subject.indexOf('📅 In Chicago all weekend') === 0 && /Saturday: ☀️ 45° · Chicago/.test(AWAY.text), AWAY.text);
+const BACK = run('wotMemo_(Object.assign({}, G, { days: [{ key: "sat", name: "Saturday", iso: "2027-03-06", city: "Chicago", travel: "travel home from Chicago" }, { key: "sun", name: "Sunday", iso: "2027-03-07", city: "" }], events: [], aiResult: null }))');
+check('coming home Saturday: “Home Saturday from Chicago”, Saturday’s tile says Chicago → home, Sunday is the open time', BACK.where === 'Home Saturday from Chicago' && /Saturday: [^\n]* · Chicago → home/.test(BACK.text) && BACK.windows.length === 1 && BACK.windows[0].day === 'sun', BACK.text);
+
+console.log('\nthe Dec 31 fixes');
+const MINE = run('wotMemo_(Object.assign({}, G, { events: [{ title: "✦ 🏋️ Ahmed: Gym Day", start: "2027-03-07 09:00 EST", end: "2027-03-07 10:00 EST", isAllDay: false }, { title: "✦ 🚶 Both: Long Walk", start: "2027-03-06 11:00 EST", end: "2027-03-06 11:45 EST", isAllDay: false }] }))');
+check('VERA’s own events (✦) are not “already on” and don’t take open time', !MINE.alreadyOn.length && J(MINE.windows.map(w => w.key)) === J(['sat-day', 'sun-day']), J([MINE.alreadyOn, MINE.windows.map(w => w.key)]));
+check('…and the run leaves them out before it asks the AI', /return \(d === wotSatIso \|\| d === wotSunIso\) && !\/\^\\s\*✦\/\.test\(String\(e\.title \|\| ''\)\);/.test(WP));
+check('a recurring Task is routine: not a Don’t miss', J(run('wotDontMiss_(T, [], [], "2027-03-03", dow)', { T: [{ task: 'Apply lotion', dueDate: '2027-03-04', daysUntilDue: 1, recurring: 'daily' }, { task: 'Decide on the invented card', dueDate: '2027-03-04', daysUntilDue: 1, recurring: '' }] }).map(x => x.text)) === J(['Decide on the invented card']));
+const PT = run('wotPromptTask_(W, X, [], "Mar 6", "Fairfax, VA")', { W: [{ key: 'sun-pm', label: 'Sunday afternoon', city: '' }, { key: 'sat-day', label: 'Saturday', city: 'Chicago' }], X: WX });
+check('the AI is told where each window is: at home in Fairfax, or away in Chicago, and that the place wins', /- sun-pm: Sunday afternoon at home in Fairfax, VA/.test(PT) && /- sat-day: Saturday in Chicago \(away\)/.test(PT) && /Each idea is IN THAT WINDOW’S PLACE/.test(PT), PT.slice(0, 600));
+check('the run passes the home city to it', /wotPromptTask_\(ctx\.openWindows, ctx\.weatherData, [^\n]*String\(getConfigValues\(\)\['weekend_planner_home_city'\] \|\| ''\)\.trim\(\)\)/.test(WP));
+
+console.log('\nsunset and also happening nearby');
+check('sunset: the place’s own time', run('wotSunset_(1798927140, -18000)') === '4:59 PM' && run('wotSunset_(0, 0)') === '');
+check('the weather carries it, from the forecast’s city block', /result\.sunset = ssCity \? wotSunset_\(ssCity\.sunset, ssCity\.timezone\) : '';/.test(WP) && /sunset: \(weatherData && weatherData\.sunset\) \|\| '',/.test(WP));
+const NB = run('wotNearby_(A, R, I)', { A: { nearby: [{ event: 1, title: 'Spring craft fair', when: 'Sat' }, { event: 3, title: 'An invented parade', when: 'Sat 11 AM · free' }, { event: 4, title: 'An invented syrup day', when: 'Sun 10–2' }, { event: 5, title: 'One too many', when: 'Sun' }, { event: 9, title: 'Not a real result' }] },
+  R: RAW.concat([{ title: 'parade', link: 'https://example.org/parade' }, { title: 'syrup', link: 'https://example.org/syrup' }, { title: 'x', link: 'https://example.org/x' }]), I: { 'sat-day': [{ title: 'Spring craft fair', event: 1 }] } });
+check('nearby: at most 2, never one already an idea, never a result that isn’t there, each with its page', J(NB) === J([{ title: 'An invented parade', when: 'Sat 11 AM · free', link: 'https://example.org/parade' }, { title: 'An invented syrup day', when: 'Sun 10–2', link: 'https://example.org/syrup' }]), J(NB));
+const WITHNB = run('wotMemo_(Object.assign({}, G, { rawEvents: R2, aiResult: Object.assign({}, G.aiResult, { nearby: [{ event: 3, title: "An invented parade", when: "Sat 11 AM · free" }] }) }))', { R2: RAW.concat([{ title: 'parade', link: 'https://example.org/parade' }]) });
+check('…shown between open time and already on, with Details', /Your open time[\s\S]*Also happening nearby[\s\S]*An invented parade[\s\S]*Sat 11 AM · free[\s\S]*href="https:\/\/example\.org\/parade"[^>]*>Details →[\s\S]*Already on/.test(WITHNB.html) && /ALSO HAPPENING NEARBY\nAn invented parade · Sat 11 AM · free · https:\/\/example\.org\/parade/.test(WITHNB.text));
+check('the AI is asked for it, and told an empty list is normal', /"nearby": \[\{ "event": 1, "title": "…", "when": "…" \}\]/.test(WOT) && /\[\] when nothing qualifies: that is normal/.test(WOT));
 
 console.log('\nthe days');
 const TRIPS = [{ startDate: '2026-12-12', endDate: '2027-03-06', label: 'Christmas in Chicago Trip' }];
