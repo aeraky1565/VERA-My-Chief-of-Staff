@@ -17156,7 +17156,7 @@ function NeighborhoodsView(props){var h=React.createElement,C=EYC;
   var body=[];
   if(tab==='over'){var setX=function(k,v){var o={};o[k]=v;setEd(Object.assign({},ed,o));};
     body.push(editing?card('ng-form',[title(ng?'Edit':'Add a neighborhood'),h('div',{key:'g',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:8}},
-        inp('Name',ed.name,function(v){setX('name',v);},{placeholder:'Little River Mews'}),inp('Nickname (optional)',ed.nickname,function(v){setX('nickname',v);}),inp('Area',ed.area,function(v){setX('area',v);},{placeholder:'Town, ST'}),
+        inp('Name',ed.name,function(v){setX('name',v);},{placeholder:'Maple Court Mews'}),inp('Nickname (optional)',ed.nickname,function(v){setX('nickname',v);}),inp('Area',ed.area,function(v){setX('area',v);},{placeholder:'Town, ST'}),
         inp('HOA name',ed.hoaName,function(v){setX('hoaName',v);}),inp('Managed by / contact',ed.hoaContact,function(v){setX('hoaContact',v);}),inp('HOA website',ed.hoaWebsite,function(v){setX('hoaWebsite',v);},{placeholder:'https://'}),
         inp('More HOA pages to scan (comma-separated)',ed.scanPages,function(v){setX('scanPages',v);}))])
       :card('ng-over',[h('dl',{key:'kv',style:{display:'grid',gridTemplateColumns:'auto 1fr',gap:'6px 14px',margin:0,fontSize:14}},

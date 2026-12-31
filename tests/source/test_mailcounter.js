@@ -1,7 +1,6 @@
-// Extracts the REAL parsers from MailCounter.js and runs them against four REAL
-// USPS Daily Digest bodies captured from the mailbox, stripped exactly the way
-// scanUSPSMail_ strips them. No hand-written fixture: the input is the actual
-// HTML USPS sent.
+// Extracts the REAL parsers from MailCounter.js and runs them against four USPS Daily
+// Digest pages, stripped exactly the way scanUSPSMail_ strips them. The page layout is
+// the one USPS sends; the name, senders, tracking numbers and link codes are invented.
 
 const fs = require('fs');
 const vm = require('vm');
@@ -46,7 +45,13 @@ const EXPECT = {
 };
 
 const files = fs.readdirSync(FIXTURES).filter(f => f.endsWith('.html')).sort();
-check('four real digests captured as fixtures', files.length === 4, files.length + ' found');
+check('four digest layouts as fixtures', files.length === 4, files.length + ' found');
+for (const f of files) {
+  const raw = fs.readFileSync(path.join(FIXTURES, f), 'utf8');
+  check(f + ': nothing real in it (name, tracking numbers, link codes)', !/Ahmed|Victoria|Eraky/i.test(raw)
+    && (raw.match(/\b9\d{21}\b/g) || []).every(n => /^9400000000000000000\d{3}$/.test(n))
+    && (raw.match(/\?a=[^"&\s]+/g) || []).every(a => a === '?a=invented-link-code'));
+}
 
 console.log('\nper-digest parse');
 for (const f of files) {

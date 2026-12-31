@@ -22,8 +22,8 @@
 //   weekend_planner_hour          — 24h hour to fire on Monday (default 8)
 //   weekend_planner_home_city     — base city for weather, local events and driving-radius framing. No default: blank means nothing geocodes.
 //   weekend_planner_narrative_calendars — comma-separated calendar names allowed
-//     to shape the memo's prose/events list (default "Ahmed ElEraky,aaeleraky@gmail.com,
-//     AE&VV - Our Joint Chaos"). Other calendars are still used for scheduling
+//     to shape the memo's prose/events list (default: your own default calendar and
+//     AE&VV - Our Joint Chaos). Other calendars are still used for scheduling
 //     awareness (capacity/intensity, window detection) but never described in the memo.
 // ============================================================
 
@@ -53,7 +53,7 @@
 function filterToNarrativeCalendars_(events, cfg) {
   var raw = String(
     (cfg && cfg['weekend_planner_narrative_calendars']) ||
-    'Ahmed ElEraky,aaeleraky@gmail.com,AE&VV - Our Joint Chaos'
+    veraMeCalNames_().concat(['Ahmed ElEraky', 'AE&VV - Our Joint Chaos']).join(',')   // your default calendar, by the name it has now (Calendar.js)
   );
   var allowed = raw.split(',')
     .map(function(s) { return s.trim().toLowerCase(); })

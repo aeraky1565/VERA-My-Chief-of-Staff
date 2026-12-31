@@ -159,7 +159,7 @@ function hmTrashNextDue_(due, rule, holidays, away, skipAway) {
 /** Pure: the main residence (kind main), or null. */
 function hmMain_(homes) { return (homes || []).filter(function(h) { return h.kind === 'main'; })[0] || null; }
 
-/** Pure: "Little River Run Drive, Annandale, VA 22003" → "Annandale, VA". '' when it can't tell. */
+/** Pure: "Example Run Drive, Sampletown, VA 00000" → "Sampletown, VA". '' when it can't tell. */
 function hmCity_(address) {
   var parts = hmText_(address).split(',').map(hmText_).filter(Boolean);
   if (parts.length < 2) return '';

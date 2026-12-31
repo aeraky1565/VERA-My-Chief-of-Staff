@@ -130,7 +130,7 @@ console.log('\nremoving, the lite viewer, routes');
 check('removing a neighborhood leaves its homes with none', run('webNgDelete_(B).ok', { B: { id: N2 } }) === true && run('hmHomes_()').find(h => h.id === 'H2').neighborhood === '' && !STORE['Neighborhood Details'].some(x => x[0] === N2));
 check('changes are the owner’s only', ['ng_save', 'ng_home', 'ng_delete', 'ng_import'].every(a => new RegExp("case '" + a + "':\\s+return jsonOut_\\(peopleOwnerOnly_\\(\\) \\|\\| webNg\\w+_\\((body)?\\)\\);").test(WEB)) && /case 'neighborhoods':\s+return jsonOut_\(webGetNeighborhoods_\(\)\);/.test(WEB));
 check('the pass check runs nightly after the homes', /S\('hmCheckHomes_', 1, function\(\) \{ hmCheckHomes_\(\); \}\),\s*S\('ngCheckPasses_', 1, function\(\) \{ ngCheckPasses_\(\); \}\),/.test(NR));
-check('no real names in Neighborhoods.js', !/Ahmed|Eraky|Little River|lrmha/i.test(NG));
+check('no real names in Neighborhoods.js', !/Ahmed|Eraky|L[a-z]{5} R[a-z]{4}|l[a-z]mha/i.test(NG));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

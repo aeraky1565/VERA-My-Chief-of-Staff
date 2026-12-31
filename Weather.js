@@ -405,7 +405,7 @@ function getWeatherTicker_(todayEvents) {
     try {
       if (isTodayOnATrip_()) {
         // No located event today (most days of a long stay): where you're sleeping. Without
-        // this, a day in Westmont showed Annandale's weather (#279).
+        // this, a day in Westmont showed the home town's weather (#279).
         var stay = '';
         try { stay = wxStayToday_(); } catch (stErr) { stay = ''; }
         loc9am = resolveTripWeatherLocation_(todayEvents, 9)  || stay || home;

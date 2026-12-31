@@ -126,7 +126,7 @@ check('the feature, with its step, notification and address', /k: 'voting', n: '
 check('the notification', /\{ key: 'voting',\s+label: 'Voting Reminders'/.test(CODE));
 check('the color, on the server and in Settings', /\{ k: 'voting', l: 'Voting', d: '9' \}/.test(NB) && /\['voting','Voting','9'\]/.test(APP));
 check('the Tests page row', /\['voting', 'Voting \(Google elections\)', \['google_civic'\], 'conn'\]/.test(TP));
-check('no real names or addresses in Voting.js', !/Eraky|Little River|Annandale|@[a-z0-9-]+\./i.test(VT));
+check('no real names or addresses in Voting.js', !/Eraky|L[a-z]{5} R[a-z]{4}|A[a-z]{4}dale|@[a-z0-9-]+\./i.test(VT));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

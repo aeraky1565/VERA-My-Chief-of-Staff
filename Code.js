@@ -4627,7 +4627,7 @@ function addWeekendPlannerConfig() {
     ['weekend_planner_lookahead_days', '21'],
     ['weekend_planner_hour',           '8'],
     ['weekend_planner_home_city',      'Austin, TX'],
-    ['weekend_planner_narrative_calendars', 'Ahmed ElEraky,aaeleraky@gmail.com,AE&VV - Our Joint Chaos'],
+    ['weekend_planner_narrative_calendars', veraMeCalNames_().concat(['Ahmed ElEraky', 'AE&VV - Our Joint Chaos']).join(',')],   // your default calendar's own name, looked up (Calendar.js)
   ];
 
   // Read existing keys so we don't overwrite manual edits
@@ -4745,7 +4745,7 @@ function addWeatherConfig() {
  * on your account — use these values in the Config tab's bill_calendars row.
  *
  * Example output:
- *   [Cal 1] name="aaeleraky@gmail.com"  id="aaeleraky@gmail.com"  owned=true
+ *   [Cal 1] name="you@example.com"  id="you@example.com"  owned=true
  *   [Cal 2] name="AE&VV - Our Joint Chaos"  id="abc123@group.calendar.google.com"  owned=true
  *
  * TIP: If you want to scan ALL calendars, just delete or blank out the

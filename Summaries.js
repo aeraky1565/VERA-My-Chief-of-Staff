@@ -28,7 +28,7 @@
 //     summary_sheet:SimpleAssTracker   | 1aBc...XyZ|Budget|B5|groceries_actual_vs_budget
 //     summary_sheet:Fitness            | 1xYz...AbC|Log|D4|gym_sessions_this_week
 //
-//   The external sheet must be shared (at least viewer access) with aaeleraky@gmail.com.
+//   The external sheet must be shared (at least viewer access) with the Google account VERA runs as.
 // ============================================================
 
 var AUTO_PREFIX = '[AUTO]';

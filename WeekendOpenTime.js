@@ -144,7 +144,7 @@ function wotDontMiss_(tasks, dates, favNames, todayIso, dow, extra) {
 function wotWord_(p) { if (!p) return ''; var c = String(p.cond || '').toLowerCase();
   return /thunder/.test(c) ? 'stormy' : /snow/.test(c) ? 'snowy' : (/rain|drizzle/.test(c) || p.pop >= 50) ? 'rainy' : /cloud/.test(c) ? 'cloudy' : 'sunny'; }
 
-/** Pure: where you'll be, in one line: "Home Saturday from Chicago", "In Chicago all weekend", "At home in Annandale". */
+/** Pure: where you'll be, in one line: "Home Saturday from Chicago", "In Chicago all weekend", "At home in Sampletown". */
 function wotWhere_(days, homeCity) {
   var s = days[0] || {}, u = days[1] || {}, home = String(homeCity || '').split(',')[0].trim();
   var back = [s, u].filter(function(d) { return /^travel home/.test(d.travel || ''); })[0];

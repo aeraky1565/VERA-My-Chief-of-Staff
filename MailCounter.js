@@ -37,9 +37,9 @@ var USPS_STALE_HOURS_ = 26;
  * The body breaks packages into buckets, e.g.:
  *
  *   PACKAGES
- *     Expected Today        1 item(s)   FROM: WACOAL AMERICA INC
+ *     Expected Today        1 item(s)   FROM: EXAMPLE STORE INC
  *     Expected 1-2 Days     0 item(s)
- *     Awaiting From Sender  1 item(s)   FROM: SHIPPO
+ *     Awaiting From Sender  1 item(s)   FROM: SAMPLE SHIPPER
  *     Outbound              0 item(s)
  *
  * Only "Expected Today" is actually landing in the mailbox today, so that is

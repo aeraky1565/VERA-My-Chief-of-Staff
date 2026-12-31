@@ -36,7 +36,7 @@ const STORE = {
   Projects: [['Project ID', 'Project Name', 'Task', 'Status', 'Priority', 'Due Date', 'Notes', 'Owner', 'Completed On', 'Target Date', 'Phase', 'Sequence', 'Context', 'Days Before', 'Waiting On']],
 };
 let TODAY = '2026-12-10', OWNER = true, AWAY = { on: false };
-const CONFIG = { home_address: 'Little River Run Drive, Annandale, VA 22003', nb_trash_holiday_rule: 'skip', nb_trash_holidays: 'New Year’s Day, July 4, Labor Day, Thanksgiving, Christmas' }, CONFIG_SET = {};
+const CONFIG = { home_address: 'Example Run Drive, Sampletown, VA 00000', nb_trash_holiday_rule: 'skip', nb_trash_holidays: 'New Year’s Day, July 4, Labor Day, Thanksgiving, Christmas' }, CONFIG_SET = {};
 function fakeSheet(name) {
   const grid = STORE[name];
   return { getName: () => name, getLastRow: () => grid.length, getLastColumn: () => Math.max(...grid.map(r => r.length)), getMaxColumns: () => 30,
@@ -73,7 +73,7 @@ console.log('\nholidays and pickup days');
 check('holidays by year: Labor Day 2027 is Sep 6, Thanksgiving Nov 25, Memorial Day May 31, MLK Jan 18', J(['Labor Day', 'Thanksgiving', 'Memorial Day', 'MLK Day', 'Christmas', 'New Year’s Day'].map(n => run('hmHolidayDate_(N, 2027)', { N: n }))) === '["2027-09-06","2027-11-25","2027-05-31","2027-01-18","2027-12-25","2027-01-01"]');
 check('a holiday list keeps only the ones VERA knows', J(run('hmHolidayList_(X)', { X: 'New Year’s Day, July 4, Groundhog Day; Christmas' })) === '["New Year’s Day","July 4","Christmas"]');
 check('pickup days from a cell', J(run('hmDays_("Mon & Thursday")')) === '[1,4]' && J(run('hmDays_("")')) === '[]');
-check('the city from an address (for the weather and the weekend planner)', run('hmCity_("Little River Run Drive, Annandale, VA 22003")') === 'Annandale, VA' && run('hmCity_("12 Main St")') === '');
+check('the city from an address (for the weather and the weekend planner)', run('hmCity_("Example Run Drive, Sampletown, VA 00000")') === 'Sampletown, VA' && run('hmCity_("12 Main St")') === '');
 
 console.log('\nthe nights a schedule needs');
 const N = run('hmTrashNights_("H1", S1)', { S1: [{ stream: 'Trash', days: [1, 4] }, { stream: 'Recycling', days: [3] }] });
@@ -100,7 +100,7 @@ const before = STORE.Tasks.length;
 let r = run('webHomeSetup_(B)', { B: { name: 'Our townhouse', nickname: 'The Mews', how: 'Renting', address: CONFIG.home_address, since: '2026-04-01', leaseId: 'C1', streams: [{ stream: 'Trash', days: [1, 4] }, { stream: 'Recycling', days: [3] }], rule: 'skip', holidays: H, link: true } });
 check('setting it up links the 3 Tasks you made and makes none', r.ok && r.linked === 3 && r.made === 0 && STORE.Tasks.length === before, J(r));
 check('…each linked Task keeps its words and history, with the tag added to its notes', /^VERA home trash:HM-\w+\|Sun \(from Household › Homes › Trash\)$/.test(STORE.Tasks[1][6]) && STORE.Tasks[1][1] === 'Take Out Trash' && STORE.Tasks[4][6] === '', J(STORE.Tasks[1]));
-check('…the main residence’s address and city go to Config home_address, weather_location and weekend_planner_home_city', CONFIG_SET.home_address === CONFIG.home_address && CONFIG_SET.weather_location === 'Annandale, VA' && CONFIG_SET.weekend_planner_home_city === 'Annandale, VA');
+check('…the main residence’s address and city go to Config home_address, weather_location and weekend_planner_home_city', CONFIG_SET.home_address === CONFIG.home_address && CONFIG_SET.weather_location === 'Sampletown, VA' && CONFIG_SET.weekend_planner_home_city === 'Sampletown, VA');
 check('…the lease is linked to it (a Home column added to Contracts)', STORE.Contracts[0].indexOf('Home') === 12 && STORE.Contracts[1][12] === r.id);
 check('…and a second setup is refused', /already a home/.test(run('webHomeSetup_({}).error')));
 const H1 = r.id;
