@@ -123,7 +123,7 @@ function utIsOwnTitle_(title) {
   var t = String(title || '').replace(/^\s+/, '');
   if (t.indexOf('✦') !== 0) return false;
   t = t.slice(1).replace(/^\s+/, '');
-  if (/^💳 .+ payment$/.test(t)) return true;
+  if (/^💳 .+ payment$/.test(t) || /^🔁 /.test(t)) return true;
   return Object.keys(UT_ICONS_).some(function(k) { return t.indexOf(UT_ICONS_[k] + ' ' + k) === 0; });
 }
 
@@ -132,8 +132,8 @@ function utIsOwnTitle_(title) {
  * utilities with a pay or due day. companies: [{id, name}], homes: [{id, name, nickname}].
  * → [{key, kind, name, title, description, payDay, dueDay, autopay, cadence, firstBill, starts, ends, sig}]
  */
-function utItems_(cards, utils, companies, homes, today) {
-  var co = {}, hm = {};
+function utItems_(cards, utils, companies, homes, today, subs, perks) {
+  var co = {}, hm = {}, live = utSubsLive_(subs);
   (companies || []).forEach(function(c) { co[c.id] = c; });
   (homes || []).forEach(function(h) { hm[h.id] = h; });
   var out = [];
@@ -141,8 +141,9 @@ function utItems_(cards, utils, companies, homes, today) {
     var due = utDay_(c.dueDay);
     if (!utText_(c.id) || !due || !cfOpen_(c)) return;
     var pay = utDay_(c.payDay) || due, auto = utYes_(c.autopay), name = utText_(c.cardName), last4 = utText_(c.last4);
-    var desc = ['Card: ' + name + (last4 ? ' ••' + last4 : ''), 'Due: the ' + utOrd_(due) + ' · paid: the ' + utOrd_(pay), auto ? 'Autopay: on' : 'Autopay: off',
-      'From Finances › Cards. Change the days there and this follows.'].join('\n');
+    var desc = ['Card: ' + name + (last4 ? ' ••' + last4 : ''), 'Due: the ' + utOrd_(due) + ' · paid: the ' + utOrd_(pay), auto ? 'Autopay: on' : 'Autopay: off']
+      .concat(utCardPerkLines_(name, live, perks))
+      .concat(['From Finances › Cards' + (utCardPerkLines_(name, live, perks).length ? ' and Subscriptions' : '') + '. Change them there and this follows.']).join('\n');
     out.push(utSig_({ key: 'card:' + utText_(c.id), kind: 'card', name: name, title: utCardTitle_(name), description: desc, payDay: pay, dueDay: due, autopay: auto,
       cadence: 'Monthly', firstBill: '', starts: '', ends: '' }));
   });
@@ -157,11 +158,49 @@ function utItems_(cards, utils, companies, homes, today) {
       .concat([u.autopay ? 'Autopay: on' + (u.paidFrom ? ' · from ' + u.paidFrom : '') : 'Autopay: off' + (u.paidFrom ? ' · pay from ' + u.paidFrom : '')])
       .concat(u.payLink || c.website ? ['Pay / log in: ' + (u.payLink || c.website)] : [])
       .concat(c.phone ? ['Phone: ' + c.phone] : [])
+      .concat(u.type === 'Phone' && /verizon/i.test(cname) ? utVerizonLines_(live) : [])
       .concat(['From Household › Homes. Change it there and this follows.']).join('\n');
     out.push(utSig_({ key: 'util:' + u.id, kind: 'utility', name: u.type + (cname ? ' · ' + cname : ''), title: utTitle_(u.type, cname), description: desc,
       payDay: pay, dueDay: u.dueDay, autopay: u.autopay, cadence: u.cadence, firstBill: u.firstBill || (u.starts || '').slice(0, 7), starts: u.starts, ends: u.ends }));
   });
+  // Subscriptions paid separately on a card, ticked for the calendar, with a Renews on date: their own events.
+  live.forEach(function(s) {
+    if (s.paidThrough !== 'Card' || s.perk || !s.onCalendar || !/^\d{4}-\d{2}-\d{2}$/.test(s.nextCharge || '') || s.price == null) return;
+    var months = /year|annual/i.test(s.billing) ? 12 : /every\s+(\d+)/i.test(s.billing) ? +/every\s+(\d+)/i.exec(s.billing)[1] : 1;
+    var cad = months === 1 ? 'Monthly' : months === 3 ? 'Quarterly' : months === 6 ? 'Semi-annual' : months === 12 ? 'Annual' : '';
+    if (!cad) return;
+    var price = utMoney_(s.price), every = months === 1 ? 'the ' + utOrd_(+s.nextCharge.slice(8, 10)) + ' of every month' : months === 12 ? 'every ' + utNice_(s.nextCharge) : 'every ' + months + ' months';
+    var desc = ['Subscription · ' + (s.category || 'Other') + (s.plan ? ' · ' + s.plan : ''), price + (months === 12 ? ' a year' : months === 1 ? ' a month' : ' every ' + months + ' months') + (s.card ? ' · on ' + s.card : ''),
+      'Renews ' + every].concat(s.manageUrl ? ['Manage: ' + s.manageUrl] : [])
+      .concat(['From Subscriptions. Untick “Put on the Bills calendar” or delete it and its upcoming days come off.']).join('\n');
+    out.push(utSig_({ key: 'sub:' + s.id, kind: 'subscription', name: s.service, title: '🔁 ' + s.service + ' · ' + price, description: desc,
+      payDay: +s.nextCharge.slice(8, 10), dueDay: 0, autopay: true, cadence: cad, firstBill: s.nextCharge.slice(0, 7), starts: s.nextCharge, ends: /^cancel$/i.test(s.endKind || '') ? s.endDate || '' : '' }));
+  });
   return out;
+}
+/** Pure: the subscriptions still running (not archived or ended). */
+function utSubsLive_(subs) { return (subs || []).filter(function(s) { return s && s.id && !/^(archived|ended)$/i.test(s.status || ''); }); }
+/** Pure: "$20" / "$12.99". */
+function utMoney_(n) { var x = Math.round(Number(n) * 100) / 100; return '$' + x.toLocaleString('en-US', { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+/** Pure: a card's payment event lines for the subscriptions its credits pay for, grouped by credit, with what's left. */
+function utCardPerkLines_(cardName, subs, perks) {
+  var mine = (subs || []).filter(function(s) { return s.paidThrough === 'Card' && s.perk && utText_(s.card).toLowerCase() === utText_(cardName).toLowerCase(); });
+  if (!mine.length) return [];
+  var byPerk = {}, order = [];
+  mine.forEach(function(s) { if (!byPerk[s.perk]) { byPerk[s.perk] = []; order.push(s.perk); } byPerk[s.perk].push(s); });
+  return ['Subscriptions its credits pay for:'].concat(order.map(function(id) {
+    var p = (perks || []).filter(function(x) { return x.id === id; })[0] || {}, list = byPerk[id];
+    var names = list.map(function(s) { return s.service + ' ' + utMoney_(s.price || 0); }).join(' + ');
+    var total = list.reduce(function(a, s) { return a + (Number(s.price) || 0); }, 0), amt = Number(p.amount) || 0;
+    var monthly = /month/i.test(p.freq || 'Monthly'), left = monthly && amt ? amt - total : null;
+    return '• ' + names + (p.perk ? ' · ' + p.perk.replace(/\s*\(.*\)\s*$/, '') + (amt ? ' ' + utMoney_(amt) + (monthly ? '/mo' : /annual|year/i.test(p.freq || '') ? '/yr' : '') : '') : '')
+      + (left != null && left > 0.004 ? ' (' + utMoney_(left) + ' left)' : '');
+  }));
+}
+/** Pure: the phone event's lines for the Verizon perks. */
+function utVerizonLines_(subs) {
+  var v = (subs || []).filter(function(s) { return s.paidThrough === 'Verizon perk'; });
+  return v.length ? ['Verizon perks on this bill:'].concat(v.map(function(s) { return '• ' + s.service + (s.plan ? ' (' + s.plan.toLowerCase() + ')' : '') + (s.price ? ' ' + utMoney_(s.price) : ''); })) : [];
 }
 function utSig_(it) { it.sig = [it.title, it.description, it.payDay, it.cadence, it.firstBill, it.starts, it.ends, it.autopay ? 1 : 0].join('|'); return it; }
 
@@ -421,7 +460,9 @@ function utTask_(it, date, today) {
 function utSync_(onlyKey) {
   try {
     var today = hmToday_(), utils = utRead_(), companies = utCompanies_(utBook_()), homes = hmHomes_();
-    var items = utItems_(cfCards_(), utils, companies, homes, today);
+    var subs = [], perks = [];
+    try { subs = typeof subRows_ === 'function' ? subRows_() : []; perks = typeof subPerks_ === 'function' ? subPerks_() : []; } catch (e) { Logger.log('utSync_ subscriptions: ' + e.message); }
+    var items = utItems_(cfCards_(), utils, companies, homes, today, subs, perks);
     var store = utStore_(), before = JSON.stringify(store), results = [], wanted = {};
     var got = hrBillsCal_(), cal = got.cal, calName = cal ? cal.getName() : 'Bills';   // HomeRent.js
     // The color is part of what an event was made from: a new color (Settings › Event colors) rebuilds the days.
@@ -491,6 +532,19 @@ function utSyncFor_(key) {
   var r = utSync_(key);
   if (!r.ok) return 'Payment days not updated: ' + r.error;
   return r.results.filter(function(x) { return x.key === key; }).map(utWords_).filter(Boolean).join(' ');
+}
+
+/**
+ * After a subscription is saved: its own days, and the card or phone event it's listed in. → words ('' when nothing changed).
+ * A perk one changes its card's text; a Verizon perk the phone's; so those are synced too.
+ */
+function utSyncSub_(id) {
+  var r = utSync_();
+  if (!r.ok) return 'Bills calendar not updated: ' + r.error;
+  var own = r.results.filter(function(x) { return x.key === 'sub:' + id; })[0];
+  if (own && own.did !== 'kept') return utWords_(own).replace(/^Payment/, 'Renewal');
+  var moved = r.results.filter(function(x) { return x.did === 'updated' && x.key !== 'sub:' + id; }).map(function(x) { return x.name; });
+  return moved.length ? 'Updated on the Bills calendar: ' + moved.join(', ') + '.' : '';
 }
 
 /** Nightly step (from hmCheckHomes_): tops the six months up, catches card and utility edits made by hand. */

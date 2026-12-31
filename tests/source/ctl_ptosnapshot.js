@@ -16,6 +16,15 @@ const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 
 const CONTROLS = {
+  'the countdown is a day count again': b => ({
+    'PTO.js': b['PTO.js'].replace("var countdownTitle = ptoMilestoneTitle_(ms);", "var countdownTitle = '📍 ' + ms.label + ': ' + ms.daysUntil + ' days';"),
+  }),
+  'the countdown date a day off': b => ({
+    'PTO.js': b['PTO.js'].replace("[d.getUTCMonth()] + ' ' + d.getUTCDate();", "[d.getUTCMonth()] + ' ' + (d.getUTCDate() + 1);"),
+  }),
+  'a milestone under way counted down': b => ({
+    'PTO.js': b['PTO.js'].replace('      if (daysUntil < 0) continue;\n', ''),
+  }),
   // ---- the duplicated work, restored ---------------------------------------
   'the calendar name memo is removed': b => ({
     'PTO.js': b['PTO.js'].replace(

@@ -34,7 +34,7 @@
 
 var SUB_TAB_ = 'Subscriptions';
 var SUB_HEADERS_ = ['ID', 'Service', 'Category', 'Plan', 'Includes', 'Price', 'Billing', 'Next Charge', 'Paid Through', 'Card', 'Perk',
-  'Bill', 'Paid By', 'Account', 'Users', 'Login', 'End Kind', 'End Date', 'Then Price', 'Manage URL', 'Notes', 'Status', 'Tell If Ends', 'Updated'];
+  'Bill', 'Paid By', 'Account', 'Users', 'Login', 'End Kind', 'End Date', 'Then Price', 'Manage URL', 'Notes', 'Status', 'Tell If Ends', 'Updated', 'On Calendar'];
 var SUB_FLAG_PREFIX_ = 'SUB|';
 var SUB_CATEGORIES_ = ['Streaming', 'Software', 'News', 'Memberships', 'Other'];
 var SUB_PAID_ = ['Card', 'Verizon perk', 'Included', 'Someone else'];
@@ -327,7 +327,9 @@ function subRow_(r) {
     price: subNum_(r[5]), billing: subText_(r[6]) || 'Monthly', nextCharge: subYmd_(r[7]), paidThrough: SUB_PAID_.indexOf(subText_(r[8])) !== -1 ? subText_(r[8]) : 'Card',
     card: subText_(r[9]), perk: subText_(r[10]), bill: subText_(r[11]), paidBy: subText_(r[12]), account: subText_(r[13]), users: subText_(r[14]), login: subText_(r[15]),
     endKind: subText_(r[16]), endDate: subYmd_(r[17]), thenPrice: subNum_(r[18]), manageUrl: subText_(r[19]), notes: subText_(r[20]), status: subText_(r[21]) || 'Active',
-    tellIfEnds: /^(yes|true)$/i.test(subText_(r[22])), updated: subText_(r[23]) };
+    tellIfEnds: /^(yes|true)$/i.test(subText_(r[22])), updated: subText_(r[23]),
+    // Put on the Bills calendar (HomeUtilities.js): only a separate card subscription with a Renews on date gets events.
+    onCalendar: /^(yes|true)$/i.test(subText_(r[24])) };
 }
 function subRows_() { return tiRows_(subSheet_(), SUB_HEADERS_.length).filter(function(r) { return subText_(r[0]); }).map(subRow_); }
 
@@ -434,9 +436,12 @@ function webSubSave_(body) {
       paid === 'Someone else' ? subText_(b.paidBy).slice(0, 60) : '', subText_(b.account).slice(0, 40), subText_(b.users).slice(0, 60),
       b.login === undefined && old ? old.login : subText_(b.login).slice(0, 120), endKind, endKind ? endDate : '', endKind && endKind !== 'Cancel' && subNum_(b.thenPrice) != null ? subNum_(b.thenPrice) : '',
       url || (k ? k.url : ''), subText_(b.notes).slice(0, 300), old && old.status === 'Ended' && endKind !== 'Cancel' ? 'Active' : (old ? old.status : 'Active'),
-      paid === 'Someone else' && b.tellIfEnds ? 'Yes' : '', new Date().toISOString()];
+      paid === 'Someone else' && b.tellIfEnds ? 'Yes' : '', new Date().toISOString(),
+      b.onCalendar === undefined ? (old && old.onCalendar ? 'Yes' : '') : (b.onCalendar && paid === 'Card' && !perk ? 'Yes' : '')];
     sh.getRange(at === -1 ? sh.getLastRow() + 1 : at, 1, 1, row.length).setNumberFormat('@').setValues([row.map(function(v) { return v === '' || v == null ? '' : String(v); })]);
-    return { ok: true, id: id, perk: perk, bill: bill };
+    // Its days on the Bills calendar follow (HomeUtilities.js): its own events, or a line in its card's or the phone's event.
+    var cal = ''; try { if (typeof utSyncSub_ === 'function') cal = utSyncSub_(id); } catch (e) { Logger.log('webSubSave_ calendar: ' + e.message); }
+    return { ok: true, id: id, perk: perk, bill: bill, calendar: cal };
   });
 }
 

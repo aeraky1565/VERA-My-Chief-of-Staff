@@ -269,6 +269,52 @@ console.log('\nnot tied to a home (a phone plan)');
   check('without Not tied to a home, a home is still needed', /Pick the home this utility is for, or Not tied to a home\./.test(c.utFromBody_({ type: 'Water' }).error));
 }
 
+console.log('\nsubscriptions');
+{
+  const c = ctx();
+  const SUB = o => Object.assign({ id: 'S', service: 'Svc', category: 'Software', plan: '', price: 10, billing: 'Monthly', nextCharge: '', paidThrough: 'Card', card: 'Blue Card', perk: '', status: 'Active', onCalendar: true, endKind: '', endDate: '', manageUrl: '' }, o);
+  const subs = [SUB({ id: 'S1', service: 'Chatbot', price: 20, nextCharge: '2027-01-22', card: 'Blue Card', manageUrl: 'https://chat.example/settings' }),
+    SUB({ id: 'S2', service: 'Notes App', price: 120, billing: 'Yearly', nextCharge: '2027-11-23' }),
+    SUB({ id: 'S3', service: 'No Date', nextCharge: '' }), SUB({ id: 'S4', service: 'Unticked', nextCharge: '2027-01-05', onCalendar: false }),
+    SUB({ id: 'S5', service: 'Streamer', price: 12.99, nextCharge: '2027-01-08', card: 'Gold Card', perk: 'P1' }), SUB({ id: 'S6', service: 'Add-on', price: 5.5, card: 'Gold Card', perk: 'P1' }),
+    SUB({ id: 'S7', service: 'Shop Club', price: 12.95, card: 'Gold Card', perk: 'P2' }),
+    SUB({ id: 'S8', service: 'TV Bundle', plan: 'With ads', price: 6, paidThrough: 'Verizon perk', card: '' }), SUB({ id: 'S9', service: 'Old Thing', nextCharge: '2027-01-03', status: 'Archived' }),
+    SUB({ id: 'S10', service: 'Ending', nextCharge: '2027-01-10', endKind: 'Cancel', endDate: '2027-03-01' })];
+  const perks = [{ id: 'P1', card: 'Gold Card', perk: 'Streaming Credit (Disney+, Hulu, etc.)', amount: 25, freq: 'Monthly' }, { id: 'P2', card: 'Gold Card', perk: 'Shop Club Credit', amount: 13, freq: 'Monthly' }];
+  const cards = [{ id: 'CC1', cardName: 'Gold Card', dueDay: 12, autopay: 'Yes', active: 'Yes' }];
+  const utils = [c.utRow_(urow({ id: 'UP', home: '', type: 'Phone', co: 'PC2', due: 13 }))];
+  const book = { households: BOOK.households, people: BOOK.people.map(x => x.id === 'PC2' ? Object.assign({}, x, { name: 'Verizon' }) : x) };
+  const items = safe(() => c.utItems_(cards, utils, c.utCompanies_(book), HOMES, '2026-12-31', subs, perks), []);
+  const by = k => items.filter(x => x.key === k)[0] || {};
+  check('a separate card subscription with a date and the box ticked gets its own event', by('sub:S1').title === '🔁 Chatbot · $20' && by('sub:S1').payDay === 22 && /\$20 a month · on Blue Card/.test(by('sub:S1').description) && /Renews the 22nd of every month/.test(by('sub:S1').description) && /Manage: https:\/\/chat\.example\/settings/.test(by('sub:S1').description), J(by('sub:S1')));
+  check('…a yearly one on its day each year', by('sub:S2').title === '🔁 Notes App · $120' && J(c.utPayDates_(by('sub:S2'), '2026-12-31', 12)) === J(['2027-11-23']) && /Renews every Nov 23/.test(by('sub:S2').description), J(c.utPayDates_(by('sub:S2'), '2026-12-31', 12)));
+  check('no date: no event', !by('sub:S3').key);
+  check('unticked: no event', !by('sub:S4').key);
+  check('a card credit pays it: no event of its own', !by('sub:S5').key && !by('sub:S6').key && !by('sub:S7').key);
+  check('a Verizon perk: no event of its own', !by('sub:S8').key);
+  check('archived: no event', !by('sub:S9').key);
+  check('set to cancel: stops at its end date', J(c.utPayDates_(by('sub:S10'), '2026-12-31', 6)) === J(['2027-01-10', '2027-02-10']), J(c.utPayDates_(by('sub:S10'), '2026-12-31', 6)));
+  const gd = by('card:CC1').description || '';
+  check('the card’s payment event lists what its credits pay for, grouped, with what’s left', /Subscriptions its credits pay for:/.test(gd) && /• Streamer \$12\.99 \+ Add-on \$5\.50 · Streaming Credit \$25\/mo \(\$6\.51 left\)/.test(gd) && /• Shop Club \$12\.95 · Shop Club Credit \$13\/mo \(\$0\.05 left\)/.test(gd) && /From Finances › Cards and Subscriptions\./.test(gd), gd);
+  const pd = by('util:UP').description || '';
+  check('the Verizon phone event lists the Verizon perks', /Verizon perks on this bill:\n• TV Bundle \(with ads\) \$6/.test(pd), pd);
+  const other = safe(() => c.utItems_([{ id: 'CC2', cardName: 'Blue Card', dueDay: 3, autopay: 'Yes', active: 'Yes' }], [], [], HOMES, '2026-12-31', subs, perks), []);
+  check('a card with no credits in use: no perk lines', !/credits pay for/.test((other.filter(x => x.key === 'card:CC2')[0] || {}).description || ''));
+  check('the calendar-bills reader skips subscription events', c.utIsOwnTitle_('✦ 🔁 Chatbot · $20') && !c.utIsOwnTitle_('🔁 Chatbot · $20'));
+  // a sync over a fake calendar: a perk change updates the card's event; the saved one's words
+  const cal = fakeCal('Bills'), o = { cal, today: '2026-12-31', homes: HOMES, book, cards, subs: subs.slice() };
+  const cc = ctx(o);
+  cc.subRows_ = () => o.subs; cc.subPerks_ = () => perks;
+  const r1 = safe(() => cc.utSync_(), {});
+  check('the sync makes the subscription events too (a yearly one past six months waits until it’s in range)', cal.made.some(e => e.title === '✦ 🔁 Chatbot · $20') && !cal.made.some(e => /Notes App/.test(e.title)), J(cal.made.map(e => e.title).filter((x, i, a) => a.indexOf(x) === i)));
+  o.subs = subs.filter(x => x.id !== 'S6');
+  const w = safe(() => cc.utSyncSub_('S6'), '');
+  check('removing a perk subscription updates its card’s event, and says so', /Updated on the Bills calendar: Gold Card\./.test(w) && Object.values(cal.events).some(e => /Gold Card payment/.test(e.title) && !/Add-on/.test(e.opts.description)), w);
+  o.subs = o.subs.map(x => x.id === 'S1' ? Object.assign({}, x, { onCalendar: false }) : x);
+  const w2 = safe(() => cc.utSyncSub_('S1'), '');
+  check('unticking takes its upcoming days off, and says so', /came off Bills/.test(w2) && !Object.values(cal.events).some(e => /Chatbot/.test(e.title)), w2);
+}
+
 console.log('\nwiring');
 {
   check('routes: save, delete, company, owner only', /case 'home_utility_save':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webHomeUtilitySave_\(body\)\);/.test(WEB) && /case 'home_utility_delete':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webHomeUtilityDelete_\(body\)\);/.test(WEB) && /case 'company_save':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webCompanySave_\(body\)\);/.test(WEB));

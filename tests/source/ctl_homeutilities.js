@@ -9,6 +9,17 @@ FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); }
 const swap = (src, from, to) => { if (src.indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); return src.replace(from, () => to); };
 const U = 'HomeUtilities.js', W = 'WebApp.js', H = 'Homes.js', N = 'Neighborhood.js';
 const CONTROLS = [
+  ['a sub with no date gets an event', b => ({ [U]: swap(b[U], "s.perk || !s.onCalendar || !/^\\d{4}-\\d{2}-\\d{2}$/.test(s.nextCharge || '') ||", "s.perk || !s.onCalendar || s.nextCharge === undefined ||") })],
+  ['an unticked sub gets an event', b => ({ [U]: swap(b[U], "s.perk || !s.onCalendar ||", "s.perk ||") })],
+  ['a perk sub gets its own event', b => ({ [U]: swap(b[U], "if (s.paidThrough !== 'Card' || s.perk || !s.onCalendar", "if (s.paidThrough !== 'Card' || !s.onCalendar") })],
+  ['archived subs still count', b => ({ [U]: swap(b[U], "return (subs || []).filter(function(s) { return s && s.id && !/^(archived|ended)$/i.test(s.status || ''); });", "return (subs || []).filter(function(s) { return s && s.id; });") })],
+  ['a cancel date ignored', b => ({ [U]: swap(b[U], "ends: /^cancel$/i.test(s.endKind || '') ? s.endDate || '' : ''", "ends: ''") })],
+  ['a yearly sub monthly', b => ({ [U]: swap(b[U], "var months = /year|annual/i.test(s.billing) ? 12 :", "var months = false ? 12 :") })],
+  ['perk lines on every card', b => ({ [U]: swap(b[U], "s.perk && utText_(s.card).toLowerCase() === utText_(cardName).toLowerCase();", "s.perk;") })],
+  ['no credit left shown', b => ({ [U]: swap(b[U], "+ (left != null && left > 0.004 ? ' (' + utMoney_(left) + ' left)' : '');", ";") })],
+  ['Verizon perks in no event', b => ({ [U]: swap(b[U], "      .concat(u.type === 'Phone' && /verizon/i.test(cname) ? utVerizonLines_(live) : [])\n", "") })],
+  ['subscription events read as bills', b => ({ [U]: swap(b[U], " || /^🔁 /.test(t)) return true;", ") return true;") })],
+  ['a perk change not said', b => ({ [U]: swap(b[U], "  return moved.length ? 'Updated on the Bills calendar: ' + moved.join(', ') + '.' : '';", "  return '';") })],
   ['a row with no home dropped', b => ({ [U]: swap(b[U], "filter(function(u) { return u.id; });   // a blank Home", "filter(function(u) { return u.id && u.home; });   // a blank Home") })],
   ['no home: listed under no one', b => ({ [U]: swap(b[U], "    res.otherUtilities = utils.filter(function(u) { return !u.home; })", "    res.otherUtilities = utils.filter(function(u) { return false; })") })],
   ['no home: the cheat sheet still written', b => ({ [U]: swap(b[U], "  try { if (home && home.kind === 'main' && utOn_", "  try { var hhm = home || { kind: 'main' }; if (hhm.kind === 'main' && utOn_") })],
@@ -38,7 +49,7 @@ const CONTROLS = [
   ['one item\'s sync touches the others', b => ({ [U]: swap(b[U], "      if (onlyKey && it.key !== onlyKey) return;\n", '') })],
   ['the wrong color', b => ({ [U]: swap(b[U], "veraCreateEvent_('bill_pay', {", "veraCreateEvent_('card_fee', {") })],
   ['the ✦ check skipped', b => ({ [U]: swap(b[U], "  if (t.indexOf('✦') !== 0) return false;\n  t = t.slice(1).replace(/^\\s+/, '');", "  t = t.replace(/^✦\\s*/, '');") })],
-  ['annual fees read as payments', b => ({ [U]: swap(b[U], "if (/^💳 .+ payment$/.test(t)) return true;", "if (/^💳 /.test(t)) return true;") })],
+  ['annual fees read as payments', b => ({ [U]: swap(b[U], "if (/^💳 .+ payment$/.test(t) || /^🔁 /.test(t)) return true;", "if (/^💳 /.test(t) || /^🔁 /.test(t)) return true;") })],
   ['the reader doesn\'t skip VERA\'s days', b => ({ [W]: swap(b[W], "      if (typeof utIsOwnTitle_ === 'function' && utIsOwnTitle_(title)) return;\n", '') })],
   ['a bad day accepted', b => ({ [U]: swap(b[U], "  if (utText_(b.dueDay) && !due) return { error: 'The due day is a day of the month, 1 to 31.' };\n", '') })],
   ['an end before the start accepted', b => ({ [U]: swap(b[U], "  if (starts && ends && ends < starts) return { error: 'It ends before it starts.' };\n", '') })],

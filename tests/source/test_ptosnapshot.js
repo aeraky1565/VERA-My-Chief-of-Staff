@@ -157,6 +157,9 @@ console.log('\nOne scan per gap calendar, shared by both consumers');
   // hardcoded 90 left it green and its control did not bite.
   check('findClearWindows_ takes the window from the constant',
         /lookAheadDays \|\| PTO_GAP_SCAN_DAYS_/.test(extractFn(PTO, 'findClearWindows_')));
+  { const vm2 = require('vm'), cx = {}; vm2.createContext(cx); vm2.runInContext(extractFn(PTO, 'ptoMilestoneTitle_'), cx);
+    check('a countdown shows its event’s date, not a day count that goes stale', cx.ptoMilestoneTitle_({ label: 'Wedding', date: '2027-02-13' }) === '📍 Wedding · Sat Feb 13' && /countdownTitle = ptoMilestoneTitle_\(ms\)/.test(PTO), cx.ptoMilestoneTitle_({ label: 'Wedding', date: '2027-02-13' })); }
+  check('a milestone already under way (it started before today) is not counted down (no “-17 days”)', /if \(daysUntil < 0\) continue;/.test(extractFn(PTO, 'getMilestones_')));
   check('…and getMilestones_ reads the SAME constant, not its own 90',
         /PTO_GAP_SCAN_DAYS_ \* 24 \* 60 \* 60 \* 1000/.test(extractFn(PTO, 'getMilestones_')) &&
         !/\b90 \* 24 \* 60 \* 60 \* 1000/.test(extractFn(PTO, 'getMilestones_')),

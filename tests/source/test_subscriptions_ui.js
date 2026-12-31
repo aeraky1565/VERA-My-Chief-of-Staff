@@ -14,6 +14,7 @@ const APP = fs.readFileSync(path.join(ROOT, 'docs/app.js'), 'utf8'), LITE = fs.r
 const START = '// ---- SubscriptionsTab (Home Front › Savings › Subscriptions) — SHARED VERBATIM', END = '// ---- /SubscriptionsTab ----';
 const block = s => { const a = s.indexOf(START), b = s.indexOf(END); return a === -1 || b === -1 ? '' : s.slice(a, b + END.length); };
 console.log('\nthe shared block and where it lives');
+check('the list says which are on the Bills calendar, and which have no date yet', /tag\('📅 On the Bills calendar'\)/.test(APP) && /'No date yet: not on the calendar'/.test(APP));
 check('both dashboards carry it, word for word', block(APP).length > 3000 && block(APP) === block(LITE));
 check('Subscriptions is first in Home Front › Savings, in both', [APP, LITE].every(s => s.indexOf("{id:'savings',label:'Savings',icon:'💰',items:['subscriptions','coupons','giftcards','resell']}") !== -1));
 check('the full dashboard offers and draws it', /\{id:'subscriptions',label:'📺 Subscriptions'\}/.test(APP) && /sub==='subscriptions'&&React\.createElement\(SubscriptionsTab,\{apiUrl:apiUrl,apiToken:apiToken\}\)/.test(APP));
@@ -104,6 +105,8 @@ const D = { ok: true, today: '2026-11-28', owner: true,
     check(L + ': opened: what’s included, how it’s paid, the credit marked used, the account, the login, the linked bill, manage link', /Paid through AMEX Platinum · Streaming Credit covers \$10\.99\/mo, marked used in Card Perks each month/.test(det) && /Login pat@example\.test/.test(det) && /Bills row Peacock Subscription \(linked\)/.test(det) && /Manage at the provider/.test(det), det);
     await clickText('.sb-detail button', 'Edit'); await wait(120);
     check(L + ': Edit opens the form filled in', /Edit Peacock/i.test(await txt('.sb-form')) && await page.$eval('#sbprobe .sb-form input[aria-label="Price"]', n => n.value) === '10.99');
+    check(L + ': a credit pays it: no calendar box, it says which payment event lists it', /Listed in AMEX Platinum’s payment event on the Bills calendar, under its credit\./.test(await txt('.sb-form')) && !(await page.$('#sbprobe .sb-oncal')), await txt('.sb-incal'));
+    check(L + ': “Next charge” is “Renews on”, with its hint (no date yet: no repeat line)', !!(await page.$('#sbprobe .sb-form input[aria-label="Renews on"]')) && /Renews on Enter the next one; VERA moves it forward\. Paid through/.test(await txt('.sb-form')), await txt('.sb-form'));
     await clickText('.sb-form button', 'Save'); await wait(150);
     p = await posts();
     check(L + ': saving an edit sends the row but never the login it didn’t show', p.length === 1 && p[0].action === 'sub_save' && p[0].id === 'S1' && p[0].perk === 'CP-7' && !('login' in p[0]), JSON.stringify(p));
@@ -114,6 +117,10 @@ const D = { ok: true, today: '2026-11-28', owner: true,
     await page.fill('#sbprobe .sb-form input[aria-label="Service"]', 'Spotify'); await wait(80);
     check(L + ': a known service fills in what’s included and the manage link', await page.$eval('#sbprobe .sb-form input[aria-label="What’s included"]', n => n.value) === 'Ad-free music, offline downloads' && await page.$eval('#sbprobe .sb-form input[aria-label="Manage link"]', n => n.value) === 'https://www.spotify.com/account/');
     check(L + ': a new card subscription offers "Also add it to Bills", ticked', await page.$eval('#sbprobe .sb-form input[type="checkbox"]', n => n.checked));
+    await page.selectOption('#sbprobe .sb-form select >> nth=4', 'none').catch(() => {}); await wait(80);
+    check(L + ': separate on a card, no date yet: the calendar box is off and says why', await page.$eval('#sbprobe .sb-oncal input', n => n.disabled && !n.checked).catch(() => false) && /Add a Renews on date first: no date, no event\./.test(await txt('.sb-oncal')), await txt('.sb-oncal'));
+    await page.fill('#sbprobe .sb-form input[aria-label="Renews on"]', '2027-01-04'); await wait(80);
+    check(L + ': with a date: ticked, and says when', await page.$eval('#sbprobe .sb-oncal input', n => !n.disabled && n.checked).catch(() => false) && /An all-day event on the 4th of every month\./.test(await txt('.sb-oncal')), await txt('.sb-oncal'));
     await page.selectOption('#sbprobe .sb-form select >> nth=2', 'Someone else'); await wait(80);
     check(L + ': "Someone else pays" asks who, offers "Tell me if it ends", and drops the card and Bills', !!(await page.$('#sbprobe .sb-form input[aria-label="Who pays"]')) && /Tell me if it ends/.test(await txt('.sb-form')) && !/Also add it to Bills/.test(await txt('.sb-form')) && /in no total/.test(await txt('.sb-form')));
     await page.fill('#sbprobe .sb-form input[aria-label="Who pays"]', 'my brother');

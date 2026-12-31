@@ -13,6 +13,9 @@ const swap = (src, from, to) => {
 };
 const T = 'test_subscriptions.js';
 const CONTROLS = [
+  ["the calendar box not saved", "Subscriptions.js", "(b.onCalendar && paid === 'Card' && !perk ? 'Yes' : '')", "''"],
+  ["an edit forgets the calendar box", "Subscriptions.js", "b.onCalendar === undefined ? (old && old.onCalendar ? 'Yes' : '') :", "b.onCalendar === undefined ? '' :"],
+  ["a Verizon perk put on the calendar", "Subscriptions.js", "(b.onCalendar && paid === 'Card' && !perk ? 'Yes' : '')", "(b.onCalendar ? 'Yes' : '')"],
   ["yearly not \u00f7 12", "Subscriptions.js", "if (/year|annual/.test(b)) return 12;", "if (/year|annual/.test(b)) return 1;"],
   ["a quarterly credit counted whole", "Subscriptions.js", "if (/quarter/.test(f)) return subRound_(a / 3);", "if (/quarter/.test(f)) return a;"],
   ["a trial costs its price", "Subscriptions.js", "today < end ? { price: 0, state: 'trial'", "today < end ? { price: price, state: 'trial'"],

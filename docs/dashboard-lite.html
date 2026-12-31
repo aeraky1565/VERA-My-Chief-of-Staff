@@ -14699,7 +14699,10 @@ function sbGroups_(rows,cats){var out=[];(cats||[]).forEach(function(c){var g=ro
 // Pure: a blank form, or one filled from a row.
 function sbForm_(r){r=r||{};return {id:r.id||'',service:r.service||'',category:r.category||'',plan:r.plan||'',includes:r.includes||'',price:r.price==null?'':String(r.price),billing:r.billing||'Monthly',
   nextCharge:r.nextCharge||'',paidThrough:r.paidThrough||'Card',card:r.card||'',perk:r.id?(r.perk||'none'):'',bill:r.bill||'',paidBy:r.paidBy||'',account:r.account||'',users:r.users||'',login:r.id?undefined:'',
-  endKind:r.endKind||'',endDate:r.endDate||'',thenPrice:r.thenPrice==null?'':String(r.thenPrice),manageUrl:r.manageUrl||'',notes:r.notes||'',tellIfEnds:!!r.tellIfEnds,addBill:!r.id};}
+  endKind:r.endKind||'',endDate:r.endDate||'',thenPrice:r.thenPrice==null?'':String(r.thenPrice),manageUrl:r.manageUrl||'',notes:r.notes||'',tellIfEnds:!!r.tellIfEnds,addBill:!r.id,onCalendar:r.id?!!r.onCalendar:true};}
+// Pure: how a renewal repeats, from its date and billing: "the 22nd of every month", "every Feb 20".
+function sbRepeats_(next,billing){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(next||'');if(!m)return '';var d=+m[3],s=['th','st','nd','rd'],v=d%100,o=d+(s[(v-20)%10]||s[v]||s[0]);
+  var mo=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1];return /year/i.test(billing||'')?'every '+mo+' '+d:/every\s+(\d+)/i.test(billing||'')?'the '+o+', every '+(/every\s+(\d+)/i.exec(billing)[1])+' months':'the '+o+' of every month';}
 function SubscriptionsTab(props){var h=React.createElement,C=SBC;
   var _d=React.useState(null),d=_d[0],setD=_d[1];
   var _e=React.useState(''),err=_e[0],setErr=_e[1];
@@ -14733,7 +14736,7 @@ function SubscriptionsTab(props){var h=React.createElement,C=SBC;
       isCard&&form.perk&&form.perk!=='none'?'🎟 Its card credit is marked used each month, so the reminders stop':'',
       form.paidThrough==='Verizon perk'?'📱 $0 to the Budget: it’s already in the phone bill':'',
       other?'📌 For reference only: in no total, Bills or the Budget':''];
-    var save=function(){var body=Object.assign({action:'sub_save'},form);if(body.login===undefined)delete body.login;if(body.perk==='')delete body.perk;post(body,function(){setForm(null);setOpen(form.id||'');sfSay_({msg:(form.id?'Saved ':'Added ')+(form.service||'the subscription')+'.'+(isCard&&(form.addBill||form.bill)?' It’s in Bills, so the Budget counts it.':'')});});};
+    var save=function(){var body=Object.assign({action:'sub_save'},form);if(body.login===undefined)delete body.login;if(body.perk==='')delete body.perk;post(body,function(r){setForm(null);setOpen(form.id||'');sfSay_({msg:(form.id?'Saved ':'Added ')+(form.service||'the subscription')+'.'+(isCard&&(form.addBill||form.bill)?' It’s in Bills, so the Budget counts it.':'')+(r&&r.calendar?' '+r.calendar:'')});});};
     return h('div',{className:'sb-tab sb-form',style:box},
       sect(form.id?'Edit '+form.service:'Add a subscription'),
       h('datalist',{id:'sb-known'},(d.known||[]).map(function(k){return h('option',{key:k.name,value:k.name});})),
@@ -14743,7 +14746,7 @@ function SubscriptionsTab(props){var h=React.createElement,C=SBC;
         inp('Category','category',{options:[['','Choose…']].concat((d.categories||[]).map(function(c){return [c,(SB_ICONS[c]||'')+' '+c];}))}),
         inp('Price','price',{num:true,ph:'10.99'}),
         inp('Billed','billing',{options:['Monthly','Yearly','Every 3 months','Every 6 months']}),
-        inp('Next charge','nextCharge',{type:'date'}),
+        inp('Renews on','nextCharge',{type:'date',hint:'Enter the next one; VERA moves it forward.'+(form.nextCharge?' Repeats: '+sbRepeats_(form.nextCharge,form.billing)+'.':'')}),
         inp('Paid through','paidThrough',{options:[['Card','A card'],['Verizon perk','A Verizon perk (in the phone bill)'],['Included','Included with another'],['Someone else','Someone else pays']],
           hint:form.paidThrough==='Verizon perk'?'$0 to the Budget and to “You pay”: it’s already in the phone bill.':other?'Kept here for reference only: in no total, Bills, the Budget or card credits.':''}),
         isCard?inp('Card','card',{options:[['','Choose…']].concat((d.cards||[]).map(function(c){return [c,c];}))}):null,
@@ -14761,6 +14764,10 @@ function SubscriptionsTab(props){var h=React.createElement,C=SBC;
         isCard&&(d.bills||[]).length?inp('Bills row','bill',{options:[['','None']].concat((d.bills||[]).map(function(b){return [b,b];})),hint:'Linked, so the Budget keeps counting it once.'}):null),
       isCard&&!form.id&&!form.bill?h('label',{style:{display:'flex',gap:8,alignItems:'center',fontSize:13,color:C.soft,marginTop:10}},h('input',{type:'checkbox',checked:!!form.addBill,onChange:set('addBill')}),'Also add it to Bills, so the Budget counts it'):null,
       other?h('label',{style:{display:'flex',gap:8,alignItems:'center',fontSize:13,color:C.soft,marginTop:10}},h('input',{type:'checkbox',checked:!!form.tellIfEnds,onChange:set('tellIfEnds')}),'Tell me if it ends'):null,
+      // Bills calendar: only one paid separately on a card. A card credit or Verizon perk is listed in that card's or the phone's payment event instead.
+      isCard&&form.perk==='none'?h('label',{className:'sb-oncal',style:{display:'flex',gap:8,alignItems:'flex-start',fontSize:13,color:C.soft,marginTop:10,opacity:form.nextCharge?1:.6}},h('input',{type:'checkbox',disabled:!form.nextCharge,checked:!!form.onCalendar&&!!form.nextCharge,onChange:set('onCalendar')}),
+        h('span',null,'Put on the Bills calendar',h('br'),h('small',{style:{color:C.mute}},form.nextCharge?'An all-day event on '+sbRepeats_(form.nextCharge,form.billing)+'. Untick to take its upcoming days off.':'Add a Renews on date first: no date, no event.'))):
+      isCard&&form.perk&&form.perk!=='none'||form.paidThrough==='Verizon perk'?h('div',{className:'sb-incal',style:{fontSize:12.5,color:C.mute,marginTop:10}},form.paidThrough==='Verizon perk'?'Listed in the phone plan’s payment event on the Bills calendar.':'Listed in '+(form.card||'its card')+'’s payment event on the Bills calendar, under its credit.'):null,
       h('div',{style:{marginTop:10}},h(SaveEffects,{lines:sbFx})),
       note?h('div',{role:'alert',style:{color:C.bad,fontSize:13,marginTop:10}},note):null,
       h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}},btn(form.id?'Save':'Add '+(form.service||'subscription'),save,{pri:true}),btn('Cancel',function(){setForm(null);setNote('');},{ghost:true})));}
@@ -14802,7 +14809,8 @@ function SubscriptionsTab(props){var h=React.createElement,C=SBC;
     if(r.state==='intro')tags.push(tag('📈 Intro ends '+sbDay_(r.endDate),C.warn));
     if(r.state==='ending')tags.push(tag('Set to cancel · ends '+sbDay_(r.endDate),C.warn));
     if(r.users||r.account)tags.push(tag(r.users||r.account,C.acc));
-    if(r.next&&!r.phone)tags.push(tag('Next charge '+sbDay_(r.next)));
+    if(r.next&&!r.phone)tags.push(tag('Renews '+sbDay_(r.next)));
+    if(r.paidThrough==='Card'&&!r.perk&&!r.other)tags.push(r.next&&r.onCalendar?tag('📅 On the Bills calendar'):tag(r.next?'Not on the calendar':'No date yet: not on the calendar',C.mute));
     if(r.card&&!r.covered)tags.push(tag(r.card));
     var dl=function(k,v){return v?[h('dt',{key:k+'t',style:{color:C.mute}},k),h('dd',{key:k+'d',style:{margin:0,color:C.txt}},v)]:[];};
     return h('div',{key:r.id,className:'sb-sub',style:{border:'1px solid '+(isOpen?C.acc:C.line),borderRadius:12,background:C.card}},

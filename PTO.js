@@ -1443,6 +1443,13 @@ function findClearWindows_(gapCalendars, today, lookAheadDays, minDays, scannedE
  * @param {Date}   today
  * @returns {Array} [{ label, date, daysUntil, calendarName }]
  */
+/** Pure: a milestone countdown's title, "📍 Wedding · Sat Feb 13" (its date, which stays right; a day count goes stale). */
+function ptoMilestoneTitle_(ms) {
+  var p = String(ms.date || '').split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+  if (p.length !== 3 || isNaN(d.getTime())) return '📍 ' + ms.label;
+  return '📍 ' + ms.label + ' · ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + d.getUTCDate();
+}
+
 function getMilestones_(gapCalendars, cfg, today, scannedEvents) {
   var tz       = Session.getScriptTimeZone();
   // Was a hardcoded 90 while findClearWindows_ took its 90 as a parameter — equal by
@@ -1474,6 +1481,8 @@ function getMilestones_(gapCalendars, cfg, today, scannedEvents) {
       seen[seenKey] = true;
 
       var daysUntil = Math.round((evDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+      // An event already under way (a trip that started before today still overlaps the scan): nothing to count down to.
+      if (daysUntil < 0) continue;
       results.push({ label: title, date: dateStr, daysUntil: daysUntil, calendarName: calName });
     }
   }
@@ -2103,7 +2112,8 @@ function writeVERARecommendations_(stats, cfg, ss, memory) {
     var weekMonEnd = new Date(weekMon.getTime());
     weekMonEnd.setDate(weekMonEnd.getDate() + 1);
 
-    var countdownTitle = '📍 ' + ms.label + ': ' + ms.daysUntil + ' days';
+    // The event's own date, not a day count: a count is only right on the day the plan refreshed.
+    var countdownTitle = ptoMilestoneTitle_(ms);
     try {
       var msEvent = vera.createAllDayEvent(countdownTitle, weekMon, weekMonEnd);
       msEvent.setColor(CalendarApp.EventColor.MAUVE);
