@@ -166,6 +166,9 @@ function bsRenamePlan_(rowNames, lines) {
   return plan;
 }
 
+/** Pure: a name's words for matching a credit to its bill (credit, refund, discount, plan words like "the" left out). */
+function bsCreditWords_(name) { return bsText_(name).toLowerCase().split(/[^a-z0-9]+/).filter(function(w) { return w.length >= 3 && !/^(credit|credits|refund|discount|rebate|the|and|bill|bills)$/.test(w); }); }
+
 /** Pure: the first two words of a name, for folding a credit into the bill it belongs to. */
 function bsStem_(name) { return bsText_(name).toLowerCase().split(/[\s\-–:]+/).filter(Boolean).slice(0, 2).join(' '); }
 
@@ -192,8 +195,11 @@ function bsBills_(computed, schedule, when) {
   });
   credits.forEach(function(c) {
     var into = bills.filter(function(b) { return bsStem_(b.line) === bsStem_(c.name); })[0];
+    // "Phone plan credit" → "Phone family plan": every word of the credit's name (less credit, refund…) is in one bill's name.
+    if (!into) { var cw = bsCreditWords_(c.name), fit = cw.length ? bills.filter(function(b) { var bw = bsCreditWords_(b.line); return cw.every(function(w) { return bw.indexOf(w) !== -1; }); }) : [];
+      if (fit.length === 1) into = fit[0]; }
     if (into) { into.credit = Math.round((into.credit - c.amount) * 100) / 100; into.amount = Math.round((into.amount + c.amount) * 100) / 100; }
-    else bills.push({ line: c.name, amount: c.amount, gross: c.amount, credit: 0, account: c.account, trackerAccount: c.account, dueDay: c.dueDay, dueFrom: c.dueDay ? 'name' : '', autopay: false, notes: '', category: c.category, kind: c.kind, fromMonthly: true });
+    else { var cs = schedule[c.name.toLowerCase()] || {}; bills.push({ line: c.name, amount: c.amount, gross: c.amount, credit: 0, account: cs.account || c.account, trackerAccount: c.account, dueDay: cs.dueDay || c.dueDay, dueFrom: cs.dueDay ? 'set' : c.dueDay ? 'name' : '', autopay: false, notes: '', category: c.category, kind: c.kind, fromMonthly: true }); }
   });
   var trackerNames = {};
   lines.forEach(function(x) { trackerNames[x.name.toLowerCase()] = 1; });

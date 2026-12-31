@@ -9,6 +9,10 @@ FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); }
 const swap = (src, from, to) => { if (src.indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); return src.replace(from, () => to); };
 const U = 'HomeUtilities.js', W = 'WebApp.js', H = 'Homes.js', N = 'Neighborhood.js';
 const CONTROLS = [
+  ['a row with no home dropped', b => ({ [U]: swap(b[U], "filter(function(u) { return u.id; });   // a blank Home", "filter(function(u) { return u.id && u.home; });   // a blank Home") })],
+  ['no home: listed under no one', b => ({ [U]: swap(b[U], "    res.otherUtilities = utils.filter(function(u) { return !u.home; })", "    res.otherUtilities = utils.filter(function(u) { return false; })") })],
+  ['no home: the cheat sheet still written', b => ({ [U]: swap(b[U], "  try { if (home && home.kind === 'main' && utOn_", "  try { var hhm = home || { kind: 'main' }; if (hhm.kind === 'main' && utOn_") })],
+  ['no home: a home still required', b => ({ [U]: swap(b[U], "  if (!home && !b.noHome) return", "  if (!home) return") })],
   ['a Company household is not required', b => ({ [U]: swap(b[U], "if (/^company$/i.test(utText_(h.relationship))) hh[h.id] = h;", "hh[h.id] = h;") })],
   ['the website read as an ordinary number', b => ({ [U]: swap(b[U], "    if (/^(website|web|site|url)$/i.test(m[1].trim())) out.website = m[2];\n    else out.contacts.push", "    out.contacts.push") })],
   ['blank contact lines kept', b => ({ [U]: swap(b[U], "return (contacts || []).filter(function(c) { return utText_(c.label) && utText_(c.value); })", "return (contacts || []).filter(function(c) { return true; })") })],
@@ -46,11 +50,13 @@ const CONTROLS = [
   ['a new company not marked Company', b => ({ [U]: swap(b[U], "var hh = webSaveHousehold_({ household: name, relationship: 'Company' });", "var hh = webSaveHousehold_({ household: name, relationship: 'Other' });") })],
   ['the move doesn\'t end the old one', b => ({ [U]: swap(b[U], "if (r2 !== -1 && day) { sh.getRange(r2, 15).setValue(day);", "if (r2 !== -1 && day) {") })],
   ['the save message leaves out the calendar', b => ({ [U]: swap(b[U], "  try { said.push(utSyncFor_('util:' + id)); } catch (e) { said.push('Payment days not updated: ' + e.message); }", "  try { utSyncFor_('util:' + id); } catch (e) {}") })],
-  ['an unknown home saved', b => ({ [U]: swap(b[U], "  if (!home) return { ok: false, error: 'That home isn’t in Household › Homes any more.' };\n", "  if (!home) home = { name: '?' };\n") })],
+  ['an unknown home saved', b => ({ [U]: swap(b[U], "  if (!noHome && !home) return { ok: false, error: 'That home isn’t in Household › Homes any more.' };\n", "  if (!noHome && !home) home = { name: '?' };\n") })],
   ['the route isn\'t owner only', b => ({ [W]: swap(b[W], "return jsonOut_(peopleOwnerOnly_() || webHomeUtilitySave_(body));", "return jsonOut_(webHomeUtilitySave_(body));") })],
   ['Victoria sees utilities', b => ({ [H]: swap(b[H], ".map(function(h) { return Object.assign({}, h, { utilities: [] }); })", "") })],
   ['not run nightly', b => ({ [H]: swap(b[H], "  try { if (typeof utNightly_ === 'function') utNightly_(); } catch (e) { Logger.log('hmCheckHomes_ payment days: ' + e.message); }   // HomeUtilities.js\n", '') })],
-  ['no color in Settings', b => ({ [N]: swap(b[N], ", { k: 'bill_pay', l: 'Card & utility payments (Bills)', d: '7' }", '') })],
+  ['no color in Settings', b => ({ [N]: swap(b[N], ", { k: 'bill_pay', l: 'Card & utility payments (Bills)', d: '6' }", '') })],
+  ['Peacock again', b => ({ [N]: swap(b[N], "l: 'Card & utility payments (Bills)', d: '6' }", "l: 'Card & utility payments (Bills)', d: '7' }") })],
+  ['a new color isn\'t noticed', b => ({ [U]: swap(b[U], "    items.forEach(function(it) { it.sig += '|c' + color; });\n", '') })],
   ['a card save is silent about payments', b => ({ [W]: swap(b[W], "      var pw = ''; try { pw = utSyncFor_('card:' + id); } catch (pwErr) { Logger.log('webUpdateCard_ payment: ' + pwErr.message); }\n", "      var pw = '';\n") })],
 ];
 let allBit = true;

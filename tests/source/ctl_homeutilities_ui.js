@@ -10,6 +10,9 @@ const ui = (from, to) => b => ({ 'docs/app.js': swap(b['docs/app.js'], from, to)
 const TEST = 'test_homeutilities_ui.js';
 const ONLY = process.env.CTL_ONLY || '';
 const CONTROLS = [
+  ['no Not tied to a home section', ui("hm.kind==='main'&&(d.otherUtilities||[]).length?h('div'", "false?h('div'")],
+  ['Not tied to a home still sends the home', ui("home:f.noHome?'':hm.id,noHome:!!f.noHome,", "home:hm.id,noHome:!!f.noHome,")],
+  ['Not tied to a home still offers the move', ui("    sameType&&!f.noHome?h('label'", "    sameType?h('label'")],
   ['no Utilities tab', ui(".concat(typeof HmUtilities==='function'?[['util','⚡ Utilities']]:[])", "")],
   ['the Overview lists ended utilities too', ui("(hm.utilities||[]).filter(function(u){return !u.ended;}).length?['Utilities',hm.utilities.filter(function(u){return !u.ended;})", "(hm.utilities||[]).length?['Utilities',hm.utilities.filter(function(u){return true;})")],
   ['the full account number shown', ui("u.account?'Acct '+utLast4C_(u.account):''", "u.account?'Acct '+u.account:''")],

@@ -22,8 +22,11 @@ const TEST = 'test_billschedule.js', UI = 'test_billscash_ui.js';
 const srv = (from, to) => b => ({ [S]: swap(b[S], from, to) });
 
 const CONTROLS = [
+  ['a credit only folds on its first two words', b => ({ [S]: swap(b[S], "      if (fit.length === 1) into = fit[0]; }", "      }") })],
+  ['a credit folds into the first of several matches', b => ({ [S]: swap(b[S], "      if (fit.length === 1) into = fit[0]; }", "      if (fit.length) into = bills[0]; }") })],
+  ['a lone credit ignores its Bill Schedule day', b => ({ [S]: swap(b[S], "dueDay: cs.dueDay || c.dueDay, dueFrom", "dueDay: c.dueDay, dueFrom") })],
   ['budget lines show as bills', srv("    if (x.spend || x.category === 'Household') { budgetLines.push(x.name); return; }\n", "")],
-  ['a credit stays a line of its own', srv("    var into = bills.filter(function(b) { return bsStem_(b.line) === bsStem_(c.name); })[0];", "    var into = null;")],
+  ['a credit stays a line of its own', srv("    if (into) { into.credit = Math.round((into.credit - c.amount) * 100) / 100;", "    if (false) { into.credit = Math.round((into.credit - c.amount) * 100) / 100;")],
   ['a set due day doesn’t win', srv("var due = s.dueDay || x.dueDay || null;", "var due = x.dueDay || s.dueDay || null;")],
   ['card payments count as bills', srv("    if (s.kind === 'card payment') return;\n", "")],
   ['every bill goes on the Joint timeline', srv("var joint = list.bills.filter(function(b) { return /joint/i.test(b.account) && b.amount != null && b.dueThisMonth !== false; });", "var joint = list.bills.filter(function(b) { return b.amount != null && b.dueThisMonth !== false; });")],

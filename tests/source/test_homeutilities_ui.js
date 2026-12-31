@@ -27,6 +27,7 @@ const MAIN = { id: 'H1', name: 'Elm Court', kind: 'main', how: 'Renting', addres
     U({ id: 'U0', type: 'Internet', companyId: 'PCX', company: { id: 'PCX', name: 'Old Cable', phone: '' }, account: '2201', dueDay: 5, starts: '2025-01-01', ends: '2026-03-31', ended: true, nextPay: '' })] };
 const LAKE = { id: 'H2', name: 'Lake House', kind: 'second', how: 'Own', address: '9 Lake Rd', since: '2027-06-01', people: [], contracts: [], trash: { streams: [] }, linked: [], found: [], utilities: [] };
 const DATA = { ok: true, today: '2026-12-31', homes: [MAIN, LAKE], contracts: [], book: [], holidays: [], companies: CO, utilityTypes: ['Electric', 'Internet', 'Water', 'Gas', 'Phone', 'Trash', 'Sewer', 'Other'],
+  otherUtilities: [U({ id: 'UP', home: '', type: 'Phone', companyId: 'PC2', company: CO[1], account: '', dueDay: 13, trackerLine: 'Phone family plan', nextPay: '2027-01-13' })],
   utilityFlags: [{ home: 'H2', type: 'Electric', kind: 'gap', day: '2027-06-01', text: 'Lake House has no electric from Jun 1.' }] };
 
 (async () => {
@@ -58,10 +59,12 @@ const DATA = { ok: true, today: '2026-12-31', homes: [MAIN, LAKE], contracts: []
     check(L + ': a ⚡ Utilities tab', !!(await page.$('#uprobe .hm-tab-util')));
     await click('.hm-tab-util'); await wait(150);
     const rows = await page.$$eval('#uprobe .ut-row', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ').trim()));
-    check(L + ': rows: company, autopay, due day, from, since, account last 4, phone, next payment', rows.length === 3 && /⚡ Electric · Bright Power Co/.test(rows[0]) && /autopay/.test(rows[0]) && /due the 15th · Joint Checking · since Apr 1, 2026/.test(rows[0])
+    check(L + ': rows: company, autopay, due day, from, since, account last 4, phone, next payment', rows.length === 4 && /⚡ Electric · Bright Power Co/.test(rows[0]) && /autopay/.test(rows[0]) && /due the 15th · Joint Checking · since Apr 1, 2026/.test(rows[0])
       && /Acct …4821 · 1-800-555-0101 · next payment Jan 15, 2027 \(Bills calendar\)/.test(rows[0]) && !/2100-4821/.test(rows[0]), rows[0]);
+    const oth = await txt('.ut-other');
+    check(L + ': the main home lists Not tied to a home apart (the phone plan), with its next payment', /Not tied to a home/i.test(oth) && /📱 Phone · Fiberline/.test(oth) && /next payment Jan 13, 2027/.test(oth) && rows.filter(r => /Phone/.test(r)).length === 1, oth);
     check(L + ': the pay link falls back to the company website', (await page.$eval('#uprobe .ut-row a', a => a.href).catch(() => '')) === 'https://brightpower.example/');
-    check(L + ': ended ones stay, greyed, last', /Old Cable/.test(rows[2]) && /ended/.test(rows[2]) && (await page.$eval('#uprobe .ut-row:last-of-type', n => getComputedStyle(n).opacity).catch(() => '1')) < 1, rows[2]);
+    check(L + ': ended ones stay, greyed, last of the home’s', /Old Cable/.test(rows[2]) && /ended/.test(rows[2]) && (await page.$$eval('#uprobe .hm-utilities > .ut-row', ns => +getComputedStyle(ns[ns.length - 1]).opacity).catch(() => 1)) < 1, rows[2]);
     check(L + ': no sideways scroll (utilities)', await noScroll());
     // Delete asks first
     await click('.ut-del'); await wait(80);
@@ -102,6 +105,13 @@ const DATA = { ok: true, today: '2026-12-31', homes: [MAIN, LAKE], contracts: []
     await click('.ut-save'); await wait(200);
     const nw = await last();
     check(L + ': a new company goes with its numbers as lines', nw.companyId === '' && nw.company && nw.company.id === '' && nw.company.name === 'Lakeside Water' && JSON.stringify(nw.company.contacts) === '[{"label":"Emergencies","value":"1-800-555-0124"}]' && nw.company.website === 'lakesidewater.example' && nw.cadence === 'Quarterly' && nw.firstBill === '2027-08', JSON.stringify(nw));
+    await click('.ut-add'); await wait(80);
+    await setVal('.ut-f-type select', 'Internet'); await setVal('.ut-f-companyId select', 'PC2'); await wait(50);
+    await page.$eval('#uprobe .ut-nohome input', n => n.click()).catch(() => {}); await wait(50);
+    check(L + ': Not tied to a home hides the move offer', !(await page.$('#uprobe .ut-endother')));
+    await click('.ut-save'); await wait(200);
+    const nh = await last();
+    check(L + ': Not tied to a home sends no home', nh.action === 'home_utility_save' && nh.home === '' && nh.noHome === true && !nh.endOther, JSON.stringify(nh));
     check(L + ': no sideways scroll (form)', await noScroll());
 
     // the card form

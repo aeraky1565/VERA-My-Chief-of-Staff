@@ -69,7 +69,7 @@ function utRead_() {
   var sh = getSpreadsheet().getSheetByName(UT_TAB_);
   if (!sh) return [];
   var tz = ''; try { tz = Session.getScriptTimeZone(); } catch (e) {}
-  return tiRows_(sh, UT_HEADERS_.length).map(function(r) { return utRow_(r, tz); }).filter(function(u) { return u.id && u.home; });
+  return tiRows_(sh, UT_HEADERS_.length).map(function(r) { return utRow_(r, tz); }).filter(function(u) { return u.id; });   // a blank Home: not tied to a home (a phone plan)
 }
 
 /** Pure: "Label: value" lines → [{label, value}] and the website (a "Website" line). */
@@ -150,8 +150,8 @@ function utItems_(cards, utils, companies, homes, today) {
     var pay = u.payDay || u.dueDay;
     if (!u.id || !pay || (u.ends && u.ends < today)) return;
     var c = co[u.companyId] || {}, h = hm[u.home] || {}, cname = utText_(c.name);
-    var home = utText_(h.nickname) && utText_(h.name).length > 24 ? utText_(h.nickname) : (utText_(h.name) || 'Home');
-    var desc = [u.type + (cname ? ' · ' + cname : '') + ' · ' + home]
+    var home = !u.home ? '' : utText_(h.nickname) && utText_(h.name).length > 24 ? utText_(h.nickname) : (utText_(h.name) || 'Home');
+    var desc = [u.type + (cname ? ' · ' + cname : '') + (home ? ' · ' + home : ' · not tied to a home')]
       .concat(u.account ? ['Account: ' + utLast4_(u.account)] : [])
       .concat([(u.dueDay ? 'Due: the ' + utOrd_(u.dueDay) + ' · ' : '') + 'paid: the ' + utOrd_(pay) + (/^monthly$/i.test(u.cadence) ? '' : ' (' + u.cadence.toLowerCase() + ')')])
       .concat([u.autopay ? 'Autopay: on' + (u.paidFrom ? ' · from ' + u.paidFrom : '') : 'Autopay: off' + (u.paidFrom ? ' · pay from ' + u.paidFrom : '')])
@@ -229,8 +229,13 @@ function utForHomes_(res) {
     res.companies = companies.map(function(c) {
       return Object.assign({}, c, { usedBy: utils.filter(function(u) { return u.companyId === c.id; }).map(function(u) {
         var h = (res.homes || []).filter(function(x) { return x.id === u.home; })[0] || {};
-        return { id: u.id, home: u.home, homeName: h.name || '', type: u.type, account: utLast4_(u.account), starts: u.starts, ends: u.ends, ended: !!(u.ends && u.ends < today) };
+        return { id: u.id, home: u.home, homeName: u.home ? h.name || '' : 'Not tied to a home', type: u.type, account: utLast4_(u.account), starts: u.starts, ends: u.ends, ended: !!(u.ends && u.ends < today) };
       }) });
+    });
+    // Not tied to a home (a phone plan): listed on its own, never flagged, never on a cheat sheet.
+    res.otherUtilities = utils.filter(function(u) { return !u.home; }).map(function(u) {
+      var rec = store['util:' + u.id], next = rec ? Object.keys(rec.ev || {}).filter(function(d) { return d >= today; }).sort()[0] || '' : '';
+      return Object.assign({}, u, { company: co[u.companyId] || null, ended: !!(u.ends && u.ends < today), nextPay: next });
     });
     res.utilityFlags = utFlags_(res.homes, utils, today);
     res.utilityTypes = UT_TYPES_;
@@ -244,7 +249,7 @@ function utForHomes_(res) {
 function utFromBody_(b, id, now) {
   b = b || {};
   var type = utType_(b.type), home = utText_(b.home);
-  if (!home) return { error: 'Pick the home this utility is for.' };
+  if (!home && !b.noHome) return { error: 'Pick the home this utility is for, or Not tied to a home.' };
   if (!type) return { error: 'Pick a type (Electric, Internet…).' };
   var due = utDay_(b.dueDay), pay = utDay_(b.payDay);
   if (utText_(b.dueDay) && !due) return { error: 'The due day is a day of the month, 1 to 31.' };
@@ -333,8 +338,8 @@ function utWriteCheat_(u, c) {
  */
 function webHomeUtilitySave_(body) {
   var b = body || {}, now = new Date().toISOString(), said = [];
-  var homes = hmHomes_(), home = homes.filter(function(h) { return h.id === utText_(b.home); })[0];
-  if (!home) return { ok: false, error: 'That home isn’t in Household › Homes any more.' };
+  var noHome = !!b.noHome || !utText_(b.home), homes = hmHomes_(), home = noHome ? null : homes.filter(function(h) { return h.id === utText_(b.home); })[0];
+  if (!noHome && !home) return { ok: false, error: 'That home isn’t in Household › Homes any more.' };
   var companies = utCompanies_(utBook_());
   var companyId = utText_(b.companyId);
   if (b.company && utText_(b.company.name)) {
@@ -344,20 +349,20 @@ function webHomeUtilitySave_(body) {
     companies = utCompanies_(utBook_());
   }
   var sh = utSheet_(), id = utText_(b.id) || 'UT-' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('-') : '');
-  var made = utFromBody_(Object.assign({}, b, { companyId: companyId }), id, now);
+  var made = utFromBody_(Object.assign({}, b, { companyId: companyId, noHome: noHome, home: noHome ? '' : b.home }), id, now);
   if (made.error) return { ok: false, error: made.error };
   var rowAt = utText_(b.id) ? tiRowOf_(sh, UT_HEADERS_.length, id) : -1;
   if (utText_(b.id) && rowAt === -1) return { ok: false, error: 'That utility is gone; reload.' };
   if (rowAt === -1) sh.appendRow(made.row); else sh.getRange(rowAt, 1, 1, UT_HEADERS_.length).setValues([made.row]);
   var u = utRow_(made.row), co = companies.filter(function(c) { return c.id === u.companyId; })[0] || null;
-  said.unshift((rowAt === -1 ? 'Added ' : 'Saved ') + u.type + (co ? ' · ' + co.name : '') + ' at ' + home.name + '.');
+  said.unshift((rowAt === -1 ? 'Added ' : 'Saved ') + u.type + (co ? ' · ' + co.name : '') + (home ? ' at ' + home.name : ' (not tied to a home)') + '.');
   // A move: end the same type at another home the day before this one starts.
   if (b.endOther && utText_(b.endOther.id)) {
     var r2 = tiRowOf_(sh, UT_HEADERS_.length, utText_(b.endOther.id)), day = utYmd_(b.endOther.date);
     if (r2 !== -1 && day) { sh.getRange(r2, 15).setValue(day); sh.getRange(r2, 17).setValue(now); said.push('Ended the old one on ' + utNice_(day) + '.'); try { said.push(utSyncFor_('util:' + utText_(b.endOther.id))); } catch (e) {} }
   }
   try { var w = utWriteSchedule_(u); if (w) said.push('Bill Schedule “' + u.trackerLine + '” ' + w + '.'); } catch (e) { Logger.log('utWriteSchedule_: ' + e.message); }
-  try { if (home.kind === 'main' && utOn_(u, hmToday_())) { var n = utWriteCheat_(u, co); if (n) said.push('Cheat sheet: ' + n + ' line' + (n === 1 ? '' : 's') + ' updated.'); } } catch (e) { Logger.log('utWriteCheat_: ' + e.message); }
+  try { if (home && home.kind === 'main' && utOn_(u, hmToday_())) { var n = utWriteCheat_(u, co); if (n) said.push('Cheat sheet: ' + n + ' line' + (n === 1 ? '' : 's') + ' updated.'); } } catch (e) { Logger.log('utWriteCheat_: ' + e.message); }
   try { said.push(utSyncFor_('util:' + id)); } catch (e) { said.push('Payment days not updated: ' + e.message); }
   return { ok: true, id: id, companyId: companyId, message: said.filter(Boolean).join(' ') };
 }
@@ -419,6 +424,9 @@ function utSync_(onlyKey) {
     var items = utItems_(cfCards_(), utils, companies, homes, today);
     var store = utStore_(), before = JSON.stringify(store), results = [], wanted = {};
     var got = hrBillsCal_(), cal = got.cal, calName = cal ? cal.getName() : 'Bills';   // HomeRent.js
+    // The color is part of what an event was made from: a new color (Settings › Event colors) rebuilds the days.
+    var color = ''; try { color = typeof veraEventColor_ === 'function' ? veraEventColor_('bill_pay') : ''; } catch (e) {}
+    items.forEach(function(it) { it.sig += '|c' + color; });
     items.forEach(function(it) {
       wanted[it.key] = true;
       if (onlyKey && it.key !== onlyKey) return;

@@ -96,6 +96,14 @@ L = run('bsBills_(C, SCHED)');
 const med = L.bills.find(b => b.line === 'Dog Walker');
 check('VERA’s due day, account and autopay win', med.dueDay === 5 && med.dueFrom === 'set' && med.account === 'Pat card' && med.trackerAccount === 'Joint' && med.autopay === true && med.notes === 'walks', J(med));
 check('a set due day beats the one in the name', L.bills.find(b => b.line === 'Internet').dueDay === 20);
+{ const Cx = { shared: { lines: [{ name: 'Phone family plan', amount: 200, account: 'Joint', category: 'Bills' }, { name: 'Phone plan credit', amount: -150, account: 'Joint', category: 'Bills' }, { name: 'Gym', amount: 40, account: 'Joint' }, { name: 'Gym refund', amount: -5, account: 'Joint' }, { name: 'Streaming credit', amount: -9, account: 'Joint' }] } };
+  const Lx = run('bsBills_(CX, bsScheduleMap_([["Phone family plan", 13, "Joint Checking", "TRUE", "", "bill", ""], ["Streaming credit", 21, "Joint Checking", "FALSE", "", "bill", ""]]))', { CX: Cx });
+  const ph = Lx.bills.find(b => b.line === 'Phone family plan') || {};
+  check('a credit whose words all sit in one bill’s name folds in (Phone plan credit → Phone family plan): net, credit kept', ph.amount === 50 && ph.credit === 150 && ph.gross === 200 && !Lx.bills.some(b => b.line === 'Phone plan credit'), J(Lx.bills.map(b => [b.line, b.amount])));
+  check('…a one-word match folds too (Gym refund → Gym)', (Lx.bills.find(b => b.line === 'Gym') || {}).amount === 35);
+  const st = Lx.bills.find(b => b.line === 'Streaming credit') || {};
+  check('a credit with no bill to fold into keeps its own row, with its Bill Schedule day and account', st.amount === -9 && st.dueDay === 21 && st.dueFrom === 'set' && st.account === 'Joint Checking', J(st));
+}
 check('card payments sit apart, never in the bills or their total', J(L.cards.map(c => c.line + '@' + c.dueDay)) === J(['Gold Card@3']) && !L.bills.some(b => /Gold/.test(b.line)) && L.total === 2350);
 
 check('a tracker line marked as a card payment leaves the bills', (() => { const l = run('bsBills_(C, bsScheduleMap_([["Subscription - Stream", "", "", "", "Stream Card", "card payment", ""]]))');

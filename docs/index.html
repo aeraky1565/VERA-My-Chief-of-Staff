@@ -17556,7 +17556,7 @@ function HmUtilities(props){var h=React.createElement,C=EYC,hm=props.hm,d=props.
   var set=function(k,v){setF(function(p){var n=Object.assign({},p);n[k]=v;
     if(k==='companyId'){var c=companies.filter(function(x){return x.id===v;})[0];n.coName=c?c.name:'';n.coPhone=c?c.phone:'';n.coContacts=c?utContactsLines_(c.contacts):'';n.coWebsite=c?c.website:'';n.copy='';}
     return n;});};
-  var start=function(u){var c=u&&u.company;setDel('');setF(u?{id:u.id,type:u.type,companyId:u.companyId,coName:c?c.name:'',coPhone:c?c.phone:'',coContacts:c?utContactsLines_(c.contacts):'',coWebsite:c?c.website:'',
+  var start=function(u){var c=u&&u.company;setDel('');setF(u?{id:u.id,noHome:!u.home,type:u.type,companyId:u.companyId,coName:c?c.name:'',coPhone:c?c.phone:'',coContacts:c?utContactsLines_(c.contacts):'',coWebsite:c?c.website:'',
       trackerLine:u.trackerLine,account:u.account,payLink:u.payLink,dueDay:u.dueDay?String(u.dueDay):'',payDay:u.payDay?String(u.payDay):'',autopay:u.autopay?'Yes':'No',paidFrom:u.paidFrom,cadence:u.cadence||'Monthly',firstBill:u.firstBill,starts:u.starts,ends:u.ends,notes:u.notes}
     :{type:'Electric',companyId:'',coName:'',coPhone:'',coContacts:'',coWebsite:'',trackerLine:'',account:'',payLink:'',dueDay:'',payDay:'',autopay:'Yes',paidFrom:'',cadence:'Monthly',firstBill:'',starts:hm.since&&hm.since>(d.today||'')?hm.since:'',ends:'',notes:'',endOther:''});};
   // The same company used at another home: offer its account and days to copy. The same type running at another home: offer to end it (a move).
@@ -17565,10 +17565,10 @@ function HmUtilities(props){var h=React.createElement,C=EYC,hm=props.hm,d=props.
   var sameType=f&&!f.id?others.filter(function(u){return u.type===f.type&&!u.ended&&!u.ends;})[0]:null;
   var copy=function(){var u=sameCo;setF(function(p){return Object.assign({},p,{copy:u.id,account:u.account,dueDay:u.dueDay?String(u.dueDay):'',payDay:u.payDay?String(u.payDay):'',autopay:u.autopay?'Yes':'No',paidFrom:u.paidFrom,payLink:u.payLink,trackerLine:p.trackerLine||u.trackerLine});});};
   var save=function(){var newCo=f.companyId==='__new';
-    var body={action:'home_utility_save',id:f.id||'',home:hm.id,type:f.type,companyId:newCo?'':f.companyId,trackerLine:f.trackerLine,account:f.account,payLink:f.payLink,dueDay:f.dueDay,payDay:f.payDay,autopay:f.autopay==='Yes',
+    var body={action:'home_utility_save',id:f.id||'',home:f.noHome?'':hm.id,noHome:!!f.noHome,type:f.type,companyId:newCo?'':f.companyId,trackerLine:f.trackerLine,account:f.account,payLink:f.payLink,dueDay:f.dueDay,payDay:f.payDay,autopay:f.autopay==='Yes',
       paidFrom:f.paidFrom,cadence:f.cadence,firstBill:f.firstBill,starts:f.starts,ends:f.ends,notes:f.notes};
     if(f.coName&&(newCo||f.companyId))body.company={id:newCo?'':f.companyId,name:f.coName,phone:f.coPhone,contacts:utContactsParse_(f.coContacts),website:f.coWebsite};
-    if(f.endOther&&sameType&&f.starts){var p=f.starts.split('-');var dd=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]-1));body.endOther={id:sameType.id,date:dd.toISOString().slice(0,10)};}
+    if(f.endOther&&sameType&&f.starts&&!f.noHome){var p=f.starts.split('-');var dd=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]-1));body.endOther={id:sameType.id,date:dd.toISOString().slice(0,10)};}
     props.post(body,function(r){setF(null);props.flash(r&&r.message?r.message:'Saved.');});};
   var row=function(u){var c=u.company||{},pay=u.payDay||u.dueDay;
     return h('div',{key:u.id,className:'ut-row'+(u.ended?' ut-ended':''),style:{display:'flex',flexDirection:'column',gap:4,padding:'10px 0',borderTop:'1px solid '+C.br,opacity:u.ended?.55:1}},
@@ -17601,7 +17601,8 @@ function HmUtilities(props){var h=React.createElement,C=EYC,hm=props.hm,d=props.
       field('How often','cadence',{kind:'select',options:[['Monthly','Monthly'],['Quarterly','Quarterly'],['Semi-annual','Twice a year'],['Annual','Yearly']]}),
       f.cadence&&f.cadence!=='Monthly'?field('First bill month','firstBill',{type:'month'}):null,
       field('Starts','starts',{type:'date'}),field('Ends','ends',{type:'date'})),
-    sameType?h('label',{key:'end',className:'ut-endother',style:{display:'flex',gap:8,alignItems:'center',fontSize:13}},h('input',{type:'checkbox',checked:!!f.endOther,onChange:function(e){set('endOther',e.target.checked?'1':'');}}),
+    h('label',{key:'nohome',className:'ut-nohome',style:{display:'flex',gap:8,alignItems:'center',fontSize:13}},h('input',{type:'checkbox',checked:!!f.noHome,onChange:function(e){set('noHome',e.target.checked);}}),'Not tied to a home (a phone plan): no cheat sheet, no flags, still on the Bills calendar'),
+    sameType&&!f.noHome?h('label',{key:'end',className:'ut-endother',style:{display:'flex',gap:8,alignItems:'center',fontSize:13}},h('input',{type:'checkbox',checked:!!f.endOther,onChange:function(e){set('endOther',e.target.checked?'1':'');}}),
       'Moving? Also end '+sameType.type+(sameType.company?' · '+sameType.company.name:'')+' at '+sameType.homeName+' the day before this starts'):null,
     h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',className:'ut-cancel',onClick:function(){setF(null);},style:btn(false)},'Cancel'),
       h('button',{type:'button',className:'ut-save',disabled:busy||(f.companyId==='__new'&&!f.coName),onClick:save,style:btn(true)},busy?'Saving…':'Save'))):null;
@@ -17610,7 +17611,9 @@ function HmUtilities(props){var h=React.createElement,C=EYC,hm=props.hm,d=props.
       h('span',{style:{fontSize:12,color:C.mute}},'amounts from your tracker · payment days on Bills')),
     flags.map(function(x,i){return h('div',{key:'fl'+i,className:'ut-flag ut-flag-'+x.kind,style:{fontSize:13,color:C.warn}},'⚠ '+x.text);}),
     U.length?null:h('span',{key:'none',style:{fontSize:14,color:C.soft}},'No utilities yet. Add electric, internet and the rest: each payment day goes on your Bills calendar.'),
-    U.map(row),form,
+    U.map(row),
+    hm.kind==='main'&&(d.otherUtilities||[]).length?h('div',{key:'other',className:'ut-other',style:{display:'flex',flexDirection:'column',gap:0,marginTop:6}},h('span',{style:{fontSize:12,fontWeight:700,letterSpacing:'.06em',textTransform:'uppercase',color:C.mute}},'Not tied to a home'),d.otherUtilities.map(row)):null,
+    form,
     owner&&!f?h('button',{key:'add',type:'button',className:'ut-add',onClick:function(){start(null);},style:Object.assign(btn(false),{alignSelf:'flex-start'})},'＋ Add utility'):null);}
 // ---- HomesView (Household › Homes, #271) — SHARED VERBATIM by docs/app.js and docs/dashboard-lite.html ----
 // A profile per property: the main residence first, then other homes, past homes folded. A profile has

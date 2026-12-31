@@ -60,7 +60,7 @@ function ctx(o) {
     webSaveHousehold_: b => { (o.saved = o.saved || []).push(['hh', b]); return { id: b.id || 'HH-new' }; },
     webSaveContact_: b => { (o.saved = o.saved || []).push(['p', b]); return { id: b.id || 'P-new' }; },
     veraCreateEvent_: (feature, x) => { const e = x.cal.createAllDayEvent('✦ ' + x.title, x.day, { description: x.description }); e.feature = feature; return { event: e, id: e.getId() }; },
-    veraIdTail_: (() => { let k = 0; return sep => sep + (++k); })(), veraLocked_: fn => fn(), taskNextId_: () => 'T-' + (sheets.Tasks.rows.length),
+    veraEventColor_: f => (f === 'bill_pay' ? (o.color || '6') : ''), veraIdTail_: (() => { let k = 0; return sep => sep + (++k); })(), veraLocked_: fn => fn(), taskNextId_: () => 'T-' + (sheets.Tasks.rows.length),
     BS_HEADERS_: ['Tracker Line', 'Due Day', 'Account Override', 'Autopay', 'Card Link', 'Kind', 'Notes', 'Paid', 'Cadence', 'Starts'],
     bsSheet_: () => sheets['Bill Schedule'],
   };
@@ -79,7 +79,7 @@ const BOOK = { households: [{ id: 'HC1', household: 'Bright Power Co', relations
   people: [{ id: 'PC1', householdId: 'HC1', name: 'Bright Power Co', phone: '1-800-555-0101', memberType: 'Company', notes: 'Outages (24/7): 1-800-555-0199\nWebsite: brightpower.example' },
     { id: 'PC2', householdId: 'HC2', name: 'Fiberline', phone: '1-800-555-0110', memberType: 'Company', notes: '' },
     { id: 'PL', householdId: 'HX', name: 'Pat Lee', phone: '555-0102', memberType: 'Adult', notes: 'Landlord' }] };
-const urow = o => [o.id, o.home || 'H1', o.type || 'Electric', o.co || '', o.line || '', o.acct || '', o.link || '', o.due || '', o.pay || '', o.auto === false ? 'No' : 'Yes', o.from || 'Joint Checking', o.cad || 'Monthly', o.first || '', o.starts || '', o.ends || '', '', ''];
+const urow = o => [o.id, 'home' in o ? o.home : 'H1', o.type || 'Electric', o.co || '', o.line || '', o.acct || '', o.link || '', o.due || '', o.pay || '', o.auto === false ? 'No' : 'Yes', o.from || 'Joint Checking', o.cad || 'Monthly', o.first || '', o.starts || '', o.ends || '', '', ''];
 
 console.log('\nreading rows and companies');
 {
@@ -191,6 +191,15 @@ console.log('\nthe calendar');
   check('words: added says the day and the next date', c.utWords_({ did: 'added', calendar: 'Bills', day: 15, next: '2027-01-15' }) === 'Payment on Bills on the 15th (next: Jan 15).');
 }
 
+{
+  const cal = fakeCal('Bills'), o = { cal, today: '2026-12-31', homes: HOMES, book: BOOK, cards: [{ id: 'CC1', cardName: 'Gold Card', dueDay: 30, autopay: 'Yes', active: 'Yes' }] };
+  const c = ctx(o);
+  c.utSync_(); c.utSync_();
+  const made = cal.made.length;
+  o.color = '11'; const r = c.utSync_();
+  check('a new color in Settings rebuilds the days (old ones dropped, made again)', made === 6 && cal.dropped.length === 6 && cal.made.length === 12 && r.results[0].did === 'updated', made + ' ' + cal.dropped.length + ' ' + cal.made.length);
+}
+
 console.log('\nVERA’s own days are skipped by the calendar-bills reader');
 {
   const c = ctx();
@@ -241,13 +250,32 @@ console.log('\nthe save route');
   check('delete: gone, with words', r5.ok && /^Deleted Internet\. Its payment days came off Bills\.$/.test(r5.message) && !c.__sheets['Home Utilities'].rows.some(x => x[0] === id));
 }
 
+console.log('\nnot tied to a home (a phone plan)');
+{
+  const o = { cal: fakeCal('Bills'), today: '2026-12-31', homes: HOMES, book: BOOK, hh: [['Section', 'Subsection', 'Label', 'Value', 'Notes', 'LastUpdated']],
+    utils: [urow({ id: 'UP', home: '', type: 'Phone', co: 'PC2', due: 13, line: 'Phone family plan' }), urow({ id: 'U1', type: 'Electric' }), urow({ id: 'U2', type: 'Internet' })] };
+  const c = ctx(o);
+  const all = safe(() => c.utRead_(), []);
+  check('a row with no home is read (not dropped)', all.some(u => u.id === 'UP' && u.home === ''), J(all.map(u => u.id)));
+  const it = safe(() => c.utItems_([], all, c.utCompanies_(BOOK), HOMES, '2026-12-31').filter(x => x.key === 'util:UP')[0], {});
+  check('…it still pays on the Bills calendar, its text says not tied to a home', it.title === '📱 Phone · Fiberline' && /Phone · Fiberline · not tied to a home/.test(it.description), J(it));
+  check('…never flagged, never makes a gap or overlap at a home', !c.utFlags_(HOMES, all, '2026-12-31').length, J(c.utFlags_(HOMES, all, '2026-12-31')));
+  const res = { today: '2026-12-31', homes: HOMES.map(h => Object.assign({}, h)) };
+  c.utForHomes_(res);
+  check('the homes route lists it apart, not under any home', (res.otherUtilities || []).length === 1 && res.otherUtilities[0].id === 'UP' && !res.homes.some(h => (h.utilities || []).some(u => u.id === 'UP')), J(res.otherUtilities));
+  check('…the company says where it’s used', ((res.companies || []).filter(x => x.id === 'PC2')[0] || { usedBy: [] }).usedBy.some(u => u.homeName === 'Not tied to a home'));
+  const r = safe(() => c.webHomeUtilitySave_({ id: 'UP', noHome: true, home: '', type: 'Phone', companyId: 'PC2', dueDay: '13', autopay: true, trackerLine: 'Phone family plan' }), {});
+  check('saving with Not tied to a home: kept blank, said so, no cheat sheet lines', r.ok && /^Saved Phone · Fiberline \(not tied to a home\)\./.test(r.message) && c.__sheets['Home Utilities'].rows.some(x => x[0] === 'UP' && x[1] === '') && c.__sheets.HouseholdInfo.rows.length === 1, r.message);
+  check('without Not tied to a home, a home is still needed', /Pick the home this utility is for, or Not tied to a home\./.test(c.utFromBody_({ type: 'Water' }).error));
+}
+
 console.log('\nwiring');
 {
   check('routes: save, delete, company, owner only', /case 'home_utility_save':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webHomeUtilitySave_\(body\)\);/.test(WEB) && /case 'home_utility_delete':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webHomeUtilityDelete_\(body\)\);/.test(WEB) && /case 'company_save':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webCompanySave_\(body\)\);/.test(WEB));
   check('the homes route carries utilities, companies and flags', /if \(typeof utForHomes_ === 'function'\) utForHomes_\(res\);/.test(extract(HM, 'webGetHomes_')));
   check('Victoria sees no utilities or companies', /utilities: \[\]/.test(extract(HM, 'hmForViewer_')) && /companies: \[\]/.test(extract(HM, 'hmForViewer_')));
   check('nightly: tops the days up', /utNightly_\(\)/.test(extract(HM, 'hmCheckHomes_')));
-  check('its own color in Settings', /\{ k: 'bill_pay', l: 'Card & utility payments \(Bills\)', d: '7' \}/.test(NB));
+  check('its own color in Settings, Tangerine like the rest of Bills', /\{ k: 'bill_pay', l: 'Card & utility payments \(Bills\)', d: '6' \}/.test(NB));
   check('cards: Pay Day and Autopay appended to the headers, read and saved', /'Closed', 'Pay Day', 'Autopay'\]/.test(CODE) && /payDay:\s+r\[19\]/.test(WEB) && /autopay:\s+cardCell_\(r\[20\]\)/.test(WEB) && /payDay:20, autopay:21/.test(WEB));
   check('a card save says what happened to its payment days', /utSyncFor_\('card:' \+ id\)/.test(extract(WEB, 'webUpdateCard_')) && /utSyncFor_\('card:' \+ id\)/.test(extract(WEB, 'webAddCard_')) && /utSync_\(\)/.test(extract(WEB, 'webDeleteCard_')));
   check('the move checklist points at the Utilities tab', /Set up electric and internet at the new place', 14, 'Household › Homes › the new home › ⚡ Utilities/.test(HM));
