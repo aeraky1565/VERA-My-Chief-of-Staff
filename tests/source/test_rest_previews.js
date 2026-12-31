@@ -61,7 +61,7 @@ console.log('\nPeople: an important date');
   check('someone without a Gift Ideas card: only the day itself; no calendar line when it isn’t added', J(nog) === J(['Next: Sun Mar 14, 2027', 'Only a flag on the day: Pat has no card in Gift Ideas']), J(nog));
   check('a date VERA can’t read: amber', J(c.idSaveLines_({ date: 'whenever' }, [], today, {})) === J([{ t: 'VERA can’t read that date: use MM-DD, YYYY-MM-DD or a rule like “3rd sun of sep”', warn: true }]));
   const add = fnSrc(WEB, 'webAddImportantDate_'), up = fnSrc(WEB, 'webUpdateImportantDate_');
-  check('the routes: previews write nothing; saves carry the lines', add.indexOf('if (p.preview)') !== -1 && add.indexOf('if (p.preview)') < add.indexOf('appendRow') && /lines: lines \};/.test(add) && up.indexOf('if (p.preview)') !== -1 && up.indexOf('if (p.preview)') < up.indexOf('setValue') && /return \{ ok: true, id: id, lines: lines \};/.test(up));
+  check('the routes: previews write nothing; saves carry the lines', add.indexOf('if (p.preview)') !== -1 && add.indexOf('if (p.preview)') < add.indexOf('appendRow') && /lines: roSayLines_\(lines, p\.reachOut, person\) \};/.test(add) && up.indexOf('if (p.preview)') !== -1 && up.indexOf('if (p.preview)') < up.indexOf('setValue') && /return \{ ok: true, id: id, lines: roSayLines_\(lines, p\.reachOut, fields\.Person\) \};/.test(up));
 }
 
 console.log('\nthe screens');

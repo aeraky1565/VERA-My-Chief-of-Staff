@@ -866,7 +866,7 @@ var SF_FX_={
   notifChannel:function(d){return '✓ Saved: '+(d.alert||'that alert')+' now '+(d.channel==='off'?'is off':'goes to '+d.channel)+'.';},
   aiSwitch:function(d){return '✓ Now using '+(d.provider||'that provider')+'. A Slack note confirms it; switch back here any time.';},
   calendars:function(d){return '✓ Saved. VERA reads '+(d.read||'the calendars you ticked')+(d.write?' and writes to '+d.write:'')+'.';},
-  birthdayImport:function(d){var sk=d.skipped||[];return (d.added?'🎂 Added '+sfN_(d.added,'birthday')+' to Important Dates':'🎂 Nothing new to add')+(sk.length?'; '+sfN_(sk.length,'skipped as already there','skipped as already there')+' ('+sk.slice(0,3).join(', ')+(sk.length>3?'…':'')+')':'')+(d.added?'. VERA reminds you 30 days ahead of each.':'.');},
+  birthdayImport:function(d){var sk=d.skipped||[];return (d.added?'📅 Added '+sfN_(d.added,'date')+' to Important Dates':'📅 Nothing new to add')+(sk.length?'; '+sfN_(sk.length,'skipped as already there','skipped as already there')+' ('+sk.slice(0,3).join(', ')+(sk.length>3?'…':'')+')':'')+(d.added?'. VERA reminds you 30 days ahead of each.':'.');},
   perkPurge:function(d){return '🗑 '+sfN_(d.n,'past perk reminder')+' deleted from the calendar.';}
 };
 /** Pure: the day a card perk resets next, from its frequency (Annual, Semiannual, Quarterly, else Monthly). */

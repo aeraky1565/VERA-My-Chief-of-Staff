@@ -412,6 +412,7 @@ function doGet(e) {
       case 'add_important_date':         return jsonOut_(webAddImportantDate_(e));
       case 'update_important_date':      return jsonOut_(webUpdateImportantDate_(e));
       case 'delete_important_date':      return jsonOut_(webDeleteImportantDate_(e));
+      case 'reach_out':                  return jsonOut_(peopleOwnerOnly_() || webGetReachOut_());   // ReachOut.js
       case 'preview_calendar_birthdays': return jsonOut_(webPreviewCalendarBirthdays_());
       case 'import_calendar_birthdays':  return jsonOut_(webImportCalendarBirthdays_(e));
       // Chores (Issue #124)
@@ -936,6 +937,7 @@ function doPost(e) {
       case 'eye_order_received':         return jsonOut_(webEyeOrderReceived_(body));
       case 'home_save':                  return jsonOut_(peopleOwnerOnly_() || webHomeSave_(body));          // Homes.js (#271)
       case 'home_utility_save':          return jsonOut_(peopleOwnerOnly_() || webHomeUtilitySave_(body));   // HomeUtilities.js
+      case 'reach_out_save':             return jsonOut_(peopleOwnerOnly_() || webReachOutSave_(body));      // ReachOut.js
       case 'home_utility_delete':        return jsonOut_(peopleOwnerOnly_() || webHomeUtilityDelete_(body)); // HomeUtilities.js
       case 'company_save':               return jsonOut_(peopleOwnerOnly_() || webCompanySave_(body));       // HomeUtilities.js
       case 'home_make_main':             return jsonOut_(peopleOwnerOnly_() || webHomeMakeMain_(body));
@@ -9721,14 +9723,20 @@ function webAddImportantDate_(e) {
   if (!label || !date) return { ok: false, error: 'label and date required' };
   // #316: the next date, the reminders and the calendar, before it's written.
   var lines = []; try { lines = idSavePreview_({ date: date, label: label, person: person, leadTime: p.leadTime || '', addToCalendar: addToCal, calendarLeadDays: calLead }, ''); } catch (err) { Logger.log('add_important_date lines: ' + err.message); }
-  if (p.preview) return { ok: true, preview: true, lines: lines };
+  if (p.preview) return { ok: true, preview: true, lines: roSayLines_(lines, p.reachOut, person) };
   var id = 'id_' + Date.now() + (typeof veraIdTail_ === 'function' ? veraIdTail_('_') : '');
   var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   ensureImportantDatesSchema_(ss.getSheetByName(TABS.IMPORTANT_DATES))
-    .appendRow([id, date, label, person, recurring, leadTime, notes, '', addToCal, calLead, '']);
+    .appendRow([id, date, label, person, recurring, leadTime, notes, '', addToCal, calLead, '', typeof roHow_ === 'function' ? roHow_(p.reachOut) : '']);
   return { ok: true, entry: { ID: id, Date: date, Label: label, Person: person,
                                Recurring: recurring, 'Lead Time Days': leadTime, Notes: notes, 'Last Actioned Year': '',
-                               'Add to Calendar': addToCal, 'Calendar Lead Days': calLead, 'Last Calendar Year': '' }, lines: lines };
+                               'Add to Calendar': addToCal, 'Calendar Lead Days': calLead, 'Last Calendar Year': '', 'Reach Out': typeof roHow_ === 'function' ? roHow_(p.reachOut) : '' }, lines: roSayLines_(lines, p.reachOut, person) };
+}
+
+/** Adds the Reach out line to an Important Date's save words (#293). */
+function roSayLines_(lines, reachOut, person) {
+  var how = typeof roHow_ === 'function' ? roHow_(reachOut) : '';
+  return how ? (lines || []).concat([{ t: (how === 'Call' ? '📞 A Google Task to call ' : '💬 A Google Task to text ') + (person || 'them') + ' on the day' }]) : (lines || []);
 }
 
 function webUpdateImportantDate_(e) {
@@ -9737,7 +9745,7 @@ function webUpdateImportantDate_(e) {
   if (!id) return { ok: false, error: 'id required' };
   // #316: the same lines before (preview, written nowhere) and after.
   var lines = []; try { lines = idSavePreview_({ date: p.date, label: p.label, person: p.person, leadTime: p.leadTime, addToCalendar: p.addToCalendar, calendarLeadDays: p.calendarLeadDays }, id); } catch (err) { Logger.log('update_important_date lines: ' + err.message); }
-  if (p.preview) return { ok: true, preview: true, lines: lines };
+  if (p.preview) return { ok: true, preview: true, lines: roSayLines_(lines, p.reachOut, p.person) };
   var ss    = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sheet = ensureImportantDatesSchema_(ss.getSheetByName(TABS.IMPORTANT_DATES));
   var rows  = sheet.getDataRange().getValues();
@@ -9765,10 +9773,12 @@ function webUpdateImportantDate_(e) {
     if (p.calendarLeadDays !== undefined) {
       fields['Calendar Lead Days'] = String(p.calendarLeadDays).trim();
     }
+    // ReachOut.js: Call / Text makes a Google Task on the day; blank, nothing.
+    if (p.reachOut !== undefined && typeof roHow_ === 'function') fields['Reach Out'] = roHow_(p.reachOut);
     hdrs.forEach(function(h, ci) {
       if (fields[h] !== undefined) sheet.getRange(rowNum, ci + 1).setValue(fields[h]);
     });
-    return { ok: true, id: id, lines: lines };
+    return { ok: true, id: id, lines: roSayLines_(lines, p.reachOut, fields.Person) };
   }
   return { ok: false, error: 'not found' };
 }
@@ -9811,7 +9821,42 @@ function webPreviewCalendarBirthdays_() {
     });
   });
   found.sort(function(a, b) { return a.person.localeCompare(b.person); });
+  // Reach out: anniversaries and other yearly occasions on Joint Chaos, as suggestions to approve one by one.
+  try {
+    var have = {}, sheet = SpreadsheetApp.openById(CONFIG.SHEET_ID).getSheetByName(TABS.IMPORTANT_DATES);
+    if (sheet && sheet.getLastRow() >= 2) sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues().forEach(function(r) { have[bdImportKey_(r[3], r[2])] = true; });
+    var evs = [], horizon = new Date(now.getTime() + 366 * 86400000);
+    CalendarApp.getAllCalendars().forEach(function(cal) {
+      if (cal.getName().toLowerCase().indexOf('joint chaos') === -1) return;
+      cal.getEvents(now, horizon).forEach(function(ev) {
+        if (!ev.isAllDayEvent()) return;
+        var d = ev.getAllDayStartDate();
+        evs.push({ title: ev.getTitle(), md: String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'),
+                   recurring: ev.isRecurringEvent(), desc: ev.getDescription() || '' });
+      });
+    });
+    found = found.concat(bdOccasionPicks_(evs, have));
+  } catch (err) { Logger.log('preview_calendar_birthdays occasions: ' + err.message); }
   return { ok: true, previews: found };
+}
+
+/** Pure: yearly occasions from Joint Chaos to suggest. Recurring all-day events seen once in the year,
+ *  not birthdays (those sync nightly), not VERA's own (✦ or a VERA-DATE marker), not already a date. */
+function bdOccasionPicks_(evs, have) {
+  var t = function(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); };
+  var seen = {}, out = [];
+  (evs || []).forEach(function(e) { var k = t(e.title).toLowerCase(); seen[k] = (seen[k] || 0) + 1; });
+  (evs || []).forEach(function(e) {
+    var title = t(e.title), k = title.toLowerCase();
+    if (!title || !e.recurring || seen[k] !== 1) return;
+    if (/birthday/i.test(title) || /^✦/.test(title) || /VERA-DATE:/.test(e.desc || '')) return;
+    var anniv = /anniversary/i.test(title);
+    var person = anniv ? title.replace(/'?s?\s*(wedding\s+)?anniversary\s*$/i, '').trim() || title : title.replace(/'s\s.*$/, '').trim();
+    if (have && have[bdImportKey_(person, title)]) return;
+    out.push({ person: person, date: e.md, label: title, kind: anniv ? 'anniversary' : 'occasion' });
+  });
+  out.sort(function(a, b) { return a.date.localeCompare(b.date); });
+  return out;
 }
 
 function webImportCalendarBirthdays_(e) {

@@ -19,7 +19,7 @@ const CONTROLS = [
   ['the page counts differently from the previews', swapIn(E, "  people.forEach(function(p) { supply[p] = eySupplyOf_(p, cur.current, orders, usual, exams, ticks, today); });", "  people.forEach(function(p) { supply[p] = eySupply_(p, orders, usual, today, ticks, '', null); });")],
   ['no Gift Ideas card still gets every flag', swapIn(I, "  if (o.wants === false) out.push(", "  if (false) out.push(")],
   ['the calendar line shows when it isn’t added', swapIn(I, "  if (cal && cal.toLowerCase() !== 'no') {", "  if (true) {")],
-  ['the date preview adds the row', swapIn(W, "  if (p.preview) return { ok: true, preview: true, lines: lines };\n  var id = 'id_' + Date.now()", "  var id = 'id_' + Date.now()")],
+  ['the date preview adds the row', swapIn(W, "  if (p.preview) return { ok: true, preview: true, lines: roSayLines_(lines, p.reachOut, person) };\n  var id = 'id_' + Date.now()", "  var id = 'id_' + Date.now()")],
   ['“They arrived today” marks at once', swapIn(A, "onClick:function(){setRecAsk(o.id);}", "onClick:function(){post({action:'eye_order_received',id:o.id},function(){flash('Marked received: the count starts today.');});}")],
   ['simple features switch off without asking', swapIn(A, "    if(f.state==='on')return setSheet({f:f,mode:'off'});", "    if(f.state==='on'&&f.risky)return setSheet({f:f,mode:'off'});")],
   ['lite’s meal board drifts', swapIn(L, "h(SavePreview,{ask:props.post,body:{action:'meal_ingredients_add',items:picked.items}})", "null")],

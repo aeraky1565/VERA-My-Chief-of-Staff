@@ -23,8 +23,8 @@ console.log('\nbirthday import');
   const s = { String, Number, Math, Date, Object, Array, RegExp, JSON, window: { addEventListener() {}, dispatchEvent() {} }, CustomEvent: function() {}, setTimeout, clearTimeout };
   vm.createContext(s); vm.runInContext(APP.slice(APP.indexOf('// ---- SaveFeedback (#293, #278)'), APP.indexOf('// ---- /SaveFeedback ----')), s);
   const say = d => s.sfFx_('birthdayImport', d);
-  check('the toast: added, skipped with names, and the reminder', say({ added: 2, skipped: ['Sam'] }) === '🎂 Added 2 birthdays to Important Dates; 1 skipped as already there (Sam). VERA reminds you 30 days ahead of each.', say({ added: 2, skipped: ['Sam'] }));
-  check('…nothing new says so', say({ added: 0, skipped: ['Sam', 'Lee'] }) === '🎂 Nothing new to add; 2 skipped as already there (Sam, Lee).', say({ added: 0, skipped: ['Sam', 'Lee'] }));
+  check('the toast: added, skipped with names, and the reminder', say({ added: 2, skipped: ['Sam'] }) === '📅 Added 2 dates to Important Dates; 1 skipped as already there (Sam). VERA reminds you 30 days ahead of each.', say({ added: 2, skipped: ['Sam'] }));
+  check('…nothing new says so', say({ added: 0, skipped: ['Sam', 'Lee'] }) === '📅 Nothing new to add; 2 skipped as already there (Sam, Lee).', say({ added: 0, skipped: ['Sam', 'Lee'] }));
   check('the import says it, and a failure is red', /sfSay_\(\{msg:sfFx_\('birthdayImport',\{added:r&&r\.count,skipped:\(r&&r\.skipped\)\|\|\[\]\}\)\}\)/.test(APP) && /sfSay_\(\{bad:true,msg:'Birthdays not imported: '\+err\.message\+'\. Nothing changed\.'\}\)/.test(APP));
 }
 

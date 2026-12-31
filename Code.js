@@ -375,7 +375,7 @@ const GIFT_IDEAS_HEADERS         = ['ID', 'Person', 'Idea', 'Added Date'];
 // recurrence can express — "3rd sun of sep", "last mon of may", "thanksgiving
 // -6d". See the rule engine at the top of ImportantDates.js.
 // The last three columns are opt-in: blank means flags only, as before.
-const IMPORTANT_DATES_HEADERS    = ['ID', 'Date', 'Label', 'Person', 'Recurring', 'Lead Time Days', 'Notes', 'Last Actioned Year', 'Add to Calendar', 'Calendar Lead Days', 'Last Calendar Year'];
+const IMPORTANT_DATES_HEADERS    = ['ID', 'Date', 'Label', 'Person', 'Recurring', 'Lead Time Days', 'Notes', 'Last Actioned Year', 'Add to Calendar', 'Calendar Lead Days', 'Last Calendar Year', 'Reach Out'];
 const GATHERINGS_HEADERS         = ['ID', 'Title', 'Type', 'Date', 'Start', 'End', 'Place', 'Guests', 'Menu', 'Todos', 'Shopping', 'Budget', 'Spent', 'Notes', 'Created', 'Updated'];
 const CHORES_HEADERS             = ['ID', 'Chore', 'Cadence', 'Sort', 'Checked', 'Checked At', 'Added Date', 'Last Done', 'Due By'];  // Last Done / Due By: upkeep (HomeFront.js)
 const TRAVELER_PROFILE_HEADERS   = ['ID', 'Name', 'Passport Country', 'Passport Expiry', 'Special Docs', 'Notes'];

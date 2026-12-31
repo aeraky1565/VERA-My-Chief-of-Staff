@@ -53,11 +53,11 @@ const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n))
 console.log('\nthe header constant');
 {
   const H = headers();
-  check('has 11 columns', H.length === 11, H.length);
+  check('has 12 columns', H.length === 12, H.length);
   check('the original 8 are unchanged and in order',
         JSON.stringify(H.slice(0, 8)) === JSON.stringify(OLD), H.slice(0, 8).join(','));
-  check('the three new ones are appended, not inserted',
-        JSON.stringify(H.slice(8)) === JSON.stringify(['Add to Calendar','Calendar Lead Days','Last Calendar Year']),
+  check('the four new ones are appended, not inserted',
+        JSON.stringify(H.slice(8)) === JSON.stringify(['Add to Calendar','Calendar Lead Days','Last Calendar Year','Reach Out']),
         H.slice(8).join(','));
 }
 
@@ -70,15 +70,15 @@ console.log('\nwidening a populated 8-column sheet');
   ], 8);
   const before = sheet._rows.slice(1).map(r => r.slice(0, 8).join('|'));
   run(sheet);
-  check('the sheet is widened to 11', sheet.getMaxColumns() === 11, sheet.getMaxColumns());
+  check('the sheet is widened to 12', sheet.getMaxColumns() === 12, sheet.getMaxColumns());
   check('the new headers are written',
-        sheet._rows[0].slice(8).join(',') === 'Add to Calendar,Calendar Lead Days,Last Calendar Year',
+        sheet._rows[0].slice(8).join(',') === 'Add to Calendar,Calendar Lead Days,Last Calendar Year,Reach Out',
         sheet._rows[0].join(','));
   check('existing data rows are byte-identical in their first 8 columns',
         JSON.stringify(sheet._rows.slice(1).map(r => r.slice(0, 8).join('|'))) === JSON.stringify(before),
         sheet._rows.slice(1).map(r => r.slice(0, 8).join('|')).join(' // '));
   check('their new cells are blank, not undefined',
-        sheet._rows.slice(1).every(r => r.slice(8, 11).every(c => c === '')),
+        sheet._rows.slice(1).every(r => r.slice(8, 12).every(c => c === '')),
         JSON.stringify(sheet._rows[1].slice(8)));
 
   const snap = JSON.stringify(sheet._rows);
@@ -88,7 +88,7 @@ console.log('\nwidening a populated 8-column sheet');
 
 console.log('\na sheet that is already current');
 {
-  const sheet = makeSheet([headers().slice(), ['id_1','04-14','B','V','Yes',30,'','','Yes','45','2026']], 11);
+  const sheet = makeSheet([headers().slice(), ['id_1','04-14','B','V','Yes',30,'','','Yes','45','2026','']], 12);
   const snap = JSON.stringify(sheet._rows);
   run(sheet);
   check('is left alone', JSON.stringify(sheet._rows) === snap);
@@ -100,7 +100,7 @@ console.log('\na sheet with a wrong header in the middle');
   const sheet = makeSheet([bad, ['id_1','04-14','B','V','Yes',30,'','']], 8);
   run(sheet);
   check('the header row is corrected end to end',
-        sheet._rows[0].join(',').indexOf('Person') !== -1 && sheet._rows[0].length === 11,
+        sheet._rows[0].join(',').indexOf('Person') !== -1 && sheet._rows[0].length === 12,
         sheet._rows[0].join(','));
   check('the data row is untouched', sheet._rows[1].slice(0, 8).join('|') === 'id_1|04-14|B|V|Yes|30||');
 }

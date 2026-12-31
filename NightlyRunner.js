@@ -58,6 +58,7 @@ function nightlySteps_() {
     S('syncCalendarBirthdaysToImportantDates_', 1, function() { syncCalendarBirthdaysToImportantDates_(); }),
     S('syncImportantDatesToCalendar_', 1, function() { syncImportantDatesToCalendar_(); }),
     S('checkImportantDates_', 1, function() { checkImportantDates_(); }),
+    S('roNightly_', 1, function() { return roNightly_(); }),                 // ReachOut.js: call/text Google Tasks on the day
     S('checkNoGiftIdea_', 1, function() { checkNoGiftIdea_(); }),
     S('giAutoGiven_', 1, function() { giAutoGiven_(); }),
     S('checkExpiringCoupons_', 1, function() { checkExpiringCoupons_(); }),
