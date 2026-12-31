@@ -6,14 +6,15 @@ Ahmed has approved (step 2).
 
 - Report page: https://claude.ai/artifact/M2ioZyFoZMvhYMDd3FeLow
   Its database holds everything. Read and write it with the `ArtifactData` tool, using that url.
-- Branch: `claude/issue-187-design-fwm8la` (the dev branch). Never push to main. No PRs, no GitHub comments.
+- **Review `main`**: what is released and live. Approved CLAUDE.md rules are committed to the dev branch
+  `claude/issue-187-design-fwm8la` and ship with the next release. Never push to main. No PRs, no GitHub comments.
 - Never touch Google Sheets, Calendar, Drive, Gmail or Slack. Never fix code yourself.
 
 ## The data on the page
 
 | Collection | One document per | Fields |
 |---|---|---|
-| `meta/state` | (one doc) | `lastSha` (last commit reviewed, may be empty), `since` (yyyy-MM-dd, used when `lastSha` is empty) |
+| `meta/state` | (one doc) | `lastSha` (last commit on main reviewed, may be empty), `since` (yyyy-MM-dd, used when `lastSha` is empty) |
 | `findings/<id>` | finding | `area` (security, redundancy, optimisation, reliability), `sev` (High, Medium, Low), `title`, `where` (file:line or file · function), `why`, `fix`, `firstSeen`, `lastSeen`, `status` (open, fixed, hidden), `reason` and `hiddenOn` (set by Ahmed), `fixedOn` |
 | `rules/<id>` | proposed rule | `text`, `evidence`, `proposed`, `status` (proposed, approved, later, added), `decidedOn`, `addedOn`, `commit` |
 | `runs/<yyyy-MM-dd>` | Sunday | `week`, `since`, `from`, `to`, `commits`, `counts` {High, Medium, Low}, `keysHits`, `fixed`, `note` |
@@ -24,18 +25,20 @@ Pin every write with `if_version` from your read. Use `batch` for more than a co
 
 ## Steps
 
-1. **Set up.** `git fetch origin claude/issue-187-design-fwm8la && git checkout claude/issue-187-design-fwm8la && git pull`.
+1. **Set up.** `git fetch origin main claude/issue-187-design-fwm8la`.
    Read `meta/state`, then list `findings`, `rules` and `runs` (all pages).
-   The range is `lastSha..HEAD`, or `git log --since=<since>` when `lastSha` is empty.
+   The range is `lastSha..origin/main`, or `git log --since=<since> origin/main` when `lastSha` is empty.
    If the range has no commits, still do steps 2, 4 and 6, and give the run a `note` saying no code changed.
 
-2. **Approved rules.** For each rule with `status: approved`:
+2. **Approved rules** (on the dev branch: `git checkout claude/issue-187-design-fwm8la && git pull`).
+   For each rule with `status: approved`:
    - Add its text to CLAUDE.md under `## Learned rules (approved from the weekly review)`.
      Create the heading at the end of the file if it isn't there. One bullet per rule, worded as approved.
    - Commit all of them in one commit, with the message "CLAUDE.md: add rules approved in the weekly review"
      and the repo's usual trailer. Push only to the dev branch.
    - Set each rule's `status` to `added`, `addedOn` to today and `commit` to the short sha.
    - Change nothing else in the repo.
+   - Then `git checkout --detach origin/main` for the review. Steps 3 and 4 read main only.
 
 3. **Review the range.** Read every changed file's diff with enough context to judge it. Check four areas:
    - **security**: leaked keys and personal data (below); routes that write without an owner check (`peopleOwnerOnly_`)
@@ -77,7 +80,7 @@ Pin every write with `if_version` from your read. Use `batch` for more than a co
 
 6. **Record the run.** Write `runs/<today>` with the counts of open findings by severity, `keysHits`
    (the number of open High findings), `fixed` (the number set fixed today), `commits`, `since`, `from` and `to`.
-   Set `meta/state.lastSha` to HEAD.
+   Set `meta/state.lastSha` to the sha of `origin/main`.
 
 7. **Finish.** End with one short message:
    - If anything is High: start it with "HIGH:" and say what kind of thing leaked and where, without the value.
