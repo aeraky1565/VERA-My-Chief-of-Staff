@@ -8,6 +8,7 @@ const BASE = {}; NAMES.forEach(n => { BASE[n] = fs.readFileSync(path.join(SRC_DI
 const swap = (file, from, to) => b => { if (b[file].indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); const o = {}; o[file] = b[file].split(from).join(to); return o; };
 const W = 'WorkDays.js';
 const CONTROLS = [
+  ['a save not owner only', swap('WebApp.js', "return jsonOut_(peopleOwnerOnly_() || webWorkDaySet_(body));", "return jsonOut_(webWorkDaySet_(body));")],
   ['PTO ignored', swap(W, "if ((ctx.pto || []).some(function(r) { return iso >= r[0] && iso <= r[1]; })) return", "if (false) return")],
   ['holidays ignored', swap(W, "if (ctx.holidays && ctx.holidays[iso]) return", "if (false) return")],
   ['a Business Trip isn’t office', swap(W, "if (works && t.kind === 'business') return { kind: 'office'", "if (works && t.kind === 'business') return { kind: 'home'")],

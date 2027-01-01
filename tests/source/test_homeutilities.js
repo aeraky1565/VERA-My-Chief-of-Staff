@@ -55,7 +55,7 @@ function ctx(o) {
     veraStoreGet_: k => (k in store ? store[k] : null), veraStoreSet_: (k, v) => { store[k] = String(v); return true; },
     hmHomes_: () => o.homes || [], hmToday_: () => o.today || '2026-12-31',
     hrBillsCal_: () => o.cal ? { cal: o.cal } : { why: 'no Bills calendar is set (Settings › Calendars › Bills)' },
-    cfCards_: () => o.cards || [],
+    cfCards_: () => (o.cardsFail ? null : (o.cards || [])),
     webGetAddressBook_: () => o.book || { households: [], people: [] },
     webSaveHousehold_: b => { (o.saved = o.saved || []).push(['hh', b]); return { id: b.id || 'HH-new' }; },
     webSaveContact_: b => { (o.saved = o.saved || []).push(['p', b]); return { id: b.id || 'P-new' }; },
@@ -188,6 +188,13 @@ console.log('\nthe calendar');
   const nc = ctx({ today: '2026-12-31', homes: HOMES, cards: [{ id: 'CC1', cardName: 'Gold Card', dueDay: 30, autopay: 'Yes', active: 'Yes' }] });
   const r6 = safe(() => nc.utSync_(), {});
   check('no Bills calendar: skipped, with the reason', r6.results[0].did === 'skipped' && /no Bills calendar is set/.test(nc.utWords_(r6.results[0])), J(r6));
+  // a failed read is not "everything deleted"
+  const fc = fakeCal('Bills'), fo = { cal: fc, today: '2026-12-31', homes: HOMES, book: BOOK, cards: [{ id: 'CC1', cardName: 'Gold Card', dueDay: 30, autopay: 'Yes', active: 'Yes' }] };
+  const f1 = ctx(fo); f1.utSync_();
+  fo.cardsFail = true; const fd = fc.dropped.length, fr = safe(() => f1.utSync_(), {});
+  check('Credit Cards can’t be read: the card’s payment days stay and VERA keeps them', fc.dropped.length === fd && !(fr.results || []).some(x => x.did === 'removed') && !!JSON.parse(f1.__store.UT_PAY_EVENTS)['card:CC1'], J(fr.results));
+  fo.cardsFail = false; fo.cards = []; const fd2 = fc.dropped.length, fr2 = safe(() => f1.utSync_(), {});
+  check('…but a card really gone still comes off', fc.dropped.length - fd2 === 6 && (fr2.results || []).some(x => x.key === 'card:CC1' && x.did === 'removed'), String(fc.dropped.length - fd2));
   check('words: added says the day and the next date', c.utWords_({ did: 'added', calendar: 'Bills', day: 15, next: '2027-01-15' }) === 'Payment on Bills on the 15th (next: Jan 15).');
 }
 

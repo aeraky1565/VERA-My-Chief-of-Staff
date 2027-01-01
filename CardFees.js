@@ -72,7 +72,8 @@ function cfEnd_(cal, rec, today) {
 }
 
 /** The cards, as webGetCards_ reads them. */
-function cfCards_() { try { return (webGetCards_().cards || []); } catch (e) { Logger.log('cfCards_: ' + e.message); return []; } }
+// null when the Credit Cards tab can't be read, so a failed read is never taken for "every card deleted".
+function cfCards_() { try { return (webGetCards_().cards || []); } catch (e) { Logger.log('cfCards_: ' + e.message); return null; } }
 
 /**
  * Brings every card's fee series in line. Never throws.
@@ -81,6 +82,7 @@ function cfCards_() { try { return (webGetCards_().cards || []); } catch (e) { L
 function cfSync_(cards) {
   try {
     cards = cards || cfCards_();
+    if (!cards) return { ok: false, error: 'Credit Cards could not be read; fee events left as they are', results: [] };
     var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
     var store = cfStore_(), before = JSON.stringify(store), results = [], seen = {};
     var got = hrBillsCal_(), cal = got.cal, calName = cal ? cal.getName() : 'Bills';   // HomeRent.js

@@ -963,10 +963,10 @@ function doPost(e) {
       case 'bills_schedule_migrate':     return jsonOut_(webMigrateBillSchedule_(body));
       case 'phone_payback_mark':         return jsonOut_(webMarkPhonePayback_(body));
       case 'phone_bill_read':            return jsonOut_(webPhoneBillRead_(body));    // PhonePlan.js — reads the bill screenshots (nothing kept)
-      case 'phone_bill_write':           return jsonOut_(webPhoneBillWrite_(body));   // PhonePlan.js — writes one Bill due column in the tracker
-      case 'work_day_set':               return jsonOut_(webWorkDaySet_(body));       // WorkDays.js — office / home / off for a day (and its calendar event)
-      case 'work_days_confirm':          return jsonOut_(webWorkDaysConfirm_(body));  // WorkDays.js — Did you go? as planned
-      case 'work_usual_set':             return jsonOut_(webWorkUsualSet_(body));     // WorkDays.js — the usual week and the goal
+      case 'phone_bill_write':           return jsonOut_(peopleOwnerOnly_() || webPhoneBillWrite_(body));   // PhonePlan.js — writes one Bill due column in the tracker
+      case 'work_day_set':               return jsonOut_(peopleOwnerOnly_() || webWorkDaySet_(body));       // WorkDays.js — office / home / off for a day (and its calendar event)
+      case 'work_days_confirm':          return jsonOut_(peopleOwnerOnly_() || webWorkDaysConfirm_(body));  // WorkDays.js — Did you go? as planned
+      case 'work_usual_set':             return jsonOut_(peopleOwnerOnly_() || webWorkUsualSet_(body));     // WorkDays.js — the usual week and the goal
       case 'checkin_decision_save':      return jsonOut_(webSaveCheckinDecision_(body));
       case 'checkin_decision_toggle':    return jsonOut_(webToggleCheckinDecision_(body));
       case 'checkin_notes_save':         return jsonOut_(webSaveCheckinNotes_(body));

@@ -24,7 +24,8 @@ const CONTROLS = [
   ['fixing writes the next column', swap(P, "if (redo) { var before", "if (false) { var before")],
   ['lines not matched by name', swap(P, "if (!hit && !used[p] && (low.indexOf(pl) !== -1 || (low && pl.indexOf(low) !== -1))) hit = p;", "")],
   ['the screenshots aren’t sent as images', swap(P, "return { type: 'image', source: { type: 'base64', media_type: f.mime, data: f.b64 } };", "return { type: 'text', text: 'x' };")],
-  ['a route missing', swap('WebApp.js', "      case 'phone_bill_write':           return jsonOut_(webPhoneBillWrite_(body));", "")],
+  ['the write not owner only', swap('WebApp.js', "return jsonOut_(peopleOwnerOnly_() || webPhoneBillWrite_(body));", "return jsonOut_(webPhoneBillWrite_(body));")],
+  ['a route missing', swap('WebApp.js', "      case 'phone_bill_write':           return jsonOut_(peopleOwnerOnly_() || webPhoneBillWrite_(body));", "")],
 ];
 let allBit = true;
 CONTROLS.forEach(([name, mut]) => {

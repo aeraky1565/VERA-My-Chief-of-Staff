@@ -139,6 +139,7 @@ check('the Slack tap confirms the day', /^✓ Saved: 🏢 Office today/.test(run
 
 console.log('\nwired in');
 check('routes', ["case 'work_days':", "case 'work_day_set':", "case 'work_days_confirm':", "case 'work_usual_set':"].every(x => WEB.indexOf(x) !== -1));
+check('…the three saves are yours only (the owner check first)', ['webWorkDaySet_', 'webWorkDaysConfirm_', 'webWorkUsualSet_'].every(f => WEB.indexOf('return jsonOut_(peopleOwnerOnly_() || ' + f + '(body));') !== -1));
 check('the Slack buttons', /actionId === 'workday_office' \|\| actionId === 'workday_home'/.test(SL) && /wdTap_\(actionId === 'workday_office' \? 'office' : 'home', value\)/.test(SL));
 check('the 15-minute tick asks (after the reminders switch)', /if \(String\(cfg\['reminders_enabled'\][^\n]*\n\s*var now = new Date\(\);\n\s*try \{ if \(typeof wdTick_ === 'function'\) wdTick_\(now\); \}/.test(NO));
 check('the nightly sync', /S\('wdSync_', 3, function\(\) \{ wdSync_\(\); \}\)/.test(NR) && /'wdSync_', 'importCardCredits_'/.test(FE));

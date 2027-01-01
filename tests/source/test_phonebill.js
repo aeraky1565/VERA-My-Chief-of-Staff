@@ -102,6 +102,6 @@ check('write: fixing a month already in the sheet needs Replace', !r.ok && r.wri
 r = run('webPhoneBillWrite_(X)', { X: { label: 'Bill due 1/13', redo: true, replace: true, lines, items: [{ name: 'Insurance', amount: 70, payers: ['Lee'] }], total: 161 } });
 check('…and with Replace it writes that column and says Replaced', r.ok && /^Replaced Bill due 1\/13/.test(r.saved) && writes.some(w => w[1] === 4 && w[2] === '=12+7*D12'), r.saved || r.error);
 check('routes wired, and the AI task is a photo task', /case 'phone_bill_next':\s+return jsonOut_\(webPhoneBillNext_\(\)\)/.test(WEB) && /case 'phone_bill_read':\s+return jsonOut_\(webPhoneBillRead_\(body\)\)/.test(WEB)
-  && /case 'phone_bill_write':\s+return jsonOut_\(webPhoneBillWrite_\(body\)\)/.test(WEB) && /phone_bill_read: \{ tier: 'fast',  f: 'photos' \}/.test(GW));
+  && /case 'phone_bill_write':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webPhoneBillWrite_\(body\)\)/.test(WEB) && /phone_bill_read: \{ tier: 'fast',  f: 'photos' \}/.test(GW));
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

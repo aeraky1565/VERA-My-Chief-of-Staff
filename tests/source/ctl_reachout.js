@@ -17,6 +17,7 @@ const CONTROLS = [
   ['custom occasions dropped', b => ({ [R]: swap(b[R], "if (!o && /^custom:/.test(key)) {", "if (false) {") })],
   ['texts listed as calls', b => ({ [R]: swap(b[R], "var calls = people.filter(function(p) { return p.how === 'Call'; })", "var calls = people.filter(function(p) { return true; })") })],
   ['no number note', b => ({ [R]: swap(b[R], "(p.phone || '(no number saved in People)')", "(p.phone || '')") })],
+  ['first-name match across last names', b => ({ [R]: swap(b[R], " && (w.length === 1 || n.split(' ').length === 1); });", "; });") })],
   ['first-name match not unique', b => ({ [R]: swap(b[R], "return first.length === 1 ? roText_(first[0].phone) : '';", "return first.length ? roText_(first[0].phone) : '';") })],
   ['an occasion with no one still makes a task', b => ({ [R]: swap(b[R], "if (!o.people.length || roDateIn_(o.rule, y, eidStarts, cfg) !== day) return;", "if (roDateIn_(o.rule, y, eidStarts, cfg) !== day) return;") })],
   ['a date with no pick makes a task', b => ({ [R]: swap(b[R], "if (!how || !who || !d.ID) return;", "if (!who || !d.ID) return;") })],

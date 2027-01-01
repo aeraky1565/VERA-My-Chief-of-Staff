@@ -73,6 +73,9 @@ console.log('\nkeeping Bills in line');
   const c3 = c2; c3.webGetCards_ = () => ({ cards: [] });
   const r4 = c3.cfSync_([]);
   check('a deleted card: its series goes', c3.__dropped.indexOf('S1') !== -1 && r4.results[0].did === 'removed');
+  const c4 = ctx({ cards: [card()] }); c4.cfSync_(); c4.webGetCards_ = () => { throw new Error('sheet busy'); };
+  const d4 = c4.__dropped.length, r4b = c4.cfSync_();
+  check('Credit Cards can’t be read: fee events stay, and it says why', c4.__dropped.length === d4 && r4b.ok === false && /could not be read/.test(r4b.error) && J(JSON.parse(c4.__store.CARD_FEE_SERIES)).includes('CC-1'), J(r4b));
   const nc = ctx({ cards: [card()], noCal: true }), r5 = nc.cfSync_();
   check('no Bills calendar: nothing made, it says why', nc.__made.length === 0 && r5.results[0].did === 'skipped' && nc.cfWords_(r5.results[0]) === 'Its fee isn’t on the calendar: no Bills calendar is set (Settings › Calendars › Bills).');
 }

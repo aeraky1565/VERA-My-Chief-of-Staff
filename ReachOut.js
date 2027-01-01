@@ -101,7 +101,9 @@ function roPhoneFor_(name, book) {
   var n = roText_(name).toLowerCase(); if (!n) return '';
   var exact = (book || []).filter(function(p) { return roText_(p.name).toLowerCase() === n; })[0];
   if (exact) return roText_(exact.phone);
-  var first = (book || []).filter(function(p) { return roText_(p.name).toLowerCase().split(' ')[0] === n.split(' ')[0]; });
+  // A first-name match only when one side has no last name ("Mona" ~ "Mona Example"), never two different last names.
+  var first = (book || []).filter(function(p) { var w = roText_(p.name).toLowerCase().split(' ');
+    return w[0] === n.split(' ')[0] && (w.length === 1 || n.split(' ').length === 1); });
   return first.length === 1 ? roText_(first[0].phone) : '';
 }
 

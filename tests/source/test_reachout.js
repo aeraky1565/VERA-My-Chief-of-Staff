@@ -93,6 +93,7 @@ console.log('\nthe occasions and the task');
   const n = c.roNotes_([{ name: 'Mom', how: 'Call', phone: '+20 1' }, { name: 'Hadi', how: 'Text', phone: '' }], 'Important Dates › Reach out', 'occ:new_year|2027-01-01');
   check('notes: each number, “no number saved” when missing, where from, VERA’s mark', n === '📞 Mom +20 1\n💬 Hadi (no number saved in People)\nFrom VERA › Important Dates › Reach out\nVERA reach:occ:new_year|2027-01-01', n);
   check('a phone by exact name, else a unique first name (two Linas: none)', c.roPhoneFor_('Lina Sample', PEOPLE) === '+20 100 000 0012' && c.roPhoneFor_('Lina', PEOPLE) === '+20 100 000 0012' && c.roPhoneFor_('Nobody', PEOPLE) === '' && c.roPhoneFor_('Lina', PEOPLE.concat([{ id: 'P9', name: 'Lina Other', phone: '+1 9' }])) === '');
+  check('…but never across two different last names (Mona Other is not Mona Example)', c.roPhoneFor_('Mona Other', PEOPLE) === '' && c.roPhoneFor_('Mona', PEOPLE) === '+20 100 000 0041' && c.roPhoneFor_('Hadi Sample', [{ name: 'Hadi', phone: '+20 100 000 0099' }]) === '+20 100 000 0099');
 }
 
 console.log('\nwhat’s due on a day');

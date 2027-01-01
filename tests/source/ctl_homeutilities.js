@@ -9,6 +9,7 @@ FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); }
 const swap = (src, from, to) => { if (src.indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); return src.replace(from, () => to); };
 const U = 'HomeUtilities.js', W = 'WebApp.js', H = 'Homes.js', N = 'Neighborhood.js';
 const CONTROLS = [
+  ['a failed card read removes payment days', b => ({ [U]: swap(b[U], " || !cal || failed[key.split(':')[0]]) return;", " || !cal) return;") })],
   ['a sub with no date gets an event', b => ({ [U]: swap(b[U], "s.perk || !s.onCalendar || !/^\\d{4}-\\d{2}-\\d{2}$/.test(s.nextCharge || '') ||", "s.perk || !s.onCalendar || s.nextCharge === undefined ||") })],
   ['an unticked sub gets an event', b => ({ [U]: swap(b[U], "s.perk || !s.onCalendar ||", "s.perk ||") })],
   ['a perk sub gets its own event', b => ({ [U]: swap(b[U], "if (s.paidThrough !== 'Card' || s.perk || !s.onCalendar", "if (s.paidThrough !== 'Card' || !s.onCalendar") })],

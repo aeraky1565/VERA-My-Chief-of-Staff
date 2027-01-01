@@ -11,6 +11,7 @@ const swap = (src, from, to) => { if (src.indexOf(from) === -1) throw new Error(
 const C = 'CardFees.js', W = 'WebApp.js', N = 'NightlyRunner.js', NB = 'Neighborhood.js', A = 'docs/app.js', L = 'docs/dashboard-lite.html';
 const both = (b, from, to) => ({ [A]: swap(b[A], from, to), [L]: swap(b[L], from, to) });
 const CONTROLS = [
+  ['a failed card read removes fee events', b => ({ [C]: swap(b[C], "    if (!cards) return { ok: false, error: 'Credit Cards could not be read; fee events left as they are', results: [] };\n", '') })],
   ['a month alone counts as a date', b => ({ [C]: swap(b[C], "  return null;\n}\n\n/** Pure: \"Nov 14\". */", "  var mo = /^(\\d{1,2})$/.exec(s); if (mo) return { m: +mo[1], d: 1 };\n  return null;\n}\n\n/** Pure: \"Nov 14\". */") })],
   ['Feb 29 kept', b => ({ [C]: swap(b[C], "d: Math.min(d, [31, 28, 31,", "d: Math.min(d, [31, 29, 31,") })],
   ['closed cards kept', b => ({ [C]: swap(b[C], "  if (!cfOpen_(card)) return { want: false, why: 'the card is closed' };\n", "") })],

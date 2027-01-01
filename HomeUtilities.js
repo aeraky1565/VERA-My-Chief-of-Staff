@@ -460,9 +460,10 @@ function utTask_(it, date, today) {
 function utSync_(onlyKey) {
   try {
     var today = hmToday_(), utils = utRead_(), companies = utCompanies_(utBook_()), homes = hmHomes_();
-    var subs = [], perks = [];
-    try { subs = typeof subRows_ === 'function' ? subRows_() : []; perks = typeof subPerks_ === 'function' ? subPerks_() : []; } catch (e) { Logger.log('utSync_ subscriptions: ' + e.message); }
-    var items = utItems_(cfCards_(), utils, companies, homes, today, subs, perks);
+    // A kind whose read failed keeps its payment days: a failed read is not "everything deleted".
+    var subs = [], perks = [], cards = cfCards_(), failed = { card: !cards };
+    try { subs = typeof subRows_ === 'function' ? subRows_() : []; perks = typeof subPerks_ === 'function' ? subPerks_() : []; } catch (e) { failed.sub = true; Logger.log('utSync_ subscriptions: ' + e.message); }
+    var items = utItems_(cards || [], utils, companies, homes, today, subs, perks);
     var store = utStore_(), before = JSON.stringify(store), results = [], wanted = {};
     var got = hrBillsCal_(), cal = got.cal, calName = cal ? cal.getName() : 'Bills';   // HomeRent.js
     // The color is part of what an event was made from: a new color (Settings › Event colors) rebuilds the days.
@@ -500,7 +501,7 @@ function utSync_(onlyKey) {
       results.push(Object.assign(base, { did: fresh ? 'added' : touched ? 'updated' : 'kept', next: next }));
     });
     Object.keys(store).forEach(function(key) {
-      if (wanted[key] || (onlyKey && key !== onlyKey) || !cal) return;
+      if (wanted[key] || (onlyKey && key !== onlyKey) || !cal || failed[key.split(':')[0]]) return;
       Object.keys(store[key].ev || {}).forEach(function(d) { if (d >= today) utDrop_(cal, store[key].ev[d]); });
       results.push({ key: key, name: store[key].name || '', did: 'removed', calendar: calName });
       delete store[key];
