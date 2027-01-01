@@ -47,6 +47,8 @@ const CONTROLS = [
   ['anyone can edit a perk', srv(W, "case 'perk_save':                  return jsonOut_(peopleOwnerOnly_() || webPerkSave_(body));", "case 'perk_save':                  return jsonOut_(webPerkSave_(body));")],
   ['the chat can’t ask the FSA question', srv(CH, "else if (type === 'fsa_check')", "else if (type === 'fsa_check_off')")],
   // the dashboard (both)
+  ['last year’s FSA still leads', both("fsaNow||!hsa?fsaTile:hsaYearTile,", "fsaTile,"), UI],
+  ['last year’s FSA line left out', both("fsaLeft?h('div',{key:'fl'", "false?h('div',{key:'fl'"), UI],
   ['a private number shows before Show', both("open?f.value:'••••'+String(f.value).slice(-4)", "f.value"), UI],
   ['another person’s cards show', both("var mine=(d.cards||[]).filter(function(c){return c.person===who;});", "var mine=(d.cards||[]);"), UI],
   ['a missing plan isn’t said', both("CV_PLAN_NAMES.filter(function(k){return !(grid[k]&&grid[k][who]);})", "[].filter(function(k){return !(grid[k]&&grid[k][who]);})"), UI],

@@ -33,7 +33,7 @@ const COV = { ok: true, people: ['Pat', 'Sam'], year: '2026',
   perks: [{ id: 'PK-HINGE', name: 'Hinge', forWho: 'Pat', what: 'Therapy and coaching.', link: 'https://example.test/hinge', allowances: 'therapy:6; coaching:6',
       left: [{ kind: 'therapy', of: 6, used: 2, left: 4 }, { kind: 'coaching', of: 6, used: 0, left: 6 }], log: [{ id: 'L1', kind: 'therapy', date: '2026-10-14' }] },
     { id: 'PK-MAVEN', name: 'Maven', forWho: 'Both', what: 'Family planning support.', link: '', allowances: '', left: [], log: [] }] };
-const HA = { ok: true, fsa: [{ year: 2026, balance: 390, useBy: '2027-03-15', daysLeft: 116 }], hsa: { balance: 1250, balanceAsOf: '2026-11-01' } };
+const HA = { ok: true, today: '2027-01-02', fsa: [{ year: 2026, balance: 390, useBy: '2027-03-15', daysLeft: 72 }], hsa: { year: 2027, plan: 9000, you: 7600, employer: 1400, employerName: 'Acme', soFar: 0, balance: 1250, balanceAsOf: '2026-11-01' } };
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -88,7 +88,8 @@ const HA = { ok: true, fsa: [{ year: 2026, balance: 390, useBy: '2027-03-15', da
     await click('.cv-read'); await wait(200);
     check(L + ': Read the plan documents asks VERA to read them', (await page.evaluate(() => window.__posts.slice(-1)[0].action)) === 'coverage_read_docs' && /Read Acme Medical SBC: 3 lines/.test(await txt('.cv-msg')));
     await click('.cv-nav-fsa'); await wait(150);
-    check(L + ': FSA/HSA: the FSA left with its use-by, the HSA balance', /FSA 2026 left \$390 use by Mar 15 · 116 days/i.test(await txt('.cv-fsa')) && /HSA balance \$1,250/i.test(await txt('.cv-hsa')), await txt('.cv-fsa'));
+    check(L + ': FSA/HSA: this year’s HSA leads, then the balance', /HSA 2027 going in \$9,000 \$7,600 from you · \$1,400 from Acme · \$0 in so far/i.test(await txt('.cv-hsa-year')) && /HSA balance \$1,250/i.test(await txt('.cv-hsa')), await txt('.cv-hsa-year'));
+    check(L + ': …last year’s FSA is a line while money is left, not the first box', /^FSA 2026: \$390 left · use by Mar 15 · 72 days$/.test(await txt('.cv-fsa-left')) && !(await page.$('#cvprobe .cv-fsa:not(.cv-fsa-left)')) , await txt('.cv-fsa-left'));
     await page.fill('#cvprobe .cv-ask-input', 'electric toothbrush'); await click('.cv-ask-go'); await wait(200);
     const ans = await txt('.cv-answer');
     check(L + ': a question is answered with why and the source', /Probably not · electric toothbrush/.test(ans) && /general health/.test(ans) && /From: Acme FSA Guide/.test(ans) && (await page.evaluate(() => window.__posts.slice(-1)[0].q)) === 'electric toothbrush', ans);

@@ -4753,9 +4753,16 @@ function CoverageTab(props){var h=React.createElement,C=CVC;
       h('span',{style:{fontSize:11,letterSpacing:'.06em',textTransform:'uppercase',color:C.mute,fontWeight:600}},label),h('span',{style:Object.assign({font:"600 24px 'Space Grotesk',Inter,sans-serif",color:color||C.txt},num)},value),h('span',{style:{fontSize:12,color:C.soft,lineHeight:1.4}},sub));};
     var verdictColor={yes:C.ok,no:C.warn,maybe:C.acc},verdictWord={yes:'Yes',no:'Probably not',maybe:'It depends'};
     var go=function(){var t=ask.trim();if(!t)return;setBusy(true);setAnswer(null);apiPost(props.apiUrl,props.apiToken,{action:'coverage_ask',q:t}).then(function(r){setBusy(false);setAnswer(r);load();}).catch(function(e){setBusy(false);flash(e.message);});};
+    // This year leads: an FSA for this year, else the HSA's year. Last year's FSA is a line only while money is left.
+    var ty=ha&&ha.today?Number(String(ha.today).slice(0,4)):new Date().getFullYear();
+    var fsaNow=!!(fsa&&Number(fsa.year)>=ty),fsaLeft=!!(fsa&&!fsaNow&&Number(fsa.balance)>0&&(fsa.daysLeft==null||fsa.daysLeft>=0));
+    var fsaTile=tile('cv-fsa','FSA '+(fsa?fsa.year:'')+' left',fsa&&fsa.balance!=null?cvMoney_(fsa.balance):'—',fsa?'use by '+cvDay_(fsa.useBy)+(fsa.daysLeft!=null&&fsa.daysLeft>=0?' · '+fsa.daysLeft+' days':''):'no FSA listed',C.warn);
+    var hsaYearTile=hsa&&hsa.notSetUp?tile('cv-hsa-year','HSA '+hsa.notSetUp,'—','not set up yet · add it on Money › FSA & HSA'):
+      tile('cv-hsa-year','HSA '+(hsa?hsa.year:'')+' going in',hsa?cvMoney_(hsa.plan):'—',hsa?cvMoney_(hsa.you)+' from you · '+cvMoney_(hsa.employer)+' from '+(hsa.employerName||'your employer')+' · '+cvMoney_(hsa.soFar)+' in so far':'');
     body=[h('div',{key:'b',style:{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:10}},
-        tile('cv-fsa','FSA '+(fsa?fsa.year:'')+' left',fsa&&fsa.balance!=null?cvMoney_(fsa.balance):'—',fsa?'use by '+cvDay_(fsa.useBy)+(fsa.daysLeft!=null&&fsa.daysLeft>=0?' · '+fsa.daysLeft+' days':''):'no FSA listed',C.warn),
+        fsaNow||!hsa?fsaTile:hsaYearTile,
         tile('cv-hsa','HSA balance',hsa&&hsa.balance!=null?cvMoney_(hsa.balance):'—',hsa?(hsa.balanceAsOf?'typed '+cvDay_(hsa.balanceAsOf):'type it from your HSA site')+' · update on Money › FSA & HSA':'no HSA listed')),
+      fsaLeft?h('div',{key:'fl',className:'cv-fsa cv-fsa-left',style:{fontSize:13,color:C.warn,padding:'0 2px'}},'FSA '+fsa.year+': '+cvMoney_(fsa.balance)+' left · use by '+cvDay_(fsa.useBy)+(fsa.daysLeft!=null?' · '+fsa.daysLeft+' days':'')):null,
       card('cv-ask',[title('Can I pay for it with the FSA?'),
         h('label',{key:'l',style:{display:'flex',flexDirection:'column',gap:6,fontSize:13,color:C.mute}},'What are you buying?',
           h('div',{style:{display:'flex',gap:8}},h('input',{type:'text',className:'cv-ask-input',value:ask,onChange:function(ev){setAsk(ev.target.value);},onKeyDown:function(ev){if(ev.key==='Enter')go();},placeholder:'e.g. electric toothbrush',
