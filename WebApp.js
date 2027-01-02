@@ -854,6 +854,7 @@ function doPost(e) {
       // arrive. A JSON body carries '' faithfully. See the note above the handlers.
       // Career tab v2 (issue #216, Career.js) — POST: free text and blanks survive a JSON body.
       case 'career_save_constraints':    return jsonOut_(webCareerSaveConstraints_(body));
+      case 'career_ladder_switch':       return jsonOut_(peopleOwnerOnly_() || webCareerLadderSwitch_(body));   // Career.js — a new job on the ladder (Employer profiles)
       case 'career_save_rung':           return jsonOut_(webCareerSaveRung_(body));
       case 'career_delete_rung':         return jsonOut_(webCareerDeleteRung_(body));
       case 'career_advance':             return jsonOut_(webCareerAdvance_(body));

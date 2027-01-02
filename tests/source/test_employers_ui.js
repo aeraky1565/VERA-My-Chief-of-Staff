@@ -110,6 +110,50 @@ const PAYLOAD = { ok: true, today: '2027-01-02', calendars: ['Northwind Calendar
     await page.evaluate(() => Array.from(document.querySelectorAll('#resprobe button')).find(b => b.textContent === 'Save Changes').click()); await wait(150);
     const up = await page.evaluate(() => window.__updates);
     check(L + ': taking the employer off saves plain tags', up[0] && up[0].id === 'RES-1' && up[0].f.tags === 'Parental' && !('emp' in up[0].f), JSON.stringify(up));
+    // The ladder: banner, prompt and apply (career data passed in), then the map's company, Show past and Before.
+    await page.evaluate(PAYLOAD => {
+      document.getElementById('resprobe').remove();
+      window.__posts = []; window.__reply = { ok: true, saved: 'Ladder updated: Senior Manager reached; Senior Manager at Northwind Labs is your current rung; 1 closed.' };
+      const CAREER = { ok: true, employer: 'Northwind Labs', tracks: [{ id: 'fpa', name: 'FP&A' }, { id: 'pmo', name: 'Program & Project Management' }], readiness: {}, package: {}, constraints: { values: {} },
+        ladder: [{ id: 'R1', title: 'Analyst', status: 'reached', track: 'fpa', company: 'Contoso', start: '2016', end: '2019' },
+          { id: 'R2', title: 'Senior Analyst', status: 'current', track: 'fpa', company: 'Contoso', moveType: 'internal' },
+          { id: 'R3', title: 'Manager', status: 'next', track: 'fpa', company: 'Contoso', moveType: 'internal' },
+          { id: 'R4', title: 'Director', status: 'future', track: 'fpa', company: 'Contoso', moveType: 'internal' },
+          { id: 'R5', title: 'Director, Programs', status: 'future', track: 'pmo', company: '', moveType: 'external' },
+          { id: 'R6', title: 'Old Lead', status: 'closed', track: 'pmo', company: 'Fabrikam', moveType: 'internal' }] };
+      window.__career = CAREER;
+      const host = document.createElement('div'); host.id = 'ladprobe'; document.body.prepend(host);
+      ReactDOM.createRoot(host).render(React.createElement(CarEmployers, { apiUrl: 'x', apiToken: 't', career: CAREER, onCareerReload: () => { window.__reloaded = true; } }));
+    }, PAYLOAD);
+    await wait(400);
+    const ltxt = sel => page.$eval('#ladprobe ' + sel, n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+    check(L + ': a banner when the ladder still shows another company', /The ladder still shows you at Contoso, but you’re at Northwind Labs now\./.test(await ltxt('.emp-ladder-banner')), await ltxt('.emp-ladder-banner'));
+    await page.evaluate(sel => document.querySelector(sel).click(), '#ladprobe .emp-ladder-open'); await wait(120);
+    const rungs = await page.$$eval('#ladprobe .emp-ladder-rung', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ').trim()));
+    check(L + ': the prompt lists the old company’s unreached inside rungs only', rungs.length === 2 && /^Manager/.test(rungs[0]) && /^Director · future/.test(rungs[1]), JSON.stringify(rungs));
+    check(L + ': …says what happens to the current rung and the new one', /Senior Analyst · Contoso becomes reached/.test(await ltxt('.emp-ladder')) && /Senior Manager · Northwind Labs becomes your current rung/.test(await ltxt('.emp-ladder')));
+    await page.evaluate(() => document.querySelectorAll('#ladprobe .emp-ladder-rung')[1].querySelector('.emp-ladder-target').click()); await wait(60);
+    await page.evaluate(sel => document.querySelector(sel).click(), '#ladprobe .emp-ladder-apply'); await wait(200);
+    let lp = await page.evaluate(() => window.__posts);
+    check(L + ': Apply sends the switch, close by default and the one you changed', lp[0] && lp[0].action === 'career_ladder_switch' && lp[0].title === 'Senior Manager' && lp[0].company === 'Northwind Labs' && lp[0].oldCompany === 'Contoso' && lp[0].employerId === 'EMP01' && JSON.stringify(lp[0].choices) === JSON.stringify({ R4: 'target' }), JSON.stringify(lp[0]));
+    check(L + ': …says what changed and reloads the career data', /Ladder updated/.test(await ltxt('.emp-msg')) && await page.evaluate(() => !!window.__reloaded));
+    const card0 = await page.$eval('#ladprobe .emp-list .emp-card', n => n.innerText.replace(/\s+/g, ' ').trim());
+    check(L + ': the active card has its ladder line', /Ladder at Northwind Labs No internal rungs yet/.test(card0), card0);
+    // the map
+    await page.evaluate(() => {
+      document.getElementById('ladprobe').remove();
+      window.apiGet = () => Promise.resolve({ ok: true, marketStations: [], benchmarks: [] });
+      const host = document.createElement('div'); host.id = 'mapprobe'; host.style.width = '100%'; document.body.prepend(host);
+      ReactDOM.createRoot(host).render(React.createElement(CarMap, { data: window.__career, apiUrl: 'x', apiToken: 't', onAdd: () => {} }));
+    });
+    await wait(400);
+    const mtxt = () => page.$eval('#mapprobe', n => n.innerText.replace(/\s+/g, ' ').trim());
+    check(L + ': the map names the company (on You or its panel)', /Senior Analyst · Northwind Labs/.test(await mtxt()), (await mtxt()).slice(0, 200));
+    check(L + ': past folded: a Before line, no closed station', /▸ Before · 1 reached rung/.test(await mtxt()) && await page.$('#mapprobe .car-map-st.closed') === null);
+    await page.evaluate(sel => document.querySelector(sel).click(), '#mapprobe .car-map-past'); await wait(150);
+    check(L + ': Show past: Before lists what you reached, closed rungs faded on their track', /BEFORE · REACHED Analyst · Contoso · 2016–2019/.test(await mtxt()) && await page.$('#mapprobe .car-map-st.closed') !== null
+      && await page.$eval('#mapprobe .car-map-st.closed', n => n.getAttribute('opacity')) === '0.38');
+    check(L + ': no sideways scroll with the map', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
     check(L + ': no page errors', errs.length === 0, errs.join(' | '));
     await page.close();
   }

@@ -25,6 +25,11 @@ const CONTROLS = [
   ['Resources: job tags shown as chips', ui("empTagsClean(r.tags).split(',')", "r.tags.split(',')")],
   ['Resources: past employers not folded', ui("(cat==='Past employers'&&!pastOpen?[]:grouped[cat])", "grouped[cat]")],
   ['Resources: the picker doesn’t show the job', ui("emp:empTagVal(r.tags,'emp')", "emp:''")],
+  ['no ladder banner', ui("if(!form&&cur&&act&&cur.company&&String(act.company).trim().toLowerCase()!==String(cur.company).trim().toLowerCase())", "if(false)")],
+  ['the prompt lists every unreached rung', ui("return rc?(!!c&&rc===c):r.moveType==='internal';", "return true;")],
+  ['Apply drops your choices', ui("var b=Object.assign({action:'career_ladder_switch'},sw);", "var b=Object.assign({action:'career_ladder_switch'},sw,{choices:{}});")],
+  ['the map’s Show past does nothing', ui("onClick:function(){setPast(!past);}},past?'Show past: on':'Show past')", "onClick:function(){}},past?'Show past: on':'Show past')")],
+  ['closed stations not faded', ui("opacity:s.closed?0.38:undefined,", "")],
 ].map(c => [c[0], c[1], T]);
 
 const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return true; try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch (e) { return false; } })();

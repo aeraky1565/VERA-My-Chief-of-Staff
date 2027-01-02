@@ -388,6 +388,7 @@ function empSyncAll_() {
       .sort(function(a, b) { return String(b.ended).localeCompare(String(a.ended)); })[0];
     if (prev) { prev.saved = { values: empSnapshot_(p) }; prev.workCalendar = prev.workCalendar || prev.saved.values.calendar || ''; empWrite_(sh, prev); }
     var said = empApplyCfg_(p, act.saved.values || {});
+    if (act.saved.ladder && typeof carApplyLadderSwitch_ === 'function') { try { carApplyLadderSwitch_(act.saved.ladder); said.push('the ladder'); } catch (e) { Logger.log('empSyncAll_ ladder: ' + e.message); } }
     act.saved = null; empWrite_(sh, act);
     out.applied.push(act.company + ': ' + (said.join(', ') || 'no changes'));
   });
@@ -400,7 +401,44 @@ function empSyncAll_() {
   });
   return out;
 }
-function empNightly_() { return tiLocked_(function() { return empSyncAll_(); }); }
+function empNightly_() {
+  var out = tiLocked_(function() { return empSyncAll_(); });
+  try { empLadderFlag_(); } catch (e) { Logger.log('empLadderFlag_: ' + e.message); }
+  return out;
+}
+
+/** Saves a ladder switch to apply on a later start date (on the new job's row). → true when saved. */
+function empSetPendingLadder_(id, plan) {
+  return tiLocked_(function() {
+    var sh = empSheet_(), e = empRead_().filter(function(x) { return x.id === id; })[0];
+    if (!e) return false;
+    e.saved = e.saved || { pending: true, values: {} };
+    e.saved.pending = true; e.saved.ladder = plan;
+    empWrite_(sh, e);
+    return true;
+  });
+}
+
+var EMP_LADDER_PREFIX_ = 'LADDER|';
+/** Pure: the "update your ladder" flag, when the active employer isn't the ladder's current company. */
+function empLadderFlags_(act, current, today) {
+  var out = {};
+  if (!act || !current) return out;
+  var a = empText_(act.company).toLowerCase(), c = empText_(current.company).toLowerCase();
+  if (!a || !c || a === c) return out;
+  out[EMP_LADDER_PREFIX_ + act.id] = { flag: '🪜 Update your ladder for ' + act.company,
+    reason: 'You started at ' + act.company + (act.started ? ' on ' + empNice_(act.started) : '') + ', but the ladder still shows you at ' + current.company +
+      '. Career › Employers › Update the ladder.', urgency: 'Medium', due: today };
+  return out;
+}
+/** Raises or clears that flag. Ahmed's ladder only. */
+function empLadderFlag_() {
+  if (typeof carReadLadder_ !== 'function' || typeof upsertKeyedFlags_ !== 'function') return;
+  var today = empToday_(), act = empActive_(empRead_(), 'Ahmed', today);
+  var cur = carReadLadder_().filter(function(r) { return r.status === 'current'; })[0] || null;
+  var sh = getSpreadsheet().getSheetByName(TABS.FLAGS);
+  if (sh) upsertKeyedFlags_(sh, EMP_LADDER_PREFIX_, 'Employer profiles', empLadderFlags_(act, cur, today), today);
+}
 
 // ---- I/O: Resources links --------------------------------------------------------
 

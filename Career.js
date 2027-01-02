@@ -89,7 +89,7 @@ var CAR_BASELINE_HEADING_MAP_ = {
 var CAR_PROVEN_WINDOW_MONTHS_ = 36;   // "at Associate Director scale, from the last 3 years"
 var CAR_MIGRATED_PROP_        = 'CAR_MIGRATED_V1';
 var CAR_STATUSES_             = ['proven', 'partial', 'gap'];
-var CAR_RUNG_STATUSES_        = ['reached', 'current', 'next', 'future'];
+var CAR_RUNG_STATUSES_        = ['reached', 'current', 'next', 'future', 'closed'];   // closed: an old employer's step, kept faded (Employer profiles)
 var CAR_MOVE_TYPES_           = ['internal', 'external', 'either', ''];
 
 // ---- Pure helpers (node-tested) ----------------------------------------------
@@ -189,6 +189,82 @@ function carAdvanceLadder_(ladder, rungId, todayYm) {
     .sort(function(a, b) { return (Number(a.order) || 0) - (Number(b.order) || 0); })[0];
   if (following) following.status = 'next';
   return rungs;
+}
+
+/**
+ * Pure: a new job on the ladder (Career › Employer profiles). plan: {title, company, startYm, endYm,
+ * oldCompany, choices: {rungId: 'close'|'target'|'delete'}}. The current rung becomes reached (ended endYm),
+ * the new job becomes current at its company (on the old current's track), and each of the old employer's
+ * unreached inside rungs is closed (kept, faded), kept as a target elsewhere (outside, no company) or deleted.
+ * → { rungs, add: {title, company, track, status, moveType, start}, del: [ids] }
+ */
+function carSwitchLadder_(ladder, plan) {
+  var rungs = (ladder || []).map(function(r) { return Object.assign({}, r); }), del = [], ch = plan.choices || {};
+  var cur = rungs.filter(function(r) { return r.status === 'current'; })[0];
+  if (cur) { cur.status = 'reached'; cur.end = cur.end || plan.endYm || ''; }
+  rungs.forEach(function(r) {
+    if (!carIsOldInside_(r, plan.oldCompany)) return;
+    var c = ch[r.id] || 'close';
+    if (c === 'delete') del.push(r.id);
+    else if (c === 'target') { r.moveType = 'external'; r.company = ''; }
+    else r.status = 'closed';
+  });
+  var add = { title: String(plan.title || '').trim(), company: String(plan.company || '').trim(), track: cur ? cur.track : '', status: 'current', moveType: 'internal', start: plan.startYm || '' };
+  return { rungs: rungs.filter(function(r) { return del.indexOf(r.id) === -1; }), add: add, del: del };
+}
+/** Pure: an unreached step at the old employer: next or future, and at that company (or inside with no company). */
+function carIsOldInside_(r, oldCompany) {
+  if (r.status !== 'next' && r.status !== 'future') return false;
+  var co = String(r.company || '').trim().toLowerCase(), old = String(oldCompany || '').trim().toLowerCase();
+  return co ? !!old && co === old : r.moveType === 'internal';
+}
+/** Writes carSwitchLadder_'s result to the Career Ladder tab. → { reached, closed, targets, deleted } */
+function carApplyLadderSwitch_(plan) {
+  var before = carReadLadder_(), res = carSwitchLadder_(before, plan), sheet = carSheet_(TABS.CAREER_LADDER, CAR_LADDER_HEADERS_);
+  var out = { reached: '', closed: 0, targets: 0, deleted: res.del.length };
+  res.rungs.forEach(function(r) {
+    var was = before.filter(function(b) { return b.id === r.id; })[0];
+    if (!was || (was.status === r.status && was.end === r.end && was.moveType === r.moveType && was.company === r.company)) return;
+    carUpsert_(sheet, { ID: r.id, Status: r.status, End: r.end, 'Move Type': r.moveType, Company: r.company }, 'CR');
+    if (r.status === 'reached' && was.status === 'current') out.reached = r.title;
+    if (r.status === 'closed') out.closed++;
+    if (r.moveType === 'external' && was.moveType !== 'external') out.targets++;
+  });
+  res.del.forEach(function(id) { carDelete_(sheet, id); });
+  if (res.add.title) carUpsert_(sheet, { Track: res.add.track, Title: res.add.title, Company: res.add.company, 'Move Type': 'internal', Status: 'current', Start: res.add.start,
+    Order: before.reduce(function(m, x) { return Math.max(m, x.order); }, 0) + 1 }, 'CR');
+  try { carAutoSync_(); } catch (e) {}
+  return out;
+}
+/** Pure: the switch's words. */
+function carSwitchSaid_(o, title, company) {
+  var s = [];
+  if (o.reached) s.push(o.reached + ' reached');
+  s.push(title + ' at ' + company + ' is your current rung');
+  if (o.closed) s.push(o.closed + ' closed');
+  if (o.targets) s.push(o.targets + ' kept as a target elsewhere');
+  if (o.deleted) s.push(o.deleted + ' deleted');
+  return 'Ladder updated: ' + s.join('; ') + '.';
+}
+/**
+ * POST career_ladder_switch {title, company, start (ISO), oldCompany, choices, employerId} (owner only).
+ * A start today or earlier is written now; a later one waits on the new job's profile and the nightly run
+ * writes it on the start date.
+ */
+function webCareerLadderSwitch_(b) {
+  b = b || {};
+  var title = String(b.title || '').trim(), company = String(b.company || '').trim(), start = String(b.start || '').slice(0, 10);
+  if (!title || !company) return { ok: false, error: 'The new job needs a title and company on its profile first.' };
+  var today = typeof empToday_ === 'function' ? empToday_() : new Date().toISOString().slice(0, 10);
+  var endYm = start && /^\d{4}-\d{2}-\d{2}$/.test(start) ? ptsAdd_(start, -1).slice(0, 7) : today.slice(0, 7);
+  var plan = { title: title, company: company, startYm: (start || today).slice(0, 7), endYm: endYm, oldCompany: String(b.oldCompany || '').trim(), choices: b.choices || {} };
+  if (start && start > today && b.employerId && typeof empSetPendingLadder_ === 'function') {
+    var ok = empSetPendingLadder_(String(b.employerId), plan);
+    if (!ok) return { ok: false, error: 'That job’s profile no longer exists. Reload and try again.' };
+    return { ok: true, saved: 'Saved. The ladder switches to ' + title + ' at ' + company + ' on ' + (typeof empNice_ === 'function' ? empNice_(start) : start) + ', the day the job starts.' };
+  }
+  var o = carApplyLadderSwitch_(plan);
+  return { ok: true, saved: carSwitchSaid_(o, title, company) };
 }
 
 /** A track id inferred from a role title, for migrated history only ('' when unclear). */
@@ -360,7 +436,7 @@ function carReadLadder_() {
   }).sort(carRungCompare_);
 }
 
-var CAR_RUNG_RANK_ = { reached: 0, current: 1, next: 2, future: 3 };
+var CAR_RUNG_RANK_ = { reached: 0, current: 1, next: 2, future: 3, closed: 4 };
 
 /** "2015", "2025-01", "Q4 2024", "present" → a sortable number (year + fraction); null when there's no year. */
 function carRungStartKey_(s) {
@@ -712,6 +788,7 @@ function webGetCareer_() {
   var profile = northstar.profile || {};
   return {
     ok: true, tracks: CAR_TRACKS_, ladder: ladder, criteria: criteria, evidence: evidence,
+    employer: typeof empActiveCompany_ === 'function' ? empActiveCompany_('Ahmed') : '',   // Career › Employer profiles
     intents: intents, package: pkg, northstar: northstar, readiness: readiness,
     development: carStateGet_('development') || [],
     baseline: carStateGet_('baseline_imported'),

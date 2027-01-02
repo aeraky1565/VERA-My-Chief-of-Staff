@@ -22,7 +22,7 @@ const CONTROLS = [
   ["Add to ladder opens a blank form", swapIn(FULL, "addBtn({title:s.title,level:s.level,track:s.track,moveType:'external',status:'future'})", "addBtn({})")],
   ["Inside filter shows everything", swapIn(FULL, "function carMapShown(s,f){return f==='all'||", "function carMapShown(s,f){return true||")],
   ["no floor warning", swapIn(FULL, "pay&&floor&&pay<floor&&carH(\"p\",{className:'car-map-floor'", "false&&carH(\"p\",{className:'car-map-floor'")],
-  ["no Career OS stations", swapIn(FULL, "  var st=carMapStations(ladder,market,osMap.stations);", "  var st=carMapStations(ladder,market,[]);")],
+  ["no Career OS stations", swapIn(FULL, "  var st=carMapStations(ladder,market,osMap.stations,past);", "  var st=carMapStations(ladder,market,[],past);")],
   ["the rubric is ignored", swapIn(FULL, "    var rub=carMapRubric(os,data.readiness);", "    var rub={rows:[]};")],
   ["no why on the map", swapIn(FULL, "      os&&os.why&&carH(React.Fragment,null,", "      false&&carH(React.Fragment,null,")],
   ["a TESS title isn't folded into the Career OS role", swapIn(FULL, "    if(mk[k])mk[k].used=1;});", "    });")],

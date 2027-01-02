@@ -15665,7 +15665,7 @@ function CarRungModal({rung,busy,onSave,onDelete,onClose}){
     carField('Title',carInput(f.title,set('title'),{placeholder:'e.g. Associate Director, FP&A'})),
     carField('Level',carInput(f.level,set('level'),{placeholder:'e.g. Associate Director'})),
     carField('Track',sel('track',[['','None (history)']].concat(CAR_TRACK_OPTS))),
-    carField('Status',sel('status',[['reached','Reached'],['current','Current'],['next','Next step'],['future','Future']])),
+    carField('Status',sel('status',[['reached','Reached'],['current','Current'],['next','Next step'],['future','Future'],['closed','Closed (an old employer’s)']])),
     carField('Company',carInput(f.company,set('company'),{placeholder:'Company, or Open'})),
     carField('Move',sel('moveType',[['','—'],['internal','Internal move'],['external','External hire'],['either','Internal or External']])),
     carH("div",{style:{display:'flex',gap:10,flexWrap:'wrap'}},
@@ -15730,10 +15730,10 @@ function carLevelOfTitle(r){if(!r)return '';if(String(r.level||'').trim())return
 function carMapNums(text){var nums=[];String(text||'').replace(/\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*([kKmM])?/g,function(m,n,u){var v=parseFloat(n.replace(/,/g,''));if(u&&/k/i.test(u))v*=1000;if(u&&/m/i.test(u))v*=1000000;if(v>=1000)nums.push(v);return m;});return nums.length?[Math.min.apply(null,nums),Math.max.apply(null,nums)]:null;}
 function carMapK(n){return '$'+Math.round(n/1000)+'k';}
 /** Pure: the map's stations from the ladder and the market list. */
-function carMapStations(ladder,market,os){
-  var rank={next:0,future:1};
-  var rungs=(ladder||[]).filter(function(r){return (r.status==='next'||r.status==='future')&&CAR_MAP_COL[r.track];}).slice().sort(function(a,b){return (rank[a.status]-rank[b.status])||String(a.targetDate||'9999').localeCompare(String(b.targetDate||'9999'));});
-  var out=rungs.map(function(r){return {id:'r-'+r.id,kind:'rung',track:r.track,title:r.title,level:carLevelOfTitle(r),move:r.moveType||'',status:r.status,payTarget:r.payTarget||'',targetDate:r.targetDate||'',rung:r};});
+function carMapStations(ladder,market,os,past){
+  var rank={next:0,future:1,closed:2};
+  var rungs=(ladder||[]).filter(function(r){return (r.status==='next'||r.status==='future'||(past&&r.status==='closed'))&&CAR_MAP_COL[r.track];}).slice().sort(function(a,b){return (rank[a.status]-rank[b.status])||String(a.targetDate||'9999').localeCompare(String(b.targetDate||'9999'));});
+  var out=rungs.map(function(r){return {id:'r-'+r.id,kind:'rung',track:r.track,title:r.title+(r.status==='closed'?' (closed'+(r.company?' · '+r.company:'')+')':''),closed:r.status==='closed',level:carLevelOfTitle(r),move:r.moveType||'',status:r.status,payTarget:r.payTarget||'',targetDate:r.targetDate||'',rung:r};});
   var key=function(t,x){return t+'|'+String(x||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();};
   var rungAt={};out.forEach(function(x,i){rungAt[key(x.track,x.title)]=i;});
   var mk={};(market||[]).forEach(function(m,ix){if(CAR_MAP_COL[m.track])mk[key(m.track,m.title)]={ix:ix,m:m};});
@@ -15759,6 +15759,7 @@ function CarMap({data,apiUrl,apiToken,onAdd}){
   var[pipe,setPipe]=React.useState(null);
   var[pipeErr,setPipeErr]=React.useState('');
   var[flt,setFlt]=React.useState('all');
+  var[past,setPast]=React.useState(false);
   var[sel,setSel]=React.useState('you');
   var boxRef=React.useRef(null);
   var[cw,setCw]=React.useState(0);
@@ -15769,7 +15770,9 @@ function CarMap({data,apiUrl,apiToken,onAdd}){
   var cur=ladder.filter(function(r){return r.status==='current';})[0];
   var market=(pipe&&pipe.marketStations)||[];
   var osMap=(data.careerOs&&data.careerOs.map)||{stations:[]};
-  var st=carMapStations(ladder,market,osMap.stations);
+  var st=carMapStations(ladder,market,osMap.stations,past);
+  var coName=data.employer||(cur&&cur.company)||'';
+  var reached=ladder.filter(function(r){return r.status==='reached';}).slice().sort(function(a,b){return String(b.end||b.start||'').localeCompare(String(a.end||a.start||''));});
   var bench=(pipe&&pipe.benchmarks)||[];
   var base=parseFloat(String((data.package||{}).base||'').replace(/[^0-9.]/g,''))||null;
   var floor=parseFloat(String(((data.constraints||{}).values||{}).baseFloor||'').replace(/[^0-9.]/g,''))||null;
@@ -15808,7 +15811,7 @@ function CarMap({data,apiUrl,apiToken,onAdd}){
       if(!list.length)lines.push(carH("text",{key:'e'+t.id,className:'car-map-empty',x:turn+34,y:y+5,style:{font:'500 14px system-ui',fill:'#8a9abf'}},'No '+(t.name||'')+' rungs yet'));});
   }
   var stations=st.map(function(s){var p=pos[s.id],L=lab[s.id],c=CAR_MAP_COL[s.track],on=sel===s.id,mk=s.kind==='market',ext=s.move==='external',shown=carMapShown(s,flt);
-    return carH("g",{key:s.id,className:'car-map-st'+(mk?' market':'')+(shown?'':' dim'),'data-id':s.id,'data-kind':s.kind,tabIndex:0,role:'button','aria-pressed':on?'true':'false','aria-label':s.title+(mk?', seen in the market':s.kind==='os'?', from the Career OS':', on your ladder'+(s.os?', with Career OS context':'')),transform:'translate('+p.x+' '+p.y+')',style:{cursor:'pointer',outline:'none',opacity:shown?(mk?.6:1):.15},
+    return carH("g",{key:s.id,className:'car-map-st'+(mk?' market':'')+(s.closed?' closed':'')+(shown?'':' dim'),opacity:s.closed?0.38:undefined,'data-id':s.id,'data-kind':s.kind,tabIndex:0,role:'button','aria-pressed':on?'true':'false','aria-label':s.title+(mk?', seen in the market':s.kind==='os'?', from the Career OS':', on your ladder'+(s.os?', with Career OS context':'')),transform:'translate('+p.x+' '+p.y+')',style:{cursor:'pointer',outline:'none',opacity:shown?(mk?.6:1):.15},
       onClick:function(){setSel(s.id);},onKeyDown:function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setSel(s.id);}}},
       carH("circle",{r:R+10,fill:'transparent'}),
       s.kind==='os'&&carH("circle",{r:R+4,fill:'none',stroke:c,strokeWidth:1.5,strokeDasharray:s.stretch?'2 3':null}),
@@ -15817,13 +15820,13 @@ function CarMap({data,apiUrl,apiToken,onAdd}){
       carH("text",{x:L.x,y:L.y,textAnchor:L.anchor,style:{font:'600 '+fs+'px system-ui',fill:'#e8ecf6'}},L.text));});
   var hub=carH("g",{className:'car-map-st you','data-id':'you',tabIndex:0,role:'button','aria-pressed':sel==='you'?'true':'false','aria-label':'You: '+(cur?cur.title:'current role'),transform:'translate('+hubX+' '+hubY+')',style:{cursor:'pointer',outline:'none'},onClick:function(){setSel('you');},onKeyDown:function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setSel('you');}}},
     carH("circle",{r:hubR,fill:'#e8ecf6'}),carH("text",{y:4,textAnchor:'middle',style:{font:'800 '+(narrow?11:13)+'px system-ui',fill:'#0d1b3e'}},"You"),
-    narrow&&carH("text",{x:hubR+10,y:5,textAnchor:'start',style:{font:'600 14px system-ui',fill:'#c9cfe3'}},fit(cur?cur.title:'Your current role',W-hubX-hubR-20)));
+    narrow&&carH("text",{className:'car-map-you',x:hubR+10,y:5,textAnchor:'start',style:{font:'600 14px system-ui',fill:'#c9cfe3'}},fit((cur?cur.title:'Your current role')+(coName?' · '+coName:''),W-hubX-hubR-20)));
   var s=st.filter(function(x){return x.id===sel;})[0];
   var panel;
   var small=Object.assign({},CAR_MUTED,{margin:0,fontSize:13});
   var payRow=function(label,v){return carH("div",{style:{flex:'1 1 90px'}},carH("p",{style:CAR_LABEL},label),carH("div",{className:'car-num',style:{fontSize:17}},v));};
   if(!s){
-    panel=carH("div",{className:'car-map-panel'},carH("h4",{style:{margin:'0 0 4px',fontSize:16}},cur?cur.title:'Your current role'),carH("p",{style:small},cur?(trackName(cur.track)||'')+(cur.start?' · since '+cur.start:''):'Add your current role to the ladder.'),
+    panel=carH("div",{className:'car-map-panel'},carH("h4",{style:{margin:'0 0 4px',fontSize:16}},(cur?cur.title:'Your current role')+(coName?' · '+coName:'')),carH("p",{style:small},cur?(trackName(cur.track)||'')+(cur.start?' · since '+cur.start:''):'Add your current role to the ladder.'),
       carH("div",{style:{display:'flex',gap:10,flexWrap:'wrap',margin:'10px 0'}},payRow('Base now',base?carMapK(base):'—'),payRow('Your floor',floor?carMapK(floor):'—')),
       carH("p",{style:small},"Tap a station to see how ready you are, the pay against your base and floor, and the closest gaps."));
   }else{
@@ -15875,10 +15878,13 @@ function CarMap({data,apiUrl,apiToken,onAdd}){
   return carH("div",{className:'car-map'},
     carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:10}},
       carH("div",{style:{display:'flex',gap:6,flexWrap:'wrap'}},tracks.map(function(t){return carH(React.Fragment,{key:t.id},carChip(t.name,{background:CAR_MAP_COL[t.id],color:'#0d1b3e',border:'none'}));})),
-      carH("div",{role:'group','aria-label':'Show moves',style:{display:'flex',gap:6}},[['all','All'],['internal','Inside'],['external','Outside']].map(function(o){var on=flt===o[0];return carH("button",{key:o[0],className:'btn car-map-f'+(on?' btn-primary':' btn-ghost'),'aria-pressed':on?'true':'false',style:{fontSize:12},onClick:function(){setFlt(o[0]);}},o[1]);}))),
+      carH("div",{role:'group','aria-label':'Show moves',style:{display:'flex',gap:6}},[['all','All'],['internal','Inside'],['external','Outside']].map(function(o){var on=flt===o[0];return carH("button",{key:o[0],className:'btn car-map-f'+(on?' btn-primary':' btn-ghost'),'aria-pressed':on?'true':'false',style:{fontSize:12},onClick:function(){setFlt(o[0]);}},o[1]);}).concat([carH("button",{key:'past',type:'button',className:'btn car-map-past'+(past?' btn-primary':' btn-ghost'),'aria-pressed':past?'true':'false',style:{fontSize:12},onClick:function(){setPast(!past);}},past?'Show past: on':'Show past')]))),
     carH("div",{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,300px),1fr))',gap:12,alignItems:'start'}},
       carH("div",{style:{minWidth:0}},carH("div",{ref:boxRef,className:'car-map-box',style:{border:'1px solid #1e3060',borderRadius:10,background:'#0a1430',overflow:'hidden'}},
         carH("svg",{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Transit-style map of your four career tracks',style:{display:'block',width:'100%',height:'auto'}},lines,stations,hub)),
+        reached.length?(past?carH("div",{className:'car-map-before',style:{marginTop:8,padding:'8px 10px',border:'1px dashed #1e3060',borderRadius:10,display:'flex',flexDirection:'column',gap:6}},carH("span",{style:{fontSize:11,fontWeight:700,letterSpacing:'.06em',color:'#8a9abf'}},'BEFORE · REACHED'),
+          reached.map(function(r){return carH("span",{key:r.id,style:{fontSize:13,color:'#aab6d6'}},r.title,carH("span",{style:{color:'#8a9abf'}},[r.company,[r.start,r.end].filter(Boolean).join('–')].filter(Boolean).map(function(x){return' · '+x;}).join('')));}))
+          :carH("button",{type:'button',className:'btn btn-ghost car-map-before-fold',style:{marginTop:8,fontSize:12},onClick:function(){setPast(true);}},'▸ Before · '+reached.length+' reached rung'+(reached.length===1?'':'s'))):null,
         carH("p",{style:Object.assign({},small,{marginTop:6,fontSize:12})},"Filled: inside your company · open: outside · double ring: from the Career OS (dotted: a stretch) · faint, dashed: seen by TESS. Only filled and open single rings are on your ladder."),
         carH("p",{className:'car-map-osnote',style:Object.assign({},small,{marginTop:4,fontSize:12})},(osMap.stations||[]).length?'Career OS map: '+(osMap.date||'')+' · '+osMap.stations.length+' role'+(osMap.stations.length===1?'':'s')+'.':'No Career OS map yet. The first-Sunday session writes career-os/outbox/map.md, and VERA reads it overnight.'),
         note&&carH("p",{className:'car-map-note',style:Object.assign({},small,{marginTop:4,fontSize:12})},note)),
@@ -15892,8 +15898,9 @@ function CarNorthStar({data,post,busy,apiUrl,apiToken}){
   var[editNs,setEditNs]=React.useState(false);
   var[editIntent,setEditIntent]=React.useState(null);
   var ladder=data.ladder||[];
-  var reached=ladder.filter(function(r){return r.status==='reached';});
-  var shown=ladder.filter(function(r){return r.status!=='reached';});
+  // Earlier: reached rungs and an old employer's closed ones (Employer profiles), folded.
+  var reached=ladder.filter(function(r){return r.status==='reached'||r.status==='closed';});
+  var shown=ladder.filter(function(r){return r.status!=='reached'&&r.status!=='closed';});
   var con=data.constraints||{values:{}};var cv=con.values||{};
   var intents=(data.intents||[]).filter(function(i){return i.status!=='retired';});
   function money(v){var n=parseFloat(String(v||'').replace(/[^0-9.]/g,''));return isNaN(n)?'—':'$'+n.toLocaleString();}
@@ -15908,7 +15915,7 @@ function CarNorthStar({data,post,busy,apiUrl,apiToken}){
     carH("section",{style:CAR_CARD,'aria-label':'Career ladder'},
       carH("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:12}},
         carH("div",{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},carH("h3",{style:{margin:0,fontSize:16}},"Career ladder"),
-          carH("div",{role:'group','aria-label':'View',className:'car-ns-view',style:{display:'flex',gap:6}},[['map','Map · every path'],['ladder','Ladder · this company']].map(function(o){var on=view===o[0];return carH("button",{key:o[0],className:'btn car-ns-'+o[0]+(on?' btn-primary':' btn-ghost'),'aria-pressed':on?'true':'false',style:{fontSize:12},onClick:function(){setView(o[0]);}},o[1]);}))),
+          carH("div",{role:'group','aria-label':'View',className:'car-ns-view',style:{display:'flex',gap:6}},[['map','Map · every path'],['ladder','Ladder · '+(data.employer||'this company')]].map(function(o){var on=view===o[0];return carH("button",{key:o[0],className:'btn car-ns-'+o[0]+(on?' btn-primary':' btn-ghost'),'aria-pressed':on?'true':'false',style:{fontSize:12},onClick:function(){setView(o[0]);}},o[1]);}))),
         carH("button",{className:"btn btn-ghost",style:{fontSize:12},onClick:function(){setEditRung({});}},"+ Add rung")),
       view==='map'?carH(CarMap,{data:data,apiUrl:apiUrl,apiToken:apiToken,onAdd:function(r){setEditRung(r);}}):carH(React.Fragment,null,
       reached.length>0&&carH("button",{className:"btn btn-ghost",style:{fontSize:12,marginBottom:12},'aria-expanded':showEarlier?'true':'false',onClick:function(){setShowEarlier(!showEarlier);}},showEarlier?'Hide earlier roles':'Earlier · '+reached.length+' role'+(reached.length===1?'':'s')),
@@ -16437,7 +16444,7 @@ function CareerTab({career,loading,busy,apiUrl,apiToken,onReload,initialSub}){
     !loading&&!showMap&&sub==='readiness'&&carH(CarReadiness,{data:data,post:safePost,busy:b,apiUrl:apiUrl,apiToken:apiToken}),
     !loading&&!showMap&&sub==='evidence'&&carH(CarEvidence,{data:data,post:safePost,busy:b}),
     !showMap&&sub==='credentials'&&carH(CarCredentials,{apiUrl:apiUrl,apiToken:apiToken}),
-    !showMap&&sub==='employers'&&carH(CarEmployers,{apiUrl:apiUrl,apiToken:apiToken}),
+    !showMap&&sub==='employers'&&carH(CarEmployers,{apiUrl:apiUrl,apiToken:apiToken,career:data,onCareerReload:onReload}),
     !loading&&!showMap&&sub==='pipeline'&&carH(CarPipeline,{apiUrl:apiUrl,apiToken:apiToken,onReload:onReload}),
     !loading&&!showMap&&sub==='network'&&carH(CarNetwork,{data:data,post:safePost,busy:b}),
     !loading&&!showMap&&sub==='market'&&carH(CarMarket,{data:data,post:safePost,busy:b,apiUrl:apiUrl,apiToken:apiToken}),
@@ -16454,14 +16461,18 @@ function empTagsClean(tags){return String(tags||'').split(',').map(function(t){r
 function empTagVal(tags,key){var m=new RegExp('(?:^|[,\\s])'+key+':([A-Za-z0-9_-]+)','i').exec(String(tags||''));return m?m[1]:'';}
 function empTagsWith(tags,emp,kind){var t=empTagsClean(tags);var extra=[];if(emp)extra.push('emp:'+emp);if(emp&&kind)extra.push('kind:'+kind);return[t].concat(extra).filter(Boolean).join(', ');}
 function empResOf(r,emps){var id=empTagVal(r&&r.tags,'emp');if(!id)return null;return(emps||[]).filter(function(e){return String(e.id).toLowerCase()===id.toLowerCase();})[0]||null;}
-function CarEmployers({apiUrl,apiToken}){
+function empInsideOf(ladder,co){var c=String(co||'').trim().toLowerCase();return (ladder||[]).filter(function(r){if(r.status!=='next'&&r.status!=='future')return false;var rc=String(r.company||'').trim().toLowerCase();return rc?(!!c&&rc===c):r.moveType==='internal';});}
+function CarEmployers({apiUrl,apiToken,career,onCareerReload}){
+  var[sw,setSw]=React.useState(null);
   var[d,setD]=React.useState(null);var[form,setForm]=React.useState(null);var[busy,setBusy]=React.useState(false);var[msg,setMsg]=React.useState('');var[msgBad,setMsgBad]=React.useState(false);
   var[showPast,setShowPast]=React.useState(false);var[linkFor,setLinkFor]=React.useState('');var[link,setLink]=React.useState({name:'',url:'',kind:'leave'});
   function load(){if(!apiUrl||!apiToken)return;apiGet(apiUrl,apiToken,{action:'employers'}).then(function(r){setD(r||{ok:false});}).catch(function(e){setD({ok:false,error:e.message});});}
   React.useEffect(load,[apiUrl,apiToken]);
   function say(t,bad){setMsg(t);setMsgBad(!!bad);}
-  function save(){setBusy(true);say('');var f=form;var body=Object.assign({action:'employer_save'},f);delete body.mode;
-    apiPost(apiUrl,apiToken,body).then(function(r){setBusy(false);if(!r||r.ok===false){say((r&&r.error)||'That didn’t save.',true);return;}say(r.saved||'Saved.',!!r.bad);setForm(null);load();}).catch(function(e){setBusy(false);say(e.message||'That didn’t save.',true);});}
+  function save(){setBusy(true);say('');var f=form;var body=Object.assign({action:'employer_save'},f);delete body.mode;delete body.oldCompany;
+    apiPost(apiUrl,apiToken,body).then(function(r){setBusy(false);if(!r||r.ok===false){say((r&&r.error)||'That didn’t save.',true);return;}say(r.saved||'Saved.',!!r.bad);
+      if(f.mode==='new'&&f.person==='Ahmed'&&career)setSw({title:f.title||'',company:f.company,start:f.started,employerId:r.id,oldCompany:f.oldCompany||'',choices:{}});
+      setForm(null);load();}).catch(function(e){setBusy(false);say(e.message||'That didn’t save.',true);});}
   function remove(e){if(!window.confirm('Remove '+e.company+'? Its upcoming Pay Day events go too. CONFIG stays as it is.'))return;setBusy(true);say('');
     apiPost(apiUrl,apiToken,{action:'employer_delete',id:e.id}).then(function(r){setBusy(false);if(!r||r.ok===false){say((r&&r.error)||'That wasn’t removed.',true);return;}say(r.saved||'Removed.');setForm(null);load();}).catch(function(err){setBusy(false);say(err.message||'That wasn’t removed.',true);});}
   function addLink(e){if(!link.name.trim()||!link.url.trim())return;var u=link.url.trim();if(!/^https?:\/\//i.test(u))u='https://'+u;setBusy(true);say('');
@@ -16476,7 +16487,7 @@ function CarEmployers({apiUrl,apiToken}){
   var pill=function(t,c){return carH("span",{style:{fontSize:11,fontWeight:700,padding:'3px 8px',borderRadius:999,border:'1px solid '+c,color:c,whiteSpace:'nowrap'}},t);};
   var row=function(k,v,c){return carH("div",{key:k,style:{display:'flex',justifyContent:'space-between',gap:10,padding:'6px 0',borderTop:'1px solid #1c2a48',fontSize:13}},carH("span",{style:{color:'#8a9abf'}},k),carH("span",{style:{textAlign:'right',color:c||'#dde1f0'}},v));};
   function open(e,mode){var v=(e&&e.values)||{};
-    setForm(mode==='new'?{mode:'new',person:e.person,kind:'Employer',company:'',title:'',started:'',ended:'',schedule:e.schedule||'',pay1:e.pay1||'',pay2:e.pay2||'',payFrom:'',rule:'before',calendar:'',office:'',officeDays:v.officeDays||'',checkin:v.checkin||'',vacation:v.vacation||'',personal:v.personal||'',resets:!!v.resets,accrual:v.accrual||'',accrualHours:v.accrualHours||'',account:'',notes:''}
+    setForm(mode==='new'?{mode:'new',oldCompany:e.company,person:e.person,kind:'Employer',company:'',title:'',started:'',ended:'',schedule:e.schedule||'',pay1:e.pay1||'',pay2:e.pay2||'',payFrom:'',rule:'before',calendar:'',office:'',officeDays:v.officeDays||'',checkin:v.checkin||'',vacation:v.vacation||'',personal:v.personal||'',resets:!!v.resets,accrual:v.accrual||'',accrualHours:v.accrualHours||'',account:'',notes:''}
       :mode==='add'?{mode:'add',person:e.person,kind:e.kind,company:'',title:'',started:'',ended:'',schedule:'',pay1:'',pay2:'',payFrom:'',rule:'before',calendar:'',account:'',notes:''}
       :{mode:'edit',id:e.id,status:e.status,person:e.person,kind:e.kind,company:e.company,title:e.title,started:e.started,ended:e.ended,schedule:e.schedule,pay1:e.pay1,pay2:e.pay2,payFrom:e.payFrom,rule:e.rule||'before',calendar:v.calendar||'',office:v.office||'',officeDays:v.officeDays||'',checkin:v.checkin||'',vacation:v.vacation||'',personal:v.personal||'',resets:!!v.resets,accrual:v.accrual||'',accrualHours:v.accrualHours||'',account:e.account,notes:e.notes});
     say('');}
@@ -16495,6 +16506,7 @@ function CarEmployers({apiUrl,apiToken}){
       isEmp&&e.schedule&&e.calendarStatus!=='ok'&&e.status!=='past'?carH("span",{className:'emp-nocal',style:{fontSize:12,color:'#f2b84b'}},e.calendarStatus==='not-found'?'VERA can’t find that calendar, so no paydays are on a calendar yet.':'Paydays are saved but not on any calendar until you pick '+(ah?'one':'hers')+'.'):null,
       isEmp&&office?row('Office',office):null,
       isEmp&&pto?row('PTO',pto):null,
+      e.status==='active'&&e.person==='Ahmed'&&career?(function(){var ins=empInsideOf(career.ladder,e.company),nx=ins.filter(function(r){return r.status==='next';})[0]||ins[0];return row('Ladder at '+e.company,ins.length?ins.length+' internal rung'+(ins.length===1?'':'s')+(nx?' · next: '+nx.title:''):'No internal rungs yet');})():null,
       row('Policies',e.links.length?e.links.length+' link'+(e.links.length===1?'':'s')+' → Resources':'None yet'),
       e.links.length?carH("ul",{className:'emp-links',style:{margin:0,padding:0,display:'flex',flexDirection:'column',gap:2}},e.links.map(function(l){return carH("li",{key:l.id,style:{listStyle:'none',display:'flex',justifyContent:'space-between',gap:8,fontSize:13}},
         carH("span",null,/^https?:\/\//i.test(l.url||'')?carH("a",{href:l.url,target:'_blank',rel:'noopener noreferrer',style:{color:'#8ab4f8'}},'🔗 '+l.name):'🔗 '+l.name,l.kind?carH("span",{style:{marginLeft:6,fontSize:10,fontWeight:700,padding:'1px 6px',borderRadius:6,background:'#12305a',color:'#8ab4f8'}},l.kind):null),
@@ -16559,9 +16571,34 @@ function CarEmployers({apiUrl,apiToken}){
         carH("button",{type:'button',className:'btn btn-ghost emp-cancel',onClick:function(){setForm(null);}},'Cancel'),
         f.mode==='edit'?carH("button",{type:'button',className:'btn btn-ghost emp-remove',style:{marginLeft:'auto',color:'#ff7b72'},disabled:busy,onClick:function(){remove(f);}},'Remove'):null));}
   var live=emps.filter(function(e){return e.status!=='past';}),past=emps.filter(function(e){return e.status==='past';});
+  function applySw(){var b=Object.assign({action:'career_ladder_switch'},sw);setBusy(true);say('');
+    apiPost(apiUrl,apiToken,b).then(function(r){setBusy(false);if(!r||r.ok===false){say((r&&r.error)||'The ladder wasn’t changed.',true);return;}say(r.saved||'Ladder updated.');setSw(null);if(onCareerReload)onCareerReload();}).catch(function(e){setBusy(false);say(e.message||'The ladder wasn’t changed.',true);});}
+  function swView(){
+    var lad=(career&&career.ladder)||[],cur=lad.filter(function(r){return r.status==='current';})[0],act=emps.filter(function(e){return e.person==='Ahmed'&&e.status==='active';})[0];
+    if(!sw){
+      if(!form&&cur&&act&&cur.company&&String(act.company).trim().toLowerCase()!==String(cur.company).trim().toLowerCase())
+        return carH("div",{className:'emp-ladder-banner',style:Object.assign({},CAR_CARD,{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',borderColor:'#f2b84b'})},
+          carH("span",{style:{fontSize:13,flex:'1 1 240px'}},'The ladder still shows you at '+cur.company+', but you’re at '+act.company+' now.'),
+          carH("button",{type:'button',className:'btn btn-primary emp-ladder-open',style:{fontSize:12},onClick:function(){setSw({title:act.title||'',company:act.company,start:act.started||'',employerId:act.id,oldCompany:cur.company,choices:{}});}},'Update the ladder'));
+      return null;}
+    var ins=empInsideOf(lad,sw.oldCompany),pick=function(id,v){setSw(function(x){var c=Object.assign({},x.choices);c[id]=v;return Object.assign({},x,{choices:c});});};
+    return carH("div",{className:'emp-ladder',style:Object.assign({},CAR_CARD,{display:'flex',flexDirection:'column',gap:8})},
+      carH("span",{style:{fontSize:16,fontWeight:600}},'Starting at '+sw.company+(sw.start?' on '+empNiceUi(sw.start):'')),
+      carH("span",{style:{fontSize:13,lineHeight:1.5}},(cur?'✓ '+cur.title+(cur.company?' · '+cur.company:'')+' becomes reached.':'')),
+      carH("span",{style:{fontSize:13,lineHeight:1.5}},'✓ '+(sw.title||'The new job')+' · '+sw.company+' becomes your current rung'+(sw.start?' from '+empNiceUi(sw.start):'')+'.'),
+      carH("span",{style:{fontSize:13,lineHeight:1.5}},'✓ Outside rungs carry on unchanged.'),
+      !sw.title?carH("span",{style:{fontSize:12.5,color:'#f6d27a'}},'Add the new job’s title on its profile first.'):null,
+      ins.length?carH("span",{style:{fontSize:12.5,color:'#f2b84b'}},(sw.oldCompany||'The old employer')+'’s inside rungs you didn’t reach:'):null,
+      ins.map(function(r){var v=sw.choices[r.id]||'close';return carH("div",{key:r.id,className:'emp-ladder-rung',style:{display:'flex',flexDirection:'column',gap:6,padding:'8px 0',borderTop:'1px solid #1c2a48'}},
+        carH("span",{style:{fontSize:13.5,fontWeight:600}},r.title,carH("span",{style:{fontWeight:400,color:'#8a9abf',fontSize:12}},' · '+r.status)),
+        carH("div",{role:'group','aria-label':'What happens to '+r.title,style:{display:'flex',gap:4,flexWrap:'wrap'}},[['close','Close, keep faded'],['target','Keep as a target elsewhere'],['delete','Delete']].map(function(o){var on=v===o[0];return carH("button",{key:o[0],type:'button',className:'emp-ladder-'+o[0],'aria-pressed':on?'true':'false',onClick:function(){pick(r.id,o[0]);},style:{minHeight:36,padding:'0 10px',borderRadius:8,fontSize:12.5,cursor:'pointer',border:'1px solid '+(on?'#5c7cc4':'#1e3060'),background:on?'#1d2d57':'transparent',color:on?'#dde1f0':'#8a9abf'}},o[1]);})));}),
+      carH("div",{style:{display:'flex',gap:8,flexWrap:'wrap'}},
+        carH("button",{type:'button',className:'btn btn-primary emp-ladder-apply',disabled:busy||!sw.title,onClick:applySw},'Apply to the ladder'),
+        carH("button",{type:'button',className:'btn btn-ghost emp-ladder-later',onClick:function(){setSw(null);say('The ladder is unchanged. A flag reminds you once '+sw.company+' starts.');}},'Later')));}
   return carH("div",{className:'emp-page',style:{display:'flex',flexDirection:'column',gap:12}},
     carH("div",{style:CAR_CARD},carH("span",{style:{fontSize:18,fontWeight:600,display:'block'}},'Employer profiles'),carH("span",{style:CAR_MUTED},'One active employer each, plus side hustles. The active job’s settings are your CONFIG rows, so every feature keeps reading CONFIG.')),
     msg?carH("div",{role:'status',className:'emp-msg'+(msgBad?' emp-msg-bad':''),style:{fontSize:13,padding:'8px 12px',borderRadius:10,border:'1px solid '+(msgBad?'#f6d27a':'#5fd3a0'),color:msgBad?'#f6d27a':'#5fd3a0'}},msg):null,
+    swView(),
     form?formView():null,
     live.length?carH("ul",{className:'emp-list',style:{margin:0,padding:0,display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(300px,1fr))',gap:12}},live.map(card))
       :carH("div",{className:'emp-empty',style:CAR_CARD},'No employer profiles yet. Add yours and Victoria’s to start.'),

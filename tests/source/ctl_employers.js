@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_employers_out');
-const FILES = ['Employers.js', 'PTOStrategy.js', 'WebApp.js', 'NightlyRunner.js', 'FamilyPlanning.js', 'Career.js', 'Neighborhood.js', 'docs/app.js'];
+const FILES = ['Employers.js', 'PTOStrategy.js', 'WebApp.js', 'NightlyRunner.js', 'FamilyPlanning.js', 'Career.js', 'Neighborhood.js', 'FlagsTasks.js', 'docs/app.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 const swap = (src, from, to) => {
@@ -53,6 +53,21 @@ const CONTROLS = [
   ['Pay Days not Blueberry', 'Neighborhood.js', "{ k: 'paydays', l: 'Pay days (Employer profiles)', d: '9' }", "{ k: 'paydays', l: 'Pay days (Employer profiles)', d: '10' }"],
   ['the Resources picker drops the employer', 'docs/app.js', "tags:empTagsWith(form.tags,form.emp,form.kind)});delete submitForm.emp;", "tags:form.tags});delete submitForm.emp;"],
   ['a kind tag left after unlinking', 'docs/app.js', "if(emp&&kind)extra.push('kind:'+kind);", "if(kind)extra.push('kind:'+kind);"],
+  ['the current rung not marked reached', 'Career.js', "if (cur) { cur.status = 'reached'; cur.end = cur.end || plan.endYm || ''; }", "if (cur) { cur.end = cur.end || plan.endYm || ''; }"],
+  ['close is not the default', 'Career.js', "var c = ch[r.id] || 'close';", "var c = ch[r.id] || 'target';"],
+  ['a kept target keeps its company', 'Career.js', "else if (c === 'target') { r.moveType = 'external'; r.company = ''; }", "else if (c === 'target') { r.moveType = 'external'; }"],
+  ['another company’s rungs closed too', 'Career.js', "return co ? !!old && co === old : r.moveType === 'internal';", "return co ? true : r.moveType === 'internal';"],
+  ['the new job on no track', 'Career.js', "track: cur ? cur.track : '', status: 'current'", "track: '', status: 'current'"],
+  ['a later start written now', 'Career.js', "if (start && start > today && b.employerId && typeof empSetPendingLadder_ === 'function') {", "if (false) {"],
+  ['closed not a status', 'Career.js', "var CAR_RUNG_STATUSES_        = ['reached', 'current', 'next', 'future', 'closed'];", "var CAR_RUNG_STATUSES_        = ['reached', 'current', 'next', 'future'];"],
+  ['the career data hides the employer', 'Career.js', "employer: typeof empActiveCompany_ === 'function' ? empActiveCompany_('Ahmed') : '',", "employer: '',"],
+  ['anyone can switch the ladder', 'WebApp.js', "return jsonOut_(peopleOwnerOnly_() || webCareerLadderSwitch_(body));", "return jsonOut_(webCareerLadderSwitch_(body));"],
+  ['the pending switch never written', E, "if (act.saved.ladder && typeof carApplyLadderSwitch_ === 'function') {", "if (false) {"],
+  ['a flag even when it matches', E, "if (!a || !c || a === c) return out;", "if (!a || !c) return out;"],
+  ['the flag kind unknown', 'FlagsTasks.js', "{ prefix: 'LADDER|',", "{ prefix: 'LADDERX|',"],
+  ['closed rungs always on the map', 'docs/app.js', "(r.status==='next'||r.status==='future'||(past&&r.status==='closed'))", "(r.status==='next'||r.status==='future'||r.status==='closed')"],
+  ['the map doesn’t name the company', 'docs/app.js', "var coName=data.employer||(cur&&cur.company)||'';", "var coName='';"],
+  ['closed rungs in the Ladder list', 'docs/app.js', "var reached=ladder.filter(function(r){return r.status==='reached'||r.status==='closed';});", "var reached=ladder.filter(function(r){return r.status==='reached';});"],
 ].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
 
 let allBit = true;

@@ -255,6 +255,62 @@ console.log('\nSide hustles and removing');
   check('a bad profile is refused in plain words', /company’s name/.test(run(c, 'webEmployerSave_({ person: "Ahmed" })').error));
 }
 
+// ---------------------------------------------------------------- the ladder
+console.log('\nA new job on the ladder');
+{
+  const c = vm.createContext({ console, JSON, Object, String, Number, Array });
+  vm.runInContext(['carSwitchLadder_', 'carIsOldInside_', 'carSwitchSaid_'].map(n => extractFn(CAR, n)).join('\n'), c);
+  const L = [{ id: 'R1', title: 'Analyst', status: 'reached', track: 'fpa', company: 'Contoso', moveType: 'internal' },
+    { id: 'R2', title: 'Senior Manager', status: 'current', track: 'fpa', company: 'Northwind', moveType: 'internal', end: '' },
+    { id: 'R3', title: 'Director FP&A', status: 'next', track: 'fpa', company: 'Northwind', moveType: 'internal' },
+    { id: 'R4', title: 'VP FP&A', status: 'future', track: 'fpa', company: 'Northwind', moveType: 'internal' },
+    { id: 'R5', title: 'Director, Programs', status: 'future', track: 'pmo', company: '', moveType: 'internal' },
+    { id: 'R6', title: 'CFO', status: 'future', track: 'fpa', company: '', moveType: 'external' },
+    { id: 'R7', title: 'Director, Elsewhere', status: 'next', track: 'fpa', company: 'Fabrikam', moveType: 'internal' }];
+  c.L = L; c.P = { title: 'Director of Planning', company: 'Fabrikam', startYm: '2027-04', endYm: '2027-04', oldCompany: 'Northwind', choices: { R4: 'target', R5: 'delete' } };
+  const r = vm.runInContext('carSwitchLadder_(L, P)', c), by = id => r.rungs.find(x => x.id === id);
+  check('the current rung becomes reached, ended the day before', by('R2').status === 'reached' && by('R2').end === '2027-04');
+  check('an inside rung left alone is closed (kept)', by('R3').status === 'closed');
+  check('“keep as a target elsewhere” makes it outside with no company, still future', by('R4').moveType === 'external' && by('R4').company === '' && by('R4').status === 'future');
+  check('“delete” removes an inside rung with no company', !by('R5') && J(r.del) === J(['R5']));
+  check('outside rungs and another company’s rungs are untouched', by('R6').status === 'future' && by('R7').status === 'next' && by('R1').status === 'reached');
+  check('the new job is the current rung at its company, on the old track', J(r.add) === J({ title: 'Director of Planning', company: 'Fabrikam', track: 'fpa', status: 'current', moveType: 'internal', start: '2027-04' }));
+  check('the words say what changed', vm.runInContext('carSwitchSaid_({ reached: "Senior Manager", closed: 1, targets: 1, deleted: 1 }, "Director of Planning", "Fabrikam")', c) === 'Ladder updated: Senior Manager reached; Director of Planning at Fabrikam is your current rung; 1 closed; 1 kept as a target elsewhere; 1 deleted.');
+}
+console.log('\nWhen the switch is written');
+{
+  const calls = [];
+  const c = vm.createContext({ console, JSON, Object, String, Number, Array, calls });
+  vm.runInContext(PTS_DATES + '\n' + extractFn(CAR, 'webCareerLadderSwitch_') + `
+    function empToday_() { return '2027-01-02'; } function empNice_(d) { return 'Mon Apr 5'; }
+    function empSetPendingLadder_(id, plan) { calls.push(['pending', id, plan.startYm, plan.endYm]); return true; }
+    function carApplyLadderSwitch_(plan) { calls.push(['now', plan.title, plan.endYm]); return { reached: 'Senior Manager', closed: 2, targets: 0, deleted: 0 }; }
+    function carSwitchSaid_(o, t, co) { return 'Ladder updated: ' + t + ' at ' + co + '.'; }`, c);
+  const later = vm.runInContext('webCareerLadderSwitch_({ title: "Director of Planning", company: "Fabrikam", start: "2027-04-05", oldCompany: "Northwind", employerId: "EMP02" })', c);
+  check('a later start waits on the new job’s profile', later.ok && J(calls[0]) === J(['pending', 'EMP02', '2027-04', '2027-04']) && /switches to Director of Planning at Fabrikam on Mon Apr 5/.test(later.saved), J(calls) + later.saved);
+  const now = vm.runInContext('webCareerLadderSwitch_({ title: "Director of Planning", company: "Fabrikam", start: "2027-01-02", oldCompany: "Northwind", employerId: "EMP02" })', c);
+  check('a start today is written now, the old job ended the day before', now.ok && J(calls[1]) === J(['now', 'Director of Planning', '2027-01']) && /^Ladder updated/.test(now.saved), J(calls));
+  check('no title: a plain refusal', /title and company/.test(vm.runInContext('webCareerLadderSwitch_({ company: "Fabrikam" })', c).error));
+}
+console.log('\nThe reminder flag and the start date');
+{
+  reset(['Northwind Calendar']); const c = ctx();
+  const A = { id: 'EMP02', company: 'Fabrikam', started: '2027-04-05' };
+  const f = run(c, 'empLadderFlags_(A, { company: "Northwind" }, "2027-04-05")', { A });
+  check('a flag when the ladder still shows the old company', J(Object.keys(f)) === J(['LADDER|EMP02']) && /Update your ladder for Fabrikam/.test(f['LADDER|EMP02'].flag) && /still shows you at Northwind/.test(f['LADDER|EMP02'].reason), J(f));
+  check('none once it matches (case aside), or with no company on the rung', J(run(c, 'empLadderFlags_(A, { company: "fabrikam" }, "2027-04-05")')) === '{}' && J(run(c, 'empLadderFlags_(A, { company: "" }, "2027-04-05")')) === '{}');
+  // A pending ladder switch is written the day the new job starts.
+  const applied = [];
+  c.carApplyLadderSwitch_ = p => { applied.push(p.title); return {}; };
+  run(c, 'webEmployerSave_(B)', { B: { person: 'Ahmed', company: 'Northwind Labs', started: '2024-03-04' } });
+  run(c, 'webEmployerSave_(B2)', { B2: { person: 'Ahmed', company: 'Fabrikam', title: 'Director of Planning', started: '2027-04-05' } });
+  check('the switch can wait on the new job', run(c, 'empSetPendingLadder_("EMP02", { title: "Director of Planning" })') === true);
+  run(c, 'empNightly_()');
+  check('…not before the start date', applied.length === 0);
+  c.__today = '2027-04-05'; run(c, 'empNightly_()');
+  check('…and is written on it', J(applied) === J(['Director of Planning']), J(applied));
+}
+
 // ---------------------------------------------------------------- wiring
 console.log('\nWiring');
 check('GET employers is routed', /case 'employers':\s+return jsonOut_\(webEmployers_\(\)\)/.test(WEB));
@@ -263,6 +319,17 @@ check('the nightly run keeps the Pay Days topped up', /S\('empNightly_', 3, func
 check('Pay Day events have their own color setting', /k: 'paydays'/.test(NB));
 check('Family Planning falls back to the active employer’s Leave link', /empLeaveLinkId_\(p\)/.test(extractFn(FP, 'fpReadSettings_')) && /String\(out\['policyDoc_' \+ p\] \|\| ''\)\.trim\(\)/.test(extractFn(FP, 'fpReadSettings_')));
 check('the job agent’s excluded company follows the active employer', /var company = String\(activeEmployer \|\| ''\)\.trim\(\) \|\| \(cur && cur\.company\)/.test(extractFn(CAR, 'carAgentSettingsCells_')) && /empActiveCompany_\('Ahmed'\)/.test(extractFn(CAR, 'webCareerSyncAgent_')));
+check('closed is a rung status, ranked after future', /var CAR_RUNG_STATUSES_\s*= \['reached', 'current', 'next', 'future', 'closed'\]/.test(CAR) && /closed: 4 \}/.test(CAR));
+check('the career data says who the active employer is', /employer: typeof empActiveCompany_ === 'function' \? empActiveCompany_\('Ahmed'\) : ''/.test(extractFn(CAR, 'webGetCareer_')));
+check('the ladder switch is owner only', /case 'career_ladder_switch':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webCareerLadderSwitch_\(body\)\)/.test(WEB));
+check('the ladder flag is a known automatic kind', /prefix: 'LADDER\|'/.test(read('FlagsTasks.js')));
+check('the map: the company on You, Show past, closed rungs faded, Before', /coName\?' · '\+coName:''/.test(APP) && /var coName=data\.employer\|\|\(cur&&cur\.company\)\|\|'';/.test(APP) && /className:'btn car-map-past'/.test(APP) && /opacity:s\.closed\?0\.38:undefined/.test(APP) && /'BEFORE · REACHED'/.test(APP) && /carMapStations\(ladder,market,osMap\.stations,past\)/.test(APP));
+check('the switch names the employer', /\['ladder','Ladder · '\+\(data\.employer\|\|'this company'\)\]/.test(APP));
+check('the Ladder list folds closed rungs into Earlier', /var reached=ladder\.filter\(function\(r\)\{return r\.status==='reached'\|\|r\.status==='closed';\}\);/.test(APP));
+check('closed stations only with Show past', (() => { const cc = vm.createContext({}); vm.runInContext('var CAR_MAP_COL={fpa:"#f00"};function carLevelOfTitle(){return "";}' + extractFn(APP, 'carMapStations'), cc);
+  cc.LAD = [{ id: 'a', track: 'fpa', title: 'Director', status: 'next' }, { id: 'b', track: 'fpa', title: 'VP', status: 'closed', company: 'Northwind' }];
+  const off = vm.runInContext('carMapStations(LAD,[],[],false)', cc), on = vm.runInContext('carMapStations(LAD,[],[],true)', cc);
+  return off.length === 1 && on.length === 2 && on[1].closed === true && /\(closed · Northwind\)/.test(on[1].title); })());
 check('Career has an Employers sub-tab', /\{id:'employers',label:'🏢 Employers'\}/.test(APP) && /sub==='employers'&&carH\(CarEmployers,/.test(APP));
 check('Resources groups links by employer and offers the picker', /empResOf\(r,emps\)/.test(APP) && /res-emp/.test(APP) && /empTagsWith\(form\.tags,form\.emp,form\.kind\)/.test(APP));
 {
