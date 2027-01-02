@@ -9,15 +9,15 @@ const ROOT = process.env.VERA_ROOT || REPO;
 const INDEX = 'file://' + path.resolve(ROOT + '/docs/index.html');
 
 const STATS = {
-  year: 2026,
+  year: 2027,
   remaining: { vacationDays: 8, personalHours: 7 },
   events: [
-    { type:'Vacation',     label:'Presidents week', startDate:'2026-02-16', endDate:'2026-02-20', weekdays:5, hours:null, status:'Used'    },
-    { type:'Vacation',     label:'Long weekend',    startDate:'2026-05-22', endDate:'2026-05-22', weekdays:1, hours:null, status:'Used'    },
-    { type:'Vacation',     label:'Summer',          startDate:'2026-07-06', endDate:'2026-07-08', weekdays:3, hours:null, status:'Used'    },
-    { type:'Vacation',     label:'Caribbean',       startDate:'2026-11-06', endDate:'2026-11-13', weekdays:6, hours:null, status:'Planned' },
-    { type:'PTO-Personal', label:'Dentist',         startDate:'2026-03-04', endDate:'2026-03-04', weekdays:1, hours:8,    status:'Used'    },
-    { type:'PTO-Personal', label:'Half day',        startDate:'2026-09-09', endDate:'2026-09-09', weekdays:1, hours:4,    status:'Used'    },
+    { type:'Vacation',     label:'Presidents week', startDate:'2027-02-16', endDate:'2027-02-20', weekdays:5, hours:null, status:'Used'    },
+    { type:'Vacation',     label:'Long weekend',    startDate:'2027-05-22', endDate:'2027-05-22', weekdays:1, hours:null, status:'Used'    },
+    { type:'Vacation',     label:'Summer',          startDate:'2027-07-06', endDate:'2027-07-08', weekdays:3, hours:null, status:'Used'    },
+    { type:'Vacation',     label:'Caribbean',       startDate:'2027-11-06', endDate:'2027-11-13', weekdays:6, hours:null, status:'Planned' },
+    { type:'PTO-Personal', label:'Dentist',         startDate:'2027-03-04', endDate:'2027-03-04', weekdays:1, hours:8,    status:'Used'    },
+    { type:'PTO-Personal', label:'Half day',        startDate:'2027-09-09', endDate:'2027-09-09', weekdays:1, hours:4,    status:'Used'    },
   ],
 };
 
@@ -53,7 +53,7 @@ function check(name, cond, detail) {
     await page.waitForSelector('#probe .pto-section-title');
 
     check('starts collapsed (default off)', await page.locator('#probe .pto-month-row').count() === 0);
-    check('header shows the year', /2026 by month/i.test(await page.locator('#probe .pto-section-title').innerText()));
+    check('header shows the year', /2027 by month/i.test(await page.locator('#probe .pto-section-title').innerText()));
 
     await page.locator('#probe .pto-section-title').click();
     await page.waitForSelector('#probe .pto-month-row');
@@ -171,7 +171,7 @@ function check(name, cond, detail) {
         document.body.appendChild(host);
         try { localStorage.setItem('vera_pto_monthly', '1'); } catch (e) {}
         ReactDOM.createRoot(host).render(React.createElement(PTOMonthlyChart, {
-          stats: { year: 2026, remaining: { vacationDays: 0, personalHours: 0 }, events: evs },
+          stats: { year: 2027, remaining: { vacationDays: 0, personalHours: 0 }, events: evs },
         }));
         return new Promise(r => setTimeout(() => {
           const rows = [...document.querySelectorAll('#probe3 .pto-month-row')];
@@ -191,8 +191,8 @@ function check(name, cond, detail) {
 
     // 5 vacation days + a 4h personal half-day in the same month = 5.5 raw.
     let r = await scaleFor([
-      { type:'Vacation',     startDate:'2026-02-16', endDate:'2026-02-20', weekdays:5, status:'Used' },
-      { type:'PTO-Personal', startDate:'2026-02-24', endDate:'2026-02-24', weekdays:1, hours:4, status:'Used' },
+      { type:'Vacation',     startDate:'2027-02-16', endDate:'2027-02-20', weekdays:5, status:'Used' },
+      { type:'PTO-Personal', startDate:'2027-02-24', endDate:'2027-02-24', weekdays:1, hours:4, status:'Used' },
     ]);
     check('a 5.5d month rounds the scale up to 6', r.gridImage.indexOf('16.6667') !== -1,
           r.gridImage.slice(0, 120));
@@ -201,12 +201,12 @@ function check(name, cond, detail) {
     check('cell still reads 1 day', /each cell = 1 day/.test(r.legend), r.legend);
 
     // A whole-day busiest month keeps a clean divisor.
-    r = await scaleFor([{ type:'Vacation', startDate:'2026-02-02', endDate:'2026-02-06', weekdays:5, status:'Used' }]);
+    r = await scaleFor([{ type:'Vacation', startDate:'2027-02-02', endDate:'2027-02-06', weekdays:5, status:'Used' }]);
     check('a 5d month scales to 5 and fills the track', Math.abs(r.busiestFillFraction - 1) < 0.02,
           r.busiestFillFraction);
 
     // Density valve: a month above 15 days steps to 5-day cells.
-    r = await scaleFor([{ type:'Vacation', startDate:'2026-03-02', endDate:'2026-03-27', weekdays:20, status:'Used' }]);
+    r = await scaleFor([{ type:'Vacation', startDate:'2027-03-02', endDate:'2027-03-27', weekdays:20, status:'Used' }]);
     check('above 15 days the grid steps to 5-day cells', /each cell = 5 days/.test(r.legend), r.legend);
     check('...and the cell width follows (5/20 = 25%)', r.gridImage.indexOf('25%') !== -1,
           r.gridImage.slice(0, 120));
