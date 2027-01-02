@@ -16,7 +16,7 @@ const both = (from, to) => b => ({ [A]: swap(b[A], from, to), [Li]: swap(b[Li], 
 const one = (f, from, to) => b => ({ [f]: swap(b[f], from, to) });
 
 const CONTROLS = [
-  ['60 out at once', both('var VERA_MAX_REQ_=6,', 'var VERA_MAX_REQ_=60,')],
+  ['60 out at once', both('var VERA_MAX_REQ_=12,', 'var VERA_MAX_REQ_=60,')],
   ['the same read makes two requests', both("var key=(!options||!options.method||options.method==='GET')?url:'';", "var key='';")],
   ['POSTs shared too', both("var key=(!options||!options.method||options.method==='GET')?url:'';", "var key=url;")],
   ['callers share one answer object', both('return veraReqSame_[key].then(function(j){return JSON.parse(JSON.stringify(j));});', 'return veraReqSame_[key];')],
@@ -24,7 +24,11 @@ const CONTROLS = [
   ['answers kept after they come back', both('if(veraReqSame_[key]===p)delete veraReqSame_[key];', '')],
   ['retry ignored', both('if(!retry)throw err;', 'throw err;')],
   ['always retries', both('if(!retry)throw err;', '')],
-  ['the two copies differ', one(Li, 'var VERA_MAX_REQ_=6,', 'var VERA_MAX_REQ_=8,')],
+  ['the two copies differ', one(Li, 'var VERA_MAX_REQ_=12,', 'var VERA_MAX_REQ_=8,')],
+  ['flags wait in the queue', both("VERA_REQ_FIRST_=['status','flags','tasks','summaries']", "VERA_REQ_FIRST_=['status','tasks','summaries']")],
+  ['nothing skips the queue', both("var once=function(){return first?fetch(url,options):", "var once=function(){return false?fetch(url,options):")],
+  ['POSTs skip the queue too', both("first=!!key&&VERA_REQ_FIRST_", "first=VERA_REQ_FIRST_")],
+  ['a skipped read frees a place it never took', both("return first?fetch(url,options):", "return first?fetch(url,options).finally(veraSlotDone_):")],
   ['lite apiGet skips the limiter', one(Li, "  const json = await veraFetchJson_(makeUrl(apiUrl, token, params), { cache: 'no-store' }, false);", "  const json = await (await fetch(makeUrl(apiUrl, token, params), { cache: 'no-store' })).json();")],
   ['full apiPost skips the limiter', one(A, "const json=await veraFetchJson_(url.toString(),{method:'POST',body:JSON.stringify(body)},true);", "const json=await (await fetch(url.toString(),{method:'POST',body:JSON.stringify(body)})).json();")],
 ].map(c => [c[0], c[1], T]);

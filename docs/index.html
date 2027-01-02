@@ -2792,14 +2792,16 @@ function daysUntil(dateStr){var today=new Date();today.setHours(0,0,0,0);var tar
 // ---- Request limiter: shared word for word between docs/app.js and docs/dashboard-lite.html ----
 // Every request to VERA is one Apps Script run, and Google fails runs past 1,000 at once. So at most
 // VERA_MAX_REQ_ go out together and the rest wait their turn, and a GET asked again while the same
-// one is still out shares its answer (a copy) instead of starting a second run.
-var VERA_MAX_REQ_=6,veraReqBusy_=0,veraReqWait_=[],veraReqSame_={};
+// one is still out shares its answer (a copy) instead of starting a second run. The header's own
+// reads (VERA_REQ_FIRST_: status, flags, tasks, summaries) never wait behind the Home cards.
+var VERA_MAX_REQ_=12,VERA_REQ_FIRST_=['status','flags','tasks','summaries'],veraReqBusy_=0,veraReqWait_=[],veraReqSame_={};
 function veraSlot_(){return new Promise(function(go){if(veraReqBusy_<VERA_MAX_REQ_){veraReqBusy_++;go();}else veraReqWait_.push(go);});}
 function veraSlotDone_(){var next=veraReqWait_.shift();if(next)next();else veraReqBusy_=Math.max(0,veraReqBusy_-1);}
 function veraFetchJson_(url,options,retry){
   var key=(!options||!options.method||options.method==='GET')?url:'';
   if(key&&veraReqSame_[key])return veraReqSame_[key].then(function(j){return JSON.parse(JSON.stringify(j));});
-  var once=function(){return veraSlot_().then(function(){return fetch(url,options).finally(veraSlotDone_);});};
+  var act=(/[?&]action=([^&#]*)/.exec(url)||[])[1]||'',first=!!key&&VERA_REQ_FIRST_.indexOf(act)!==-1;
+  var once=function(){return first?fetch(url,options):veraSlot_().then(function(){return fetch(url,options).finally(veraSlotDone_);});};
   var p=once().catch(function(err){if(!retry)throw err;return new Promise(function(r){setTimeout(r,800);}).then(once);}).then(function(r){return r.json();});
   if(key){veraReqSame_[key]=p;p.catch(function(){}).then(function(){if(veraReqSame_[key]===p)delete veraReqSame_[key];});}
   return p;}

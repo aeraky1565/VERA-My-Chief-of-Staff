@@ -1,6 +1,6 @@
 // The dashboards' request limiter (shared word for word by docs/app.js and docs/dashboard-lite.html):
 // every request is one Apps Script run, and Google fails runs past 1,000 at once. Checks, with an
-// invented fetch: at most 6 requests out together, the rest queued and all answered; the same GET
+// invented fetch: at most 12 requests out together; the header's reads never queued, the rest queued and all answered; the same GET
 // asked twice while out makes one request (each caller gets its own copy); POSTs never shared;
 // a failed request frees its place; one retry only when asked; and both dashboards' apiGet and
 // apiPost go through it. Every URL and answer is invented.
@@ -45,16 +45,44 @@ const tick = () => new Promise(r => setTimeout(r, 5));
 async function answerAll(S, body) { for (let n = 0; n < 200 && (S.pending.length || S.out); n++) { while (S.pending.length) S.pending.shift().res(body ? body() : { ok: true }); await tick(); } }
 
 (async () => {
-  console.log('\nat most 6 out at once');
+  console.log('\nat most 12 out at once');
   {
     const { S, get } = load();
     const got = [];
-    for (let i = 0; i < 20; i++) get('https://vera.test/exec?action=a' + i, { cache: 'no-store' }, false).then(j => got.push(j));
+    for (let i = 0; i < 30; i++) get('https://vera.test/exec?action=a' + i, { cache: 'no-store' }, false).then(j => got.push(j));
     await tick();
-    check('20 asked at once → 6 go out, 14 wait', S.calls.length === 6, S.calls.length);
+    check('30 asked at once → 12 go out, 18 wait', S.calls.length === 12, S.calls.length);
     await answerAll(S);
-    check('…all 20 answered in the end', got.length === 20, got.length);
-    check('…never more than 6 out together', S.peak === 6, S.peak);
+    check('…all 30 answered in the end', got.length === 30, got.length);
+    check('…never more than 12 out together', S.peak === 12, S.peak);
+  }
+
+  console.log('\nthe header, flags and tasks never wait');
+  {
+    const { S, get } = load();
+    for (let i = 0; i < 12; i++) get('https://vera.test/exec?action=card' + i, {}, false);
+    await tick();
+    ['status', 'flags', 'tasks', 'summaries'].forEach(a => get('https://vera.test/exec?token=t&action=' + a, { cache: 'no-store' }, false));
+    get('https://vera.test/exec?action=cards_more', {}, false);
+    await tick();
+    const sent = S.calls.map(c => (/action=([^&]*)/.exec(c.url) || [])[1]);
+    check('with 12 cards out, status, flags, tasks and summaries still go straight out', ['status', 'flags', 'tasks', 'summaries'].every(a => sent.indexOf(a) !== -1), sent.join(','));
+    check('…while any other read waits its turn', sent.indexOf('cards_more') === -1, sent.join(','));
+    check('…and they don’t use up a place in the queue', S.calls.length === 16, S.calls.length);
+    // Answer only the four that skipped the queue: the 12 cards are still out, so a 13th still waits.
+    for (const a of ['status', 'flags', 'tasks', 'summaries']) { const i = S.pending.findIndex(x => x.url.includes('action=' + a)); S.pending.splice(i, 1)[0].res({ ok: true }); }
+    await tick(); await tick();
+    check('…and when they come back, the queue still counts the 12 cards out', S.calls.length === 16, S.calls.length);
+    await answerAll(S);
+  }
+  {
+    const { S, get } = load();
+    for (let i = 0; i < 12; i++) get('https://vera.test/exec?action=card' + i, {}, false);
+    await tick();
+    get('https://vera.test/exec?token=t&action=flags', { method: 'POST', body: '{}' }, false);
+    await tick();
+    check('a POST named like one still waits (only reads skip the queue)', S.calls.length === 12, S.calls.length);
+    await answerAll(S);
   }
 
   console.log('\nthe same read twice shares one request');
@@ -87,14 +115,14 @@ async function answerAll(S, body) { for (let n = 0; n < 200 && (S.pending.length
   {
     const { S, get } = load();
     const errs = [];
-    for (let i = 0; i < 6; i++) get('https://vera.test/exec?action=bad' + i, {}, false).catch(e => errs.push(e));
+    for (let i = 0; i < 12; i++) get('https://vera.test/exec?action=bad' + i, {}, false).catch(e => errs.push(e));
     await tick();
     while (S.pending.length) S.pending.shift().rej(new Error('offline'));
     await tick(); await tick();
-    check('6 failures reach their callers', errs.length === 6, errs.length);
-    for (let i = 0; i < 6; i++) get('https://vera.test/exec?action=ok' + i, {}, false);
+    check('12 failures reach their callers', errs.length === 12, errs.length);
+    for (let i = 0; i < 12; i++) get('https://vera.test/exec?action=ok' + i, {}, false);
     await tick();
-    check('…and the next 6 still go out', S.calls.length === 12, S.calls.length);
+    check('…and the next 12 still go out', S.calls.length === 24, S.calls.length);
     await answerAll(S);
   }
 
