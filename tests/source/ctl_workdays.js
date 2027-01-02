@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_workdays_out');
-const NAMES = ['WorkDays.js', 'Neighborhood.js', 'TripIdeas.js', 'WebApp.js', 'Slack.js', 'Notify.js', 'NightlyRunner.js', 'Features.js', 'Settings.js', 'Code.js'];
+const NAMES = ['WorkDays.js', 'PTOStrategy.js', 'Neighborhood.js', 'TripIdeas.js', 'WebApp.js', 'Slack.js', 'Notify.js', 'NightlyRunner.js', 'Features.js', 'Settings.js', 'Code.js'];
 const BASE = {}; NAMES.forEach(n => { BASE[n] = fs.readFileSync(path.join(SRC_DIR, n), 'utf8'); });
 const swap = (file, from, to) => b => { if (b[file].indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); const o = {}; o[file] = b[file].split(from).join(to); return o; };
 const W = 'WorkDays.js';
@@ -22,7 +22,7 @@ const CONTROLS = [
   ['no office location', swap(W, "loc = wdText_((cfg || {}).office_address); }", "loc = ''; }")],
   ['“(planned)” never drops', swap(W, "title = '🏢 Office' + (done ? '' : ' (planned)');", "title = '🏢 Office (planned)';")],
   ['Off keeps its event', swap(W, "if (!kind || kind === 'off') return null;", "if (!kind) return null;")],
-  ['events before 2027', swap(W, "var from = [start, wdAdd_(wdMonday_(today), -14)].sort()[1]", "var from = wdAdd_(wdMonday_(today), -14)")],
+  ['events before 2027', swap(W, "var from = [start, ptsAdd_(wdMonday_(today), -14)].sort()[1]", "var from = ptsAdd_(wdMonday_(today), -14)")],
   ['old days kept forever unanswered', swap(W, "x.actual = x.plan; x.confirmed = 'kept';", "")],
   ['the question asked while away', swap(W, "  if (awayStatus_().on) return;\n", "")],
   ['asked twice a day', swap(W, "  if (wdState_().WD_SENT === today) return;\n", "")],

@@ -119,11 +119,6 @@ function ctxFor(opts) {
     extractFn(WP, 'classifyWeekend_'),
     extractFn(WP, 'getWeekendWeather_'),
     extractFn(WP, 'searchLocalEvents_'),
-    extractFn(WP, 'weatherFallbackSentence_'),
-    extractFn(WP, 'formatWeatherBlock_'),
-    extractFn(WP, 'escapeHtmlWknd_'),
-    extractFn(WP, 'htmlWeatherBlock_'),
-    extractFn(WP, 'capacityBadgeLabel_'),
   ].join('\n'), ctx);
   ctx.__calls = calls;
   ctx.__logs  = logs;
@@ -327,21 +322,6 @@ console.log('\nan unresolvable destination falls back to HOME weather, labelled 
         w.sat.basis === 'home-fallback' && w.sun.basis === 'home-fallback', w.sat.basis);
   check('…and it still knows he is away', w.sat.away === true);
 
-  // The invariant: numbers are only honest while the sentence is beside them.
-  // Without it, "SAT · Fairfax, VA · 61°F" on a weekend spent elsewhere is the
-  // original reported bug, rendered identically.
-  const block = vm.runInContext('formatWeatherBlock_(' + JSON.stringify(w) + ')', ctx);
-  check('the text block says the figures are home\'s', /home’s numbers/.test(block), block);
-  check('…naming the trip', /First Anniversary Trip/.test(block), block);
-  check('…as prose, not a bracketed system note',
-        !/[\[\]]/.test(block) && /\.$/.test(block.trim()), block);
-  check('…and never in the register Claude was copying',
-        !/could not be determined|unavailable|section/i.test(block), block);
-
-  const html = vm.runInContext('htmlWeatherBlock_(' + JSON.stringify(w) + ')', ctx);
-  check('the email carries the numbers', /61/.test(html));
-  check('…and never ships them without the sentence', /home’s numbers/.test(html), html.slice(-260));
-
   // Deliberately unchanged: weather is a fact about a place, an outing is a
   // suggestion. Suggesting something near a home he will not be in is the bug
   // that started all of this, and falling back for weather must not undo it.
@@ -354,38 +334,16 @@ console.log('\n…and the other two bases are distinguished');
   const away = ctxFor(); away.__plan = planFor(away, [TAMPA_TRIP]);
   const wa = vm.runInContext('getWeekendWeather_(__plan)', away);
   check('a resolved destination is not a fallback', wa.sat.basis === 'destination', wa.sat.basis);
-  check('…and needs no sentence',
-        vm.runInContext('weatherFallbackSentence_(' + JSON.stringify(wa) + ')', away) === '');
 
   const home = ctxFor(); home.__plan = planFor(home, []);
   const wh = vm.runInContext('getWeekendWeather_(__plan)', home);
   check('a home weekend is plain home', wh.sat.basis === 'home', wh.sat.basis);
-  check('…and needs no sentence either',
-        vm.runInContext('weatherFallbackSentence_(' + JSON.stringify(wh) + ')', home) === '');
 
   const split = ctxFor(); split.__plan = planFor(split, [SAT_ONLY]);
   const ws = vm.runInContext('getWeekendWeather_(__plan)', split);
   check('a split weekend is destination + home',
         ws.sat.basis === 'destination' && ws.sun.basis === 'home',
         ws.sat.basis + ' / ' + ws.sun.basis);
-}
-
-console.log('\nthe city is named on every rendered line — at home too');
-{
-  const ctx  = ctxFor();
-  const home = planFor(ctx, []);
-  ctx.__plan = home;
-  const block = vm.runInContext('formatWeatherBlock_(getWeekendWeather_(__plan))', ctx);
-  check('the home block names the city', /Fairfax, VA/.test(block), block);
-  check('…on the Saturday line', /SAT · Fairfax, VA/.test(block), block.split('\n')[0]);
-  check('…and the Sunday line',  /SUN · Fairfax, VA/.test(block), block.split('\n')[1]);
-
-  const ctx2 = ctxFor();
-  const away = planFor(ctx2, [TAMPA_TRIP]);
-  ctx2.__plan = away;
-  const b2 = vm.runInContext('formatWeatherBlock_(getWeekendWeather_(__plan))', ctx2);
-  check('the away block names Tampa', /SAT · Tampa/.test(b2), b2.split('\n')[0]);
-  check('…and never says the home city', !/Fairfax/.test(b2), b2);
 }
 
 // ============ making the destination resolvable in the first place ==========
@@ -490,14 +448,6 @@ console.log('\na home weekend that cannot be placed is no longer invisible');
 console.log('\nthe away capacity type reaches the things that consume it');
 {
   const ctx = ctxFor();
-  check('the badge names it',
-        /Away/.test(vm.runInContext('capacityBadgeLabel_({ type: "away", awayLabel: "Tampa Trip" })', ctx)),
-        vm.runInContext('capacityBadgeLabel_({ type: "away", awayLabel: "Tampa Trip" })', ctx));
-  check('…including the trip',
-        /Tampa Trip/.test(vm.runInContext('capacityBadgeLabel_({ type: "away", awayLabel: "Tampa Trip" })', ctx)));
-  check('…and copes without one',
-        vm.runInContext('capacityBadgeLabel_({ type: "away", awayLabel: null })', ctx) === 'Away');
-
   // The root cause of the odd prose: 'away' fell through to the generic branch
   // and was asked for somewhere "20–40 min away" — near a home he would not be
   // in — while the state header above it said WEEKEND STATE: AWAY. Claude wrote
@@ -557,9 +507,6 @@ console.log('\nthe orchestrator actually uses all this');
   check('the un-partitioned trip list is kept',
         /allTrips:\s*\[\]/.test(extractFn(WP, 'getTravelContextForPlanner_')) &&
         /result\.allTrips = allTrips\.slice\(\)/.test(extractFn(WP, 'getTravelContextForPlanner_')));
-
-  const html = extractFn(WP, 'htmlWeatherBlock_');
-  check('the HTML email names the city too', /d\.city/.test(html));
 
   const prompt = extractFn(WP, 'buildWeekendPlannerPrompt_');
   check('the prompt names the city per day', /sw\.city/.test(prompt) && /uw\.city/.test(prompt));

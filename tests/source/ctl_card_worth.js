@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_card_worth');
-const NAMES = ['CardWorth.js', 'WebApp.js', 'NightlyRunner.js', 'Features.js'];
+const NAMES = ['CardWorth.js', 'PTOStrategy.js', 'WebApp.js', 'NightlyRunner.js', 'Features.js'];
 const BASE = {}; NAMES.forEach(n => { BASE[n] = fs.readFileSync(path.join(SRC_DIR, n), 'utf8'); });
 const swap = (file, from, to) => b => { if (b[file].indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); const o = {}; o[file] = b[file].split(from).join(to); return o; };
 const CONTROLS = [

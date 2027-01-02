@@ -37,6 +37,7 @@ var AUTO_FLAG_KINDS_ = [
   { prefix: 'AIDRILL|',          clears: 'Clears once this month’s AI-off drill runs, or a re-test passes (System › Checks › Tests).' },   // AiDrill.js (#267)
   { prefix: 'APPSVER|',          clears: 'Clears once a release or the Sunday check counts fewer than 180 Apps Script versions (clear old ones in the editor’s Project History).' },   // DeployHeadroom.js (#315)
   { prefix: 'MOVE|',             clears: 'Clears once every line on the move checklist is ticked.' },   // MoveChecklist.js (#291)
+  { prefix: 'REACHOUT|',         clears: 'Clears the next day (the night run raises only today’s misses).' },   // ReachOut.js
   { prefix: 'RAMADAN|ZAKAT|',    clears: 'Clears once “Paid it” logs it, or Eid comes.' },   // Ramadan.js (#302)
   { prefix: 'MOVE-',             clears: 'Clears once the session or the other event moves, or the day passes.' },   // Movement.js (#307)
   { prefix: 'ONHAND|',           clears: 'Clears as you tick each food used; Resolve means they’re all used.' },
