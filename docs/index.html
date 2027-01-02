@@ -2789,8 +2789,22 @@ function daysUntil(dateStr){var today=new Date();today.setHours(0,0,0,0);var tar
 // `noRetry` opts out. A retry is right for a cheap read, but wrong for a slow,
 // expensive generate: it silently starts the whole job a second time, doubling
 // both the wait and the API spend, and the second run wipes the first run's rows.
-async function fetchWithRetry_(url,options,noRetry){try{return await fetch(url,options);}catch(err){if(noRetry)throw err;await new Promise(r=>setTimeout(r,800));return fetch(url,options);}}
-async function apiGet(apiUrl,token,params,opts){const res=await fetchWithRetry_(makeUrl(apiUrl,token,params),{cache:'no-store'},opts&&opts.noRetry);const json=await res.json();if(!json.ok)throw new Error(json.error||'API error');return json;}// All write operations use GET to avoid CORS preflight from file:// origin
+// ---- Request limiter: shared word for word between docs/app.js and docs/dashboard-lite.html ----
+// Every request to VERA is one Apps Script run, and Google fails runs past 1,000 at once. So at most
+// VERA_MAX_REQ_ go out together and the rest wait their turn, and a GET asked again while the same
+// one is still out shares its answer (a copy) instead of starting a second run.
+var VERA_MAX_REQ_=6,veraReqBusy_=0,veraReqWait_=[],veraReqSame_={};
+function veraSlot_(){return new Promise(function(go){if(veraReqBusy_<VERA_MAX_REQ_){veraReqBusy_++;go();}else veraReqWait_.push(go);});}
+function veraSlotDone_(){var next=veraReqWait_.shift();if(next)next();else veraReqBusy_=Math.max(0,veraReqBusy_-1);}
+function veraFetchJson_(url,options,retry){
+  var key=(!options||!options.method||options.method==='GET')?url:'';
+  if(key&&veraReqSame_[key])return veraReqSame_[key].then(function(j){return JSON.parse(JSON.stringify(j));});
+  var once=function(){return veraSlot_().then(function(){return fetch(url,options).finally(veraSlotDone_);});};
+  var p=once().catch(function(err){if(!retry)throw err;return new Promise(function(r){setTimeout(r,800);}).then(once);}).then(function(r){return r.json();});
+  if(key){veraReqSame_[key]=p;p.catch(function(){}).then(function(){if(veraReqSame_[key]===p)delete veraReqSame_[key];});}
+  return p;}
+// ---- end request limiter ----
+async function apiGet(apiUrl,token,params,opts){const json=await veraFetchJson_(makeUrl(apiUrl,token,params),{cache:'no-store'},!(opts&&opts.noRetry));if(!json.ok)throw new Error(json.error||'API error');return json;}// All write operations use GET to avoid CORS preflight from file:// origin
 async function apiAction(apiUrl,token,action,params){return apiGet(apiUrl,token,Object.assign({action},params));}
 // Recommendation generation can outlast the browser's patience — it is several
 // sequential Claude calls with web searches in between, and a dropped socket
@@ -2810,7 +2824,7 @@ async function pollForNewRecs_(apiUrl,token,tripKey,prevStamp,attempts,onTick){
   return null;
 }// POST without Content-Type header → browser sends text/plain → simple CORS request (no preflight).
 // Apps Script doPost parses the body with JSON.parse(e.postData.contents) regardless of content-type.
-async function apiPost(apiUrl,token,body){const url=new URL(apiUrl);url.searchParams.set('token',token);const res=await fetchWithRetry_(url.toString(),{method:'POST',body:JSON.stringify(body)});const json=await res.json();if(!json.ok)throw new Error(json.error||'API error');return json;}// Resize an image File to maxDim on its longest side and re-encode as JPEG @ 85% quality.
+async function apiPost(apiUrl,token,body){const url=new URL(apiUrl);url.searchParams.set('token',token);const json=await veraFetchJson_(url.toString(),{method:'POST',body:JSON.stringify(body)},true);if(!json.ok)throw new Error(json.error||'API error');return json;}// Resize an image File to maxDim on its longest side and re-encode as JPEG @ 85% quality.
 // Keeps the upload comfortably under Claude's vision API size limits.
 function resizeImage(file,maxDim=1600){return new Promise(resolve=>{const img=new Image();const blobUrl=URL.createObjectURL(file);img.onload=()=>{const scale=Math.min(1,maxDim/Math.max(img.width,img.height));const w=Math.round(img.width*scale);const h=Math.round(img.height*scale);const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h);URL.revokeObjectURL(blobUrl);const dataUrl=canvas.toDataURL('image/jpeg',0.85);resolve({base64:dataUrl.split(',')[1],mimeType:'image/jpeg',preview:dataUrl});};img.src=blobUrl;});}// Dates arrive from the sheet in several shapes: "yyyy-MM-dd" (what VERA
 // writes and what jsonOut_ normalises Date cells to), "MM-DD" for a
