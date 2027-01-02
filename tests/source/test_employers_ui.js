@@ -45,6 +45,7 @@ const PAYLOAD = { ok: true, today: '2027-01-02', calendars: ['Northwind Calendar
     const txt = sel => page.$eval('#emprobe ' + sel, n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
     const click = sel => page.evaluate(sel => { const n = document.querySelector('#emprobe ' + sel); if (n) n.click(); return !!n; }, sel);
     const cards = await page.$$eval('#emprobe .emp-list .emp-card', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ').trim()));
+    check(L + ': Career’s Direction tile lists Employers, so the tab can be reached', await page.evaluate(() => typeof vnGroupOf_ === 'function' && vnGroupOf_('career', 'employers') === 'direction'));
     check(L + ': three live cards (two employers, a side hustle); Past folded', cards.length === 3 && await page.$('#emprobe .emp-past') !== null && !/Contoso Partners Past/.test(await txt('.emp-list')), JSON.stringify(cards));
     check(L + ': Ahmed’s card: calendar, paydays, office, PTO, policies', /Northwind Labs Active/.test(cards[0]) && /Work calendar 📅 Northwind Calendar/.test(cards[0]) && /Every other Friday · next Fri Jan 15/.test(cards[0])
       && /200 Harbor Way · 3 days a week/.test(cards[0]) && /20 days vacation/.test(cards[0]) && /1 link → Resources/.test(cards[0]) && /Leave policy/.test(cards[0]), cards[0]);
