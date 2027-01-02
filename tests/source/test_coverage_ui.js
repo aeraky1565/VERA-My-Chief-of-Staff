@@ -33,6 +33,12 @@ const COV = { ok: true, people: ['Pat', 'Sam'], year: '2026',
   perks: [{ id: 'PK-HINGE', name: 'Hinge', forWho: 'Pat', what: 'Therapy and coaching.', link: 'https://example.test/hinge', allowances: 'therapy:6; coaching:6',
       left: [{ kind: 'therapy', of: 6, used: 2, left: 4 }, { kind: 'coaching', of: 6, used: 0, left: 6 }], log: [{ id: 'L1', kind: 'therapy', date: '2026-10-14' }] },
     { id: 'PK-MAVEN', name: 'Maven', forWho: 'Both', what: 'Family planning support.', link: '', allowances: '', left: [], log: [] }] };
+const lvc = (state, text) => ({ state, text });
+const COVL = Object.assign({}, COV, { levelsError: '', levels: { people: ['Pat', 'Sam'], rows: [
+  { name: 'Medical', cells: { Pat: lvc('yes', 'You+1'), Sam: lvc('yes', 'Through Pat') } }, { name: 'Dental', cells: { Pat: lvc('yes', 'You only'), Sam: lvc('no', 'None') } },
+  { name: 'Vision', cells: { Pat: lvc('yes', 'Lens plan'), Sam: lvc('yes', 'You only') } }, { name: 'Basic life', cells: { Pat: lvc('unset', 'level not set'), Sam: lvc('yes', '2X salary') } },
+  { name: 'Identity & legal', cells: { Pat: lvc('yes', 'Through Sam'), Sam: lvc('yes', 'Yes') } }] } });
+const COVE = Object.assign({}, COV, { levels: null, levelsError: 'the spending tracker isn’t shared with VERA’s Google account (Viewer is enough)' });
 const HA = { ok: true, today: '2027-01-02', fsa: [{ year: 2026, balance: 390, useBy: '2027-03-15', daysLeft: 72 }], hsa: { year: 2027, plan: 9000, you: 7600, employer: 1400, employerName: 'Acme', soFar: 0, balance: 1250, balanceAsOf: '2026-11-01' } };
 
 (async () => {
@@ -70,6 +76,18 @@ const HA = { ok: true, today: '2027-01-02', fsa: [{ year: 2026, balance: 390, us
     check(L + ': four tabs, Cards first', JSON.stringify(await page.$$eval('#cvprobe .cv-nav button', ns => ns.map(n => n.innerText.trim()))) === '["Cards","Covered","FSA / HSA","Perks"]');
     const g = await txt('.cv-grid');
     check(L + ': who has what, from the cheat sheet: Sam has no dental, Pat no vision', /Medical ✓ Yes ✓ Yes Dental ✓ Yes ✗ No Vision ✗ No ✓ Yes/.test(g), g);
+    const mountWith = (data, id) => page.evaluate(({ data, id }) => { const keep = window.apiGet; window.__keepGet = window.__keepGet || keep;
+      window.apiGet = (u, t, p) => Promise.resolve(JSON.parse(JSON.stringify(p.action === 'coverage' ? data : { ok: false })));
+      const host = document.createElement('div'); host.id = id; document.body.prepend(host); ReactDOM.createRoot(host).render(React.createElement(CoverageTab, { apiUrl: 'https://vera.test/exec', apiToken: 't' })); }, { data, id });
+    await mountWith(COVL, 'cvlv'); await wait(300);
+    const gl = await page.$eval('#cvlv .cv-grid', n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+    check(L + ': levels from the tracker go into the grid', /Medical ✓ You\+1 ✓ Through Pat Dental ✓ You only ✗ None/.test(gl), gl);
+    check(L + ': …a card and the tracker disagreeing get a ⚠', /Vision ✓ Lens plan ⚠ ✓ You only/.test(gl) && (await page.$eval('#cvlv .cv-grid', n => [...n.querySelectorAll('.cv-has')].some(x => x.title === 'no card on file')).catch(() => false)), gl);
+    check(L + ': …the tracker’s other rows follow, with “level not set” in amber', /From the spending tracker · add rows there and they show here Basic life \? level not set ✓ 2X salary Identity & legal ✓ Through Sam ✓ Yes/.test(gl) && (await page.$$eval('#cvlv .cv-has.unset', ns => ns.length).catch(() => 0)) === 1, gl);
+    await mountWith(COVE, 'cvle'); await wait(300);
+    const ge = await page.$eval('#cvle .cv-grid', n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+    check(L + ': tracker unreadable: today’s grid, and why', /Medical ✓ Yes ✓ Yes Dental ✓ Yes ✗ No Vision ✗ No ✓ Yes/.test(ge) && /Levels couldn’t be read: the spending tracker isn’t shared with VERA’s Google account \(Viewer is enough\)\./.test(ge) && !/From the spending tracker/.test(ge), ge);
+    await page.evaluate(() => { ['cvlv', 'cvle'].forEach(i => { const n = document.getElementById(i); if (n) n.remove(); }); if (window.__keepGet) window.apiGet = window.__keepGet; });
     let ins = await txt('.cv-ins-medical');
     check(L + ': Pat’s medical card: the provider; private numbers hidden; the plan shown', /Medical Acme Health/.test(ins) && /Member ID ••••6789 Show/.test(ins) && /Plan Gold PPO Copy/.test(ins) && !/ACM123456789/.test(ins), ins);
     await page.$eval('#cvprobe .cv-ins-medical .cv-show', n => n.click()); await wait(100);

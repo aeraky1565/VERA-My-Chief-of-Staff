@@ -1,7 +1,8 @@
 // ============================================================
 // VERA — Coverage.js
 // Health › Care › Coverage (issue #257): one place to look things up instead of the insurance apps.
-//   Cards    who has medical, dental and vision, and each card's numbers — READ from the household
+//   Cards    who has what: medical, dental, vision from the cards, plus levels and other coverage from the
+//            spending tracker's Coverage block (read only); and each card's numbers — READ from the household
 //            cheat sheet (HouseholdInfo › Insurance), never copied; the doctors from its Medical,
 //            Dental and Vision sections.
 //   Covered  covered and not-covered services, read from the plan documents in Resources into
@@ -58,6 +59,52 @@ function cvFromHousehold_(sections, people) {
     });
   });
   return { cards: cards, grid: grid, doctors: doctors };
+}
+
+/**
+ * Pure: the spending tracker's "Coverage: who has what" block → { people:[names], rows:[{name, cells:{<name>: text}}] }.
+ * values: a sheet's getValues(). The block starts at the cell that reads "Coverage: who has what"; the cells to
+ * its right name the people; rows below it run until the first blank label. A row with only a label (a note) is skipped.
+ */
+function cvLevelsFromBlock_(values) {
+  var rows = values || [], at = null;
+  for (var r = 0; r < rows.length && !at; r++) {
+    for (var c = 0; c < (rows[r] || []).length; c++) if (/^coverage:\s*who has what/i.test(cvText_(rows[r][c]))) { at = { r: r, c: c }; break; }
+  }
+  if (!at) return null;
+  var people = [], out = [];
+  for (var k = at.c + 1; k < rows[at.r].length && cvText_(rows[at.r][k]); k++) people.push(cvText_(rows[at.r][k]));
+  for (var i = at.r + 1; i < rows.length; i++) {
+    var name = cvText_((rows[i] || [])[at.c]);
+    if (!name) break;
+    var cells = {}, any = false;
+    people.forEach(function(p, j) { var v = cvText_(rows[i][at.c + 1 + j]); cells[p] = v; if (v) any = true; });
+    if (any) out.push({ name: name, cells: cells });
+  }
+  return { people: people, rows: out };
+}
+
+/** Pure: a level cell → { state: yes|no|unset, text }. ✗, None, No or blank is no; "level?" is unset. */
+function cvLevelOf_(v) {
+  var t = cvText_(v);
+  if (!t || /^(✗|x\b|none\b|no\b)/i.test(t)) return { state: 'no', text: t.replace(/^(✗|x\b)\s*/i, '') || 'None' };
+  if (/level\s*\?/i.test(t)) return { state: 'unset', text: 'level not set' };
+  return { state: 'yes', text: t.replace(/^✓\s*/, '') };
+}
+
+/** The tracker's coverage block, read only. → { people, rows } or { error }. */
+function cvTrackerLevels_() {
+  var cfg = {}; try { cfg = getConfigValues() || {}; } catch (e) { return { error: 'VERA’s settings couldn’t be read' }; }
+  var id = cvText_(cfg['sat_sheet_id']);
+  if (!id) return { error: 'no spending tracker is set (Config sat_sheet_id)' };
+  try {
+    var sh = SpreadsheetApp.openById(id).getSheetByName('Household Split');
+    if (!sh) return { error: 'the spending tracker has no Household Split tab' };
+    var block = cvLevelsFromBlock_(sh.getDataRange().getValues());
+    return block || { error: 'the spending tracker has no “Coverage: who has what” block' };
+  } catch (e) {
+    return { error: 'the spending tracker isn’t shared with VERA’s Google account (Viewer is enough)' };
+  }
 }
 
 /** Pure: the household's people, from the cheat sheet's insurance cards and doctors (in order seen). */
@@ -170,7 +217,9 @@ function webGetCoverage_() {
     .map(function(r) { return { question: cvText_(r[1]), verdict: cvText_(r[2]), why: cvText_(r[3]), source: cvText_(r[4]) }; });
   var year = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'), logs = pkLogRead_();
   var perks = pkRead_().map(function(p) { return Object.assign(p, { left: pkLeft_(p, logs, year), log: logs.filter(function(l) { return l.perkId === p.id; }).sort(function(a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 8) }); });
-  return { ok: true, people: people, cards: cards.cards, grid: cards.grid, doctors: cards.doctors, covered: covered,
+  var lv = cvTrackerLevels_();
+  var levels = lv.error ? null : { people: lv.people, rows: lv.rows.map(function(x) { var cells = {}; Object.keys(x.cells).forEach(function(p) { cells[p] = cvLevelOf_(x.cells[p]); }); return { name: x.name, cells: cells }; }) };
+  return { ok: true, people: people, cards: cards.cards, grid: cards.grid, doctors: cards.doctors, covered: covered, levels: levels, levelsError: lv.error || '',
     docs: { plan: docs.plan.map(function(d) { return d.name; }), fsa: docs.fsa.map(function(d) { return d.name; }) }, questions: questions, perks: perks, year: year, cheatSheetUrl: hh.sheetUrl || '' };
 }
 

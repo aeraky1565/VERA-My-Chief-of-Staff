@@ -131,6 +131,27 @@ check('a perk with no allowance can be added; a bad allowance is refused', run('
 check('a perk name can’t start a formula', /can’t start with =/.test(run('webPerkSave_(B).error', { B: { name: '=HYPERLINK("x")' } })));
 check('removing a perk removes its log', (() => { run('webPerkDelete_(B)', { B: { id: 'PK-HINGE' } }); return STORE['Perk Log'].slice(1).every(r => r[1] !== 'PK-HINGE'); })());
 
+console.log('\nlevels from the spending tracker (read only)');
+{
+  const c = { String, Object, JSON, Array, RegExp, Error }; vm.createContext(c);
+  vm.runInContext(['cvText_', 'cvLevelsFromBlock_', 'cvLevelOf_'].map(n => extractFn(CV, n)).join('\n'), c);
+  const pad = r => ['', '', '', '', '', '', '', ''].map((_, i) => r[i] || '');
+  const vals = [['Split', 'Pat', 'Sam'], [], ['', '', '', '', '', '', '', '', 'Coverage: who has what', 'Pat', 'Sam'],
+    ['', '', '', '', '', '', '', '', 'Medical', 'You+1', 'Through Pat'], ['', '', '', '', '', '', '', '', 'Basic life', 'level?', '2X salary'],
+    ['', '', '', '', '', '', '', '', 'Identity and legal plan', '✗ None', 'Yes'], ['', '', '', '', '', '', '', '', 'Levels only; premiums elsewhere.', '', ''],
+    ['', '', '', '', '', '', '', '', '', '', ''], ['', '', '', '', '', '', '', '', 'Pet insurance', 'Yes', 'Yes']];
+  const b = c.cvLevelsFromBlock_(vals);
+  check('the block is found wherever it sits; its header names the people', b && J(b.people) === J(['Pat', 'Sam']), J(b));
+  check('…rows run to the first blank label; a label-only note row is skipped', b && J(b.rows.map(r => r.name)) === J(['Medical', 'Basic life', 'Identity and legal plan']), J(b && b.rows));
+  check('…cells by person', b && b.rows[0].cells.Sam === 'Through Pat');
+  check('no block: nothing', c.cvLevelsFromBlock_([['a', 'b']]) === null);
+  const L = t => J(c.cvLevelOf_(t));
+  check('a level: ✗, None, No or blank is no; level? is unset; anything else is yes with its words',
+    L('✗ None') === J({ state: 'no', text: 'None' }) && L('') === J({ state: 'no', text: 'None' }) && L('No') === J({ state: 'no', text: 'No' }) &&
+    L('level? (basic + supplemental)') === J({ state: 'unset', text: 'level not set' }) && L('2X salary') === J({ state: 'yes', text: '2X salary' }) && L('✓ Yes') === J({ state: 'yes', text: 'Yes' }));
+  check('the route sends the levels, or why they can’t be read; VERA only reads the tracker', /levels: levels, levelsError: lv\.error \|\| ''/.test(CV) && /SpreadsheetApp\.openById\(id\)\.getSheetByName\('Household Split'\)/.test(CV) && !/cvTrackerLevels_[\s\S]{0,900}setValue/.test(CV));
+}
+
 console.log('\nroutes and who may use them');
 check('everyone can read and ask; reading documents and editing perks are the owner’s', /case 'coverage':\s+return jsonOut_\(webGetCoverage_\(\)\);/.test(WEB) && /case 'coverage_ask':\s+return jsonOut_\(webCoverageAsk_\(body\)\);/.test(WEB)
   && /case 'coverage_read_docs':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webCoverageReadDocs_\(\)\);/.test(WEB) && /case 'perk_save':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webPerkSave_\(body\)\);/.test(WEB)
