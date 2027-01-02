@@ -1,12 +1,14 @@
 // Is each card worth its fee? (Dec 29): AMEX credits in the bank → Perk Uses, Uber months, guesses for
 // plain "American Express" credits, no double counting, and each card's year against its fee. Invented rows.
 const fs = require('fs'), vm = require('vm'), path = require('path');
+const PTS_DATES_ = (() => { const P = require('fs').readFileSync(require('path').join(process.env.VERA_ROOT || require('path').join(__dirname, '..', '..'), 'PTOStrategy.js'), 'utf8'); const f = n => { const s = P.indexOf('function ' + n + '('); return P.slice(s, P.indexOf('\n', s)); }; return 'var _ptsAddMemo_ = {}, _ptsDowMemo_ = {};\n' + f('ptsAdd_') + '\n' + f('ptsDays_'); })();   // the shared date helpers (PTOStrategy.js)
 const ROOT = process.env.VERA_ROOT || path.join(__dirname, '..', '..');
 const CW = fs.readFileSync(path.join(ROOT, 'CardWorth.js'), 'utf8'), WA = fs.readFileSync(path.join(ROOT, 'WebApp.js'), 'utf8');
 const NR = fs.readFileSync(path.join(ROOT, 'NightlyRunner.js'), 'utf8'), FE = fs.readFileSync(path.join(ROOT, 'Features.js'), 'utf8');
 let pass = 0, fail = 0;
 const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (d !== undefined ? '  — ' + d : '')));
 const c = { String, Number, Math, Object, Array, RegExp }; vm.createContext(c);
+vm.runInContext(PTS_DATES_, c);
 vm.runInContext(CW.replace(/^function (cwCol_|cwPerks_|cwUses_|cwBankLines_|importCardCredits_|webCardWorth_|webCardWorthImport_|webCardWorthAssign_|webCardPerkSkip_)\b/gm, 'function _unused_$1'), c);
 const run = (e, v) => { Object.assign(c, v || {}); return vm.runInContext(e, c); };
 const PERKS = [

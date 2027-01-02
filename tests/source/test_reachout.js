@@ -4,6 +4,7 @@
 // (today and tomorrow, once, main list), saving an occasion (replace, custom, remove), the Important
 // Dates column and save words, and the wiring. Invented people and numbers.
 const fs = require('fs'), vm = require('vm'), path = require('path');
+const PTS_DATES_ = (() => { const P = require('fs').readFileSync(require('path').join(process.env.VERA_ROOT || require('path').join(__dirname, '..', '..'), 'PTOStrategy.js'), 'utf8'); const f = n => { const s = P.indexOf('function ' + n + '('); return P.slice(s, P.indexOf('\n', s)); }; return 'var _ptsAddMemo_ = {}, _ptsDowMemo_ = {};\n' + f('ptsAdd_') + '\n' + f('ptsDays_'); })();   // the shared date helpers (PTOStrategy.js)
 const REPO = path.join(__dirname, '..', '..');
 const ROOT = process.env.VERA_ROOT || REPO;
 const read = f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return fs.readFileSync(path.join(REPO, f), 'utf8'); } };
@@ -40,6 +41,7 @@ function ctx(o) {
   vm.runInContext(tables + '\n' + ['parseDateRule_', 'nthWeekdayOfMonth_', 'easterSunday_', 'occurrenceInYear_'].map(n => extract(ID, n)).join('\n'), c);
   vm.runInContext(['rmText_', 'rmAdd_', 'rmNum_', 'rmPeriods_'].map(n => extract(RM, n)).join('\n') + '\nvar RM_DAYS_ = 30;', c);
   vm.runInContext(extract(read('TripIdeas.js'), 'tiRows_'), c);
+  vm.runInContext(PTS_DATES_, c);
   vm.runInContext(RO, c);
   return c;
 }
@@ -125,6 +127,17 @@ console.log('\nthe nightly run');
   const c3 = ctx({ today: '2026-12-31', people: PEOPLE, rows: [] });
   check('nothing due: nothing made', c3.roNightly_().made === 0 && c3.__ins.length === 0);
   check('companies aren’t offered as people', !c.roBook_().some(p => p.name === 'Power Co'));
+  const c4 = ctx(o), ups = [];
+  c4.gtInsert_ = () => { throw new Error('Tasks API: quota'); };
+  c4.TABS = { FLAGS: 'Flags' }; c4.__sheets.Flags = { name: 'Flags' };
+  c4.upsertKeyedFlags_ = (sh, prefix, source, wanted, day) => { ups.push({ sh: sh && sh.name, prefix, source, wanted, day }); };
+  safe(() => c4.roNightly_());
+  const w = ups[0] && ups[0].wanted, keys = w ? Object.keys(w) : [];
+  check('a reminder that can’t be made on its day raises a flag, with why', ups.length === 1 && ups[0].sh === 'Flags' && ups[0].prefix === 'REACHOUT|' && keys.length === 1 && /Lina’s Birthday/.test(w[keys[0]].flag) && /Tasks API: quota/.test(w[keys[0]].reason) && w[keys[0]].due === '2026-12-31', JSON.stringify(ups));
+  check('…tomorrow’s failing just tries again tomorrow (no flag yet)', keys.every(k => !/2027-01-01/.test(k)), keys.join());
+  const c5 = ctx(o), ups5 = []; c5.TABS = { FLAGS: 'Flags' }; c5.__sheets.Flags = { name: 'Flags' }; c5.upsertKeyedFlags_ = (sh, p, so, wanted) => ups5.push(wanted);
+  c5.roNightly_();
+  check('…and when they’re made, the flags clear', ups5.length === 1 && Object.keys(ups5[0]).length === 0);
 }
 
 console.log('\nsaving an occasion');

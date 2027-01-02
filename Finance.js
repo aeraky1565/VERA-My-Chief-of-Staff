@@ -99,18 +99,6 @@ function getSATSummaries_() {
  *   Legacy: single "Transactions" tab (backward compatible)
  */
 
-/**
- * Reads one Transactions tab and returns rows tagged with the person's name.
- * Each returned row is [Date, Account, Description, Category, Tags, Amount, Person].
- * @param {GoogleAppsScript.Spreadsheet.Sheet|null} sheet
- * @param {string} person  e.g. 'Ahmed', 'Victoria', or '' for legacy
- * @return {Array[]}
- */
-function readTransactionTab_(sheet, person) {
-  if (!sheet || sheet.getLastRow() < 2) return [];
-  var raw = sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).getValues();
-  return raw.map(function(row) { return row.concat([person]); });
-}
 
 /**
  * Pure: which tabs of the transactions sheet hold transactions, and whose (Dec 29).

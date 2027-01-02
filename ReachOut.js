@@ -40,7 +40,7 @@ function roText_(v) { return v == null ? '' : String(v).replace(/\s+/g, ' ').tri
 /** Pure: Call / Text / '' from anything typed. */
 function roHow_(v) { var t = roText_(v); return /call|phone/i.test(t) ? 'Call' : /text|sms|message/i.test(t) ? 'Text' : ''; }
 function roYmd_(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-function roAddDays_(ymd, n) { var p = ymd.split('-'); var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.toISOString().slice(0, 10); }
+// roAddDays_ → ptsAdd_ (PTOStrategy.js), the one shared date helper.
 function roNice_(ymd) { var p = String(ymd || '').split('-'); if (p.length !== 3) return ''; var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
   return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + ' ' + (+p[2]); }
 
@@ -60,7 +60,7 @@ function roPascha_(year) {
   var y = +year; if (!(y >= 1900 && y <= 2099)) return '';
   var a = y % 4, b = y % 7, c = y % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7;
   var m = Math.floor((d + e + 114) / 31), day = ((d + e + 114) % 31) + 1;
-  return roAddDays_(y + '-' + String(m).padStart(2, '0') + '-' + String(day).padStart(2, '0'), 13);
+  return ptsAdd_(y + '-' + String(m).padStart(2, '0') + '-' + String(day).padStart(2, '0'), 13);
 }
 /** Pure: the next date on or after today. */
 function roNext_(rule, today, eidStarts, cfg) {
@@ -199,20 +199,37 @@ function roStore_() { try { return JSON.parse(veraStoreGet_(RO_STORE_KEY_) || '{
 /** Nightly: today's and tomorrow's reminders, each made once in the main Google Tasks list. → {made, kept} */
 function roNightly_() {
   var today = roToday_(), cfg = roCfg_(), starts = roEidStarts_(), store = roStore_(), before = JSON.stringify(store);
-  var occ = roOccasions_(roRows_()), dates = roDates_(), book = roBook_(), made = [], list = '';
-  [today, roAddDays_(today, 1)].forEach(function(day) {
+  var occ = roOccasions_(roRows_()), dates = roDates_(), book = roBook_(), made = [], list = '', failed = [];
+  [today, ptsAdd_(today, 1)].forEach(function(day) {
     roDue_(day, occ, dates, book, starts, cfg).forEach(function(it) {
       if (store[it.key]) return;
       if (!list) { try { list = gtDefaultList_(gtLists_()) || '@default'; } catch (e) { list = '@default'; } }
       try { gtInsert_(list, { title: it.title, notes: it.notes, due: it.due }); store[it.key] = today; made.push(it.title); }
-      catch (e) { Logger.log('roNightly_: ' + it.key + ': ' + e.message); }
+      catch (e) { Logger.log('roNightly_: ' + it.key + ': ' + e.message); if (day === today) failed.push({ key: it.key, title: it.title, why: e.message }); }
     });
   });
+  roFlagFailed_(failed, today);
   // Forget what's long past (keys end in their date).
-  Object.keys(store).forEach(function(k) { var d = k.split('|').pop(); if (d < roAddDays_(today, -60)) delete store[k]; });
+  Object.keys(store).forEach(function(k) { var d = k.split('|').pop(); if (d < ptsAdd_(today, -60)) delete store[k]; });
   if (JSON.stringify(store) !== before) veraStoreSet_(RO_STORE_KEY_, JSON.stringify(store));
   Logger.log('roNightly_: ' + (made.length ? made.join(' | ') : 'nothing today'));
   return { made: made.length, titles: made };
+}
+
+var RO_FLAG_PREFIX_ = 'REACHOUT|';
+/** Pure: a flag for each reminder that couldn't be made on its day (the try the night before failed too). */
+function roFailedFlags_(failed, today) {
+  var out = {};
+  (failed || []).forEach(function(f) {
+    out[RO_FLAG_PREFIX_ + f.key] = { flag: '📞 Reach out: “' + f.title + '” didn’t reach Google Tasks',
+      reason: 'VERA tried last night and today (' + f.why + '). Call or text today by hand. The flag clears tomorrow.', urgency: 'Medium', due: today };
+  });
+  return out;
+}
+/** Raise those flags, and clear yesterday's. Never throws. */
+function roFlagFailed_(failed, today) {
+  try { var sh = getSpreadsheet().getSheetByName(TABS.FLAGS); if (sh) upsertKeyedFlags_(sh, RO_FLAG_PREFIX_, 'Reach out', roFailedFlags_(failed, today), today); }
+  catch (e) { Logger.log('roNightly_ flags: ' + e.message); }
 }
 
 /** Run by hand from the Apps Script editor: make today's and tomorrow's reminders now. */

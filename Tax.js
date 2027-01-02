@@ -134,7 +134,7 @@ function trSheet_() { return tiSchema_(ensureSheet(getSpreadsheet(), TR_TAB_, TR
 function trKey_(date, desc, amount) { return String(date) + '|' + String(desc || '').trim() + '|' + Number(amount).toFixed(2); }
 
 /** Pure: whole days from a to b (ISO dates). */
-function trDays_(a, b) { var p = function(x) { var s = String(x).split('-'); return Date.UTC(+s[0], +s[1] - 1, +s[2]); }; return Math.round((p(b) - p(a)) / 86400000); }
+// trDays_ → ptsDays_ (PTOStrategy.js), the one shared date helper.
 
 /**
  * Pure: bank lines that could be this return. ret: {taxYear, kind:'refund'|'due', amount, filedOn, notIt:[keys]}.
@@ -149,7 +149,7 @@ function trCandidates_(ret, tx, taken) {
   (tx || []).forEach(function(t) {
     var a = Number(t.amount); if (!isFinite(a) || !t.date) return;
     if (ret.kind === 'due' ? a >= 0 : a <= 0) return;
-    var d = trDays_(from, t.date); if (d < 0 || d > TR_WINDOW_DAYS_) return;
+    var d = ptsDays_(from, t.date); if (d < 0 || d > TR_WINDOW_DAYS_) return;
     var off = Math.abs(Math.abs(a) - want), exact = off < 0.005;
     if (!exact && off > want * TR_CLOSE_) return;
     var key = trKey_(t.date, t.desc, a);

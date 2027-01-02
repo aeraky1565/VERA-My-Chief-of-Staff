@@ -6,6 +6,7 @@
 // the write-through to Bill Schedule and the cheat sheet, and the wiring (routes, nightly, the
 // calendar-bills reader skipping VERA's own days, the card columns, what Victoria sees). Invented data.
 const fs = require('fs'), vm = require('vm'), path = require('path');
+const PTS_DATES_ = (() => { const P = require('fs').readFileSync(require('path').join(process.env.VERA_ROOT || require('path').join(__dirname, '..', '..'), 'PTOStrategy.js'), 'utf8'); const f = n => { const s = P.indexOf('function ' + n + '('); return P.slice(s, P.indexOf('\n', s)); }; return 'var _ptsAddMemo_ = {}, _ptsDowMemo_ = {};\n' + f('ptsAdd_') + '\n' + f('ptsDays_'); })();   // the shared date helpers (PTOStrategy.js)
 const REPO = path.join(__dirname, '..', '..');
 const ROOT = process.env.VERA_ROOT || REPO;
 const read = f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return fs.readFileSync(path.join(REPO, f), 'utf8'); } };
@@ -70,6 +71,7 @@ function ctx(o) {
     'var BS_CADENCES_ = ' + /var BS_CADENCES_ = (\[[^\]]*\]);/.exec(BS)[1] + ';', 'var BS_CADENCE_MONTHS_ = ' + /var BS_CADENCE_MONTHS_ = (\{[^}]*\});/.exec(BS)[1] + ';',
     extract(CF, 'cfText_'), extract(CF, 'cfOpen_'),
     extract(read('TripIdeas.js'), 'tiRows_'), extract(read('TripIdeas.js'), 'tiRowOf_')].join('\n'), c);
+  vm.runInContext(PTS_DATES_, c);
   vm.runInContext(UT, c);
   return c;
 }
@@ -188,6 +190,17 @@ console.log('\nthe calendar');
   const nc = ctx({ today: '2026-12-31', homes: HOMES, cards: [{ id: 'CC1', cardName: 'Gold Card', dueDay: 30, autopay: 'Yes', active: 'Yes' }] });
   const r6 = safe(() => nc.utSync_(), {});
   check('no Bills calendar: skipped, with the reason', r6.results[0].did === 'skipped' && /no Bills calendar is set/.test(nc.utWords_(r6.results[0])), J(r6));
+  // two bills not on autopay: the Tasks tab is read once, not once a bill
+  {
+    const tc = fakeCal('Bills'), to = { cal: tc, today: '2026-12-31', homes: HOMES, book: BOOK, cards: [{ id: 'CC1', cardName: 'Gold Card', dueDay: 30, payDay: 3, autopay: 'No', active: 'Yes' }, { id: 'CC2', cardName: 'Blue Card', dueDay: 30, payDay: 4, autopay: 'No', active: 'Yes' }] };
+    const t1 = ctx(to), tsh = t1.__sheets.Tasks, og = tsh.getRange; let reads = 0;
+    tsh.rows.push(['T-1', 'Water the plants', '2026-12-20', '2026-12-30', 'Open', '', 'a note', '', '']);
+    tsh.getRange = (...a) => { const r = og(...a), gv = r.getValues; r.getValues = () => { reads++; return gv(); }; return r; };
+    t1.utSync_();
+    check('two bills not on autopay: the Tasks tab is read once, and both get their Task', reads === 1 && tsh.rows.length === 4, reads + ' reads, ' + (tsh.rows.length - 1) + ' tasks');
+    reads = 0; t1.utSync_();
+    check('…and the next run still finds them (no second Task)', tsh.rows.length === 4 && reads === 1, reads + ' reads, ' + (tsh.rows.length - 1) + ' tasks');
+  }
   // the calendar failing partway: what was made is kept, so the next run makes no duplicates
   {
     const ec = fakeCal('Bills'), orig = ec.createAllDayEvent; let calls = 0, boom = true;

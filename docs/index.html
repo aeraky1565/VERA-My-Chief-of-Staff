@@ -14151,7 +14151,7 @@ return 'The '+r.nth+' '+wd+' of '+mo+(r.month==='every'?'':', every year');}
 function roPeopleLine_(ps){var c=ps.filter(function(p){return p.how!=='Text';}).map(function(p){return p.name;}),t=ps.filter(function(p){return p.how==='Text';}).map(function(p){return p.name;});
   return [c.length?c.join(', ')+' (call)':'',t.length?t.join(', ')+' (text)':''].filter(Boolean).join(' · ');}
 function ReachOutCard(props){var h=React.createElement;
-  var _d=React.useState(null),d=_d[0],setD=_d[1];var _e=React.useState(null),ed=_e[0],setEd=_e[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];
+  var _d=React.useState(null),d=_d[0],setD=_d[1];var _e=React.useState(null),ed=_e[0],setEd=_e[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _mb=React.useState(false),msgBad=_mb[0],setMsgBad=_mb[1];
   var load=function(){apiGet(props.apiUrl,props.apiToken,{action:'reach_out'}).then(function(r){setD(r&&r.ok?r:{ok:false,error:(r&&r.error)||'Reach out couldn’t be read.'});}).catch(function(e){setD({ok:false,error:e.message});});};
   React.useEffect(function(){if(props.apiUrl&&props.apiToken)load();},[props.apiUrl,props.apiToken]);
   var box={background:'#0d1b3e',border:'1px solid #1e3060',borderRadius:12,padding:14,marginBottom:16,display:'flex',flexDirection:'column',gap:10};
@@ -14161,7 +14161,7 @@ function ReachOutCard(props){var h=React.createElement;
   if(!d.ok)return h('div',{className:'ro-card',style:box},h('span',{style:{fontSize:13,color:'#f6d27a'}},d.error));
   var people=d.people||[];
   var save=function(){var body={action:'reach_out_save',occasion:ed.key,name:ed.name,rule:ed.rule,people:ed.people.filter(function(p){return p.personId||p.name;}).map(function(p){return {personId:p.personId,name:p.name,how:p.how};})};
-    setBusy(true);apiPost(props.apiUrl,props.apiToken,body).then(function(r){setBusy(false);if(r&&r.ok===false){setMsg(r.error||'That didn’t save.');return;}setEd(null);setMsg((r&&r.message)||'Saved.');setTimeout(function(){setMsg('');},6000);load();}).catch(function(e){setBusy(false);setMsg(e.message);});};
+    setBusy(true);apiPost(props.apiUrl,props.apiToken,body).then(function(r){setBusy(false);if(r&&r.ok===false){setMsgBad(true);setMsg(r.error||'That didn’t save.');return;}setEd(null);setMsgBad(false);setMsg((r&&r.message)||'Saved.');setTimeout(function(){setMsg('');},6000);load();}).catch(function(e){setBusy(false);setMsgBad(true);setMsg(e.message);});};
   var setP=function(i,k,v){setEd(function(x){var n=Object.assign({},x,{people:x.people.slice()});var p=Object.assign({},n.people[i]);p[k]=v;if(k==='personId'){var b=people.filter(function(q){return q.id===v;})[0];p.name=b?b.name:'';}n.people[i]=p;return n;});};
   var editor=ed?h('div',{key:'ed',className:'ro-edit',style:{display:'flex',flexDirection:'column',gap:8,border:'1px solid #2a3a5e',borderRadius:10,padding:10}},
     h('b',{style:{fontSize:14,color:'#dde1f0'}},ed.isNew?'New occasion':(ed.icon+' '+ed.name)),
@@ -14175,7 +14175,7 @@ function ReachOutCard(props){var h=React.createElement;
       h('span',{style:{flex:1}}),h('button',{type:'button',className:'ro-cancel',onClick:function(){setEd(null);},style:bt(false)},'Cancel'),h('button',{type:'button',className:'ro-save',disabled:busy||(ed.isNew&&(!ed.name||!ed.rule)),onClick:save,style:bt(true)},busy?'Saving…':'Save'))):null;
   return h('div',{className:'ro-card',style:box},
     h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8,flexWrap:'wrap'}},h('b',{style:{fontSize:15,color:'#dde1f0'}},'📞 Reach out'),h('span',{style:{fontSize:12,color:'#6b7fa8'}},'a Google Task on the day, in your main list')),
-    msg?h('div',{role:'status',className:'ro-msg',style:{fontSize:13,color:'#5fd3a0'}},msg):null,
+    msg?h('div',{role:'status',className:'ro-msg'+(msgBad?' bad':''),style:{fontSize:13,color:msgBad?'#f6d27a':'#5fd3a0'}},msg):null,
     (d.occasions||[]).map(function(o){return ed&&ed.key===o.key?editor:h('div',{key:o.key,className:'ro-occ',style:{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',borderTop:'1px solid #1c2a48',paddingTop:8,flexWrap:'wrap'}},
       h('div',{style:{display:'flex',flexDirection:'column',gap:2,minWidth:0}},h('span',{style:{fontSize:14,color:'#dde1f0'}},o.icon+' '+o.name),
         h('span',{style:{fontSize:12.5,color:o.people.length?'#aab6d6':'#6b7fa8'}},(o.nextNice?o.nextNice+' · ':'')+(o.people.length?roPeopleLine_(o.people):'No one yet'))),
@@ -19553,10 +19553,10 @@ function cwMoney_(v){return '$'+Math.round(Number(v)||0).toLocaleString('en-US')
 function cwReadingText_(c){if(!c.fee)return '';var d=c.back-c.fee,s=(d>=0?'+':'−')+cwMoney_(Math.abs(d));return c.reading==='ahead'?'✓ Well ahead ('+s+')':c.reading==='even'?'● About break-even ('+s+')':'▲ Behind ('+s+')';}
 function CardWorthSection(props){var h=React.createElement;var thisYear=String(new Date().getFullYear());
   var _y=React.useState(thisYear),year=_y[0],setYear=_y[1];var _d=React.useState(null),d=_d[0],setD=_d[1];
-  var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _p=React.useState(null),picking=_p[0],setPicking=_p[1];var _sh=React.useState(false),showHidden=_sh[0],setShowHidden=_sh[1];
+  var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _mb=React.useState(false),msgBad=_mb[0],setMsgBad=_mb[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];var _p=React.useState(null),picking=_p[0],setPicking=_p[1];var _sh=React.useState(false),showHidden=_sh[0],setShowHidden=_sh[1];
   var load=function(){return apiGet(props.apiUrl,props.apiToken,{action:'card_worth',year:year}).then(function(r){setD(r&&r.ok?r:{ok:false});}).catch(function(){setD({ok:false});});};
   React.useEffect(function(){if(props.apiUrl&&props.apiToken){setD(null);load();}},[props.apiUrl,props.apiToken,year]);
-  var call=function(q){setBusy(true);return apiGet(props.apiUrl,props.apiToken,q).then(function(r){setBusy(false);setMsg(r&&(r.saved||r.error)||'Saved.');setPicking(null);if(r&&r.ok)return load();}).catch(function(e){setBusy(false);setMsg((e&&e.message)||'That didn’t save.');});};
+  var call=function(q){setBusy(true);return apiGet(props.apiUrl,props.apiToken,q).then(function(r){setBusy(false);setMsgBad(!!(r&&r.ok===false));setMsg(r&&(r.saved||r.error)||'Saved.');setPicking(null);if(r&&r.ok)return load();}).catch(function(e){setBusy(false);setMsgBad(true);setMsg((e&&e.message)||'That didn’t save.');});};
   var K={card:'#0d1b3e',br:'#1e3060',deep:'#0a1220',txt:'#dde1f0',mute:'#8a9abf',soft:'#aab6d6',gold:'#d4b35a',ok:'#8fe3c4',warn:'#f6d27a',bad:'#ffb4a9'};
   var btn=function(label,onClick,primary,cls){return h('button',{type:'button',className:cls,disabled:busy,onClick:onClick,style:{minHeight:40,padding:'0 12px',borderRadius:10,border:primary?0:'1px solid '+K.br,background:primary?K.gold:'transparent',color:primary?'#0b1430':K.txt,fontWeight:primary?700:600,fontSize:13,cursor:busy?'wait':'pointer'}},label);};
   var years=[String(Number(thisYear)-1),thisYear];
@@ -19589,7 +19589,7 @@ function CardWorthSection(props){var h=React.createElement;var thisYear=String(n
     h('div',{key:'acts',style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}},btn('Look for new credits',function(){call({action:'card_worth_import'});},false,'cw-import'),
       hidden.length?h('button',{type:'button',className:'cw-hidden-toggle',onClick:function(){setShowHidden(!showHidden);},style:{border:0,background:'transparent',color:K.soft,cursor:'pointer',fontSize:12,minHeight:36}},(showHidden?'Hide':'Show')+' perks you don’t use ('+hidden.length+')'):null),
     showHidden&&hidden.length?h('div',{key:'hid',className:'cw-hidden',style:{display:'flex',gap:6,flexWrap:'wrap'}},hidden.map(function(p){return btn('↺ '+p.cardName+' · '+p.perk,function(){call({action:'card_perk_skip',perkId:p.id,skip:'0'});},false,'cw-unskip');})):null,
-    msg?h('div',{key:'msg',role:'status',className:'cw-msg',style:{fontSize:13,color:K.ok}},msg):null]);}
+    msg?h('div',{key:'msg',role:'status',className:'cw-msg'+(msgBad?' bad':''),style:{fontSize:13,color:msgBad?(K.warn||'#f6d27a'):K.ok}},msg):null]);}
 // ---- end CardWorthSection ----
 // ---- CardsTab (main self-contained component) ----
 function CardsTab({apiUrl,apiToken,part}){const[history,setHistory]=React.useState({});const[cards,setCards]=React.useState([]);const[rewards,setRewards]=React.useState([]);const[perks,setPerks]=React.useState([]);const[programs,setPrograms]=React.useState([]);const[goals,setGoals]=React.useState([]);const[loading,setLoading]=React.useState(true);const[busy,setBusy]=React.useState(false);const[error,setError]=React.useState('');const[ownerFilter,setOwnerFilter]=React.useState('all');const[modal,setModal]=React.useState(null);// { type, data }
@@ -19702,11 +19702,11 @@ function trsDaysSince_(iso,today){var p=function(x){var s=String(x).split('-');r
 function trsToday_(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 function TaxReturnsSection(props){var h=React.createElement,C=TRS_C;
   var _d=React.useState(null),d=_d[0],setD=_d[1];var _f=React.useState(null),form=_f[0],setForm=_f[1];
-  var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
+  var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _mb=React.useState(false),msgBad=_mb[0],setMsgBad=_mb[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
   var load=function(){return apiGet(props.apiUrl,props.apiToken,{action:'get_tax_returns',year:props.year}).then(function(r){setD(r&&r.ok?r:{ok:false});}).catch(function(){setD({ok:false});});};
   React.useEffect(function(){if(props.apiUrl&&props.apiToken){setD(null);load();}},[props.apiUrl,props.apiToken,props.year]);
-  var call=function(q){setBusy(true);return apiGet(props.apiUrl,props.apiToken,q).then(function(r){setBusy(false);if(r&&r.ok){setMsg(r.saved||'Saved.');setForm(null);return load();}setMsg((r&&r.error)||'That didn’t save.');})
-    .catch(function(e){setBusy(false);setMsg((e&&e.message)||'That didn’t save.');});};
+  var call=function(q){setBusy(true);return apiGet(props.apiUrl,props.apiToken,q).then(function(r){setBusy(false);if(r&&r.ok){setMsgBad(false);setMsg(r.saved||'Saved.');setForm(null);return load();}setMsgBad(true);setMsg((r&&r.error)||'That didn’t save.');})
+    .catch(function(e){setBusy(false);setMsgBad(true);setMsg((e&&e.message)||'That didn’t save.');});};
   var chip=function(t,col,bg){return h('span',{style:{padding:'2px 9px',borderRadius:999,fontSize:12,fontWeight:600,background:bg||'#13203a',color:col||C.soft,whiteSpace:'nowrap'}},t);};
   var btn=function(label,onClick,primary,cls){return h('button',{type:'button',className:cls,disabled:busy,onClick:onClick,style:{minHeight:40,padding:'0 14px',borderRadius:10,border:primary?0:'1px solid '+C.br,background:primary?C.gold:'transparent',color:primary?'#0b1430':C.txt,fontWeight:primary?700:600,fontSize:13,cursor:busy?'wait':'pointer'}},label);};
   var today=trsToday_();
@@ -19753,7 +19753,7 @@ function TaxReturnsSection(props){var h=React.createElement,C=TRS_C;
       h('span',null,h('b',null,x.ret),' · ',x.whose,' · ',h('span',{style:{color:C.mute}},'add the CPA’s amount')),btn('Fill in',function(){setForm({taxYear:x.taxYear,ret:x.ret,whose:x.whose,kind:x.kind,amount:'',filedOn:''});},false,'trs-fill'));}):null,
     formEl,
     !form?h('div',null,btn('＋ Add a return',function(){setForm({taxYear:String(props.year),ret:'',whose:'Joint',kind:'refund',amount:'',filedOn:''});},false,'trs-add')):null,
-    msg?h('div',{role:'status',className:'trs-msg',style:{fontSize:13,color:C.ok}},msg):null);}
+    msg?h('div',{role:'status',className:'trs-msg'+(msgBad?' bad':''),style:{fontSize:13,color:msgBad?(C.warn||'#f6d27a'):C.ok}},msg):null);}
 // ---- end TaxReturnsSection ----
 function TaxTab({apiUrl,apiToken}){var h=React.createElement;var cur=new Date().getFullYear()-1;
   var _y=React.useState(cur),year=_y[0],setYear=_y[1];var _d=React.useState(null),docs=_d[0],setDocs=_d[1];var _p=React.useState(null),prep=_p[0],setPrep=_p[1];

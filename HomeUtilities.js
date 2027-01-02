@@ -439,12 +439,19 @@ function utStore_() { try { return JSON.parse(veraStoreGet_(UT_STORE_KEY_) || '{
 function utDrop_(cal, id) { if (!id) return; try { var e = cal.getEventById(id); if (e) e.deleteEvent(); } catch (err) { Logger.log('utDrop_: ' + err.message); } }
 
 /** Keeps one Task per unpaid date for an item not on autopay (made in the week before it). → 'made' | 'kept' | '' */
-function utTask_(it, date, today) {
-  var sheet = getSpreadsheet().getSheetByName(TABS.TASKS);
+/** The Tasks tab's Notes column, read once per sync (utTask_ checks it for each bill not on autopay). */
+function utTaskNotes_() {
+  var sheet = getSpreadsheet().getSheetByName(TABS.TASKS), last = sheet ? sheet.getLastRow() : 0;
+  return { sheet: sheet, notes: last >= 2 ? sheet.getRange(2, 7, last - 1, 1).getValues().map(function(r) { return String(r[0] || ''); }) : [] };
+}
+
+function utTask_(it, date, today, seen) {
+  seen = seen || utTaskNotes_();
+  var sheet = seen.sheet;
   if (!sheet || !date) return '';
-  var tag = UT_TASK_TAG_ + it.key + '|' + date + ']', last = sheet.getLastRow();
-  var rows = last >= 2 ? sheet.getRange(2, 1, last - 1, TASK_HEADERS.length).getValues() : [];
-  if (rows.some(function(r) { return String(r[6] || '').indexOf(tag) !== -1; })) return 'kept';
+  var tag = UT_TASK_TAG_ + it.key + '|' + date + ']';
+  if (seen.notes.some(function(n) { return n.indexOf(tag) !== -1; })) return 'kept';
+  seen.notes.push(tag);
   return veraLocked_(function() {
     var tid = taskNextId_(sheet, today.replace(/-/g, ''));
     sheet.getRange(sheet.getLastRow() + 1, 1, 1, TASK_HEADERS.length).setValues([[tid, 'Pay ' + it.name + (it.kind === 'card' ? ' card' : ''), today, date, 'Open', '',
@@ -464,7 +471,7 @@ function utSync_(onlyKey) {
     var subs = [], perks = [], cards = cfCards_(), failed = { card: !cards };
     try { subs = typeof subRows_ === 'function' ? subRows_() : []; perks = typeof subPerks_ === 'function' ? subPerks_() : []; } catch (e) { failed.sub = true; Logger.log('utSync_ subscriptions: ' + e.message); }
     var items = utItems_(cards || [], utils, companies, homes, today, subs, perks);
-    var store = utStore_(), before = JSON.stringify(store), results = [], wanted = {};
+    var store = utStore_(), before = JSON.stringify(store), results = [], wanted = {}, taskSeen = null;
     var got = hrBillsCal_(), cal = got.cal, calName = cal ? cal.getName() : 'Bills';   // HomeRent.js
     // The color is part of what an event was made from: a new color (Settings › Event colors) rebuilds the days.
     var color = ''; try { color = typeof veraEventColor_ === 'function' ? veraEventColor_('bill_pay') : ''; } catch (e) {}
@@ -492,13 +499,14 @@ function utSync_(onlyKey) {
         rec.ev[d] = made.id; touched = true;
       });
       // Forget days long past (the events stay on the calendar).
-      Object.keys(rec.ev).forEach(function(d) { if (d < utAddDays_(today, -62)) delete rec.ev[d]; });
+      Object.keys(rec.ev).forEach(function(d) { if (d < ptsAdd_(today, -62)) delete rec.ev[d]; });
       rec.sig = it.sig; rec.name = it.name;
       store[it.key] = rec;
       var next = dates[0] || '';
       if (!it.autopay) {
-        var soon = dates.filter(function(d) { return d <= utAddDays_(today, UT_TASK_DAYS_); })[0];
-        var t = soon ? utTask_(it, soon, today) : '';
+        var soon = dates.filter(function(d) { return d <= ptsAdd_(today, UT_TASK_DAYS_); })[0];
+        if (soon && !taskSeen) taskSeen = utTaskNotes_();
+        var t = soon ? utTask_(it, soon, today, taskSeen) : '';
         results.push(Object.assign(base, { did: 'task', next: next, made: t === 'made' }));
         return;
       }
@@ -524,7 +532,7 @@ function utSync_(onlyKey) {
 }
 
 /** Pure: yyyy-MM-dd plus n days. */
-function utAddDays_(ymd, n) { var p = ymd.split('-'); var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.toISOString().slice(0, 10); }
+// utAddDays_ → ptsAdd_ (PTOStrategy.js), the one shared date helper.
 
 /** Pure: one result as words ('' when nothing changed). */
 function utWords_(r) {

@@ -10,6 +10,8 @@ const swap = (src, from, to) => { if (src.indexOf(from) === -1) throw new Error(
 const R = 'ReachOut.js', W = 'WebApp.js', NR = 'NightlyRunner.js', CO = 'Code.js';
 BASE['docs/app.js'] = fs.readFileSync(path.join(SRC_DIR, 'docs/app.js'), 'utf8'); BASE['docs/dashboard-lite.html'] = fs.readFileSync(path.join(SRC_DIR, 'docs/dashboard-lite.html'), 'utf8');
 const CONTROLS = [
+  ['a failed reminder raises no flag', b => ({ [R]: swap(b[R], "  roFlagFailed_(failed, today);\n", "") })],
+  ['tomorrow’s failure flagged too', b => ({ [R]: swap(b[R], "if (day === today) failed.push(", "failed.push(") })],
   ['Eid al-Adha off the table', b => ({ [R]: swap(b[R], "if (r === 'eid-adha') return RO_ADHA_[year] || '';", "if (r === 'eid-adha') return '';") })],
   ['Eid al-Fitr ignores the shift', b => ({ [R]: swap(b[R], "rmPeriods_(eidStarts || [], cfg || {})", "rmPeriods_(eidStarts || [], {})") })],
   ['the next date skips today', b => ({ [R]: swap(b[R], "if (d && d >= today) return d;", "if (d && d > today) return d;") })],
@@ -22,7 +24,7 @@ const CONTROLS = [
   ['an occasion with no one still makes a task', b => ({ [R]: swap(b[R], "if (!o.people.length || roDateIn_(o.rule, y, eidStarts, cfg) !== day) return;", "if (roDateIn_(o.rule, y, eidStarts, cfg) !== day) return;") })],
   ['a date with no pick makes a task', b => ({ [R]: swap(b[R], "if (!how || !who || !d.ID) return;", "if (!who || !d.ID) return;") })],
   ['made twice', b => ({ [R]: swap(b[R], "      if (store[it.key]) return;\n", '') })],
-  ['tomorrow not made', b => ({ [R]: swap(b[R], "[today, roAddDays_(today, 1)].forEach", "[today].forEach") })],
+  ['tomorrow not made', b => ({ [R]: swap(b[R], "[today, ptsAdd_(today, 1)].forEach", "[today].forEach") })],
   ['the default list ignored', b => ({ [R]: swap(b[R], "list = gtDefaultList_(gtLists_()) || '@default';", "list = '@default';") })],
   ['companies offered', b => ({ [R]: swap(b[R], ".filter(function(p) { return !/^company$/i.test(roText_(p.memberType)); })", "") })],
   ['saving keeps old people', b => ({ [R]: swap(b[R], "for (var i = rows.length - 1; i >= 0; i--) if (roText_(rows[i][1]) === key) sh.deleteRow(i + 2);", "") })],

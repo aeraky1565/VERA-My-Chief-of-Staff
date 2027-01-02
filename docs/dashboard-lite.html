@@ -3001,11 +3001,11 @@ function trsDaysSince_(iso,today){var p=function(x){var s=String(x).split('-');r
 function trsToday_(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 function TaxReturnsSection(props){var h=React.createElement,C=TRS_C;
   var _d=React.useState(null),d=_d[0],setD=_d[1];var _f=React.useState(null),form=_f[0],setForm=_f[1];
-  var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
+  var _m=React.useState(''),msg=_m[0],setMsg=_m[1];var _mb=React.useState(false),msgBad=_mb[0],setMsgBad=_mb[1];var _b=React.useState(false),busy=_b[0],setBusy=_b[1];
   var load=function(){return apiGet(props.apiUrl,props.apiToken,{action:'get_tax_returns',year:props.year}).then(function(r){setD(r&&r.ok?r:{ok:false});}).catch(function(){setD({ok:false});});};
   React.useEffect(function(){if(props.apiUrl&&props.apiToken){setD(null);load();}},[props.apiUrl,props.apiToken,props.year]);
-  var call=function(q){setBusy(true);return apiGet(props.apiUrl,props.apiToken,q).then(function(r){setBusy(false);if(r&&r.ok){setMsg(r.saved||'Saved.');setForm(null);return load();}setMsg((r&&r.error)||'That didn’t save.');})
-    .catch(function(e){setBusy(false);setMsg((e&&e.message)||'That didn’t save.');});};
+  var call=function(q){setBusy(true);return apiGet(props.apiUrl,props.apiToken,q).then(function(r){setBusy(false);if(r&&r.ok){setMsgBad(false);setMsg(r.saved||'Saved.');setForm(null);return load();}setMsgBad(true);setMsg((r&&r.error)||'That didn’t save.');})
+    .catch(function(e){setBusy(false);setMsgBad(true);setMsg((e&&e.message)||'That didn’t save.');});};
   var chip=function(t,col,bg){return h('span',{style:{padding:'2px 9px',borderRadius:999,fontSize:12,fontWeight:600,background:bg||'#13203a',color:col||C.soft,whiteSpace:'nowrap'}},t);};
   var btn=function(label,onClick,primary,cls){return h('button',{type:'button',className:cls,disabled:busy,onClick:onClick,style:{minHeight:40,padding:'0 14px',borderRadius:10,border:primary?0:'1px solid '+C.br,background:primary?C.gold:'transparent',color:primary?'#0b1430':C.txt,fontWeight:primary?700:600,fontSize:13,cursor:busy?'wait':'pointer'}},label);};
   var today=trsToday_();
@@ -3052,7 +3052,7 @@ function TaxReturnsSection(props){var h=React.createElement,C=TRS_C;
       h('span',null,h('b',null,x.ret),' · ',x.whose,' · ',h('span',{style:{color:C.mute}},'add the CPA’s amount')),btn('Fill in',function(){setForm({taxYear:x.taxYear,ret:x.ret,whose:x.whose,kind:x.kind,amount:'',filedOn:''});},false,'trs-fill'));}):null,
     formEl,
     !form?h('div',null,btn('＋ Add a return',function(){setForm({taxYear:String(props.year),ret:'',whose:'Joint',kind:'refund',amount:'',filedOn:''});},false,'trs-add')):null,
-    msg?h('div',{role:'status',className:'trs-msg',style:{fontSize:13,color:C.ok}},msg):null);}
+    msg?h('div',{role:'status',className:'trs-msg'+(msgBad?' bad':''),style:{fontSize:13,color:msgBad?(C.warn||'#f6d27a'):C.ok}},msg):null);}
 // ---- end TaxReturnsSection ----
 function TaxTab({ apiUrl, apiToken }) {
   const currentTaxYear = new Date().getFullYear() - 1;

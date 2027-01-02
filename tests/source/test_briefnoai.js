@@ -68,9 +68,6 @@ check('travel day: day n of N; nothing scheduled → nothing', S.bnTravelDay_([r
 check('travel day wired: tips from the measured zone change, the panel when AI fails', /var bt = bnFlightTips_\(offsetHrs\)/.test(TD) && /return typeof bnTravelDay_ === 'function' \? bnTravelDay_\(sortedItems, tripLabel, dayCtx\) : null;/.test(TD));
 
 // ---- weekend memo ----
-let wm = S.bnWeekendMemo_({ weekendCapacity: { type: 'normal', note: 'Two free days, mild weather' }, events: [{ title: 'Soccer' }, { title: 'Dinner at Mom’s' }], weekendWishes: ['Try the new ramen place'], localEvents: [{ title: 'Holiday market' }, {}] });
-check('weekend memo: the weekend, what’s planned, the wishes, marked without AI', /This weekend: Two free days, mild weather\./.test(wm.memo) && /Already planned: Soccer, Dinner at Mom’s\./.test(wm.memo) && /Try the new ramen place/.test(wm.memo) && /Written without AI/.test(wm.memo) && J(wm.activities) === '[]' && wm.localEvents.length === 1);
-check('weekend memo: an empty weekend points at the wishes', /Nothing is booked yet/.test(S.bnWeekendMemo_({ weekendWishes: ['x'] }).memo));
 check('the weekend memo is sent without AI instead of dropped (Dec 30: its open time and weather, no ideas)', /if \(!claudeResult\) \{[\s\S]{0,200}claudeResult = \{ windows: \[\], activities: \[\], tripQuestions: \[\] \};/.test(WP));
 
 // ---- the other wiring and the bugs ----

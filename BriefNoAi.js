@@ -14,7 +14,6 @@
 //   bnWellness_     monthly health note: the month's direction for sleep, energy, steps, gym, habits
 //   bnFlightTips_   travel day: the body-clock tips from the time-zone change (already measured)
 //   bnTravelDay_    travel day: a tagline, the day in order, one tip
-//   bnWeekendMemo_  the weekend memo (it used to be dropped entirely when AI was down)
 
 var BN_MARK_ = 'Written without AI';
 var BN_MAX_FLAGS_ = 10;
@@ -177,23 +176,4 @@ function bnTravelDay_(rows, tripLabel, dayCtx) {
   return { tagline: tagline, narrative: 'Today, in order: ' + lines.join('; ') + '. (' + BN_MARK_ + '.)', tip: tip, noAi: true };
 }
 
-// ---- the weekend memo ----------------------------------------------------------------------------
 
-/**
- * Pure: a plain weekend memo from what the planner already gathered → {memo, activities:[], localEvents}.
- * o: {weekendCapacity:{type, note}, events:[{title|summary}], weekendWishes:[string], localEvents:[{title|name}]}.
- */
-function bnWeekendMemo_(o) {
-  o = o || {};
-  var cap = o.weekendCapacity || {}, parts = [];
-  parts.push(cap.note ? 'This weekend: ' + bnStr_(cap.note, 160) + '.' : 'Here is the weekend at a glance.');
-  var ev = (o.events || []).map(function(e) { return bnStr_(typeof e === 'string' ? e : e.title || e.summary, 60); }).filter(String).slice(0, 5);
-  if (ev.length) parts.push('Already planned: ' + ev.join(', ') + '.');
-  var wish = (o.weekendWishes || []).map(function(w) { return bnStr_(w, 80); }).filter(String).slice(0, 3);
-  if (wish.length) parts.push('From your weekend wishes: ' + wish.join('; ') + '.');
-  if (cap.type === 'busy' || ev.length >= 4) parts.push('It is a full one: leave Sunday evening free if you can.');
-  else if (!ev.length) parts.push('Nothing is booked yet: a good weekend for one of the wishes above.');
-  parts.push('(' + BN_MARK_ + '. The usual suggestions come back with AI.)');
-  var locals = (o.localEvents || []).slice(0, 3).filter(function(e) { return e && (e.title || e.name); });
-  return { memo: parts.join('\n\n'), activities: [], localEvents: locals, noAi: true };
-}

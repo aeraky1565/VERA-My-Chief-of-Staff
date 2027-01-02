@@ -2,6 +2,7 @@
 // the Verizon calendar events (titles, colours, the office location), confirming, Did you go?, the
 // 7:30 Slack question with the drive time, Away, and the wiring. Every name, date and place is invented.
 const fs = require('fs'), vm = require('vm'), path = require('path');
+const PTS_DATES_ = (() => { const P = require('fs').readFileSync(require('path').join(process.env.VERA_ROOT || require('path').join(__dirname, '..', '..'), 'PTOStrategy.js'), 'utf8'); const f = n => { const s = P.indexOf('function ' + n + '('); return P.slice(s, P.indexOf('\n', s)); }; return 'var _ptsAddMemo_ = {}, _ptsDowMemo_ = {};\n' + f('ptsAdd_') + '\n' + f('ptsDays_'); })();   // the shared date helpers (PTOStrategy.js)
 const ROOT = process.env.VERA_ROOT || path.join(__dirname, '..', '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const WD = read('WorkDays.js'), NB = read('Neighborhood.js'), TI = read('TripIdeas.js'), WEB = read('WebApp.js'), SL = read('Slack.js'), NO = read('Notify.js'), NR = read('NightlyRunner.js'), FE = read('Features.js'), ST = read('Settings.js'), CODE = read('Code.js');
@@ -37,13 +38,14 @@ const c = {
   ptsPerson_: () => ({ holidays: CTX.holidays, booked: CTX.pto }), readPTOConfig_: () => ({}),
   getUpcomingTravel_: () => CTX.trips.map(t => ({ label: t.label, startDate: t.start, endDate: t.end, tripKey: t.key })),
   tripPeopleIndex_: () => key => { const t = CTX.trips.find(x => x.key === key) || {}; return { kind: t.kind || '', travellers: t.travellers || ['Ahmed'], workers: t.kind ? ['Ahmed'] : [] }; },
-  wtWorkingDays_: (a, b, hol, pto) => { const out = []; for (let d = a; d <= b; d = vm.runInContext('wdAdd_', c)(d, 1)) { const w = vm.runInContext('wdDow_', c)(d); if (w && w < 6 && !hol[d] && !pto.some(r => d >= r[0] && d <= r[1])) out.push(d); } return out; },
+  wtWorkingDays_: (a, b, hol, pto) => { const out = []; for (let d = a; d <= b; d = vm.runInContext('ptsAdd_', c)(d, 1)) { const w = vm.runInContext('wdDow_', c)(d); if (w && w < 6 && !hol[d] && !pto.some(r => d >= r[0] && d <= r[1])) out.push(d); } return out; },
   awayStatus_: () => ({ on: AWAY }), getTravelLegsApiKey_: () => 'k', adFetch_: () => ({ minutes: DRIVE }),
   sendNudge_: (key, subj, msg, notif, due, blocks) => SENT.push({ key, msg, notif, blocks }),
 };
 vm.createContext(c);
 vm.runInContext(['tiSchema_', 'tiRows_', 'tiNow_', 'tiLocked_'].map(n => fnSrc(TI, n)).join('\n'), c);
 vm.runInContext(NB.slice(NB.indexOf('var VERA_MARK_'), NB.indexOf('/** GET event_colors')), c);
+vm.runInContext(PTS_DATES_, c);
 vm.runInContext(WD, c);
 c.Date = class extends Date { constructor(...a) { if (!a.length) super(NOW.getTime()); else super(...a); } static now() { return NOW.getTime(); } };
 const run = (e, v) => { Object.assign(c, v || {}); return vm.runInContext(e, c); };

@@ -2,6 +2,7 @@
 // knows both the old "Transactions - Ahmed" tabs and Transactions - Ahmed's "Ahmed 2026" year tabs.
 // Invented numbers.
 const fs = require('fs'), vm = require('vm'), path = require('path');
+const PTS_DATES_ = (() => { const P = require('fs').readFileSync(require('path').join(process.env.VERA_ROOT || require('path').join(__dirname, '..', '..'), 'PTOStrategy.js'), 'utf8'); const f = n => { const s = P.indexOf('function ' + n + '('); return P.slice(s, P.indexOf('\n', s)); }; return 'var _ptsAddMemo_ = {}, _ptsDowMemo_ = {};\n' + f('ptsAdd_') + '\n' + f('ptsDays_'); })();   // the shared date helpers (PTOStrategy.js)
 const ROOT = process.env.VERA_ROOT || path.join(__dirname, '..', '..');
 const TAX = fs.readFileSync(path.join(ROOT, 'Tax.js'), 'utf8'), FIN = fs.readFileSync(path.join(ROOT, 'Finance.js'), 'utf8');
 const WA = fs.readFileSync(path.join(ROOT, 'WebApp.js'), 'utf8'), BS = fs.readFileSync(path.join(ROOT, 'BillSchedule.js'), 'utf8');
@@ -10,7 +11,8 @@ const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n)) : (fail++, c
 function fnSrc(src, name) { const a = src.indexOf('function ' + name + '('); if (a === -1) return 'function ' + name + '(){ throw new Error("missing ' + name + '"); }'; let d = 0, j = src.indexOf('{', src.indexOf(')', a)); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) break; } return src.slice(a, j + 1); }
 const vars = n => (TAX.match(new RegExp('var ' + n + ' = [^;]*;')) || ['var ' + n + ' = null;'])[0];
 const c = { String, Number, Math, isFinite, Date, Object }; vm.createContext(c);
-vm.runInContext([vars('TR_CLOSE_'), vars('TR_WINDOW_DAYS_'), ...['trKey_', 'trDays_', 'trCandidates_', 'trStatus_', 'trTotals_', 'trDrafts_', 'trSavedText_'].map(n => fnSrc(TAX, n)), fnSrc(FIN, 'txTabPlan_')].join('\n'), c);
+vm.runInContext(PTS_DATES_, c);
+vm.runInContext([vars('TR_CLOSE_'), vars('TR_WINDOW_DAYS_'), ...['trKey_', 'trCandidates_', 'trStatus_', 'trTotals_', 'trDrafts_', 'trSavedText_'].map(n => fnSrc(TAX, n)), fnSrc(FIN, 'txTabPlan_')].join('\n'), c);
 const run = (expr, vals) => { Object.assign(c, vals || {}); return vm.runInContext(expr, c); };
 
 console.log('\nsuggesting bank lines');

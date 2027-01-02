@@ -34,9 +34,9 @@ function wdIso_(v) {
     return typeof Utilities !== 'undefined' ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : v.toISOString().slice(0, 10);
   return wdText_(v).slice(0, 10);
 }
-function wdAdd_(iso, n) { var p = iso.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
+// wdAdd_ → ptsAdd_ (PTOStrategy.js), the one shared date helper.
 function wdDow_(iso) { var p = iso.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay(); }
-function wdMonday_(iso) { var d = wdDow_(iso); return wdAdd_(iso, d === 0 ? -6 : 1 - d); }
+function wdMonday_(iso) { var d = wdDow_(iso); return ptsAdd_(iso, d === 0 ? -6 : 1 - d); }
 /** Pure: the usual week's office days, from "tue,wed,thu" → {tue:true, ...}. */
 function wdUsualSet_(v) { var o = {}; wdText_(v || WD_USUAL_DEFAULT_).toLowerCase().split(/[\s,]+/).forEach(function(d) { d = d.slice(0, 3); if (WD_DOW_.indexOf(d) > 0 && WD_DOW_.indexOf(d) < 6) o[d] = true; }); return o; }
 
@@ -64,7 +64,7 @@ function wdAuto_(iso, ctx) {
  */
 function wdPlanDays_(rows, from, to, usual, ctx) {
   var out = [];
-  for (var d = from, g = 0; d <= to && g < 400; d = wdAdd_(d, 1), g++) {
+  for (var d = from, g = 0; d <= to && g < 400; d = ptsAdd_(d, 1), g++) {
     var w = wdDow_(d); if (w === 0 || w === 6) continue;
     var r = rows[d] || {}, a = wdAuto_(d, ctx), x = { date: d, actual: r.actual || '', confirmed: r.confirmed || '', eventId: r.eventId || '' };
     if (a) { x.plan = a.kind; x.source = a.source; x.place = a.place; x.actual = a.kind; x.confirmed = 'auto'; }
@@ -90,7 +90,7 @@ function wdEventFor_(x, cfg) {
 
 /** Pure: a past day nobody answered keeps its plan after WD_KEEP_DAYS_ (marked not confirmed). */
 function wdKeepOld_(x, today) {
-  if (x.date < today && !x.actual && x.date <= wdAdd_(today, -WD_KEEP_DAYS_)) { x.actual = x.plan; x.confirmed = 'kept'; }
+  if (x.date < today && !x.actual && x.date <= ptsAdd_(today, -WD_KEEP_DAYS_)) { x.actual = x.plan; x.confirmed = 'kept'; }
   return x;
 }
 
@@ -179,7 +179,7 @@ function wdSyncEvent_(cal, x, cfg) {
 /** Brings the tab and the calendar in line from office_days_start (or 3 weeks back) to 4 weeks ahead. Nightly and after each change. */
 function wdSync_(onlyDates) {
   var cfg = wdCfg_(), today = wdToday_(), start = wdStart_(cfg);
-  var from = [start, wdAdd_(wdMonday_(today), -14)].sort()[1], to = wdAdd_(wdMonday_(today), WD_WEEKS_ * 7 + 4);
+  var from = [start, ptsAdd_(wdMonday_(today), -14)].sort()[1], to = ptsAdd_(wdMonday_(today), WD_WEEKS_ * 7 + 4);
   if (to < start) return { ok: true, synced: 0, note: 'Office days start ' + start + '.' };
   var t = wdRead_(), ctx = wdContext_(from, to), cal = wdCal_(cfg), n = 0;
   wdPlanDays_(t.rows, from, to, wdUsual_(), ctx).forEach(function(x) {
@@ -245,17 +245,17 @@ function wdTap_(kind, date) {
 /** GET work_days → { ok, today, ask, pending, weeks:[{start, days, count}], usual, goal, month, away, start } */
 function webWorkDays_() {
   var cfg = wdCfg_(), today = wdToday_(), start = wdStart_(cfg), mon = wdMonday_(today);
-  var t = wdRead_(), usual = wdUsual_(), goal = wdGoal_(), from = wdAdd_(mon, -14), to = wdAdd_(mon, WD_WEEKS_ * 7 + 4);
+  var t = wdRead_(), usual = wdUsual_(), goal = wdGoal_(), from = ptsAdd_(mon, -14), to = ptsAdd_(mon, WD_WEEKS_ * 7 + 4);
   var ctx = wdContext_(from, to), days = wdPlanDays_(t.rows, from, to, usual, ctx).filter(function(x) { return x.date >= start; });
   var byDate = {}; days.forEach(function(x) { byDate[x.date] = x; });
   var weeks = [];
   for (var w = -2; w <= WD_WEEKS_; w++) {
-    var s = wdAdd_(mon, w * 7), list = days.filter(function(x) { return x.date >= s && x.date <= wdAdd_(s, 4); });
+    var s = ptsAdd_(mon, w * 7), list = days.filter(function(x) { return x.date >= s && x.date <= ptsAdd_(s, 4); });
     if (list.length) weeks.push({ start: s, days: list, count: wdWeekCount_(list, goal) });
   }
   var away = false; try { away = !!awayStatus_().on; } catch (e) {}
   var td = byDate[today] || null;
-  var pending = days.filter(function(x) { return x.date < today && x.date > wdAdd_(today, -WD_KEEP_DAYS_ - 1) && !x.actual && (x.plan === 'office' || x.plan === 'home'); });
+  var pending = days.filter(function(x) { return x.date < today && x.date > ptsAdd_(today, -WD_KEEP_DAYS_ - 1) && !x.actual && (x.plan === 'office' || x.plan === 'home'); });
   var month = { office: 0, home: 0, remote: 0, off: 0 }, ym = today.slice(0, 7);
   Object.keys(t.rows).forEach(function(d) { var r = t.rows[d]; if (d.slice(0, 7) === ym && d <= today && r.actual) month[r.actual] = (month[r.actual] || 0) + 1; });
   return { ok: true, start: start, today: td, ask: !!(td && !away && (td.plan === 'office' || td.plan === 'home')), pending: away ? [] : pending, away: away,

@@ -5,7 +5,7 @@ const REPO = path.join(__dirname, '..', '..');
 const SRC_DIR = process.env.VERA_ROOT || REPO;
 const OUT = path.join(__dirname, 'ctl_pyr');
 
-const FILES = ['PTO.js', 'PTOYear.js', 'YearSetup.js', 'HealthAccounts.js', 'HomePurchases.js', 'PTOStrategy.js', 'WebApp.js', 'Settings.js', 'NightlyRunner.js', 'Budget.js'];
+const FILES = ['PTO.js', 'PTOYear.js', 'YearSetup.js', 'ReachOut.js', 'HealthAccounts.js', 'HomePurchases.js', 'PTOStrategy.js', 'WebApp.js', 'Settings.js', 'NightlyRunner.js', 'Budget.js'];
 const BASE = {};
 FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
 
@@ -16,6 +16,8 @@ const swap = (src, from, to) => {
 const TEST = 'test_ptoyear.js';
 
 const CONTROLS = [
+  ['the Eid al-Adha table’s end not named', b => ({ 'YearSetup.js': swap(b['YearSetup.js'], "    if (gap) out.push(", "    if (false) out.push(") })],
+  ['it only looks one year ahead', b => ({ 'YearSetup.js': swap(b['YearSetup.js'], "[ny, ny + 1, ny + 2]", "[ny, ny + 1]") })],
   ['Ahmed’s year is read from pto_year again', b => ({ 'PTO.js': swap(b['PTO.js'],
     "    year:              typeof ptoYearNow_ === 'function' ? ptoYearNow_() : new Date().getFullYear(),\n",
     "    year:              parseInt(raw['year'] || String(new Date().getFullYear()), 10),\n") })],

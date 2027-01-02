@@ -32,6 +32,11 @@ function ysMissing_(cfg, ny, ramadan) {
   if (!(ramadan || []).some(function(d) { return String(d).slice(0, 4) === String(ny); })) {
     out.push({ key: 'ramadan_' + ny, what: 'Ramadan’s start date in ' + ny, where: 'HP_RAMADAN_STARTS_ in HomePurchases.js (ask me to add it)' });
   }
+  // Reach out's Eid al-Adha table: named two years before it runs out, so the reminder never just stops.
+  if (typeof RO_ADHA_ !== 'undefined') {
+    var gap = [ny, ny + 1, ny + 2].filter(function(y) { return !RO_ADHA_[y]; })[0];
+    if (gap) out.push({ key: 'eid_adha_' + gap, what: 'Eid al-Adha’s expected date in ' + gap + ' (Reach out)', where: 'RO_ADHA_ in ReachOut.js (ask me to add the next few years)' });
+  }
   return out;
 }
 

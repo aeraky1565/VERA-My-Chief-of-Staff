@@ -75,7 +75,7 @@ function runPlanner(opts, o) {
                                       homeUnknown: false }),
     eventSearchCityFor_: () => 'Fairfax, VA',
     describeWeekendLocation_: () => '',
-    getCarryForwardNote_: () => null, getRadarDatesForWeekendMemo_: () => [],
+    getRadarDatesForWeekendMemo_: () => [],
     buildWeekendPlannerPrompt_: () => 'THE PROMPT BODY',
     assembleWeekendMemoText_: () => 'THE ASSEMBLED MEMO',
     buildWeekendMemoHtml_: () => '<html>',
@@ -102,7 +102,7 @@ function runPlanner(opts, o) {
   };
 
   vm.createContext(ctx);
-  vm.runInContext(['weekendTripFor_', 'wkSubject_', 'wkQuestionId_', 'wkTripQuestions_'].map(n => extractFn(WP, n)).join('\n'), ctx);
+  vm.runInContext(['weekendTripFor_', 'wkQuestionId_', 'wkTripQuestions_'].map(n => extractFn(WP, n)).join('\n'), ctx);
   vm.runInContext(WOT, ctx);
   vm.runInContext(extractFn(WP, 'runWeekendPlanner_') + '\n' + extractFn(WP, 'testWeekendMemo'), ctx);
   ctx.__opts = opts;

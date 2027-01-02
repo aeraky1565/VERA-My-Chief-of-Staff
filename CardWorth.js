@@ -100,7 +100,7 @@ function cwDay_(d) { return new Date(Math.round(d.getTime() / 864e5) * 864e5).to
 function cwKey_(t) { return String(t.date) + '|' + String(t.desc || '').trim() + '|' + Number(t.amount).toFixed(2); }
 
 /** Pure: days from one 'yyyy-MM-dd' to another. */
-function cwDays_(a, b) { var p = function(d) { var m = String(d).split('-'); return Date.UTC(+m[0], +m[1] - 1, +m[2]); }; return Math.round((p(b) - p(a)) / 864e5); }
+// cwDays_ → ptsDays_ (PTOStrategy.js), the one shared date helper.
 
 /**
  * Pure: the partner perk a plain "American Express" credit belongs to — a charge at one of that
@@ -113,7 +113,7 @@ function cwPartnerPerk_(credit, card, mine, tx, cardNames) {
     var shop = CW_PARTNERS_[i][1];
     var paid = (tx || []).some(function(c) {
       if (!(Number(c.amount) < 0) || !shop.test(c.desc || '') || cwCardFor_(c.account, cardNames) !== card) return false;
-      var d = cwDays_(c.date, credit.date); return d >= 0 && d <= CW_PARTNER_DAYS_;
+      var d = ptsDays_(c.date, credit.date); return d >= 0 && d <= CW_PARTNER_DAYS_;
     });
     if (paid) return perk;
   }

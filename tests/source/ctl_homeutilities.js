@@ -9,6 +9,7 @@ FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); }
 const swap = (src, from, to) => { if (src.indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); return src.replace(from, () => to); };
 const U = 'HomeUtilities.js', W = 'WebApp.js', H = 'Homes.js', N = 'Neighborhood.js';
 const CONTROLS = [
+  ['the Tasks tab read for every bill', b => ({ [U]: swap(b[U], "        var t = soon ? utTask_(it, soon, today, taskSeen) : '';", "        var t = soon ? utTask_(it, soon, today) : '';") })],
   ['home-less utilities sent to Victoria', b => ({ [H]: swap(b[H], "utilityFlags: [], otherUtilities: [] });", "utilityFlags: [] });") })],
   ['made events lost on a calendar error', b => ({ [U]: swap(b[U], "      store[it.key] = rec;\n", "") })],
   ['one item’s error stops the whole sync', b => ({ [U]: swap(b[U], "        Logger.log('utSync_ ' + it.key + ': ' + itemErr.message);\n", "        throw itemErr;\n") })],
@@ -47,8 +48,8 @@ const CONTROLS = [
   ['a change leaves the old days', b => ({ [U]: swap(b[U], "if (changed || !wantSet[d]) { utDrop_(cal, rec.ev[d]); delete rec.ev[d]; touched = true; }", "if (!wantSet[d]) { utDrop_(cal, rec.ev[d]); delete rec.ev[d]; touched = true; }") })],
   ['past days deleted on a change', b => ({ [U]: swap(b[U], "        if (d < today) return;   // past days stay\n", '') })],
   ['autopay off still makes events', b => ({ [U]: swap(b[U], "want = it.autopay ? dates : []", "want = dates") })],
-  ['autopay off makes no Task', b => ({ [U]: swap(b[U], "var t = soon ? utTask_(it, soon, today) : '';", "var t = '';") })],
-  ['the Task made twice', b => ({ [U]: swap(b[U], "  if (rows.some(function(r) { return String(r[6] || '').indexOf(tag) !== -1; })) return 'kept';\n", '') })],
+  ['autopay off makes no Task', b => ({ [U]: swap(b[U], "var t = soon ? utTask_(it, soon, today, taskSeen) : '';", "var t = '';") })],
+  ['the Task made twice', b => ({ [U]: swap(b[U], "  if (seen.notes.some(function(n) { return n.indexOf(tag) !== -1; })) return 'kept';\n", '') })],
   ['a removed item keeps its days', b => ({ [U]: swap(b[U], "      Object.keys(store[key].ev || {}).forEach(function(d) { if (d >= today) utDrop_(cal, store[key].ev[d]); });\n", '') })],
   ['one item\'s sync touches the others', b => ({ [U]: swap(b[U], "      if (onlyKey && it.key !== onlyKey) return;\n", '') })],
   ['the wrong color', b => ({ [U]: swap(b[U], "veraCreateEvent_('bill_pay', {", "veraCreateEvent_('card_fee', {") })],

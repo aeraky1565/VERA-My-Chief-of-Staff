@@ -80,8 +80,8 @@ var AI_TASKS_ = {
   grocery_read:    { tier: 'fast',  f: 'photos' },
   receipt_read:    { tier: 'fast',  f: 'photos' },
   parking_read:    { tier: 'fast',  f: 'photos' },
-  trip_receipt:    { tier: 'fast',  f: 'photos' },
-  phone_bill_read: { tier: 'fast',  f: 'photos' },   // PhonePlan.js (Dec 30): the Verizon bill's lines, account-wide items and total   // TripMoney.js (#289): a receipt's place, total, currency and date
+  trip_receipt:    { tier: 'fast',  f: 'photos' },   // TripMoney.js (#289): a receipt's place, total, currency and date
+  phone_bill_read: { tier: 'fast',  f: 'photos' },   // PhonePlan.js (Dec 30): the Verizon bill's lines, account-wide items and total
   coupon_read:     { tier: 'fast',  f: 'photos' },
   schedule_read:   { tier: 'fast',  f: 'photos' },
   flyer_read:      { tier: 'fast',  f: 'photos' },

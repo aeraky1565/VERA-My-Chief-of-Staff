@@ -19,7 +19,6 @@ const CONTROLS = [
   ['busy days still get a task', N, "if (capMode !== 'busy' && freeFrom", "if (freeFrom"],
   ['fewer overdue read as worse', N, "var BN_LOWER_BETTER_ = /flags|overdue|unpaid|open_tasks/;", "var BN_LOWER_BETTER_ = /^$/;"],
   ['east and west mixed up', N, "  if (offsetHrs < 0) return", "  if (offsetHrs > 0) return"],
-  ['weekend memo invents activities', N, "return { memo: parts.join('\\n\\n'), activities: [], localEvents: locals, noAi: true };", "return { memo: parts.join('\\n\\n'), activities: [{ title: 'Something fun' }], localEvents: locals, noAi: true };"],
   ['nightly flags dropped when AI is down', CL, "return bnFlags_(rawEvents || events, tasks);", "return [];"],
   ['last night’s flags re-written', NR, "nightlyStash_('NIGHTLY_FLAGS', []);\n", ""],
   ['day plan says nothing without AI', MAIN, "return bnDayPlan_(todayEvents, freeWindows.length ?", "return null && bnDayPlan_(todayEvents, freeWindows.length ?"],

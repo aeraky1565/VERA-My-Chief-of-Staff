@@ -236,6 +236,12 @@ console.log('\nFSA/HSA limits and the December setup flag');
   const miss = run(ctx, 'ysMissing_({}, 2027, HP_RAMADAN_STARTS_)').map(m => m.key);
   check('setup: 2027 needs its FSA limits, self-only HSA limit and the HSA plan', JSON.stringify(miss) === JSON.stringify(['fsa_limit_2027', 'fsa_carryover_2027', 'hsa_limit_self_2027', 'hsa_annual_2027']), JSON.stringify(miss));
   check('setup: Ramadan is named when the table runs out', run(ctx, 'ysMissing_({}, 2032, HP_RAMADAN_STARTS_)').some(m => m.key === 'ramadan_2032'));
+  {
+    const ra = read('ReachOut.js'), tbl = ra.slice(ra.indexOf('var RO_ADHA_ ='), ra.indexOf(';', ra.indexOf('var RO_ADHA_ =')) + 1);
+    run(ctx, tbl);
+    check('setup: Eid al-Adha is named two years before its table runs out (2031 asks for 2033)', run(ctx, 'ysMissing_({}, 2031, HP_RAMADAN_STARTS_)').some(m => m.key === 'eid_adha_2033') && !run(ctx, 'ysMissing_({}, 2027, HP_RAMADAN_STARTS_)').some(m => /^eid_adha_/.test(m.key)), JSON.stringify(run(ctx, 'ysMissing_({}, 2031, HP_RAMADAN_STARTS_)').map(m => m.key)));
+    run(ctx, 'delete this.RO_ADHA_; RO_ADHA_ = undefined;');
+  }
   check('setup: all set → nothing', run(ctx, 'ysMissing_({fsa_limit_2027:"1",fsa_carryover_2027:"1",hsa_limit_self_2027:"1",hsa_annual_2027:"1"}, 2027, HP_RAMADAN_STARTS_)').length === 0);
   const dec = world('2026-12-08', {}, CAL, null);
   run(dec, 'checkYearSetup_()');
