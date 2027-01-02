@@ -28,7 +28,7 @@ const HEAD = ['ID', 'Person', 'Kind', 'Company', 'Title', 'Started', 'Ended', 'P
 function fakeCal(name) {
   const evs = {};
   return { name, evs, getName: () => name,
-    createAllDayEvent: (title, day) => { const id = 'ev' + (++nextEv); evs[id] = { title, day: day.toISOString().slice(0, 10), deleted: false }; return { getId: () => id }; },
+    createAllDayEvent: (title, day, opts) => { const id = 'ev' + (++nextEv); evs[id] = { title, day: day.toISOString().slice(0, 10), desc: (opts || {}).description || '', deleted: false, reminders: true }; return { getId: () => id, removeAllReminders: () => { evs[id].reminders = false; } }; },
     getEventById: id => evs[id] && !evs[id].deleted ? { deleteEvent: () => { evs[id].deleted = true; } } : null,
     live: () => Object.values(evs).filter(e => !e.deleted) };
 }
@@ -68,7 +68,7 @@ function ctx() {
     function wdState_() { return STATE_GET('WORKDAYS'); }
     function wdGoal_() { return parseInt(STATE_GET('WORKDAYS').WD_GOAL, 10); }
     function veraNextSeqId_(prefix, ids, width) { var max = 0; ids.forEach(function(s) { var n = parseInt(String(s).slice(prefix.length), 10); if (n > max) max = n; }); var x = String(max + 1); while (x.length < width) x = '0' + x; return prefix + x; }
-    function veraCreateEvent_(feature, o) { if (feature !== 'paydays') throw new Error('wrong feature ' + feature); var ev = o.cal.createAllDayEvent(o.title, o.day); return { id: ev.getId() }; }
+    function veraCreateEvent_(feature, o) { if (feature !== 'paydays') throw new Error('wrong feature ' + feature); var ev = o.cal.createAllDayEvent(o.title, o.day, { description: o.description }); return { event: ev, id: ev.getId() }; }
     function webGetResources_() { return { ok: true, resources: RES_FN() }; }
     empToday_ = function() { return TODAY_FN(); };
   `, c);
@@ -133,7 +133,7 @@ console.log('\nThe calendar plan');
   reset(); const c = ctx();
   const stored = { cal: 'A', ev: { '2026-12-31': 'old', '2027-01-15': 'x1', '2027-01-29': 'x2' } };
   const p = run(c, 'empSyncPlan_(st, "A", ["2027-01-15", "2027-02-12"], "2027-01-02")', { st: stored });
-  check('keeps what still matches', J(p.keep) === J({ '2027-01-15': 'x1' }), J(p.keep));
+  check('keeps what still matches, and past ones so they aren’t made twice', J(p.keep) === J({ '2026-12-31': 'old', '2027-01-15': 'x1' }), J(p.keep));
   check('drops a date no longer wanted', p.drop.length === 1 && p.drop[0].id === 'x2');
   check('adds the new one', J(p.add) === J(['2027-02-12']));
   check('never touches a past payday', !p.drop.some(x => x.id === 'old'));
@@ -220,6 +220,28 @@ console.log('\nSwitching jobs');
   check('the old job is Past and kept a copy of its settings', old.status === 'past' && old.values.vacation === '20' && old.values.calendar === 'Northwind Calendar', J(old.values));
   check('the new one is active and no longer pending', nu.status === 'active' && !nu.pending, J(nu));
 }
+console.log('\nThe event itself, and history from the first paycheck');
+{
+  reset(['Verizon-like Calendar']); const c = ctx();
+  const r = run(c, 'webEmployerSave_(B)', { B: { person: 'Ahmed', company: 'Northwind Labs', started: '2022-10-24', schedule: 'biweekly', payFrom: '2022-11-11', rule: 'none', calendar: 'Verizon-like Calendar' } });
+  const cal = CALS['Verizon-like Calendar'];
+  let days = cal.live().map(e => e.day).sort();
+  check('the first night adds 60: every upcoming one, then the newest history', days.length === 60 && days.includes('2027-12-31') && days.includes('2027-01-15') && days[0] > '2022-11-11', days.length + ' ' + days[0]);
+  check('…and says the earlier ones follow', /75 earlier ones go on over the next nights/.test(r.saved), r.saved);
+  run(c, 'empNightly_()'); run(c, 'empNightly_()');
+  days = cal.live().map(e => e.day).sort();
+  check('the next nights finish it: every payday from Fri Nov 11, 2022, none twice', days.length === 135 && days[0] === '2022-11-11' && new Set(days).size === days.length, days.length + ' ' + days[0]);
+  check('nothing before the first paycheck (no Oct 28, 2022)', !days.includes('2022-10-28'));
+  check('always the Friday, holidays included (Jan 1, 2027 stays)', days.includes('2027-01-01') && days.includes('2022-11-11'));
+  const ev = d => cal.live().find(e => e.day === d);
+  check('Jan 15, 2027: 1 of 2 in January, 1 of 26 in 2027', /^Paycheck 1 of 2 in January\nPaycheck 1 of 26 in 2027\nEvery other Friday · always on the day\nFrom Career › Employer profiles\.$/.test(ev('2027-01-15').desc), J(ev('2027-01-15').desc));
+  check('Jan 1, 2027 counts toward the year before: 3 of 3 in December, 27 of 27 in 2026', /^Paycheck 3 of 3 in December\nPaycheck 27 of 27 in 2026/.test(ev('2027-01-01').desc), J(ev('2027-01-01').desc));
+  check('the first paycheck: 1 of 2 in November, 1 of 4 in 2022', /^Paycheck 1 of 2 in November\nPaycheck 1 of 4 in 2022/.test(ev('2022-11-11').desc), J(ev('2022-11-11').desc));
+  check('a quiet marker: no notification on any of them', cal.live().every(e => e.reminders === false));
+  check('the title names the company', ev('2027-01-15').title === '💵 Pay Day · Northwind Labs');
+}
+check('Pay Days default to Blueberry', /\{ k: 'paydays', l: 'Pay days \(Employer profiles\)', d: '9' \}/.test(NB));
+
 console.log('\nSide hustles and removing');
 {
   reset(); const c = ctx();

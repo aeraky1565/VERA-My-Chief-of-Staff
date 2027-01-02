@@ -19291,7 +19291,7 @@ function CarEmployers({apiUrl,apiToken}){
     var calOpts=cals.slice();if(f.calendar&&calOpts.indexOf(f.calendar)<0)calOpts.unshift(f.calendar);
     var sched=f.schedule;
     var days=sched==='weekly'?[fld('Day',carH("select",{className:'emp-pay1',value:f.pay1,onChange:function(x){set('pay1',x.target.value);},style:inp},[carH("option",{key:'',value:''},'Pick a day')].concat(EMP_DOW_UI.map(function(o){return carH("option",{key:o[0],value:o[0]},o[1]);}))))]
-      :sched==='biweekly'?[fld('A real payday to count from',carH("input",{type:'date',className:'emp-payfrom',value:f.payFrom,onChange:function(x){set('payFrom',x.target.value);},style:inp}))]
+      :sched==='biweekly'?[fld('Your first payday (history starts here)',carH("input",{type:'date',className:'emp-payfrom',value:f.payFrom,onChange:function(x){set('payFrom',x.target.value);},style:inp}))]
       :sched==='semimonthly'?[fld('First date',carH("input",{className:'emp-pay1',value:f.pay1,placeholder:'e.g. 6',onChange:function(x){set('pay1',x.target.value);},style:inp}),'p1'),fld('Second date',carH("input",{className:'emp-pay2',value:f.pay2,placeholder:'e.g. 20 or last',onChange:function(x){set('pay2',x.target.value);},style:inp}),'p2')]
       :sched==='monthly'?[fld('Date',carH("input",{className:'emp-pay1',value:f.pay1,placeholder:'a number, last, or last business day',onChange:function(x){set('pay1',x.target.value);},style:inp}))]:[];
     var cfgTag=function(t){return liveCfg&&isEmp?carH("span",{style:{marginLeft:6,fontSize:10,fontWeight:700,padding:'1px 6px',borderRadius:6,background:'#12305a',color:'#8ab4f8'}},t||'CONFIG'):null;};

@@ -91,7 +91,7 @@ var VERA_EVENT_FEATURES_ = [
   { k: 'dates', l: 'Birthdays & important dates', d: '3' }, { k: 'chat', l: 'Chat, day plan & scheduled photos', d: '' },
   { k: 'rent_due', l: 'Rent due (Bills)', d: '6' }, { k: 'rent_in', l: 'Rent in (Bills)', d: '10' },
   { k: 'card_fee', l: 'Card annual fees (Bills)', d: '5' }, { k: 'bill_pay', l: 'Card & utility payments (Bills)', d: '6' },
-  { k: 'paydays', l: 'Pay days (Employer profiles)', d: '10' }];
+  { k: 'paydays', l: 'Pay days (Employer profiles)', d: '9' }];
 
 /** Pure: a feature's color id ('' = the calendar's own) from Config values. */
 function veraColorFor_(feature, cfg) {

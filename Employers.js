@@ -42,6 +42,8 @@ var EMP_DOW_ = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 var EMP_DOW_NAMES_ = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 var EMP_MON_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 var EMP_AHEAD_DAYS_ = 365;
+var EMP_MAX_ADDS_ = 60;   // Pay Day events made per job per run: upcoming first, then history over the next nights
+var EMP_MONTHS_ = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 var EMP_NOTE_ = 'set from Career › Employer profiles';
 
 // The profile fields that ARE CONFIG rows, per person. Anything not listed lives on the tab row.
@@ -147,14 +149,14 @@ function empRawPaydays_(s, from, to) {
       var dow = EMP_DOW_.indexOf(empDowOf_(s.pay1)); if (dow < 0) return out;
       d = ptsAdd_(from, (dow - ptsDow_(from) + 7) % 7);
     }
-    for (var n = 0; n < 60 && d <= to; n++, d = ptsAdd_(d, gap)) if (d >= from) out.push(d);
+    for (var n = 0; n < 1000 && d <= to; n++, d = ptsAdd_(d, gap)) if (d >= from) out.push(d);
     return out;
   }
   var days = s.schedule === 'semimonthly' ? [empDayOf_(s.pay1), empDayOf_(s.pay2)] : s.schedule === 'monthly' ? [empDayOf_(s.pay1)] : [];
   days = days.filter(String);
   if (!days.length) return out;
   var y = Number(from.slice(0, 4)), m = Number(from.slice(5, 7));
-  for (var i = 0; i < 30; i++) {
+  for (var i = 0; i < 240; i++) {
     var last = empLastDay_(y, m);
     days.forEach(function(v) {
       var iso = v === 'last' || v === 'lastbiz' ? ptsYmd_(y, m, last) : ptsYmd_(y, m, Math.min(Number(v), last));
@@ -182,6 +184,32 @@ function empSchedText_(s) {
   if (s.schedule === 'semimonthly') return dd(s.pay1) + ' and ' + dd(s.pay2);
   return 'Monthly on the ' + dd(s.pay1);
 }
+/** Pure: the pay year and month a payday counts toward: one on Jan 1 counts toward December of the year before. */
+function empPayKey_(d) {
+  var y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7));
+  return d.slice(5) === '01-01' ? { y: y - 1, m: 12 } : { y: y, m: m };
+}
+/** Pure: where a payday falls: { nMonth, ofMonth, month, nYear, ofYear, year }, counting only paydays from the job's first (from). */
+function empPayCount_(s, d, from) {
+  var k = empPayKey_(d);
+  var all = empPaydays_(s, ptsYmd_(k.y, 1, 2) > from ? ptsYmd_(k.y, 1, 2) : from, ptsYmd_(k.y + 1, 1, 1));
+  var yr = all.filter(function(x) { return empPayKey_(x).y === k.y; }), mo = yr.filter(function(x) { return empPayKey_(x).m === k.m; });
+  return { nMonth: mo.indexOf(d) + 1, ofMonth: mo.length, month: EMP_MONTHS_[k.m - 1], nYear: yr.indexOf(d) + 1, ofYear: yr.length, year: k.y };
+}
+/** Pure: the Pay Day event's details. */
+function empEventDesc_(e, d, from) {
+  var c = empPayCount_(e, d, from);
+  var rule = e.rule === 'none' ? 'always on the day' : e.rule === 'after' ? 'moved after a weekend or holiday' : 'moved before a weekend or holiday';
+  return 'Paycheck ' + c.nMonth + ' of ' + c.ofMonth + ' in ' + c.month + '\nPaycheck ' + c.nYear + ' of ' + c.ofYear + ' in ' + c.year +
+    '\n' + empSchedText_(e) + ' · ' + rule + '\nFrom Career › Employer profiles.';
+}
+/** Pure: the first day a job's paydays count from: its start (or today), and for every 2 weeks not before the payday given. */
+function empFrom_(e, today) {
+  var f = e.started || today;
+  if (e.schedule === 'biweekly' && ptsIsIso_(e.payFrom) && e.payFrom > f) f = e.payFrom;
+  return f;
+}
+
 /** Pure: what's wrong with a schedule ('' when it's fine or there's none). */
 function empSchedProblem_(s) {
   if (!s.schedule) return '';
@@ -204,11 +232,13 @@ function empSyncPlan_(stored, cal, wanted, today) {
   var ev = (stored && stored.ev) || {}, oldCal = (stored && stored.cal) || '', drop = [], add = [], keep = {};
   var want = {}; (wanted || []).forEach(function(d) { want[d] = true; });
   Object.keys(ev).forEach(function(d) {
-    if (d < today) return;   // already happened: leave it on the calendar, forget it
+    if (d < today) { if (oldCal === cal) keep[d] = ev[d]; return; }   // already happened: never deleted; kept so it isn't made twice
     if (oldCal !== cal || !want[d]) drop.push({ date: d, id: ev[d], cal: oldCal });
     else keep[d] = ev[d];
   });
-  Object.keys(want).sort().forEach(function(d) { if (!keep[d]) add.push(d); });
+  // Upcoming first (soonest first), then history (newest first), so a capped run fills what matters most.
+  var missing = Object.keys(want).filter(function(d) { return !keep[d]; });
+  add = missing.filter(function(d) { return d >= today; }).sort().concat(missing.filter(function(d) { return d < today; }).sort().reverse());
   return { drop: drop, add: add, keep: keep };
 }
 
@@ -326,7 +356,7 @@ function empCalFor_(e, list, today, cfg) {
 function empSyncOne_(e, list, today, cfg) {
   var calName = e.kind === 'Employer' && e.schedule ? empCalFor_(e, list, today, cfg) : '';
   var cal = calName ? empFindCal_(calName) : null;
-  var from = e.started && e.started > today ? e.started : today, to = ptsAdd_(today, EMP_AHEAD_DAYS_);
+  var from = empFrom_(e, today), to = ptsAdd_(today, EMP_AHEAD_DAYS_);
   if (e.ended && e.ended < to) to = e.ended;
   var wanted = cal && !empSchedProblem_(e) ? empPaydays_(e, from, to) : [];
   var plan = empSyncPlan_(e.events, cal ? calName : '', wanted, today);
@@ -335,16 +365,16 @@ function empSyncOne_(e, list, today, cfg) {
     try { var c = x.cal === calName && cal ? cal : empFindCal_(x.cal), ev = c && c.getEventById(x.id); if (ev) { ev.deleteEvent(); removed++; } }
     catch (err) { Logger.log('empSyncOne_ remove ' + x.date + ': ' + err.message); }
   });
-  plan.add.forEach(function(d) {
+  plan.add.slice(0, EMP_MAX_ADDS_).forEach(function(d) {
     try {
-      var r = veraCreateEvent_('paydays', { cal: cal, title: '💵 Pay Day · ' + e.company, day: new Date(d + 'T12:00:00'),
-        description: e.company + ' payday (' + empSchedText_(e) + ').\nFrom Career › Employer profiles.' });
+      var r = veraCreateEvent_('paydays', { cal: cal, title: '💵 Pay Day · ' + e.company, day: new Date(d + 'T12:00:00'), description: empEventDesc_(e, d, from) });
+      try { if (r.event && r.event.removeAllReminders) r.event.removeAllReminders(); } catch (er) {}   // a quiet marker: no notification
       keep[d] = r.id; added++;
     } catch (err) { Logger.log('empSyncOne_ add ' + d + ': ' + err.message); }
   });
   e.events = Object.keys(keep).length ? { cal: calName, ev: keep } : null;
   var status = e.kind !== 'Employer' || !e.schedule ? 'no-schedule' : !calName ? 'no-calendar' : !cal ? 'not-found' : 'ok';
-  return { added: added, removed: removed, status: status, cal: calName, count: Object.keys(keep).length };
+  return { added: added, removed: removed, status: status, cal: calName, count: Object.keys(keep).length, later: Math.max(0, plan.add.length - EMP_MAX_ADDS_) };
 }
 
 /** Every job's paydays (and any pending settings that start today). Nightly and after a save. */
@@ -410,7 +440,7 @@ function empView_(e, list, today, cfg, goal, resources, calNames) {
   if (!vals.calendar) vals.calendar = e.workCalendar;
   var calName = e.kind === 'Employer' ? (isActive ? vals.calendar : empCalFor_(e, list, today, cfg)) : e.workCalendar;
   var known = calNames ? calNames.indexOf(calName) >= 0 : null;
-  var next = e.kind === 'Employer' && e.schedule && !empSchedProblem_(e) ? empPaydays_(e, e.started && e.started > today ? e.started : today, ptsAdd_(today, EMP_AHEAD_DAYS_)).filter(function(d) { return !e.ended || d <= e.ended; }) : [];
+  var next = e.kind === 'Employer' && e.schedule && !empSchedProblem_(e) ? empPaydays_(e, empFrom_(e, today) > today ? empFrom_(e, today) : today, ptsAdd_(today, EMP_AHEAD_DAYS_)).filter(function(d) { return !e.ended || d <= e.ended; }) : [];
   return {
     id: e.id, person: e.person, kind: e.kind, company: e.company, title: e.title, started: e.started, ended: e.ended,
     schedule: e.schedule, pay1: e.pay1, pay2: e.pay2, payFrom: e.payFrom, rule: e.rule, account: e.account, notes: e.notes,
@@ -484,7 +514,8 @@ function webEmployerSave_(b) {
   if (out.cfgSaid.length) msg += ' CONFIG updated: ' + out.cfgSaid.join(', ') + '.';
   else if (out.kind === 'Employer') msg += ' No CONFIG changes.';
   if (out.res) {
-    msg += out.res.status === 'ok' ? ' ' + out.res.count + ' Pay Day events on ' + out.res.cal + (out.res.added || out.res.removed ? ' (' + out.res.added + ' added, ' + out.res.removed + ' removed).' : '.')
+    msg += out.res.status === 'ok' ? ' ' + out.res.count + ' Pay Day events on ' + out.res.cal + (out.res.added || out.res.removed ? ' (' + out.res.added + ' added, ' + out.res.removed + ' removed)' : '') +
+        (out.res.later ? '; ' + out.res.later + ' earlier ones go on over the next nights.' : '.')
       : out.res.status === 'no-calendar' ? ' Paydays saved; none on a calendar until you pick ' + (out.person === 'Victoria' ? 'hers' : 'one') + '.'
       : out.res.status === 'not-found' ? ' Paydays saved, but VERA can’t find the calendar “' + out.res.cal + '”, so none are on a calendar yet.'
       : '';
