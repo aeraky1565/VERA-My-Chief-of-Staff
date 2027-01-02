@@ -21,6 +21,7 @@ const both = (from, to) => b => ({ [A]: swap(b[A], from, to), [I]: swap(b[I], fr
 const TEST = 'test_budget.js', UI = 'test_budget_ui.js';
 
 const CONTROLS = [
+  ['a block along the Paychecks row read as people', engine("if(!t0){if(people.length||sharedCol>-1)break;continue;}", "if(!t0){continue;}")],
   // the engine (Budget.js and both dashboards)
   ['a bill on the other’s card isn’t settled through Joint', engine("checking:bgRound_(contribution-ownAll+cross),", "checking:bgRound_(contribution-ownAll),")],
   ['personal bills by who it’s for, not who pays', engine("personalBills:bgRound_(fx+nc-cross),", "personalBills:bgRound_(fx+nc),")],

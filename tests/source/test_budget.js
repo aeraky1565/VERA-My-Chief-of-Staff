@@ -96,6 +96,8 @@ check('a shared bill paid by a person is on their account', m.shared.fixed.find(
 check('the split, shared and personal savings', m.split === 0.6 && m.sharedSavings === 1000 && m.people[0].psave === 300 && m.people[1].psave === 200);
 check('the bills list’s empty rows and its Total bills row', J(m.cells.bills.blanks) === J([36, 37]) && m.cells.bills.total === 38 && m.cells.bills.first === 21, J(m.cells.bills));
 check('a percent typed as a number reads as a share', run('budgetModel_(G).split', { G: tracker({ split: 60 }) }) === 0.6);
+check('a block further along the Paychecks row (after a blank cell) is not read as people', (() => { const g = tracker(); const h = g.find(r => /^1\.\s*Paychecks/i.test(String(r[0])));
+  const at = h.length + 4; h[at] = 'Coverage: who has what'; h[at + 1] = 'Pat'; h[at + 2] = 'Sam'; const x = run('budgetModel_(G)', { G: g }); return x.ok === true && x.people.length === 2; })());
 check('a sheet without the sections says which', /Paychecks/.test(run('budgetModel_(G).error', { G: [['Household split'], ['2. Bills']] })));
 check('the old Tracker layout isn’t read', run('budgetModel_(G).ok', { G: OLD }) === false);
 check('the bonuses section', m.bonus.usually.pat === 'March' && m.bonus.sharePct.sam === 0.5);

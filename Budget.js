@@ -73,7 +73,9 @@ function budgetModel_(grid){
   if(hp===-1)return {ok:false,error:'The budget tracker’s Household Split tab has no “1. Paychecks” section.'};
   if(hb===-1)return {ok:false,error:'The budget tracker’s Household Split tab has no “2. Bills” section.'};
   if(hs===-1)return {ok:false,error:'The budget tracker’s Household Split tab has no “3. Split” section.'};
-  var people=[],sharedCol=-1;(grid[hp]||[]).forEach(function(cell,c){var t=bgText_(cell);if(!c||!t)return;if(/shared/i.test(t)){sharedCol=c;return;}people.push({key:t.toLowerCase(),name:t,col:c});});
+  var people=[],sharedCol=-1,hrow=grid[hp]||[];
+  // The header's names end at its first blank cell: a block placed further along the row (Coverage, Jan 2) is not a person.
+  for(var c0=1;c0<hrow.length;c0++){var t0=bgText_(hrow[c0]);if(!t0){if(people.length||sharedCol>-1)break;continue;}if(/shared/i.test(t0)){sharedCol=c0;continue;}people.push({key:t0.toLowerCase(),name:t0,col:c0});}
   if(people.length!==2)return {ok:false,error:'The Paychecks section should name two people; it names '+people.length+'.'};
   var missing=[],seen={},byKey={};people.forEach(function(p){byKey[p.key]=p;});
   var keyFor=function(prefix,name){var k=prefix+':'+name,n=2;while(seen[k])k=prefix+':'+name+' #'+(n++);seen[k]=1;return k;};
