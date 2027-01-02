@@ -474,7 +474,11 @@ function utSync_(onlyKey) {
       if (onlyKey && it.key !== onlyKey) return;
       var base = { key: it.key, name: it.name, day: it.payDay, calendar: calName, autopay: it.autopay };
       if (!cal) { results.push(Object.assign(base, { did: 'skipped', why: got.why })); return; }
+      // One item's calendar error doesn't lose what was already made: each event id goes into the store as
+      // it's made, the store is saved at the end whatever happens, and the next item carries on.
+      try {
       var rec = store[it.key] || { sig: '', ev: {} }, fresh = !store[it.key], changed = rec.sig !== it.sig;
+      store[it.key] = rec;
       var dates = utPayDates_(it, today, UT_MONTHS_AHEAD_), want = it.autopay ? dates : [], wantSet = {};
       want.forEach(function(d) { wantSet[d] = true; });
       var touched = false;
@@ -499,6 +503,10 @@ function utSync_(onlyKey) {
         return;
       }
       results.push(Object.assign(base, { did: fresh ? 'added' : touched ? 'updated' : 'kept', next: next }));
+      } catch (itemErr) {
+        Logger.log('utSync_ ' + it.key + ': ' + itemErr.message);
+        results.push(Object.assign(base, { did: 'skipped', why: 'the calendar stopped partway (' + itemErr.message + '); what was made is kept and the rest is tried next time' }));
+      }
     });
     Object.keys(store).forEach(function(key) {
       if (wanted[key] || (onlyKey && key !== onlyKey) || !cal || failed[key.split(':')[0]]) return;

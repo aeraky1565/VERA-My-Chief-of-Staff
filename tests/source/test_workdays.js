@@ -106,6 +106,19 @@ r = run('webWorkDays_()');
 check('Did you go?: yesterday’s unanswered office day, with the plan', r.pending.some(x => x.date === '2027-01-07' && x.plan === 'office'), J(r.pending));
 r = run('webWorkDaysConfirm_({ dates: ["2027-01-07"] })');
 check('…confirming as planned turns its event “🏢 Office” in Blueberry', r.ok && (evOn('2027-01-07')[0] || {}).title === '✦ 🏢 Office' && (evOn('2027-01-07')[0] || {}).color === '9' && /Confirmed 1 day/.test(r.saved));
+{
+  const reads = { tab: 0, ctx: 0 }, oRead = c.wdRead_, oCtx = c.wdContext_, oSync = c.wdSyncEvent_;
+  c.wdRead_ = function() { reads.tab++; return oRead.apply(this, arguments); };
+  c.wdContext_ = function() { reads.ctx++; return oCtx.apply(this, arguments); };
+  c.wdSyncEvent_ = function(cal, x, cfg) { if (x.date === '2027-01-05') throw new Error('Calendar is busy'); return oSync.apply(this, arguments); };
+  const rc = run('webWorkDaysConfirm_({ dates: ["2027-01-04", "2027-01-05"] })');
+  check('“All as planned” reads the tab and PTO/trips once for all the days', reads.tab === 1 && reads.ctx === 1, J(reads));
+  check('…a day that fails is named, with why, and the rest still save', rc.ok && /^Confirmed 1 day as planned\. Not saved: \S+ Jan 0?5 \(Calendar is busy\)\.$/.test(rc.saved), J(rc));
+  c.wdSyncEvent_ = function() { throw new Error('Calendar is busy'); };
+  const rz = run('webWorkDaysConfirm_({ dates: ["2027-01-05"] })');
+  check('…and when none save it says so, not “Confirmed 0 days”', rz.ok === false && /^Not saved: /.test(rz.error) && !/Confirmed 0/.test(rz.saved || ''), J(rz));
+  c.wdRead_ = oRead; c.wdContext_ = oCtx; c.wdSyncEvent_ = oSync;
+}
 AWAY = true;
 check('away: no Home box and no Did you go?', (r = run('webWorkDays_()')).away === true && r.ask === false && !r.pending.length);
 AWAY = false;

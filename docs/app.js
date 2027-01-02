@@ -19118,7 +19118,7 @@ function odDay_(iso,fmt){var d=new Date(iso+'T12:00:00');return fmt==='long'?d.t
 function odKind_(x){return x.actual||x.plan;}
 function odLocked_(x){return x.confirmed==='auto';}
 function odChipLabel_(x){var k=odKind_(x);if(x.source==='pto')return '🌴 PTO';if(x.source==='holiday')return '🌴 Holiday';if(k==='remote')return '💻 '+(x.place||'Remote');if(x.source==='business')return '🏢 '+(x.place||'Trip');return OD_ICON[k]+' '+OD_NAME[k];}
-function odSay_(apiUrl,apiToken,body,after){return apiPost(apiUrl,apiToken,body).then(function(r){if(!r||r.ok===false){sfSay_({msg:(r&&r.error)||'That didn’t save.',bad:true});return;}sfSay_({msg:r.saved||'Saved.'});if(after)after(r);}).catch(function(e){sfSay_({msg:e.message||'That didn’t save.',bad:true});});}
+function odSay_(apiUrl,apiToken,body,after){return apiPost(apiUrl,apiToken,body).then(function(r){if(!r||r.ok===false){sfSay_({msg:(r&&r.error)||'That didn’t save.',bad:true});return;}sfSay_({msg:r.saved||'Saved.',bad:!!(r.missed&&r.missed.length)});if(after)after(r);}).catch(function(e){sfSay_({msg:e.message||'That didn’t save.',bad:true});});}
 function odUseDays_(apiUrl,apiToken){var _d=React.useState(null),d=_d[0],setD=_d[1];var _v=React.useState(0),v=_v[0],setV=_v[1];
   React.useEffect(function(){if(!apiUrl||!apiToken)return;var dead=false;apiGet(apiUrl,apiToken,{action:'work_days'}).then(function(r){if(!dead)setD(r||{ok:false});}).catch(function(e){if(!dead)setD({ok:false,error:e.message});});
     var on=function(){setV(function(x){return x+1;});};window.addEventListener('vera-workdays-changed',on);return function(){dead=true;window.removeEventListener('vera-workdays-changed',on);};},[apiUrl,apiToken,v]);

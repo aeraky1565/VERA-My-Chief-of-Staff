@@ -13,6 +13,7 @@ const swap = (src, from, to) => {
 };
 const T = 'test_subscriptions.js';
 const CONTROLS = [
+  ["the calendar sync inside the lock", "Subscriptions.js", "    return { ok: true, id: id, perk: perk, bill: bill };\n  });", "    var cal0 = ''; try { if (typeof utSyncSub_ === 'function') cal0 = utSyncSub_(id); } catch (e) {}\n    return { ok: true, id: id, perk: perk, bill: bill };\n  });"],
   ["the calendar box not saved", "Subscriptions.js", "(b.onCalendar && paid === 'Card' && !perk ? 'Yes' : '')", "''"],
   ["an edit forgets the calendar box", "Subscriptions.js", "b.onCalendar === undefined ? (old && old.onCalendar ? 'Yes' : '') :", "b.onCalendar === undefined ? '' :"],
   ["a Verizon perk put on the calendar", "Subscriptions.js", "(b.onCalendar && paid === 'Card' && !perk ? 'Yes' : '')", "(b.onCalendar ? 'Yes' : '')"],

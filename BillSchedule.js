@@ -456,7 +456,8 @@ function bsReadTransactions_(months) {
   var tz = Session.getScriptTimeZone(), out = [];
   // Every transactions tab, old ("Transactions - Ahmed") or new ("Ahmed 2026") layout (txReadRows_ in Finance.js).
   txReadRows_(ss).forEach(function(r) {
-    var d = r[0], ym = d && typeof d.getFullYear === 'function' ? Utilities.formatDate(d, tz, 'yyyy-MM') : String(d || '').slice(0, 7);
+    // The month the cell means, whatever the time zone (cwDay_, CardWorth.js): a charge on the 1st stays in its month.
+    var d = r[0], ym = d && typeof d.getFullYear === 'function' ? cwDay_(d).slice(0, 7) : String(d || '').slice(0, 7);
     if (months.indexOf(ym) === -1) return;
     var amt = parseFloat(String(r[5]).replace(/[$,]/g, ''));
     var desc = bsText_(r[2]);

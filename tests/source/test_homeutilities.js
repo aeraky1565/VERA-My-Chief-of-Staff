@@ -188,6 +188,18 @@ console.log('\nthe calendar');
   const nc = ctx({ today: '2026-12-31', homes: HOMES, cards: [{ id: 'CC1', cardName: 'Gold Card', dueDay: 30, autopay: 'Yes', active: 'Yes' }] });
   const r6 = safe(() => nc.utSync_(), {});
   check('no Bills calendar: skipped, with the reason', r6.results[0].did === 'skipped' && /no Bills calendar is set/.test(nc.utWords_(r6.results[0])), J(r6));
+  // the calendar failing partway: what was made is kept, so the next run makes no duplicates
+  {
+    const ec = fakeCal('Bills'), orig = ec.createAllDayEvent; let calls = 0, boom = true;
+    ec.createAllDayEvent = (...a) => { calls++; if (boom && calls === 3) throw new Error('Service invoked too many times'); return orig(...a); };
+    const eo = { cal: ec, today: '2026-12-31', homes: HOMES, book: BOOK, cards: [{ id: 'CC1', cardName: 'Gold Card', dueDay: 30, autopay: 'Yes', active: 'Yes' }] };
+    const e1 = ctx(eo), er = safe(() => e1.utSync_(), {});
+    const st1 = JSON.parse(e1.__store.UT_PAY_EVENTS || '{}');
+    check('the calendar stops partway: the two made are saved, and it says what happened', er.ok && er.results[0].did === 'skipped' && /stopped partway/.test(er.results[0].why) && Object.keys((st1['card:CC1'] || {}).ev || {}).length === 2, JSON.stringify(er.results) + ' ' + JSON.stringify(st1));
+    boom = false; e1.utSync_();
+    const live = Object.values(ec.events).filter(e => /Gold Card/.test(e.title));
+    check('…the next run finishes with six events and no duplicates', live.length === 6 && new Set(live.map(e => e.day.toISOString().slice(0, 10))).size === 6, live.length + ' live');
+  }
   // a failed read is not "everything deleted"
   const fc = fakeCal('Bills'), fo = { cal: fc, today: '2026-12-31', homes: HOMES, book: BOOK, cards: [{ id: 'CC1', cardName: 'Gold Card', dueDay: 30, autopay: 'Yes', active: 'Yes' }] };
   const f1 = ctx(fo); f1.utSync_();
@@ -327,6 +339,13 @@ console.log('\nwiring');
   check('routes: save, delete, company, owner only', /case 'home_utility_save':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webHomeUtilitySave_\(body\)\);/.test(WEB) && /case 'home_utility_delete':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webHomeUtilityDelete_\(body\)\);/.test(WEB) && /case 'company_save':\s+return jsonOut_\(peopleOwnerOnly_\(\) \|\| webCompanySave_\(body\)\);/.test(WEB));
   check('the homes route carries utilities, companies and flags', /if \(typeof utForHomes_ === 'function'\) utForHomes_\(res\);/.test(extract(HM, 'webGetHomes_')));
   check('Victoria sees no utilities or companies', /utilities: \[\]/.test(extract(HM, 'hmForViewer_')) && /companies: \[\]/.test(extract(HM, 'hmForViewer_')));
+  {
+    const vc = { Object, _veraWho_: { owner: false } }; vm.createContext(vc); vm.runInContext(extract(HM, 'hmForViewer_'), vc);
+    const out = vc.hmForViewer_({ homes: [{ id: 'H1', kind: 'main', utilities: [{ account: '9911' }] }], otherUtilities: [{ type: 'Phone', account: '8800112233', payLink: 'https://pay.example.test' }], companies: [{ id: 'C1' }] });
+    check('…nor the utilities not tied to a home (no account number or pay link in her view)', Array.isArray(out.otherUtilities) && out.otherUtilities.length === 0 && !JSON.stringify(out).includes('8800112233') && !JSON.stringify(out).includes('pay.example.test'), JSON.stringify(out));
+    const own = Object.assign({}, vc); vc._veraWho_ = { owner: true };
+    check('…you still see them', vc.hmForViewer_({ homes: [], otherUtilities: [{ account: '8800112233' }] }).otherUtilities.length === 1);
+  }
   check('nightly: tops the days up', /utNightly_\(\)/.test(extract(HM, 'hmCheckHomes_')));
   check('its own color in Settings, Tangerine like the rest of Bills', /\{ k: 'bill_pay', l: 'Card & utility payments \(Bills\)', d: '6' \}/.test(NB));
   check('cards: Pay Day and Autopay appended to the headers, read and saved', /'Closed', 'Pay Day', 'Autopay'\]/.test(CODE) && /payDay:\s+r\[19\]/.test(WEB) && /autopay:\s+cardCell_\(r\[20\]\)/.test(WEB) && /payDay:20, autopay:21/.test(WEB));

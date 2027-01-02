@@ -633,7 +633,7 @@ function hmCheckHomes_() {
 function hmForViewer_(d) {
   var owner = true; try { owner = !_veraWho_ || !!_veraWho_.owner; } catch (e) {}
   if (owner || !d || !d.homes) return d;
-  return Object.assign({}, d, { viewer: 'victoria', homes: d.homes.filter(function(h) { return h.kind === 'main' || h.victoria; }).map(function(h) { return Object.assign({}, h, { utilities: [] }); }), suggest: null, book: [], contracts: [], companies: [], utilityFlags: [] });
+  return Object.assign({}, d, { viewer: 'victoria', homes: d.homes.filter(function(h) { return h.kind === 'main' || h.victoria; }).map(function(h) { return Object.assign({}, h, { utilities: [] }); }), suggest: null, book: [], contracts: [], companies: [], utilityFlags: [], otherUtilities: [] });
 }
 
 // ============================================================

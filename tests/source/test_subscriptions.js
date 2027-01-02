@@ -306,5 +306,14 @@ check('SUB| is a known automatic flag prefix', /prefix: 'SUB\|'/.test(FT));
 check('chat: sub_list (a second pass with the data), sub_add, sub_cancel', /ACTION:sub_list\|/.test(CHAT) && /ACTION:sub_add\|/.test(CHAT) && /ACTION:sub_cancel\|/.test(CHAT)
   && /type === 'sub_list'\) \{\s+executed\.push\('SUBS:' \+ subChatText_/.test(CHAT) && /x\.indexOf\('SUBS:'\) === 0/.test(CHAT) && /type === 'sub_add'/.test(CHAT) && /type === 'sub_cancel'/.test(CHAT));
 
+console.log('\nthe save lock');
+{
+  const SB = fs.readFileSync(path.join(process.env.VERA_ROOT || path.join(__dirname, '..', '..'), 'Subscriptions.js'), 'utf8');
+  const at = SB.indexOf('function webSubSave_('), body = SB.slice(at, SB.indexOf('\n}\n', at));
+  const lockEnd = body.indexOf('\n  });\n', body.indexOf('var saved = tiLocked_(function() {'));
+  check('the Bills calendar sync runs after the save lock is let go', lockEnd > 0 && body.indexOf('utSyncSub_(') > lockEnd && body.indexOf('var saved = tiLocked_(function() {') !== -1, String(lockEnd));
+  check('…and the reply still says what happened on the calendar', /saved\.calendar = cal;/.test(body) && /return saved;/.test(body));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

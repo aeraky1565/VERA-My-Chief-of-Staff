@@ -8,6 +8,9 @@ const BASE = {}; NAMES.forEach(n => { BASE[n] = fs.readFileSync(path.join(SRC_DI
 const swap = (file, from, to) => b => { if (b[file].indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); const o = {}; o[file] = b[file].split(from).join(to); return o; };
 const W = 'WorkDays.js';
 const CONTROLS = [
+  ['All as planned reads again for each day', swap('WorkDays.js', "try { x = wdSetOne_(t, ctx, cal, cfg, d, r.plan, today); }", "try { x = webWorkDaySet_({ date: d, kind: r.plan }); }")],
+  ['a failed day not named', swap('WorkDays.js', "if (missed.length) said += (said ? ' ' : '') + 'Not saved: ' + missed.join('; ') + '.';", "")],
+  ['Confirmed 0 days passes as done', swap('WorkDays.js', "return { ok: done > 0, saved: said,", "return { ok: true, saved: said || 'Confirmed 0 days as planned.',")],
   ['a save not owner only', swap('WebApp.js', "return jsonOut_(peopleOwnerOnly_() || webWorkDaySet_(body));", "return jsonOut_(webWorkDaySet_(body));")],
   ['PTO ignored', swap(W, "if ((ctx.pto || []).some(function(r) { return iso >= r[0] && iso <= r[1]; })) return", "if (false) return")],
   ['holidays ignored', swap(W, "if (ctx.holidays && ctx.holidays[iso]) return", "if (false) return")],

@@ -3251,7 +3251,7 @@ function getTransactionMatchMap_(currMonth) {
     var dateVal = row[0];
     var dateStr = '';
     if (dateVal instanceof Date) {
-      dateStr = Utilities.formatDate(dateVal, tz, 'yyyy-MM');
+      dateStr = cwDay_(dateVal).slice(0, 7);   // the month the cell means, whatever the time zone (CardWorth.js)
     } else {
       dateStr = String(dateVal || '').slice(0, 7);
     }

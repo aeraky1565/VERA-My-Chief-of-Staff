@@ -422,7 +422,7 @@ function webSubSave_(body) {
   var perks = subPerks_(), s = { service: service, category: category, paidThrough: paid, card: card };
   var perk = paid !== 'Card' ? '' : (b.perk === 'none' ? '' : subText_(b.perk) || subPickPerk_(s, perks));
   var bill = paid === 'Card' || paid === 'Verizon perk' ? subText_(b.bill).slice(0, 80) : '';
-  return tiLocked_(function() {
+  var saved = tiLocked_(function() {
     var sh = subSheet_(), id = subText_(b.id) || veraNewId_('SUB'), at = tiRowOf_(sh, SUB_HEADERS_.length, id);
     var old = at === -1 ? null : subRow_(sh.getRange(at, 1, 1, SUB_HEADERS_.length).getValues()[0]);
     // "Also add it to Bills" (paid by card only: a Verizon perk is already in the phone bill).
@@ -440,9 +440,11 @@ function webSubSave_(body) {
       b.onCalendar === undefined ? (old && old.onCalendar ? 'Yes' : '') : (b.onCalendar && paid === 'Card' && !perk ? 'Yes' : '')];
     sh.getRange(at === -1 ? sh.getLastRow() + 1 : at, 1, 1, row.length).setNumberFormat('@').setValues([row.map(function(v) { return v === '' || v == null ? '' : String(v); })]);
     // Its days on the Bills calendar follow (HomeUtilities.js): its own events, or a line in its card's or the phone's event.
-    var cal = ''; try { if (typeof utSyncSub_ === 'function') cal = utSyncSub_(id); } catch (e) { Logger.log('webSubSave_ calendar: ' + e.message); }
-    return { ok: true, id: id, perk: perk, bill: bill, calendar: cal };
+    return { ok: true, id: id, perk: perk, bill: bill };
   });
+  // The Bills calendar sync runs after the save lock is let go, so other saves don't wait on the calendar.
+  if (saved && saved.ok) { var cal = ''; try { if (typeof utSyncSub_ === 'function') cal = utSyncSub_(saved.id); } catch (e) { Logger.log('webSubSave_ calendar: ' + e.message); } saved.calendar = cal; }
+  return saved;
 }
 
 /** POST sub_end { id, kind: Trial|Intro|Cancel|'' , date, thenPrice } — set or clear an end date. */

@@ -200,7 +200,8 @@ function trBankLines_() {
   try {
     var tz = Session.getScriptTimeZone();
     return txReadRows_(SpreadsheetApp.openById(id)).map(function(r) {
-      var d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0] || '').slice(0, 10);
+      // The day the cell means, whatever the time zone (cwDay_, CardWorth.js): the script's zone read a day early.
+      var d = r[0] instanceof Date ? cwDay_(r[0]) : String(r[0] || '').slice(0, 10);
       return { date: d, desc: String(r[2] || '').trim(), account: String(r[1] || '').trim(), amount: parseFloat(String(r[5]).replace(/[$,]/g, '')) };
     });
   } catch (e) { Logger.log('Tax returns: transactions read failed — ' + e.message); return null; }

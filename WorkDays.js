@@ -272,25 +272,49 @@ function webWorkDaySet_(b) {
   var cfg = wdCfg_(), today = wdToday_();
   if (date < wdStart_(cfg)) return { ok: false, error: 'Office days start ' + wdStart_(cfg) + '.' };
   return tiLocked_(function() {
-    var t = wdRead_(), ctx = wdContext_(date, date), a = wdAuto_(date, ctx);
-    if (a) return { ok: false, error: 'That day is ' + (a.source === 'pto' ? 'PTO' : a.source === 'holiday' ? 'a holiday' : 'part of a trip') + ', so VERA fills it in.' };
-    var old = t.rows[date] || {}, x = { date: date, plan: kind, source: 'you', place: '', eventId: old.eventId || '' };
-    if (date <= today) { x.actual = kind; x.confirmed = 'yes'; } else { x.actual = ''; x.confirmed = ''; }
-    x.eventId = wdSyncEvent_(wdCal_(cfg), x, cfg);
-    wdWrite_(t, x);
-    var name = kind === 'office' ? '🏢 Office' : kind === 'home' ? '🏠 WFH' : '🌴 Off';
-    var when = date === today ? 'today' : Utilities.formatDate(new Date(date + 'T12:00:00'), Session.getScriptTimeZone(), 'EEE MMM d');
-    return { ok: true, day: x, saved: (date <= today ? 'Saved: ' : 'Planned: ') + name + ' ' + when + (kind === 'off' ? ', the event removed.' : ' on your Verizon calendar.') };
+    var t = wdRead_(), ctx = wdContext_(date, date);
+    return wdSetOne_(t, ctx, wdCal_(cfg), cfg, date, kind, today);
   });
 }
 
-/** POST work_days_confirm {dates:[]} → each as planned. */
+/** One day, with the tab, PTO/trips and the calendar already in hand (shared by the one-day save and "All as planned"). */
+function wdSetOne_(t, ctx, cal, cfg, date, kind, today) {
+  var a = wdAuto_(date, ctx);
+  if (a) return { ok: false, error: 'That day is ' + (a.source === 'pto' ? 'PTO' : a.source === 'holiday' ? 'a holiday' : 'part of a trip') + ', so VERA fills it in.' };
+  var old = t.rows[date] || {}, x = { date: date, plan: kind, source: 'you', place: '', eventId: old.eventId || '' };
+  if (date <= today) { x.actual = kind; x.confirmed = 'yes'; } else { x.actual = ''; x.confirmed = ''; }
+  x.eventId = wdSyncEvent_(cal, x, cfg);
+  wdWrite_(t, x);
+  var name = kind === 'office' ? '🏢 Office' : kind === 'home' ? '🏠 WFH' : '🌴 Off';
+  var when = date === today ? 'today' : wdNiceDay_(date);
+  return { ok: true, day: x, saved: (date <= today ? 'Saved: ' : 'Planned: ') + name + ' ' + when + (kind === 'off' ? ', the event removed.' : ' on your Verizon calendar.') };
+}
+
+function wdNiceDay_(date) { return Utilities.formatDate(new Date(date + 'T12:00:00'), Session.getScriptTimeZone(), 'EEE MMM d'); }
+
+/**
+ * POST work_days_confirm {dates:[]} → each as planned. The tab, PTO/trips and the calendar are read once for all
+ * the days (not once a day), and a day that doesn't save is named with why, so the reply says what happened (#293).
+ */
 function webWorkDaysConfirm_(b) {
-  var dates = ((b && b.dates) || []).map(wdText_).filter(function(d) { return /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= wdToday_(); }).slice(0, 10);
+  var today = wdToday_();
+  var dates = ((b && b.dates) || []).map(wdText_).filter(function(d) { return /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today; }).slice(0, 10).sort();
   if (!dates.length) return { ok: false, error: 'Nothing to confirm.' };
-  var t = wdRead_(), done = 0;
-  dates.forEach(function(d) { var r = t.rows[d]; if (r && r.plan && r.plan !== 'off') { var x = webWorkDaySet_({ date: d, kind: r.plan }); if (x.ok) done++; } });
-  return { ok: true, saved: 'Confirmed ' + done + ' day' + (done === 1 ? '' : 's') + ' as planned.' };
+  var cfg = wdCfg_();
+  return tiLocked_(function() {
+    var t = wdRead_(), ctx = wdContext_(dates[0], dates[dates.length - 1]), cal = wdCal_(cfg), done = 0, missed = [];
+    dates.forEach(function(d) {
+      var r = t.rows[d];
+      if (!r || !r.plan || r.plan === 'off') return;
+      var x;
+      try { x = wdSetOne_(t, ctx, cal, cfg, d, r.plan, today); } catch (e) { x = { ok: false, error: e.message }; }
+      if (x.ok) done++; else missed.push(wdNiceDay_(d) + ' (' + String(x.error || 'not saved').replace(/\.$/, '') + ')');
+    });
+    var said = done ? 'Confirmed ' + done + ' day' + (done === 1 ? '' : 's') + ' as planned.' : '';
+    if (missed.length) said += (said ? ' ' : '') + 'Not saved: ' + missed.join('; ') + '.';
+    if (!done && !missed.length) return { ok: false, error: 'None of those days has a plan to confirm.' };
+    return { ok: done > 0, saved: said, error: done ? undefined : said, missed: missed };
+  });
 }
 
 /** POST work_usual_set {days:['tue','wed','thu'], goal} → the usual week; future planned days follow it. */
