@@ -120,7 +120,8 @@ const PAYLOAD = { ok: true, today: '2027-01-02', calendars: ['Northwind Calendar
           { id: 'R3', title: 'Manager', status: 'next', track: 'fpa', company: 'Contoso', moveType: 'internal' },
           { id: 'R4', title: 'Director', status: 'future', track: 'fpa', company: 'Contoso', moveType: 'internal' },
           { id: 'R5', title: 'Director, Programs', status: 'future', track: 'pmo', company: '', moveType: 'external' },
-          { id: 'R6', title: 'Old Lead', status: 'closed', track: 'pmo', company: 'Fabrikam', moveType: 'internal' }] };
+          { id: 'R6', title: 'Old Lead', status: 'closed', track: 'pmo', company: 'Fabrikam', moveType: 'internal' },
+          { id: 'R7', title: 'Director, Growth', status: 'future', track: 'fpa', company: '', moveType: 'either' }] };
       window.__career = CAREER;
       const host = document.createElement('div'); host.id = 'ladprobe'; document.body.prepend(host);
       ReactDOM.createRoot(host).render(React.createElement(CarEmployers, { apiUrl: 'x', apiToken: 't', career: CAREER, onCareerReload: () => { window.__reloaded = true; } }));
@@ -130,7 +131,7 @@ const PAYLOAD = { ok: true, today: '2027-01-02', calendars: ['Northwind Calendar
     check(L + ': a banner when the ladder still shows another company', /The ladder still shows you at Contoso, but you’re at Northwind Labs now\./.test(await ltxt('.emp-ladder-banner')), await ltxt('.emp-ladder-banner'));
     await page.evaluate(sel => document.querySelector(sel).click(), '#ladprobe .emp-ladder-open'); await wait(120);
     const rungs = await page.$$eval('#ladprobe .emp-ladder-rung', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ').trim()));
-    check(L + ': the prompt lists the old company’s unreached inside rungs only', rungs.length === 2 && /^Manager/.test(rungs[0]) && /^Director · future/.test(rungs[1]), JSON.stringify(rungs));
+    check(L + ': the prompt lists the old company’s unreached rungs and ones with no company, never outside ones', rungs.length === 3 && /^Manager/.test(rungs[0]) && /^Director · future/.test(rungs[1]) && /^Director, Growth/.test(rungs[2]), JSON.stringify(rungs));
     check(L + ': …says what happens to the current rung and the new one', /Senior Analyst · Contoso becomes reached/.test(await ltxt('.emp-ladder')) && /Senior Manager · Northwind Labs becomes your current rung/.test(await ltxt('.emp-ladder')));
     await page.evaluate(() => document.querySelectorAll('#ladprobe .emp-ladder-rung')[1].querySelector('.emp-ladder-target').click()); await wait(60);
     await page.evaluate(sel => document.querySelector(sel).click(), '#ladprobe .emp-ladder-apply'); await wait(200);
@@ -138,7 +139,7 @@ const PAYLOAD = { ok: true, today: '2027-01-02', calendars: ['Northwind Calendar
     check(L + ': Apply sends the switch, close by default and the one you changed', lp[0] && lp[0].action === 'career_ladder_switch' && lp[0].title === 'Senior Manager' && lp[0].company === 'Northwind Labs' && lp[0].oldCompany === 'Contoso' && lp[0].employerId === 'EMP01' && JSON.stringify(lp[0].choices) === JSON.stringify({ R4: 'target' }), JSON.stringify(lp[0]));
     check(L + ': …says what changed and reloads the career data', /Ladder updated/.test(await ltxt('.emp-msg')) && await page.evaluate(() => !!window.__reloaded));
     const card0 = await page.$eval('#ladprobe .emp-list .emp-card', n => n.innerText.replace(/\s+/g, ' ').trim());
-    check(L + ': the active card has its ladder line', /Ladder at Northwind Labs No internal rungs yet/.test(card0), card0);
+    check(L + ': the active card has its ladder line (no-company rungs count)', /Ladder at Northwind Labs 1 internal rung · next: Director, Growth/.test(card0), card0);
     // the map
     await page.evaluate(() => {
       document.getElementById('ladprobe').remove();

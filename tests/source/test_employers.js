@@ -266,13 +266,15 @@ console.log('\nA new job on the ladder');
     { id: 'R4', title: 'VP FP&A', status: 'future', track: 'fpa', company: 'Northwind', moveType: 'internal' },
     { id: 'R5', title: 'Director, Programs', status: 'future', track: 'pmo', company: '', moveType: 'internal' },
     { id: 'R6', title: 'CFO', status: 'future', track: 'fpa', company: '', moveType: 'external' },
-    { id: 'R7', title: 'Director, Elsewhere', status: 'next', track: 'fpa', company: 'Fabrikam', moveType: 'internal' }];
+    { id: 'R7', title: 'Director, Elsewhere', status: 'next', track: 'fpa', company: 'Fabrikam', moveType: 'internal' },
+    { id: 'R8', title: 'Associate Director', status: 'next', track: 'fpa', company: '', moveType: 'either' }];
   c.L = L; c.P = { title: 'Director of Planning', company: 'Fabrikam', startYm: '2027-04', endYm: '2027-04', oldCompany: 'Northwind', choices: { R4: 'target', R5: 'delete' } };
   const r = vm.runInContext('carSwitchLadder_(L, P)', c), by = id => r.rungs.find(x => x.id === id);
   check('the current rung becomes reached, ended the day before', by('R2').status === 'reached' && by('R2').end === '2027-04');
   check('an inside rung left alone is closed (kept)', by('R3').status === 'closed');
   check('“keep as a target elsewhere” makes it outside with no company, still future', by('R4').moveType === 'external' && by('R4').company === '' && by('R4').status === 'future');
   check('“delete” removes an inside rung with no company', !by('R5') && J(r.del) === J(['R5']));
+  check('a rung with no company (either) is the current employer’s: closed, and it keeps whose it was', by('R8').status === 'closed' && by('R8').company === 'Northwind', J(by('R8')));
   check('outside rungs and another company’s rungs are untouched', by('R6').status === 'future' && by('R7').status === 'next' && by('R1').status === 'reached');
   check('the new job is the current rung at its company, on the old track', J(r.add) === J({ title: 'Director of Planning', company: 'Fabrikam', track: 'fpa', status: 'current', moveType: 'internal', start: '2027-04' }));
   check('the words say what changed', vm.runInContext('carSwitchSaid_({ reached: "Senior Manager", closed: 1, targets: 1, deleted: 1 }, "Director of Planning", "Fabrikam")', c) === 'Ladder updated: Senior Manager reached; Director of Planning at Fabrikam is your current rung; 1 closed; 1 kept as a target elsewhere; 1 deleted.');

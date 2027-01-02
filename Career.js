@@ -207,16 +207,16 @@ function carSwitchLadder_(ladder, plan) {
     var c = ch[r.id] || 'close';
     if (c === 'delete') del.push(r.id);
     else if (c === 'target') { r.moveType = 'external'; r.company = ''; }
-    else r.status = 'closed';
+    else { r.status = 'closed'; if (!String(r.company || '').trim()) r.company = String(plan.oldCompany || '').trim(); }   // a closed rung keeps whose it was
   });
   var add = { title: String(plan.title || '').trim(), company: String(plan.company || '').trim(), track: cur ? cur.track : '', status: 'current', moveType: 'internal', start: plan.startYm || '' };
   return { rungs: rungs.filter(function(r) { return del.indexOf(r.id) === -1; }), add: add, del: del };
 }
-/** Pure: an unreached step at the old employer: next or future, and at that company (or inside with no company). */
+/** Pure: an unreached step at the old employer: next or future, and at that company, or with no company and not marked outside (Jan 2: no company = the current employer's ladder). */
 function carIsOldInside_(r, oldCompany) {
   if (r.status !== 'next' && r.status !== 'future') return false;
   var co = String(r.company || '').trim().toLowerCase(), old = String(oldCompany || '').trim().toLowerCase();
-  return co ? !!old && co === old : r.moveType === 'internal';
+  return co ? !!old && co === old : r.moveType !== 'external';
 }
 /** Writes carSwitchLadder_'s result to the Career Ladder tab. → { reached, closed, targets, deleted } */
 function carApplyLadderSwitch_(plan) {

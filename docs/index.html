@@ -19239,7 +19239,7 @@ function empTagsClean(tags){return String(tags||'').split(',').map(function(t){r
 function empTagVal(tags,key){var m=new RegExp('(?:^|[,\\s])'+key+':([A-Za-z0-9_-]+)','i').exec(String(tags||''));return m?m[1]:'';}
 function empTagsWith(tags,emp,kind){var t=empTagsClean(tags);var extra=[];if(emp)extra.push('emp:'+emp);if(emp&&kind)extra.push('kind:'+kind);return[t].concat(extra).filter(Boolean).join(', ');}
 function empResOf(r,emps){var id=empTagVal(r&&r.tags,'emp');if(!id)return null;return(emps||[]).filter(function(e){return String(e.id).toLowerCase()===id.toLowerCase();})[0]||null;}
-function empInsideOf(ladder,co){var c=String(co||'').trim().toLowerCase();return (ladder||[]).filter(function(r){if(r.status!=='next'&&r.status!=='future')return false;var rc=String(r.company||'').trim().toLowerCase();return rc?(!!c&&rc===c):r.moveType==='internal';});}
+function empInsideOf(ladder,co){var c=String(co||'').trim().toLowerCase();return (ladder||[]).filter(function(r){if(r.status!=='next'&&r.status!=='future')return false;var rc=String(r.company||'').trim().toLowerCase();return rc?(!!c&&rc===c):r.moveType!=='external';});}
 function CarEmployers({apiUrl,apiToken,career,onCareerReload}){
   var[sw,setSw]=React.useState(null);
   var[d,setD]=React.useState(null);var[form,setForm]=React.useState(null);var[busy,setBusy]=React.useState(false);var[msg,setMsg]=React.useState('');var[msgBad,setMsgBad]=React.useState(false);
