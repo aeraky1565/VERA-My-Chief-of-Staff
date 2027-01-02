@@ -16,7 +16,7 @@ const NOTES = { ok: true, notes: [
     { text: 'Sarah', status: 'matched', person: { id: 'P1', name: 'Sarah Lind', phone: '555-0142' } },
     { text: 'Peter', status: 'matched', person: { id: 'P2', name: 'Peter Osei', phone: '' } },
     { text: 'Mike', status: 'ambiguous', options: [{ id: 'P3', name: 'Mike Tan' }, { id: 'P4', name: 'Mike Alvarez' }] }] },
-  { id: 'TT-2', note: 'let Jo know I land Thursday', when: 'few', whenText: 'A few days before', date: '', due: '2027-03-08', done: false, names: [{ text: 'Jo', status: 'unmatched' }] },
+  { id: 'TT-2', note: 'let Jo know I land Thursday', when: 'few', whenText: 'A few days before', date: '', due: '2027-03-08', done: false, names: [{ text: 'Jo', status: 'unmatched' }, { text: 'Sarah Nader', status: 'unmatched', maybe: [{ id: 'P1', name: 'Sarah Lind' }] }] },
   { id: 'TT-3', note: 'ask Dana about dinner', when: 'week', whenText: 'A week before', date: '', due: '2027-03-04', done: true, names: [] }] };
 
 (async () => {
@@ -44,12 +44,17 @@ const NOTES = { ok: true, notes: [
     check(L + ': each note with its day', items.length === 3 && /When I land · Thu Mar 11/.test(items[0]) && /A few days before · Mon Mar 8/.test(items[1]), JSON.stringify(items));
     check(L + ': names: a number ✓, no number, pick one of two', /Sarah Lind ✓/.test(items[0]) && /Peter Osei · no number/.test(items[0]) && /Mike: 2 in People, pick one/.test(items[0]), items[0]);
     check(L + ': a name not in People offers + Add to People', /Jo/.test(items[1]) && /\+ Add to People/.test(items[1]));
+    check(L + ': a full name not in People shows whole, with Add and “or Sarah Lind?”', /Sarah Nader/.test(items[1]) && /or Sarah Lind\?/.test(items[1]) && !/Nader \+ Add/.test(items[0]), items[1]);
     check(L + ': a done note is ticked and struck through', await page.$eval('#ttprobe .tt-done .tt-tick', n => n.checked) && /line-through/.test(await page.$eval('#ttprobe .tt-done span', n => n.style.textDecoration)));
     check(L + ': it says only you see these', /the shared itinerary leaves them out/.test(await txt('.tt-box')));
     // pick between the two Mikes
     await page.selectOption('#ttprobe .tt-pick', 'P4'); await wait(150);
     let posts = await page.evaluate(() => window.__posts);
     check(L + ': picking a Mike saves it on the note, keeping the others', posts[0] && posts[0].action === 'trip_tell_save' && posts[0].id === 'TT-1' && JSON.stringify(posts[0].picks) === JSON.stringify({ Sarah: 'P1', Peter: 'P2', Mike: 'P4' }), JSON.stringify(posts[0]));
+    await page.evaluate(() => document.querySelector('#ttprobe .tt-maybe').click()); await wait(150);
+    posts = await page.evaluate(() => window.__posts);
+    check(L + ': “or Sarah Lind?” saves that pick on the note', posts[1] && posts[1].action === 'trip_tell_save' && posts[1].id === 'TT-2' && JSON.stringify(posts[1].picks) === JSON.stringify({ 'Sarah Nader': 'P1' }), JSON.stringify(posts[1]));
+    posts.splice(1, 1); await page.evaluate(() => window.__posts.splice(1, 1));
     // tick
     await page.evaluate(() => document.querySelector('#ttprobe .tt-item .tt-tick').click()); await wait(150);
     posts = await page.evaluate(() => window.__posts);

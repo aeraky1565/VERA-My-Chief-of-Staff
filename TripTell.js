@@ -70,20 +70,31 @@ function ttMatch_(note, book, picks, exclude) {
       out.push({ text: m[2], status: 'matched', person: { id: p.id, name: n, phone: ttText_(p.phone) }, at: m.index + m[1].length });
     }
   });
-  // Then capitalised words, one at a time.
-  var re = /[A-Z][A-Za-z'’-]*/g, w;
+  // Then capitalised words. Ones side by side ("Steve George") are one person's full name.
+  var re = /[A-Z][A-Za-z'’-]*/g, w, words = [];
   while ((w = re.exec(text))) {
     var s = w.index, e = s + w[0].length, word = w[0].replace(/['’]s$/, '');
     if (used.some(function(u) { return s < u[1] && e > u[0]; })) continue;
     var lw = w[0].toLowerCase().replace(/’/g, "'");
     if (skip[word.toLowerCase().replace(/’/g, "'")] || skip[lw]) continue;
-    if (out.some(function(o) { return o.text.toLowerCase() === word.toLowerCase(); })) continue;
-    var same = (book || []).filter(function(p) { return ttText_(p.name).toLowerCase().split(' ')[0] === word.toLowerCase(); });
-    var picked = picks[word] && same.filter(function(p) { return p.id === picks[word]; })[0];
-    if (picked || same.length === 1) { var p1 = picked || same[0]; out.push({ text: word, status: 'matched', person: { id: p1.id, name: ttText_(p1.name), phone: ttText_(p1.phone) }, at: s }); }
-    else if (same.length > 1) out.push({ text: word, status: 'ambiguous', options: same.map(function(p) { return { id: p.id, name: ttText_(p.name) }; }), at: s });
-    else out.push({ text: word, status: 'unmatched', at: s });
+    var prev = words[words.length - 1];
+    if (prev && !prev.closed && /^ +$/.test(text.slice(prev.e, s))) { prev.text += ' ' + word; prev.e = e; }
+    else words.push({ text: word, s: s, e: e });
+    if (word !== w[0]) words[words.length - 1].closed = true;   // "Steve's" ends the name
   }
+  var asPerson = function(p) { return { id: p.id, name: ttText_(p.name), phone: ttText_(p.phone) }; };
+  words.forEach(function(x) {
+    var name = x.text, s = x.s, first = name.split(' ')[0].toLowerCase();
+    if (out.some(function(o) { return o.text.toLowerCase() === name.toLowerCase(); })) return;
+    var same = (book || []).filter(function(p) { return ttText_(p.name).toLowerCase().split(' ')[0] === first; });
+    var picked = picks[name] && same.filter(function(p) { return p.id === picks[name]; })[0];
+    if (picked) out.push({ text: name, status: 'matched', person: asPerson(picked), at: s });
+    // A full name not in People is its own person; anyone with its first name is only offered.
+    else if (name.indexOf(' ') > 0) out.push({ text: name, status: 'unmatched', maybe: same.map(function(p) { return { id: p.id, name: ttText_(p.name) }; }), at: s });
+    else if (same.length === 1) out.push({ text: name, status: 'matched', person: asPerson(same[0]), at: s });
+    else if (same.length > 1) out.push({ text: name, status: 'ambiguous', options: same.map(function(p) { return { id: p.id, name: ttText_(p.name) }; }), at: s });
+    else out.push({ text: name, status: 'unmatched', at: s });
+  });
   return out.sort(function(a, b) { return a.at - b.at; }).map(function(o) { delete o.at; return o; });
 }
 

@@ -66,6 +66,14 @@ console.log('\nNames matched to People');
   const un = run(c, 'ttMatch_("let Jo know I land Thursday", B, {}, [])');
   check('a name not in People stays as text (Thursday is not a name)', un.length === 1 && un[0].text === 'Jo' && un[0].status === 'unmatched', J(un));
   check('“Sarah’s” still means Sarah', run(c, 'ttMatch_("stop by Sarah’s place", B, {}, [])')[0].person.id === 'P1');
+  // A full name side by side is one person, never split into a first name and a second name.
+  const sg = run(c, 'ttMatch_("Tell Sarah Nader, Peter Kim and Jo Park that I am in town", B, {}, [])');
+  check('a full name not in People stays whole, not “Sarah” + “Nader”', sg.length === 3 && sg[0].text === 'Sarah Nader' && sg[0].status === 'unmatched', J(sg));
+  check('…and People with that first name are only offered', J((sg[0].maybe || []).map(o => o.id)) === J(['P1']) && J((sg[1].maybe || []).map(o => o.id)) === J(['P2']), J(sg));
+  check('…a full name with no first-name match offers nothing', sg[2].text === 'Jo Park' && (sg[2].maybe || []).length === 0, J(sg[2]));
+  check('picking the offered one matches it', (run(c, 'ttMatch_("tell Sarah Nader", B, { "Sarah Nader": "P1" }, [])')[0].person || {}).id === 'P1');
+  check('a comma keeps two people apart', run(c, 'ttMatch_("tell Sarah, Nader", B, {}, [])').map(x => x.text).join('|') === 'Sarah|Nader');
+  check('“Steve George’s” is still Steve George', run(c, 'ttMatch_("see Steve George’s kids", B, {}, [])').map(x => x.text).join('|') === 'Steve George');
   check('the numbers line says what’s missing', run(c, 'ttNumbers_(M)', { M: m }) === 'Sarah Lind 555-0142 · Peter Osei 555-0178 · Mike (pick which one on the trip)');
 }
 console.log('\nThe day a note is due');

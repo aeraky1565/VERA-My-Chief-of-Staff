@@ -13,8 +13,8 @@ const swap = (src, from, to) => {
 };
 const T = 'test_triptell.js', E = 'TripTell.js';
 const CONTROLS = [
-  ['a shared first name matched to the first one', E, "else if (same.length > 1) out.push({ text: word, status: 'ambiguous'", "else if (same.length > 1) out.push({ text: word, status: 'matched', person: { id: same[0].id, name: same[0].name, phone: same[0].phone }, options: []"],
-  ['the pick ignored', E, "var picked = picks[word] && same.filter(function(p) { return p.id === picks[word]; })[0];", "var picked = null;"],
+  ['a shared first name matched to the first one', E, "else if (same.length > 1) out.push({ text: name, status: 'ambiguous'", "else if (same.length > 1) out.push({ text: name, status: 'matched', person: asPerson(same[0]), options: []"],
+  ['the pick ignored', E, "var picked = picks[name] && same.filter(function(p) { return p.id === picks[name]; })[0];", "var picked = null;"],
   ['full names not read first', E, "var n = ttText_(p.name); if (!n || n.indexOf(' ') < 0) return;", "return;"],
   ['no stop words', E, "if (skip[word.toLowerCase().replace(/’/g, \"'\")] || skip[lw]) continue;", ""],
   ['the trip’s own words read as names', E, "(exclude || []).forEach(function(w) {", "([]).forEach(function(w) {"],
@@ -27,6 +27,10 @@ const CONTROLS = [
   ['unticking doesn’t reopen the flag', E, "if (!done) { try { ttReopenFlag_(id); }", "if (false) { try { ttReopenFlag_(id); }"],
   ['no word about when it flags', E, "'” will be a flag on '", "'” saved, on '"],
   ['a person added with no household', E, "var hh = webSaveHousehold_({ household: name, notes: 'Added from a trip’s People to tell.' });", "var hh = { id: '' };"],
+  ['full names split again', E, "if (prev && !prev.closed && /^ +$/.test(text.slice(prev.e, s))) { prev.text += ' ' + word; prev.e = e; }", "if (false) {}"],
+  ['a full name falls back to the first name', E, "else if (name.indexOf(' ') > 0) out.push(", "else if (name.indexOf(' ') > 0 && !same.length) out.push("],
+  ['no one offered for a full name', E, "status: 'unmatched', maybe: same.map(", "status: 'unmatched', maybe: [].map("],
+  ['a comma no longer keeps people apart', E, "/^ +$/.test(text.slice(prev.e, s))", "/^[ ,]+$/.test(text.slice(prev.e, s))"],
   ['anyone can save', 'WebApp.js', "return jsonOut_(peopleOwnerOnly_() || webTripTellSave_(body));", "return jsonOut_(webTripTellSave_(body));"],
   ['no nightly flags', 'NightlyRunner.js', "S('ttNightly_', 3, function() { ttNightly_(); })", "S('ttNightlyX_', 3, function() { })"],
   ['the flag kind unknown', 'FlagsTasks.js', "{ prefix: 'TRIPTELL|',", "{ prefix: 'TRIPTELLX|',"],

@@ -12,6 +12,8 @@ const A = 'docs/app.js', I = 'docs/index.html';
 const ui = (from, to) => b => ({ [A]: swap(b[A], from, to), [I]: swap(b[I], from, to) });
 const T = 'test_triptell_ui.js';
 const CONTROLS = [
+  ['no “or …?” offer', ui("maybe.length===1?h(", "false?h(")],
+  ['the offer saves nothing', ui("onClick:function(){pickAs(maybe[0].id);}}", "onClick:function(){}}")],
   ['no day on a note', ui("chip(n.whenText+(n.due?' · '+ttNiceUi(n.due):''),", "chip(n.whenText,")],
   ['no number shown as ✓ anyway', ui("chip(x.person.name+(x.person.phone?' ✓':' · no number'),null,'m'+i)", "chip(x.person.name+' ✓',null,'m'+i)")],
   ['a pick drops the other names', ui("(n.names||[]).forEach(function(y){if(y.status==='matched'&&y.person)picks[y.text]=y.person.id;});picks[x.text]=v;", "picks[x.text]=v;")],
