@@ -169,7 +169,8 @@ function nightlySteps_() {
     S('checkCardPerksActive_', 3, function() { checkCardPerksActive_(); }),
     S('seedPerkUses_', 3, function() { seedPerkUses_(); }),
     S('wdSync_', 3, function() { wdSync_(); }),
-    S('empNightly_', 3, function() { empNightly_(); }),   // Employers.js: a new job's settings on its first day, then every job's Pay Day events 12 months ahead   // WorkDays.js: the next 4 weeks of office / home days and their Verizon events
+    S('empNightly_', 3, function() { empNightly_(); }),
+    S('ttNightly_', 3, function() { ttNightly_(); }),   // TripTell.js: People to tell flags on their day, cleared when ticked or the trip ends   // Employers.js: a new job's settings on its first day, then every job's Pay Day events 12 months ahead   // WorkDays.js: the next 4 weeks of office / home days and their Verizon events
     S('importCardCredits_', 3, function() { importCardCredits_(); }),   // CardWorth.js: bank credits into Perk Uses, before the fee check reads them
     S('checkCardHub_', 3, function() { checkCardHub_(); }),
     S('checkTaxDocuments_', 3, function() { checkTaxDocuments_(); }),
