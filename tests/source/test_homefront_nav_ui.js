@@ -178,7 +178,7 @@ check('as a page: printable, and every value escaped', /<!doctype html>/.test(ht
       await page.evaluate(() => document.querySelector('#hfnprobe .hf-upkeep-row .hf-upkeep-done').click()); await wait(200);
       u = await up();
       check(L + ': ✓ Done logs it and the row moves on', (await page.evaluate(() => window.__calls.filter(c => c.action === 'chore_upkeep_done').pop() || {})).id === 'ch_1'
-        && u.rows.some(r => /^Replace HVAC filter Every 3 months · next Jan 26, 2027 · last Oct 26/.test(r)) && !/overdue/.test(u.text), JSON.stringify(u.rows));
+        && u.rows.some(r => /^Replace HVAC filter Every 3 months · next Jan 26(, 2027)? · last Oct 26/.test(r)) && !/overdue/.test(u.text), JSON.stringify(u.rows));
       await page.evaluate(() => Array.from(document.querySelectorAll('#hfnprobe .hf-upkeep-row')).find(r => /smoke/.test(r.innerText)).querySelector('.hf-upkeep-edit').click()); await wait(100);
       await page.evaluate(() => { const f = document.querySelector('#hfnprobe .hf-upkeep-form'); const set = (el, v) => { const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
         Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
@@ -187,7 +187,7 @@ check('as a page: printable, and every value escaped', /<!doctype html>/.test(ht
       const sc = await page.evaluate(() => window.__calls.filter(c => c.action === 'chore_upkeep_set').pop() || {});
       u = await up();
       check(L + ': Edit sends how often and the dates, and the row updates', sc.id === 'ch_3' && sc.cadence === 'Semiannually' && sc.lastDone === '2026-10-01' && sc.dueBy === ''
-        && u.rows.some(r => /^Test smoke alarms Every 6 months · next Apr 1, 2027 · last Oct 1/.test(r)) && !(await page.$('#hfnprobe .hf-upkeep-form')), JSON.stringify(sc) + JSON.stringify(u.rows));
+        && u.rows.some(r => /^Test smoke alarms Every 6 months · next Apr 1(, 2027)? · last Oct 1/.test(r)) && !(await page.$('#hfnprobe .hf-upkeep-form')), JSON.stringify(sc) + JSON.stringify(u.rows));
       await page.evaluate(() => document.querySelector('#hfnprobe .hf-upkeep-starter').click()); await wait(200);
       u = await up();
       check(L + ': + Add common upkeep adds the starter list', u.rows.some(r => /^Check the sump pump Seasonal/.test(r)) && u.rows.length === 5);

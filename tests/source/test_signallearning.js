@@ -31,7 +31,7 @@ function sheetOf(rows) {
 }
 function ctx(rows) {
   const c = { String, Number, Math, JSON, Date, Object, Array, isNaN, parseInt, parseFloat, RegExp, Logger: { log() {} },
-    Session: { getScriptTimeZone: () => 'UTC' }, Utilities: { formatDate: (d, tz, f) => (d instanceof Date && d.getTime() > Date.parse('2027-01-01')) ? d.toISOString().slice(0, 10) : TODAY } };
+    Session: { getScriptTimeZone: () => 'UTC' }, Utilities: { formatDate: (d, tz, f) => (d instanceof Date && d.getTime() > Date.now() + 7 * 864e5) ? d.toISOString().slice(0, 10) : TODAY } };
   vm.createContext(c); vm.runInContext(SL, c);
   c.veraLocked_ = fn => fn();
   const H = c.SIGNAL_LEARNING_HEADERS;

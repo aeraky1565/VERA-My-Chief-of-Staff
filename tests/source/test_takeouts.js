@@ -94,7 +94,7 @@ const HAS_BROWSER = (() => { if (process.env.CHROMIUM_PATH && fs.existsSync(proc
     check('cuisine chips', J(await page.$$eval('#to .to-chip', ns => ns.map(n => n.textContent))) === J(['All · 3', 'Lebanese', 'Pizza', 'Thai']), J(await page.$$eval('#to .to-chip', ns => ns.map(n => n.textContent))));
     check('cards: last ordered first', J(await page.$$eval('#to .to-card', ns => ns.map(n => n.dataset.rest))) === J(['Basil & Lime', 'Saffron Grill', 'Pie Shop']));
     const card = await page.$eval('#to .to-card[data-rest="Saffron Grill"]', n => n.innerText);
-    check('the card: cuisine, our usual with who, last ordered', /Lebanese · our usual: Mixed grill \(A\+V\), Fattoush/.test(card) && /Last ordered Oct 30 · 6 times/.test(card), card);
+    check('the card: cuisine, our usual with who, last ordered', /Lebanese · our usual: Mixed grill \(A\+V\), Fattoush/.test(card) && /Last ordered Oct 30(, 2026)? · 6 times/.test(card), card);
     check('…📞 calls, Menu ↗ opens the link', (await page.$eval('#to .to-card[data-rest="Saffron Grill"] .to-phone', n => n.getAttribute('href'))) === 'tel:5550177' && (await page.$eval('#to .to-card[data-rest="Saffron Grill"] .to-menu', n => n.href)) === 'https://saffron.example.test/menu');
     check('never ordered says so', /Never ordered/.test(await page.$eval('#to .to-card[data-rest="Pie Shop"]', n => n.innerText)));
     await page.click('#to .to-card[data-rest="Pie Shop"] .to-star >> nth=2');

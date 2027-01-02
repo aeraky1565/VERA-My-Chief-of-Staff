@@ -12,7 +12,7 @@ console.log('\nthe wiring');
 check('Home shows the box under the Ramadan card; the PTO page (Ahmed) shows the strip; not on lite',
   APP.indexOf("React.createElement(RamadanCard,{apiUrl:apiUrl,apiToken:apiToken}),React.createElement(OfficeTodayBox,{apiUrl:apiUrl,apiToken:apiToken})") !== -1
   && APP.indexOf("ptoCur==='ahmed'&&ahView==='office'&&React.createElement(OfficeDaysCard,{apiUrl:apiUrl,apiToken:apiToken})") !== -1 && !/OfficeTodayBox|OfficeDaysCard/.test(LITE));
-const pad = n => String(n).padStart(2, '0'), now = new Date(), iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const pad = n => String(n).padStart(2, '0'), now = new Date(2027, 0, 6, 12), iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const mon = addD(now, -((now.getDay() + 6) % 7)), TODAY = iso(now);
 const day = (d, plan, o) => Object.assign({ date: iso(d), plan, actual: '', confirmed: '', source: 'usual', place: '', eventId: 'e' }, o || {});
@@ -28,6 +28,7 @@ const BASE = { ok: true, start: '2026-01-01', today: day(now, 'office'), ask: tr
     const L = 'full ' + width; console.log('\n' + L + 'px');
     const page = await browser.newPage({ viewport: { width, height: 1000 } });
     const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.clock.setFixedTime(now);   // a fixed Wednesday, so "this week" never depends on the day the test runs
     await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof OfficeDaysCard === 'function', null, { timeout: 15000 }).catch(() => {});
     const mount = async (comp, data) => page.evaluate(([comp, data]) => {

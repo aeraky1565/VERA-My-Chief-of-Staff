@@ -63,7 +63,7 @@ const CONTROLS = [
   ['tapping a coming-up item goes nowhere', both("if(props.onPick)props.onPick(it.section);},", "},"), UI],
   ['the routine list shows upkeep again', both("function hfRoutineChores_(chores){return (chores||[]).filter(function(c){return !hfIsUpkeepCadence_(c.Cadence)&&!String(c.Home||'').trim();});}", "function hfRoutineChores_(chores){return (chores||[]);}"), UI],
   ['upkeep is listed in sheet order', both("var r=(rank[ua.status]==null?2:rank[ua.status])-(rank[ub.status]==null?2:rank[ub.status]);if(r)return r;", ""), UI],
-  ['Done does not update the row', both("function(r){merge([r.chore]);});},style:btn(false)},busy==='done'+c.ID", "function(r){});},style:btn(false)},busy==='done'+c.ID"), UI],
+  ['Done does not update the row', both("{action:'chore_upkeep_done',id:c.ID},function(r){merge([r.chore]);sfSay_(", "{action:'chore_upkeep_done',id:c.ID},function(r){sfSay_("), UI],
   ['the merge appends instead of replacing', both("if(i===-1)out.push(c);else out[i]=c;", "out.push(c);"), UI],
   ['a group forgets its last section', both("var to=g.tabs.some(function(t){return t.id===keep;})?keep:g.tabs[0].id;", "var to=g.tabs[0].id;"), UI],
   ['Home Front opens on Warranties again', b => ({ [A]: swap(b[A], "veraTakeGoto_('home_front','household')", "veraTakeGoto_('home_front','steward')"), [I]: swap(b[I], "veraTakeGoto_('home_front','household')", "veraTakeGoto_('home_front','steward')") }), UI],
