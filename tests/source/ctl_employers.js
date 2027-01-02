@@ -1,0 +1,78 @@
+// Negative controls for test_employers.js: break ONE rule of Career › Employer profiles and
+// confirm the test catches it.
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const REPO = path.join(__dirname, '..', '..');
+const SRC_DIR = process.env.VERA_ROOT || REPO;
+const OUT = path.join(__dirname, 'ctl_employers_out');
+const FILES = ['Employers.js', 'PTOStrategy.js', 'WebApp.js', 'NightlyRunner.js', 'FamilyPlanning.js', 'Career.js', 'Neighborhood.js', 'docs/app.js'];
+const BASE = {};
+FILES.forEach(f => { BASE[f] = fs.readFileSync(path.join(SRC_DIR, f), 'utf8'); });
+const swap = (src, from, to) => {
+  if (src.indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70));
+  return src.split(from).join(to);
+};
+const T = 'test_employers.js', E = 'Employers.js';
+const CONTROLS = [
+  ['a Sunday holiday not moved to Monday', E, "if (w === 0) out[ptsAdd_(iso, 1)] = true; else if (w !== 6) out[iso] = true;", "out[iso] = true;"],
+  ['a Saturday holiday taken on Friday', E, "if (w === 0) out[ptsAdd_(iso, 1)] = true; else if (w !== 6) out[iso] = true;", "if (w === 0) out[ptsAdd_(iso, 1)] = true; else if (w === 6) out[ptsAdd_(iso, -1)] = true; else out[iso] = true;"],
+  ['no weekend or holiday move', E, "var step = rule === 'after' ? 1 : -1, d = iso;", "var step = rule === 'after' ? 1 : -1, d = iso; return d;"],
+  ['“after” ignored', E, "var step = rule === 'after' ? 1 : -1", "var step = -1"],
+  ['every 2 weeks not counted back before the anchor', E, "var k = Math.floor(ptsDays_(d, from) / gap);", "var k = Math.max(0, Math.floor(ptsDays_(d, from) / gap));"],
+  ['a date past the month’s end not clamped', E, "ptsYmd_(y, m, Math.min(Number(v), last))", "ptsYmd_(y, m, Number(v))"],
+  ['“last” read as a number', E, "  var s = empText_(v).toLowerCase();\n  if (s === 'last'", "  var s = empText_(v).toLowerCase().replace(/(st|nd|rd|th)$/, '');\n  if (s === 'last'"],
+  ['the same date twice allowed', E, "if (s.schedule === 'semimonthly' && empDayOf_(s.pay1) === empDayOf_(s.pay2)) return", "if (false) return"],
+  ['past Pay Days deleted', E, "    if (d < today) return;   // already happened: leave it on the calendar, forget it\n", ""],
+  ['a changed calendar not noticed', E, "if (oldCal !== cal || !want[d])", "if (!want[d])"],
+  ['every CONFIG field rewritten', E, "if (v !== have) out.push", "out.push"],
+  ['the office-days goal not written', E, "veraStateSet_('WORKDAYS', { WD_USUAL: st.WD_USUAL || 'none', WD_GOAL: String(g) });", ""],
+  ['no word when there’s no calendar', E, ": out.res.status === 'no-calendar' ? ' Paydays saved; none on a calendar until you pick '", ": out.res.status === 'no-calendar' ? ' Saved, pick '"],
+  ['a missing calendar not flagged amber', E, "bad: !!(out.res && out.res.status === 'not-found')", "bad: false"],
+  ['a new job doesn’t end the old one', E, "prevActive.ended = endOld;", ""],
+  ['a new job needs no start date', E, "if (!base && e.kind === 'Employer' && empActive_(list, e.person, today) && !e.started) return", "if (false) return"],
+  ['pending settings never applied', E, "var said = empApplyCfg_(p, act.saved.values || {});", "var said = [];"],
+  ['the old job keeps no copy', E, "if (prev) { prev.saved = { values: empSnapshot_(p) };", "if (false) { prev.saved = { values: empSnapshot_(p) };"],
+  ['a side hustle gets paydays', E, "if (e.kind === 'Side hustle') { e.schedule = '';", "if (false) { e.schedule = '';"],
+  ['removing keeps the events', E, "if (ev) { ev.deleteEvent(); removed++; } } catch (err) { Logger.log('webEmployerDelete_", "if (ev) { removed++; } } catch (err) { Logger.log('webEmployerDelete_"],
+  ['links lose their kind', E, "kind: m ? m[1].toLowerCase() : ''", "kind: ''"],
+  ['the event doesn’t name the company', E, "title: '💵 Pay Day · ' + e.company", "title: '💵 Payday'"],
+  ['anyone can save', 'WebApp.js', "return jsonOut_(peopleOwnerOnly_() || webEmployerSave_(body));", "return jsonOut_(webEmployerSave_(body));"],
+  ['no nightly top-up', 'NightlyRunner.js', "S('empNightly_', 3, function() { empNightly_(); })", "S('empNightlyX_', 3, function() { })"],
+  ['Family Planning ignores the profile', 'FamilyPlanning.js', "var id = empLeaveLinkId_(p); if (id)", "var id = ''; if (id)"],
+  ['Career ignores the active employer', 'Career.js', "var company = String(activeEmployer || '').trim() || (cur && cur.company) || '';", "var company = (cur && cur.company) || '';"],
+  ['no color setting for Pay Days', 'Neighborhood.js', "{ k: 'paydays', l: 'Pay days (Employer profiles)', d: '10' }", "{ k: 'payday', l: 'Pay days', d: '10' }"],
+  ['the Resources picker drops the employer', 'docs/app.js', "tags:empTagsWith(form.tags,form.emp,form.kind)});delete submitForm.emp;", "tags:form.tags});delete submitForm.emp;"],
+  ['a kind tag left after unlinking', 'docs/app.js', "if(emp&&kind)extra.push('kind:'+kind);", "if(kind)extra.push('kind:'+kind);"],
+].map(c => [c[0], b => ({ [c[1]]: swap(b[c[1]], c[2], c[3]) }), T]);
+
+let allBit = true;
+CONTROLS.forEach(function(c) {
+  const name = c[0], test = c[2];
+  fs.rmSync(OUT, { recursive: true, force: true });
+  let patch;
+  try { patch = c[1](BASE); }
+  catch (e) { console.log('\n=== CONTROL: ' + name); console.log('  !! MUTATION THREW: ' + e.message); allBit = false; return; }
+  const files = Object.assign({}, BASE, patch);
+  const changed = [];
+  Object.keys(files).forEach(f => {
+    if (files[f] !== BASE[f]) changed.push(f);
+    const dest = path.join(OUT, f);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, files[f]);
+  });
+  const env = Object.assign({}, process.env, { VERA_ROOT: OUT });
+  const r = cp.spawnSync('node', [test], { cwd: __dirname, encoding: 'utf8', env });
+  const out = (r.stdout || '') + (r.stderr || '');
+  const fails = (out.match(/^  FAIL .*$/gm) || []).map(s => s.replace(/^  FAIL /, '').trim().split('  — ')[0]);
+  const crashed = r.status !== 0 && fails.length === 0;
+  console.log('\n=== CONTROL: ' + name + '  (' + test + ')');
+  if (!changed.length) { console.log('  !! MUTATION DID NOT APPLY — vacuous'); allBit = false; return; }
+  if (crashed)         { console.log('  !! CRASHED with no clean assertion failure'); console.log(out.split('\n').slice(-6).join('\n')); allBit = false; return; }
+  if (!fails.length)   { console.log('  !! NOTHING BIT (patched: ' + changed.join(', ') + ')'); allBit = false; return; }
+  console.log('  ' + fails.length + ' bit:');
+  fails.slice(0, 3).forEach(f => console.log('    - ' + f));
+  if (fails.length > 3) console.log('    … and ' + (fails.length - 3) + ' more');
+});
+
+fs.rmSync(OUT, { recursive: true, force: true });
+console.log('\n' + (allBit ? 'ALL CONTROLS BIT' : 'SOME CONTROLS DID NOT BITE'));
+process.exit(allBit ? 0 : 1);

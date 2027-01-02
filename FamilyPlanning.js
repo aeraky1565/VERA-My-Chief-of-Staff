@@ -362,6 +362,11 @@ function fpReadSettings_() {
     var k = String(r[0] || '').trim(); if (!k) return;
     out[k] = k === 'lastEdit' ? (function() { try { return JSON.parse(r[1]); } catch (e) { return null; } })() : (r[1] instanceof Date ? fpYmd_(r[1]) : r[1]);
   });
+  // No policy document chosen: the active employer's Leave link in Resources (Career › Employer profiles).
+  FP_PARENTS_.forEach(function(p) {
+    if (String(out['policyDoc_' + p] || '').trim() || typeof empLeaveLinkId_ !== 'function') return;
+    var id = empLeaveLinkId_(p); if (id) { out['policyDoc_' + p] = id; out['policyDocFrom_' + p] = 'profile'; }
+  });
   return out;
 }
 function fpWriteSetting_(key, value, who) {

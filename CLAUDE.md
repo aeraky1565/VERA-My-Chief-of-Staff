@@ -13,7 +13,7 @@ Ahmed set this rule after changes were rushed on a misunderstanding. Don't start
 
 Ahmed set this rule for everything in this workspace. Before writing code for any new feature, new functionality, or a change to how something works:
 
-1. **Ask clarifying questions first.** Ask the questions that shape the design: who it's for (Ahmed, Victoria, both), where it lives (full and/or lite dashboard), what it reads and writes, edge cases, what "done" looks like. Ask them together, not one by one.
+1. **Ask clarifying questions first.** Ask the questions that shape the design: who it's for (Ahmed, Victoria, both), where it lives (full and/or lite dashboard), what it reads and writes, edge cases, what "done" looks like.
 2. **Fit it into the code that exists.** Look for the existing pattern to reuse before inventing one, for example:
    - `veraCreateEvent_` for calendar events;
    - the Tasks tagging pattern (`hsSyncTask_`, `huSyncTasks_`);
@@ -33,6 +33,15 @@ Ahmed set this rule for everything in this workspace. Before writing code for an
 These go straight to a fix, with no mockup. Still ask if the intent is unclear.
 
 **When unsure which way to go, ask.** For example: is this a quick fix or a new behavior, a large fix, or something that might have been misunderstood? Ask Ahmed: "mockup first, or fix it directly?"
+
+## Rule: ask questions survey-style, one at a time
+
+Ahmed set this rule so he can answer questions easily. Whenever you have questions for Ahmed (design questions, a play-back with open points, choices in a plan):
+
+1. **Use the question tool** (AskUserQuestion), not a list in the reply.
+2. **One question per prompt**, then wait for the answer before asking the next. The next question can change based on the answer.
+3. **Give 2–4 clear options**, with the recommended one first and marked "(Recommended)". Each option says what would happen.
+4. **Make each question stand on its own**: name the feature and the thing being decided, because earlier text may not be on screen.
 
 ## Standing constraints
 - Push only to the dev branch. Never release or push to main unless Ahmed says so.

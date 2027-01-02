@@ -1255,7 +1255,7 @@ function carSwapExclusion_(csv, oldEmp, newEmp) {
  * agent's own value stands. The constraints are not here: they are edited in
  * place (webCareerSaveConstraints_), never pushed from a copy.
  */
-function carAgentSettingsCells_(ladder, current, prevEmployer, dashboardUrl) {
+function carAgentSettingsCells_(ladder, current, prevEmployer, dashboardUrl, activeEmployer) {
   var cells = [];
   var put = function(label, value) {
     if (CAR_AGENT_OWNED_LABELS_.indexOf(label) === -1) throw new Error('VERA does not own ' + label);
@@ -1270,9 +1270,11 @@ function carAgentSettingsCells_(ladder, current, prevEmployer, dashboardUrl) {
   var levels = [carLevelOf_(cur)].concat(next.map(carLevelOf_)).concat(future.length ? [carLevelOf_(future[0])] : [])
     .filter(String).filter(function(x, i, a) { return a.indexOf(x) === i; });
   put('Levels to consider', levels.join(', '));
-  if (cur && cur.company) put('Companies to exclude', carSwapExclusion_(current['Companies to exclude'], prevEmployer, cur.company));
+  // Career › Employer profiles wins: switching jobs there swaps the exclusion without editing the ladder.
+  var company = String(activeEmployer || '').trim() || (cur && cur.company) || '';
+  if (company) put('Companies to exclude', carSwapExclusion_(current['Companies to exclude'], prevEmployer, company));
   if (dashboardUrl) put('VERA Inbox link', String(dashboardUrl).replace(/\/?$/, '/') + '?tab=career&sub=pipeline');
-  return { cells: cells, employer: cur ? cur.company : '' };
+  return { cells: cells, employer: company };
 }
 
 /**
@@ -1308,7 +1310,7 @@ function webCareerSyncAgent_() {
   grid.slice(1).forEach(function(r) { current[String(r[head.indexOf('setting')]).trim()] = r[head.indexOf('your value')]; });
   var prev = carStateGet_('agent_sync_last') || {};
   var dash = veraSetting_('VERA_DASHBOARD_URL') || CAR_DEFAULT_DASHBOARD_;
-  var plan = carAgentSettingsCells_(carReadLadder_(), current, prev.employer, dash);
+  var plan = carAgentSettingsCells_(carReadLadder_(), current, prev.employer, dash, typeof empActiveCompany_ === 'function' ? empActiveCompany_('Ahmed') : '');
   var res = carWriteAgentSettings_(sheet, plan.cells);
   // The employer last written stays remembered until a rung names a new one, so a
   // blank company can never strand the old employer in the exclusions.

@@ -1,0 +1,119 @@
+// Career › Employers (CarEmployers) and the Resources employer grouping in the full dashboard, at
+// phone and desktop width, on invented profiles: the cards (active, no calendar, side hustle), Past
+// folded, the edit form's CONFIG fields, the pay schedule buttons, a new job needing its start date,
+// the save message (green, or amber when it went wrong), adding and unlinking a policy link, the
+// Resources groups and picker, and no sideways scroll. Every company, calendar and value is invented.
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const REPO = path.join(__dirname, '..', '..');
+const ROOT = process.env.VERA_PAGES_ROOT || process.env.VERA_ROOT || REPO;
+
+let pass = 0, fail = 0;
+const check = (n, c, d) => c ? (pass++, console.log('  ok   ' + n))
+                             : (fail++, console.log('  FAIL ' + n + (d !== undefined ? '  — ' + d : '')));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+const link = { id: 'RES-1', name: 'Leave policy', url: 'https://example.com/leave', kind: 'leave', tags: 'Parental, emp:EMP01, kind:leave', category: 'HR & Benefits', appliesTo: 'Ahmed' };
+const PAYLOAD = { ok: true, today: '2027-01-02', calendars: ['Northwind Calendar', 'Joint Calendar'], people: ['Ahmed', 'Victoria'], employers: [
+  { id: 'EMP01', person: 'Ahmed', kind: 'Employer', company: 'Northwind Labs', title: 'Senior Manager', started: '2024-03-04', ended: '', schedule: 'biweekly', payFrom: '2027-01-15', rule: 'before',
+    status: 'active', values: { calendar: 'Northwind Calendar', office: '200 Harbor Way', officeDays: '3', checkin: '07:30', vacation: '20', personal: '48', resets: true, accrual: '16' },
+    schedText: 'Every other Friday', calendar: 'Northwind Calendar', calendarStatus: 'ok', nextPaydays: ['2027-01-15', '2027-01-29'], paydayCount: 26, onCalendar: 26, links: [link] },
+  { id: 'EMP02', person: 'Victoria', kind: 'Employer', company: 'Bluebird Health', title: 'Program Lead', started: '2021-08-02', ended: '', schedule: 'semimonthly', pay1: '6', pay2: '20', rule: 'before',
+    status: 'active', values: { calendar: '', vacation: '22', personal: '817.07', resets: false, accrual: '6, 20', accrualHours: '6.6' },
+    schedText: '6th and 20th', calendar: '', calendarStatus: 'none', nextPaydays: ['2027-01-06'], paydayCount: 24, onCalendar: 0, links: [] },
+  { id: 'EMP03', person: 'Ahmed', kind: 'Side hustle', company: 'Weekend photo shoots', started: '2026-06-01', status: 'side', values: {}, account: 'a separate account', calendar: '', calendarStatus: 'none', nextPaydays: [], links: [] },
+  { id: 'EMP04', person: 'Ahmed', kind: 'Employer', company: 'Contoso Partners', started: '2019-01-07', ended: '2024-03-01', status: 'past', values: { vacation: '15' }, schedText: 'No pay schedule', calendar: '', calendarStatus: 'none', nextPaydays: [], links: [] }] };
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  for (const width of [390, 1280]) {
+    const L = 'full ' + width;
+    console.log('\nfull dashboard @ ' + width + 'px');
+    const page = await browser.newPage({ viewport: { width, height: 1000 } });
+    const errs = []; page.on('pageerror', e => errs.push(e.message));
+    page.on('dialog', d => d.accept());
+    await page.goto('file://' + path.resolve(ROOT, 'docs/index.html'), { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => typeof CarEmployers === 'function', null, { timeout: 15000 }).catch(() => {});
+    await page.evaluate(PAYLOAD => {
+      window.__posts = []; window.__gets = []; window.__reply = { ok: true, saved: 'Saved Northwind Labs. CONFIG updated: vacation days (pto_vacation_days).' };
+      window.apiGet = (u, t, p) => { window.__gets.push(JSON.parse(JSON.stringify(p))); return Promise.resolve(p.action === 'employers' ? JSON.parse(JSON.stringify(PAYLOAD)) : { ok: true, id: 'RES-9', resource: {} }); };
+      window.apiPost = (u, t, b) => { window.__posts.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(window.__reply); };
+      const host = document.createElement('div'); host.id = 'emprobe'; host.style.padding = '0 12px'; document.body.prepend(host);
+      ReactDOM.createRoot(host).render(React.createElement(CarEmployers, { apiUrl: 'https://vera.test/exec', apiToken: 't' }));
+    }, PAYLOAD);
+    await wait(400);
+    const txt = sel => page.$eval('#emprobe ' + sel, n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+    const click = sel => page.evaluate(sel => { const n = document.querySelector('#emprobe ' + sel); if (n) n.click(); return !!n; }, sel);
+    const cards = await page.$$eval('#emprobe .emp-list .emp-card', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ').trim()));
+    check(L + ': three live cards (two employers, a side hustle); Past folded', cards.length === 3 && await page.$('#emprobe .emp-past') !== null && !/Contoso Partners Past/.test(await txt('.emp-list')), JSON.stringify(cards));
+    check(L + ': Ahmed’s card: calendar, paydays, office, PTO, policies', /Northwind Labs Active/.test(cards[0]) && /Work calendar 📅 Northwind Calendar/.test(cards[0]) && /Every other Friday · next Fri Jan 15/.test(cards[0])
+      && /200 Harbor Way · 3 days a week/.test(cards[0]) && /20 days vacation/.test(cards[0]) && /1 link → Resources/.test(cards[0]) && /Leave policy/.test(cards[0]), cards[0]);
+    check(L + ': Victoria’s card says no paydays go on a calendar until you pick hers', /Work calendar Not set/.test(cards[1]) && /not on any calendar until you pick hers/.test(cards[1]) && /6th and 20th · next Wed Jan 6/.test(cards[1]), cards[1]);
+    check(L + ': the side hustle has no paydays and shows its account', /Side hustle/.test(cards[2]) && /None · no paydays/.test(cards[2]) && /a separate account/.test(cards[2]), cards[2]);
+    await click('.emp-past-toggle'); await wait(80);
+    check(L + ': Past opens on a tap', /Contoso Partners/.test(await txt('.emp-past')) && (await page.$$('#emprobe .emp-past .emp-card')).length === 1);
+    // Edit Ahmed's
+    await page.evaluate(() => document.querySelector('#emprobe .emp-list .emp-card .emp-edit').click()); await wait(100);
+    check(L + ': the form opens filled from CONFIG, marked CONFIG', await page.$eval('#emprobe .emp-vacation', n => n.value) === '20' && await page.$eval('#emprobe .emp-calendar', n => n.value) === 'Northwind Calendar'
+      && /CONFIG/.test(await txt('.emp-form')) && /saving writes them back/.test(await txt('.emp-form')));
+    check(L + ': every 2 weeks asks for a real payday', await page.$('#emprobe .emp-payfrom') !== null && await page.$('#emprobe .emp-pay2') === null);
+    await click('.emp-sched-semimonthly'); await wait(60);
+    check(L + ': twice a month asks for two dates', await page.$('#emprobe .emp-pay1') !== null && await page.$('#emprobe .emp-pay2') !== null);
+    await click('.emp-sched-biweekly'); await wait(60);
+    await page.fill('#emprobe .emp-vacation', '22'); await wait(40);
+    await click('.emp-save'); await wait(200);
+    let posts = await page.evaluate(() => window.__posts);
+    check(L + ': Save sends the profile with its CONFIG fields', posts[0] && posts[0].action === 'employer_save' && posts[0].id === 'EMP01' && posts[0].vacation === '22' && posts[0].calendar === 'Northwind Calendar' && !('mode' in posts[0]), JSON.stringify(posts[0]));
+    check(L + ': …and says what changed, in green', /CONFIG updated: vacation days/.test(await txt('.emp-msg')) && await page.$('#emprobe .emp-msg-bad') === null);
+    // A new job
+    await page.evaluate(() => document.querySelector('#emprobe .emp-list .emp-card .emp-newjob').click()); await wait(100);
+    check(L + ': + New job explains the switch', /ends the day before this one starts and moves to Past/.test(await txt('.emp-form')));
+    await page.fill('#emprobe .emp-company', 'Fabrikam'); await wait(40);
+    check(L + ': …and won’t save without a start date', await page.$eval('#emprobe .emp-save', n => n.disabled));
+    await page.fill('#emprobe .emp-started', '2027-04-05'); await wait(40);
+    await page.evaluate(() => { window.__reply = { ok: true, bad: true, saved: 'Saved Fabrikam. Paydays saved, but VERA can’t find the calendar “Fabrikam Calendar”.' }; });
+    await click('.emp-save'); await wait(200);
+    posts = await page.evaluate(() => window.__posts);
+    check(L + ': the new job is sent with its person and start', posts[1] && posts[1].person === 'Ahmed' && posts[1].company === 'Fabrikam' && posts[1].started === '2027-04-05' && !posts[1].id, JSON.stringify(posts[1]));
+    check(L + ': a save that half-worked shows in amber', await page.$('#emprobe .emp-msg-bad') !== null && /can’t find the calendar/.test(await txt('.emp-msg')));
+    // Links
+    await page.evaluate(() => document.querySelector('#emprobe .emp-list .emp-card:nth-child(2) .emp-addlink').click()); await wait(80);
+    await page.fill('#emprobe .emp-link-name', 'Benefits guide'); await page.fill('#emprobe .emp-link-url', 'example.com/benefits'); await wait(40);
+    await click('.emp-link-save'); await wait(200);
+    let gets = await page.evaluate(() => window.__gets.filter(g => g.action !== 'employers'));
+    check(L + ': + Link adds a Resources row tagged with the job and its kind', gets[0] && gets[0].action === 'add_resource' && gets[0].tags === 'emp:EMP02, kind:leave' && gets[0].appliesTo === 'Victoria' && gets[0].url === 'https://example.com/benefits', JSON.stringify(gets[0]));
+    check(L + ': …and says where it went', /Added “Benefits guide” to Bluebird Health and to Resources/.test(await txt('.emp-msg')));
+    await click('.emp-unlink'); await wait(200);
+    gets = await page.evaluate(() => window.__gets.filter(g => g.action !== 'employers'));
+    check(L + ': Unlink keeps the row, drops only the job tags', gets[1] && gets[1].action === 'update_resource' && gets[1].id === 'RES-1' && gets[1].tags === 'Parental', JSON.stringify(gets[1]));
+    check(L + ': buttons big enough to tap', await page.$$eval('#emprobe .emp-sched button', ns => ns.length === 0 || ns.every(n => n.getBoundingClientRect().height >= 36)));
+    check(L + ': no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+    // Resources: grouped by employer, past folded, the picker
+    await page.evaluate(PAYLOAD => {
+      document.getElementById('emprobe').remove();
+      const host = document.createElement('div'); host.id = 'resprobe'; document.body.prepend(host);
+      const RES = [{ id: 'RES-2', name: 'County trash', category: 'Other', appliesTo: 'Both', url: 'https://example.com/t', tags: 'Housing' },
+        { id: 'RES-1', name: 'Leave policy', category: 'HR & Benefits', appliesTo: 'Ahmed', url: 'https://example.com/leave', tags: 'Parental, emp:EMP01, kind:leave' },
+        { id: 'RES-3', name: 'Old handbook', category: 'HR & Benefits', appliesTo: 'Ahmed', url: 'https://example.com/old', tags: 'emp:EMP04, kind:handbook' },
+      ];
+      window.__updates = [];
+      ReactDOM.createRoot(host).render(React.createElement(ResourcesView, { apiUrl: 'x', apiToken: 't', resources: RES, loading: false, busy: false, onAdd: () => Promise.resolve(), onUpdate: (id, f) => { window.__updates.push({ id, f }); return Promise.resolve(); }, onDelete: () => {} }));
+    }, PAYLOAD);
+    await wait(300);
+    const rtxt = await page.$eval('#resprobe', n => n.innerText.replace(/\s+/g, ' ').trim());
+    check(L + ': Resources: the employer group first, your own links after', /^.*NORTHWIND LABS · AHMED’S EMPLOYER.*Leave policy.*OTHER.*County trash/i.test(rtxt) && rtxt.search(/NORTHWIND/i) < rtxt.search(/County trash/), rtxt.slice(0, 300));
+    check(L + ': …the job tags hidden, your own shown', /Parental/.test(rtxt) && !/emp:EMP01/.test(rtxt));
+    check(L + ': …Past employers folded', /PAST EMPLOYERS \(1\)/i.test(rtxt) && !/Old handbook/.test(rtxt));
+    await page.evaluate(() => Array.from(document.querySelectorAll('#resprobe button')).find(b => b.textContent === '✏').click()); await wait(100);
+    check(L + ': editing shows the employer picker set to the job, and its kind', await page.$eval('#resprobe .res-emp', n => n.value) === 'EMP01' && await page.$eval('#resprobe .res-kind', n => n.value) === 'leave');
+    await page.selectOption('#resprobe .res-emp', ''); await wait(50);
+    await page.evaluate(() => Array.from(document.querySelectorAll('#resprobe button')).find(b => b.textContent === 'Save Changes').click()); await wait(150);
+    const up = await page.evaluate(() => window.__updates);
+    check(L + ': taking the employer off saves plain tags', up[0] && up[0].id === 'RES-1' && up[0].f.tags === 'Parental' && !('emp' in up[0].f), JSON.stringify(up));
+    check(L + ': no page errors', errs.length === 0, errs.join(' | '));
+    await page.close();
+  }
+  await browser.close();
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
