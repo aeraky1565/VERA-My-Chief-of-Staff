@@ -143,6 +143,17 @@ check('the run builds the open-time memo and sends its subject, text and html', 
 check('the AI is asked for ideas for the windows, not prose', /sections\.push\(ctx\.openWindows \? wotPromptTask_\(/.test(WP) && /openWindows:\s+wotOpen,/.test(WP) && /"windows": \[\{ "key": "one of the keys above"/.test(WOT));
 check('…and only when there is open time', /var claudeResult = wotOpen\.length \? wotCallAi_\(prompt\) : \{ windows: \[\], activities: \[\], tripQuestions: \[\] \};/.test(WP));
 check('the weather has morning and afternoon readings', (WP.match(/parts: \{ am: wotPart_\(closestToHour\((sat|sun)Entries, 10\)\), pm: wotPart_\(closestToHour\(\1Entries, 15\)\)/g) || []).length === 2);
+// Away but no forecast for the trip city: the numbers are home's and must say so (invented data).
+{
+  const FB = { sat: { basis: 'home-fallback', parts: { day: { temp: 61, cond: 'Clear', pop: 0 } } }, sun: { basis: 'destination', parts: { day: { temp: 80, cond: 'Clear', pop: 0 } } } };
+  const wx = run('wotWindowWx_({ day: "sat", part: "am" }, X)', { X: FB });
+  check('a fallback window says the weather is home’s', / \(home’s weather\)$/.test(wx.text), wx.text);
+  check('…a found trip city does not', !/home’s/.test(run('wotWindowWx_({ day: "sun", part: "am" }, X)', { X: FB }).text));
+  const tiles = run('wotTiles_(X, D)', { X: FB, D: [{ key: 'sat', name: 'Saturday', city: 'Lakeview' }, { key: 'sun', name: 'Sunday', city: 'Lakeview' }] });
+  check('the fallback tile names the trip city and home’s weather', tiles[0].sub === 'Lakeview · home’s weather', tiles[0].sub);
+  check('…the other tile just the city', tiles[1].sub === 'Lakeview', tiles[1].sub);
+}
+
 check('favorites come from People ★', /wotFavNames_\(abFavorites_\(\), \(wotBook && wotBook\.people\) \|\| \[\]\)/.test(WP));
 check('back Sunday or later: still no memo (unchanged rule)', /String\(t\.endDate\) >= sunStr && String\(t\.endDate\) >= satStr/.test(WP));
 

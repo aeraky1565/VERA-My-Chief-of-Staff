@@ -85,7 +85,9 @@ function wotWindows_(events, days) {
 function wotWindowWx_(w, weatherData) {
   var day = weatherData && weatherData[w.day];
   var p = day && day.parts ? (day.parts[w.part] || day.parts.day) : null;
-  return p ? { icon: wotIcon_(p.cond, p.pop), text: wotWxText_(p), part: p } : { icon: '🗓️', text: '', part: null };
+  // Away with no forecast for the trip city, getWeekendWeather_ hands back home's numbers: say so beside them.
+  var fb = day && day.basis === 'home-fallback' ? ' (home’s weather)' : '';
+  return p ? { icon: wotIcon_(p.cond, p.pop), text: wotWxText_(p) + fb, part: p } : { icon: '🗓️', text: '', part: null };
 }
 
 /** Pure: "Sat 7 PM dinner with the Lees" for the timed weekend events (at most 3), plus travel days. */
@@ -329,6 +331,7 @@ function wotTiles_(weatherData, days) {
   return (days || []).map(function(d) {
     var w = weatherData && weatherData[d.key], p = w && w.parts ? w.parts.day : null; if (!p) return null;
     var sub = /^travel home/.test(d.travel || '') ? (d.city || 'away') + ' → home' : /^travel to/.test(d.travel || '') ? 'to ' + d.travel.replace(/^travel to /, '') : d.city ? d.city : wotWxText_(p).replace(/^-?\d+°, /, '');
+    if (w.basis === 'home-fallback') sub = (sub ? sub + ' · ' : '') + 'home’s weather';
     return { day: d.name, icon: wotIcon_(p.cond, p.pop), temp: p.temp + '°', sub: sub };
   }).filter(Boolean);
 }

@@ -8,6 +8,8 @@ const BASE = {}; NAMES.forEach(n => { BASE[n] = fs.readFileSync(path.join(SRC_DI
 const swap = (file, from, to) => b => { if (b[file].indexOf(from) === -1) throw new Error('anchor moved: ' + from.slice(0, 70)); const o = {}; o[file] = b[file].split(from).join(to); return o; };
 const D = 'WeekendOpenTime.js', P = 'WeekendPlanner.js';
 const CONTROLS = [
+  ['fallback window not labelled', swap(D, "text: wotWxText_(p) + fb, part: p", "text: wotWxText_(p), part: p")],
+  ['fallback tile not labelled', swap(D, "if (w.basis === 'home-fallback') sub = (sub ? sub + ' · ' : '') + 'home’s weather';", "")],
   ['an evening plan blocks the afternoon', swap(D, "return a < P.to && b > P.from;", "return a < P.to + 6 && b > P.from;")],
   ['a travel day gets a window', swap(D, "    if (d.travel) return;\n", "")],
   ['all-day events block the day', b => { const o = swap(D, "return !e.isAllDay && String(e.start || '').slice(0, 10) === d.iso;", "return String(e.start || '').slice(0, 10) === d.iso;")(b); return swap(D, "if (a == null) return false;", "if (a == null) return true;")(o); }],
