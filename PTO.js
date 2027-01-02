@@ -84,6 +84,8 @@ function readPTOConfig_() {
     veraCalendarName:  raw['vera_calendar']       || 'Vera',
     vacationDays:      parseInt(raw['vacation_days']  || '20', 10),
     personalHours:     parseInt(raw['personal_hours'] || '48', 10),
+    // Personal time that resets each year (the default) or carries over in full (a banked balance).
+    personalResets:    !/^(false|no|0)$/i.test(String(raw['personal_resets'] == null ? 'TRUE' : raw['personal_resets']).trim()),
     // The year comes from today's date (PTOYear.js), never from Config: VERA writes pto_year
     // so you can see which year it is on, and a stale row can't hold the tab on an old year.
     year:              typeof ptoYearNow_ === 'function' ? ptoYearNow_() : new Date().getFullYear(),
@@ -156,7 +158,10 @@ function readVictoriaPTOConfig_() {
     calendarName:      raw['calendar_name']      || 'Westat Calendar',
     veraCalendarName:  raw['vera_calendar']       || shared['vera_calendar'] || 'Vera',
     vacationDays:      parseInt(raw['vacation_days']  || '15', 10),
-    personalHours:     parseInt(raw['personal_hours'] || '0',  10),
+    // Sick / personal: with victoria_pto_personal_resets FALSE it's a banked balance at the start of the
+    // year that carries over in full (the year close re-anchors it), shown but never planned with.
+    personalHours:     parseFloat(raw['personal_hours'] || '0') || 0,
+    personalResets:    !/^(false|no|0)$/i.test(String(raw['personal_resets'] == null ? 'TRUE' : raw['personal_resets']).trim()),
     year:              typeof ptoYearNow_ === 'function' ? ptoYearNow_() : new Date().getFullYear(),   // from the date, as Ahmed's (PTOYear.js)
     rolloverDays:      parseFloat(raw['rollover_days']  || '0') || 0,
     // The most days she may carry into a new year: blank means no limit, 0 means none.
@@ -1642,9 +1647,11 @@ function computePTOStats_(ptoResult, cfg, today) {
   // ---- Burn-down pace -----------------------------------------------------
   // Combine vacation days + PTO-Personal hours (÷8 per day) so that events
   // named "PTO" (personal pool) are included alongside "Vacation" events.
-  var usedAllDays    = Math.round((usedVacDays    + usedPersHrs    / 8) * 10) / 10;
-  var plannedAllDays = Math.round((plannedVacDays + plannedPersHrs / 8) * 10) / 10;
-  var totalAllDays   = Math.round((totalVacDays   + totalPersHrs   / 8) * 10) / 10;
+  // Banked sick / personal time (personalResets false) is shown, never counted toward the pace.
+  var pk = cfg.personalResets === false ? 0 : 1;
+  var usedAllDays    = Math.round((usedVacDays    + pk * usedPersHrs    / 8) * 10) / 10;
+  var plannedAllDays = Math.round((plannedVacDays + pk * plannedPersHrs / 8) * 10) / 10;
+  var totalAllDays   = Math.round((totalVacDays   + pk * totalPersHrs   / 8) * 10) / 10;
 
   var yearStart  = new Date(cfg.year, 0, 1);
   var dayOfYear  = Math.max(1, Math.round((today.getTime() - yearStart.getTime()) / (24 * 60 * 60 * 1000)));
@@ -1695,6 +1702,8 @@ function computePTOStats_(ptoResult, cfg, today) {
     config:  {
       vacationDays:  cfg.vacationDays,
       personalHours: cfg.personalHours,
+      personalResets: cfg.personalResets !== false,
+      personalLabel: cfg.personalResets === false ? 'Sick / personal' : 'Personal Time',
       rolloverDays:  cfg.rolloverDays,
       bufferDays:    cfg.bufferDays,
     },

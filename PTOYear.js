@@ -134,8 +134,10 @@ function ptoCloseCompute_(personId, y, base) {
     }
     var v = readVictoriaPTOConfig_();
     var vev = getPTOEvents_(Object.assign({}, v, { year: y })).events || [];
-    var vUsed = 0;
-    vev.forEach(function(e) { if (e.type === 'Vacation') vUsed += Number(e.weekdays) || 0; });
+    var vUsed = 0, persUsed = 0;
+    vev.forEach(function(e) { if (e.type === 'Vacation') vUsed += Number(e.weekdays) || 0; if (e.type === 'PTO-Personal') persUsed += Number(e.hours) || 0; });
+    // Banked sick / personal carries over in full: what's left at Dec 31 is next year's balance.
+    var persLeft = v.personalResets === false ? Math.max(0, Math.round((Number(v.personalHours) || 0) * 100 - persUsed * 100) / 100) : null;
     var anchor = base || { hours: v.balanceHours, date: v.balanceDate };
     var end = y + '-12-31';
     // A balance you entered after the year ended already counts the close: leave it.
@@ -147,7 +149,7 @@ function ptoCloseCompute_(personId, y, base) {
     }
     // At Dec 31, less anything still booked ahead (only in a December preview; by January it's taken).
     var c = ptoCarryVictoria_(acc.yearEndHours, v.maxCarryover);
-    return { year: y, carry: c.carry, hours: c.hours, left: c.left, limit: c.limit, forfeit: c.forfeit, used: ptoR1_(vUsed) };
+    return { year: y, carry: c.carry, hours: c.hours, left: c.left, limit: c.limit, forfeit: c.forfeit, used: ptoR1_(vUsed), personalLeft: persLeft };
   } catch (e) {
     return { year: y, error: 'The work calendar couldn’t be read: ' + e.message };
   }
@@ -159,6 +161,7 @@ function ptoCloseWrite_(p, res) {
   if (p.id === 'victoria') {
     setPTOConfigValue_('victoria_pto_balance_hours', String(ptoR1_(res.carry * 8)));
     setPTOConfigValue_('victoria_pto_balance_date', res.year + '-12-31');
+    if (res.personalLeft != null) setPTOConfigValue_('victoria_pto_personal_hours', String(res.personalLeft));
   }
 }
 
@@ -279,7 +282,7 @@ function webPtoCloseSet_(body) {
   var lines = [];
   try {
     var oldCarry = Number(ptoConfigRow_(p.rollKey)) || 0, total = null;
-    try { var cfg = ptsPerson_({ id: p.id, name: p.name }, nowYear, ptoTodayIso_()).cfg; total = (Number(cfg.vacationDays) || 0) + (Number(cfg.rolloverDays) || 0) + Math.round((Number(cfg.personalHours) || 0) / 8 * 10) / 10; } catch (e) {}
+    try { var cfg = ptsPerson_({ id: p.id, name: p.name }, nowYear, ptoTodayIso_()).cfg; total = (Number(cfg.vacationDays) || 0) + (Number(cfg.rolloverDays) || 0) + (cfg.personalResets === false ? 0 : Math.round((Number(cfg.personalHours) || 0) / 8 * 10) / 10); } catch (e) {}
     lines = ptoCloseLines_(p, nowYear, oldCarry, n, total);
   } catch (e) { Logger.log('pto_close_set lines: ' + e.message); }
   if (body.preview) return { ok: true, preview: true, lines: lines };

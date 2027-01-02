@@ -601,11 +601,12 @@ function ptsInputs_(year, today, st) {
   var people = PTS_PEOPLE_.map(function(p) {
     var v = ptsPerson_(p, year, today), cfg = v.cfg;
     var thisYear = year === Number(today.slice(0, 4));
-    var carry = 0, vacation = cfg.vacationDays, personal = Math.floor((cfg.personalHours || 0) / 8), taken = null, ahead = null;
+    var bank = cfg.personalResets === false;   // banked sick / personal isn't planned with
+    var carry = 0, vacation = cfg.vacationDays, personal = bank ? 0 : Math.floor((cfg.personalHours || 0) / 8), taken = null, ahead = null;
     // The current year starts from the allowance, then what's taken and booked ahead comes off,
     // landing on the balance the PTO tab shows today.
     var ty = Number(today.slice(0, 4));   // this year, from the date (never from Config)
-    if (year === ty) { carry = cfg.rolloverDays || 0; personal = Math.round((cfg.personalHours || 0) / 8 * 10) / 10; taken = v.usage.taken; ahead = v.usage.ahead; }
+    if (year === ty) { carry = cfg.rolloverDays || 0; personal = bank ? 0 : Math.round((cfg.personalHours || 0) / 8 * 10) / 10; taken = v.usage.taken; ahead = v.usage.ahead; }
     else if (year === ty + 1) {
       var now = ptsPerson_(p, ty, today);
       var left = now.remVac != null ? now.remVac : 0;
@@ -633,7 +634,7 @@ function ptsUseItCard_(today, st) {
   var people = PTS_PEOPLE_.map(function(p) {
     var v = ptsPerson_(p, y, today);
     return { id: p.id, name: p.name, holidays: v.holidays, busy: v.booked, blackouts: (st.blackouts || {})[p.id] || [],
-      personalLeft: Math.floor((v.remPersH || 0) / 8), vacationLeft: v.remVac || 0, capCarry: v.capCarry };
+      personalLeft: v.cfg && v.cfg.personalResets === false ? 0 : Math.floor((v.remPersH || 0) / 8), vacationLeft: v.remVac || 0, capCarry: v.capCarry };   // banked sick time isn't a leftover
   });
   return ptsUseItBefore_(people, today, st);
 }
